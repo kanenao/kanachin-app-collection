@@ -29,3 +29,5 @@ assert.ok(h.includes("自宅サーバー（通常運用）"));assert.ok(h.includ
  t+=31000;s=await f.hybridGiftState122(hub,{...opts,read:async()=>({status:"pending",checkedAt:iso(t),events:[]})});assert.equal(s.sourceMode,"home");assert.equal(collections,1);
  console.log("r122 home-first, outage, cache, recovery and stale score checks passed");
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+assert.equal(f.homeGiftPrimary122({...result(now,100),sourceMode:"cloudflare"},now),null);assert.equal(f.homeGiftPrimary122({status:"partial",checkedAt:iso(now),events:[{url,status:"link-only"}],error:"公式イベントの順位未取得"},now),null);
