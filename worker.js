@@ -2373,6 +2373,7 @@ function officialComponentCandidate137(x,keys,parse){
  return r?{...r,title:/kohaku-(aka|shiro)$/.test(x.key)?x.title+"・年間ランキング":x.title,componentKey:x.key}:null;
 }
 
+function annualKohaku138(now){return giftHints129(now).length?[{type:'article',key:'kohaku-annual-red',url:'https://blog.nicovideo.jp/niconews/15102',title:'紅白歌枠合戦2026・紅組・年間ランキング'},{type:'article',key:'kohaku-annual-white',url:'https://blog.nicovideo.jp/niconews/15104',title:'紅白歌枠合戦2026・白組・年間ランキング'}]:[];}
 function giftHints129(now){return now>=Date.parse("2026-11-16T00:00:00+09:00")&&now<Date.parse("2026-12-03T00:00:00+09:00")?[["https://blog.nicovideo.jp/niconews/15111","紅白歌枠合戦2026（告知候補）"],["https://blog.nicovideo.jp/niconews/15399","出前館×ニコニコ（告知候補）"]]:[];}
 function giftReference129(now){return giftHints129(now).length?[["https://koken.nicovideo.jp/campaign/event/202611-nicoadevent-christmasbanner?conductorId=29386&frameMasterId=54","クリスマスバナー（広告・参考）"],["https://koken.nicovideo.jp/campaign/event/202611-nicoadevent-osechi?conductorId=29220&frameMasterId=54","おせち（広告・参考）"],["https://koken.nicovideo.jp/campaign/play/free_202611-kohaku-shiro?conductorId=29124&frameMasterId=57","紅白・白組（無料ギフト配布・参考）"],["https://koken.nicovideo.jp/campaign/play/free_202611-giftevent-demae31?conductorId=29174&frameMasterId=57","出前イベント（無料ギフト配布・参考）"]]:[];}
 function campaignQuery129(u){const out=new URL(u.origin+u.pathname);for(const k of ["conductorId","frameMasterId"]){const v=u.searchParams.get(k);if(/^[1-9]\d{0,11}$/.test(v||"")&&u.searchParams.getAll(k).length===1)out.searchParams.set(k,v);}return out.href;}
@@ -2802,7 +2803,6 @@ function independentNicoScore138(rows,now=Date.now()){
  const momentum=used?Math.round(sum/total*1000):null;return {...r,sourceRank:r.sourceRank??i+1,momentum,momentumScore:momentum===null?null:momentum/10,scoreUsed:used,scoreTotal:5,scoreConfidence:Math.round(conf/total*100),scoreProvisional:used<5||estimated>0,scoreEstimated:estimated,scoreBreakdown:breakdown,scoreModel:'nico-independent-v3'};});
  return {metrics,weights:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.weight/total*1000)/10])),coverage:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.coverage*rows.length)])),rows:ranked.sort((a,b)=>(b.momentum??-1)-(a.momentum??-1)||b.scoreConfidence-a.scoreConfidence||a.sourceRank-b.sourceRank)};
 }
-function annualKohaku138(now){return giftHints129(now).length?[{type:'article',key:'kohaku-annual-red',url:'https://blog.nicovideo.jp/niconews/15102',title:'紅白歌枠合戦2026・紅組・年間ランキング'},{type:'article',key:'kohaku-annual-white',url:'https://blog.nicovideo.jp/niconews/15104',title:'紅白歌枠合戦2026・白組・年間ランキング'}]:[];}
 
 function adaptiveNicoOverall(entries,now){
  const rows=entries.map((row,index)=>({...row,sourceRank:index+1,active10m:Number.isSafeInteger(row.activitySampleEnd)&&now-row.activitySampleEnd*1000<=240000&&row.activitySampleEnd*1000<=now+30000?row.active10m:null}));
