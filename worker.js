@@ -2343,7 +2343,7 @@ function safeHomeGiftEvents120(raw){
 
 
 
-function giftTeamHints132(now){return giftHints129(now).length?[["https://koken.nicovideo.jp/campaign/event/202611-kohaku-aka","紅白歌枠合戦2026・紅組"],["https://koken.nicovideo.jp/campaign/event/202611-kohaku-shiro","紅白歌枠合戦2026・白組"]]:[];}
+function giftTeamHints132(now){return giftHints129(now).length?[["https://koken.nicovideo.jp/campaign/event/202611-kohaku-aka","紅白歌枠合戦2026・紅組"],["https://koken.nicovideo.jp/campaign/event/202611-kohaku-shiro","紅白歌枠合戦2026・白組"],["https://koken.nicovideo.jp/campaign/event/202611-giftevent-demae31","出前イベント"],["https://koken.nicovideo.jp/campaign/event/202611-giftevent-ccvtuber","VTuberギフトイベント"]]:[];}
 function giftHints129(now){return now>=Date.parse("2026-11-16T00:00:00+09:00")&&now<Date.parse("2026-12-03T00:00:00+09:00")?[["https://blog.nicovideo.jp/niconews/15111","紅白歌枠合戦2026（告知候補）"],["https://blog.nicovideo.jp/niconews/15399","出前館×ニコニコ（告知候補）"]]:[];}
 function giftReference129(now){return giftHints129(now).length?[["https://koken.nicovideo.jp/campaign/event/202611-nicoadevent-christmasbanner?conductorId=29386&frameMasterId=54","クリスマスバナー（広告・参考）"],["https://koken.nicovideo.jp/campaign/event/202611-nicoadevent-osechi?conductorId=29220&frameMasterId=54","おせち（広告・参考）"],["https://koken.nicovideo.jp/campaign/play/free_202611-kohaku-shiro?conductorId=29124&frameMasterId=57","紅白・白組（無料ギフト配布・参考）"],["https://koken.nicovideo.jp/campaign/play/free_202611-giftevent-demae31?conductorId=29174&frameMasterId=57","出前イベント（無料ギフト配布・参考）"]]:[];}
 function campaignQuery129(u){const out=new URL(u.origin+u.pathname);for(const k of ["conductorId","frameMasterId"]){const v=u.searchParams.get(k);if(/^[1-9]\d{0,11}$/.test(v||"")&&u.searchParams.getAll(k).length===1)out.searchParams.set(k,v);}return out.href;}
