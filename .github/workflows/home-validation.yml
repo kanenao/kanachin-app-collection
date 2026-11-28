@@ -27,7 +27,7 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const file=process.cwd()+'/live-ranking-updates/v0.5.48.json';
+          const file=process.cwd()+'/live-ranking-updates/v0.5.49.json';
           const raw=fs.readFileSync(file),v=JSON.parse(raw).version,m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-ci');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
@@ -56,8 +56,8 @@ jobs:
            check();
            root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2},{...x,liveId:null,userId:'789',displayRank:3},{...x,liveId:null,userId:'987',displayRank:4}],{metric:'gift',scoreScope:'event'},mode,normal);
            for(const list of root.querySelectorAll('.event-list-144')){const cards=[...list.children],a=cards[0].getBoundingClientRect(),b=cards[1].getBoundingClientRect(),c=cards[2].getBoundingClientRect(),d=cards[3].getBoundingClientRect(),wide=panel.clientWidth>=920;
-            if(wide&&(Math.abs(a.top-b.top)>2||Math.abs(a.top-c.top)>2||b.left<=a.left||c.left<=b.left||d.top<a.bottom-2))throw Error('podium columns');
-            if(!wide&&b.top<a.bottom-2)throw Error('podium narrow stacking');
+            if(b.top<a.bottom-2||c.top<b.bottom-2||d.top<c.bottom-2)throw Error('rank rows must remain vertically ordered');
+            for(const card of cards){const pos=card.querySelector('.rank-position').getBoundingClientRect(),content=card.querySelector('.rank-content').getBoundingClientRect();if(content.left<pos.right-2||Math.abs(card.getBoundingClientRect().width-a.width)>2)throw Error('horizontal ranking row');}
             for(const card of cards){const m=card.querySelector('.rank-metrics'),r=card.getBoundingClientRect(),t=m.getBoundingClientRect();if(t.right>r.right+2||m.scrollWidth>m.clientWidth+2)throw Error('podium overflow');}
             const ribbon=cards[0].querySelector('.rank-position>span:first-child');if(!getComputedStyle(ribbon).backgroundImage.includes('gradient')||getComputedStyle(ribbon,'::after').animationName!=='podium-shine-159')throw Error('podium ribbon');
            }
