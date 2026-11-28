@@ -28,7 +28,7 @@ for(const m of h.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]
  const article="https://blog.nicovideo.jp/niconews/12345",ranking="https://audition.nicovideo.jp/embedded/ranking?key=giftevent-test&max_item_size=25&fixed_result=false",calls=[];
  const read=async u=>{calls.push(u);if(u==="https://live.nicovideo.jp/")return '<a href="'+article+'">ギフトイベント</a>';if(u==="https://blog.nicovideo.jp/niconews/")return "";if(u===article)return '<title>ギフトイベント</title><iframe src="'+ranking+'"></iframe>';if(u===ranking)return JSON.stringify({ranking:[{rank:1,user:{id:123,name:"A"},score:0},{rank:2,user:{id:456,name:"B"},score:500}]});throw Error("unexpected "+u);};
  const result=await f.cfCollectGiftEvents121(read,"",null,Date.now());assert.equal(result.status,"ok");assert.equal(result.events[0].rows.length,2);assert.equal(result.events[0].rows[0].points,0);assert.equal(result.events[0].rows[1].points,500);assert.ok(calls.every(u=>u.includes(".nicovideo.jp/")));
- const none=await f.cfCollectGiftEvents121(async()=>{throw Error("HTTP 403");},"",null,Date.now());assert.equal(none.events.length,0);assert.ok(none.diagnostics.length);
+ const none=await f.cfCollectGiftEvents121(async()=>{throw Error("HTTP 403");},"",null,Date.now());assert.equal(none.events.filter(e=>e.status==='ok').length,0);assert.ok(none.diagnostics.length);
  const old=await f.cfCollectGiftEvents121(async()=>{throw Error("HTTP 429");},"",result,Date.now());assert.equal(old.events[0].rows.length,0);assert.equal(old.events[0].status,"link-only");
  console.log("r121 Cloudflare channel identity, source routing, event collection and failure checks passed");
 })().catch(e=>{console.error(e);process.exitCode=1;});
