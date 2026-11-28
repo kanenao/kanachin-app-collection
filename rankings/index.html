@@ -854,7 +854,7 @@ function enhancedThumbnail(row,type){
   img.addEventListener("error",()=>{if(++state.index<state.urls.length)img.src=state.urls[state.index];else{state.loaded=false;img.style.opacity="0";msg.hidden=false;}});
  }
  const slot=Math.floor(Date.now()/60000),target=enhancedChannelTarget121(row,type),direct=type==="nico"?enhancedNicoImages120(row):[],signature=[target.url,...direct].join("\n");
- if(state.slot!==slot||state.signature!==signature){state.slot=slot;state.signature=signature;state.urls=[...direct,"/api/home-ranking-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id)+"&slot="+slot,...(target.only&&target.url?[target.url]:[])];if(type==="nico"&&!target.only)state.urls.push("/api/live-thumbnail?service=nico&id="+encodeURIComponent(row.id));state.index=0;
+ if(state.slot!==slot||state.signature!==signature){state.slot=slot;state.signature=signature;state.urls=[...direct,"/api/home-ranking-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id)+"&slot="+slot,...(type==="nico"?["/api/live-thumbnail?service=nico&id="+encodeURIComponent(row.id)]:[]),...(target.only&&target.url?[target.url]:[])];state.index=0;
  if(!state.loaded||!state.urls.includes(state.img.getAttribute("src")))state.img.src=state.urls[0];else state.index=state.urls.indexOf(state.img.getAttribute("src"));}
  return state.box;
 }
