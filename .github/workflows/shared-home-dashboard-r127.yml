@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'worker.js'
+      - 'index.html'
       - 'rankings/index.html'
       - 'tests/shared-home-dashboard-r127.cjs'
       - '.github/workflows/shared-home-dashboard-r127.yml'
