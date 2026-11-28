@@ -2098,7 +2098,7 @@ function isRankingPagePath(path){
 }
 const sharedDashboardShell127="<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>LIVE配信ランキング | かなちんの作成アプリ集</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f7fb;color:#182338;font-family:system-ui,sans-serif}#screen{position:fixed;inset:0}iframe{position:absolute;inset:0;border:0;width:100%;height:100%;background:#f4f7fb}iframe[hidden],#status[hidden]{display:none}#status{position:relative;z-index:2;padding:16px;background:#fff;border-bottom:1px solid #ccd5e2;line-height:1.7}#status a{color:#245fa9}#status p{margin:0 0 6px}#status.standby{position:fixed;right:12px;bottom:12px;border:1px solid #ccd5e2;border-radius:8px;max-width:calc(100% - 56px);font-size:12px;box-shadow:0 2px 10px #0002}</style></head><body><main id=\"screen\"></main><div id=\"status\" role=\"status\"><p id=\"message\">自宅サーバーのランキング画面に接続中…</p><a href=\"https://kane-nao.tail7d733c.ts.net/dashboard\" target=\"_blank\" rel=\"noopener noreferrer\">自宅版を直接開く</a> ／ <a href=\"/api/ranking-page?view=standby\">予備版を開く</a></div><noscript><a href=\"/api/ranking-page?view=standby\">ランキングを開く</a></noscript><script>\n(()=>{const HOME=\"https://kane-nao.tail7d733c.ts.net\",screen=document.getElementById(\"screen\"),status=document.getElementById(\"status\"),message=document.getElementById(\"message\");let home=null,backup=null,ready=false,lastSeen=0,deadline=0,nextProbe=0,busy=false;\nfunction standby(reason){ready=false;if(home){home.remove();home=null;}if(!backup){backup=document.createElement(\"iframe\");backup.title=\"予備ランキング\";backup.src=\"/api/ranking-page?view=standby\";screen.append(backup);}backup.hidden=false;status.hidden=false;status.className=\"standby\";message.textContent=reason+\" ／ 自動復旧確認中\";nextProbe=Date.now()+60000;}\nfunction openHome(){if(home)return;home=document.createElement(\"iframe\");home.title=\"自宅サーバー共通ランキング\";home.setAttribute(\"sandbox\",\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation\");home.referrerPolicy=\"no-referrer\";home.src=HOME+\"/dashboard?embed=1\";home.style.visibility=\"hidden\";screen.append(home);deadline=Date.now()+18000;lastSeen=0;}\nwindow.addEventListener(\"message\",e=>{if(e.origin!==HOME||!home||e.source!==home.contentWindow||e.data?.type!==\"kanachin-ranking-ready\")return;lastSeen=Date.now();if(!ready){ready=true;home.style.visibility=\"visible\";if(backup){backup.remove();backup=null;}status.hidden=true;status.className=\"\";}});\nasync function check(){if(document.hidden||busy)return;const now=Date.now();if(home&&((!ready&&now>=deadline)||(ready&&now-lastSeen>35000))){standby(\"自宅画面との接続待ち\");return;}if(home||now<nextProbe)return;busy=true;try{const r=await fetch(\"/api/home-ranking-status\",{cache:\"no-store\",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.status===\"online\")openHome();else nextProbe=Date.now()+30000;}catch{nextProbe=Date.now()+30000;}finally{busy=false;}}\nopenHome();setInterval(check,2000);document.addEventListener(\"visibilitychange\",()=>{if(!document.hidden){if(home&&ready)lastSeen=Date.now();void check();}});\n})();\n</script></body></html>";
 // Single source of truth for all public site revision labels. Update this once per release.
-const SITE_REVISION="2026.11.29-r135";
+const SITE_REVISION="2026.11.29-r136";
 function withSiteRevision(html){return html.replaceAll("__SITE_REVISION__",SITE_REVISION);}
 function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
@@ -2335,14 +2335,14 @@ async function homeThumbnailResponse(request){
 
 function officialEventUrl120(value){
  const campaign=campaignType124(value);if(campaign)return campaign.url;
- try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash)return "";if(u.hostname==="audition.nicovideo.jp"&&u.pathname==="/embedded/ranking"&&/^[a-z0-9_-]{2,101}$/i.test(u.searchParams.get("key")||""))return u.href;if(u.hostname==="blog.nicovideo.jp"&&/^\/niconews\/\d{1,12}(?:\.html)?\/?$/.test(u.pathname))return u.href;if(u.hostname==="koken.nicovideo.jp"&&/^\/campaign\/event\/[a-z0-9_-]{2,101}\/?$/i.test(u.pathname))return u.href;}catch{}return "";
+ try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash)return "";if(u.hostname==="audition.nicovideo.jp"&&u.pathname==="/embedded/ranking"&&/^[a-z0-9_-]{2,101}$/i.test(u.searchParams.get("key")||"")&&!/^202611-kohaku-(?:aka|shiro)$/i.test(u.searchParams.get("key")||""))return u.href;if(u.hostname==="blog.nicovideo.jp"&&/^\/niconews\/\d{1,12}(?:\.html)?\/?$/.test(u.pathname))return u.href;if(u.hostname==="koken.nicovideo.jp"&&/^\/campaign\/event\/[a-z0-9_-]{2,101}\/?$/i.test(u.pathname))return u.href;}catch{}return "";
 }
 function safeHomeGiftEvents120(raw){
  const str=(v,n)=>typeof v==="string"?v.slice(0,n):"",time=v=>Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
  if(!raw||!Array.isArray(raw.events))return {status:"unavailable",events:[],checkedAt:null};
  const events=[];
  for(const e of raw.events.slice(0,8)){const url=officialEventUrl120(e?.url);if(!url)continue;
- const category=campaignType124(url)?.type||"ranking";
+ const category=campaignType124(url)?.type||(url.startsWith("https://blog.nicovideo.jp/")?"article":"ranking");
  const rows=(Array.isArray(e.rows)&&e.status==="ok"&&category==="ranking"?e.rows:[]).slice(0,25).filter(r=>Number.isSafeInteger(r?.rank)&&r.rank>0&&r.rank<=100000&&Number.isSafeInteger(r.points)&&r.points>=0&&/^[1-9]\d{0,14}$/.test(String(r.userId||""))).map(r=>({rank:r.rank,points:r.points,userId:String(r.userId),name:str(r.name,100)}));
  events.push({key:str(e.key,150)||url,title:str(e.title,180)||"公式イベント",url,category,final:e.final===true,status:e.status==="ok"&&rows.length?"ok":e.status==="link-only"||["ad-campaign","free-gift"].includes(category)?"link-only":"unparsed",fetchedAt:rows.length?time(e.fetchedAt):null,rows});
  }
@@ -2368,7 +2368,7 @@ function officialAsset137(raw){
  return null;
 }
 function officialComponentCandidate137(x,keys,parse){
- if(x.type!=='campaign'||!keys.has(x.key)||/nicoadevent/i.test(x.key))return null;
+ if(x.type!=='campaign'||!keys.has(x.key)||/nicoadevent|^202611-kohaku-(?:aka|shiro)$/i.test(x.key))return null;
  const r=parse("https://audition.nicovideo.jp/embedded/ranking?key="+encodeURIComponent(x.key));
  return r?{...r,title:/kohaku-(aka|shiro)$/.test(x.key)?x.title+"・年間ランキング":x.title,componentKey:x.key}:null;
 }
@@ -2448,7 +2448,7 @@ function cfNicoEventLink121(raw,base=""){
  const c=campaignType124(s);if(c)return c;
  const m=/^https:\/\/audition\.nicovideo\.jp\/embedded\/ranking\?([^#\s"'<>]+)(?:#.*)?$/.exec(s);if(!m)return null;
  const keys=m[1].split("&").filter(v=>v.startsWith("key="));if(keys.length!==1)return null;
- const k=keys[0].slice(4);if(!/^[a-z0-9][a-z0-9_-]{1,100}$/i.test(k))return null;
+ const k=keys[0].slice(4);if(!/^[a-z0-9][a-z0-9_-]{1,100}$/i.test(k)||/^202611-kohaku-(?:aka|shiro)$/i.test(k))return null;
  const final=m[1].split("&").includes("fixed_result=true");
  return {type:"ranking",key:k+(final?":final":""),url:"https://audition.nicovideo.jp/embedded/ranking?key="+k+"&max_item_size=25&fixed_result="+final,final};
 }
@@ -2576,7 +2576,8 @@ async function cfCollectGiftEvents121(read,configured="",previous=null,now=Date.
  await Promise.all([...items.values()].filter(x=>["campaign","article"].includes(x.type)&&!checked.has(x.url)).slice(0,2).map(inspect));
  const ranked=[...found.values()].filter(x=>x.type==="ranking").slice(0,5);
  const events=await Promise.all(ranked.map(async x=>{const raw=await get(x.url),rows=raw==null?[]:cfNicoEventRows121(raw);return {...x,status:rows.length?"ok":"unparsed",rows,fetchedAt:rows.length?new Date(now).toISOString():null};}));
- for(const x of found.values())if(x.type!=="ranking"&&events.length<8)events.push({...x,status:"link-only",rows:[]});
+ for(const x of annualKohaku138(now))if(events.length<8)events.push({...x,status:"link-only",rows:[]});
+ for(const x of found.values())if(x.type!=="ranking"&&events.length<8&&!events.some(e=>e.url===x.url))events.push({...x,status:"link-only",rows:[]});
  // Preserve only recently confirmed links when discovery fails, not old scores as current results.
  if(!events.length&&previous?.events&&now-Date.parse(previous.checkedAt)<3600000)for(const e of previous.events.slice(0,8))events.push({...e,status:"link-only",rows:[],fetchedAt:null});
  return {...safeHomeGiftEvents120({checkedAt:new Date(now).toISOString(),events}),source:"Cloudflare・ニコニコ公式直接取得",diagnostics:diagnostics.slice(0,12)};
@@ -2779,9 +2780,33 @@ function adaptiveNicoScore(rows){
  });
  return {metrics,weights:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.weight/total*1000)/10])),coverage:Object.fromEntries(Object.keys(weights).map(k=>[k,rows.filter(r=>valid(r[k])).length])),rows:result.sort((a,b)=>(b.momentumScore??-1)-(a.momentumScore??-1)||b.scoreConfidence-a.scoreConfidence||a.sourceRank-b.sourceRank)};
 }
+
+function independentNicoScore138(rows,now=Date.now()){
+ const priors={visitors:20,comments:25,active10m:25,advertising:15,gift:15};
+ const valid=x=>Number.isSafeInteger(x)&&x>=0,clamp=x=>Math.max(0,Math.min(1,x)),ts=x=>typeof x==='number'?x:Date.parse(x||'');
+ const fresh=t=>Number.isFinite(t)&&t<=now+30000&&now-t<=240000;
+ const active=r=>valid(r.active10m)?{v:r.active10m,estimated:false}:valid(r.activeEstimate)&&fresh(ts(r.activeEstimateAt))?{v:r.activeEstimate,estimated:true}:null;
+ const age=r=>{const t=ts(r.startedAt);return Number.isFinite(t)&&t<=now?Math.max(10,(now-t)/60000):null;};
+ const val=(r,k)=>k==='active10m'?active(r):valid(r[k])?{v:r[k],estimated:false}:null;
+ const quant=(a,p)=>{if(!a.length)return 0;const i=(a.length-1)*p,j=Math.floor(i);return a[j]+(a[Math.min(j+1,a.length-1)]-a[j])*(i-j);};
+ const specs=Object.entries(priors).map(([key,prior])=>{
+  const vals=rows.map(r=>val(r,key)).filter(Boolean),logs=vals.map(x=>Math.log1p(x.v)).sort((a,b)=>a-b);
+  const rates=key==='active10m'?[]:rows.flatMap(r=>{const x=val(r,key),m=age(r);return x&&m!==null?[Math.log1p(x.v/m)]:[];}).sort((a,b)=>a-b);
+  const top=quant(logs,.95),rt=quant(rates,.95),neutral=top?clamp(quant(logs,.5)/top):0;
+  const coverage=rows.length?vals.length/rows.length:0,spread=top?clamp((quant(logs,.9)-quant(logs,.1))/Math.max(1,top)):0;
+  const weight=prior*(.8+.4*spread)*(.7+.3*coverage);
+  return {key,weight,coverage,neutral,scale:(v,r)=>{const base=top?clamp(Math.log1p(v)/top):0,m=age(r);return rt>0&&m!==null?.65*base+.35*clamp(Math.log1p(v/m)/rt):base;}};
+ });
+ const total=specs.reduce((a,s)=>a+s.weight,0),metrics=specs.filter(s=>s.coverage>0).map(s=>s.key);
+ const ranked=rows.map((r,i)=>{let sum=0,conf=0,used=0,estimated=0;const breakdown={};for(const s of specs){const x=val(r,s.key);if(!x){breakdown[s.key]=null;sum+=s.coverage?s.weight*s.neutral:0;continue;}used++;if(x.estimated)estimated++;conf+=s.weight*(x.estimated?.6:1);const p=s.weight*s.scale(x.v,r);sum+=p;breakdown[s.key]=Math.round(p/total*1000);}
+ const momentum=used?Math.round(sum/total*1000):null;return {...r,sourceRank:r.sourceRank??i+1,momentum,momentumScore:momentum===null?null:momentum/10,scoreUsed:used,scoreTotal:5,scoreConfidence:Math.round(conf/total*100),scoreProvisional:used<5||estimated>0,scoreEstimated:estimated,scoreBreakdown:breakdown,scoreModel:'nico-independent-v3'};});
+ return {metrics,weights:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.weight/total*1000)/10])),coverage:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.coverage*rows.length)])),rows:ranked.sort((a,b)=>(b.momentum??-1)-(a.momentum??-1)||b.scoreConfidence-a.scoreConfidence||a.sourceRank-b.sourceRank)};
+}
+function annualKohaku138(now){return giftHints129(now).length?[{type:'article',key:'kohaku-annual-red',url:'https://blog.nicovideo.jp/niconews/15102',title:'紅白歌枠合戦2026・紅組・年間ランキング'},{type:'article',key:'kohaku-annual-white',url:'https://blog.nicovideo.jp/niconews/15104',title:'紅白歌枠合戦2026・白組・年間ランキング'}]:[];}
+
 function adaptiveNicoOverall(entries,now){
  const rows=entries.map((row,index)=>({...row,sourceRank:index+1,active10m:Number.isSafeInteger(row.activitySampleEnd)&&now-row.activitySampleEnd*1000<=240000&&row.activitySampleEnd*1000<=now+30000?row.active10m:null}));
- const ranked=adaptiveNicoScore(rows);
+ const ranked=independentNicoScore138(rows,now);
  return {entries:ranked.rows.map(r=>({...r,overallScore:r.momentumScore,overallUsed:r.scoreUsed,overallTotal:r.scoreTotal,overallConfidence:r.scoreConfidence})),used:ranked.metrics.length,total:5,weight:100,keys:ranked.metrics.join(",")};
 }
 
