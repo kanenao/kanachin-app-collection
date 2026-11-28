@@ -10,3 +10,6 @@ assert.ok(!adapter.includes("home-gift-data"));assert.ok(h.includes("const prevA
 assert.ok(h.indexOf('state.urls=[...direct,"/api/home-ranking-thumbnail?service=')>=0);
 for(const m of h.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
 console.log("r126 home snapshot parity, order, null/zero, scores, timestamps, stale mode and image priority passed");
+
+assert.ok(!h.includes("独自勢いpt"));assert.ok(h.includes('element("dt","","独自総合勢い")'));assert.ok(!h.includes("metric(metrics,data.home?"));
+console.log("Unified momentum display checks passed");
