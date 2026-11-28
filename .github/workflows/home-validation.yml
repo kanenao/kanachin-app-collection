@@ -27,7 +27,7 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const file=process.cwd()+'/live-ranking-updates/v0.5.46.json';
+          const file=process.cwd()+'/live-ranking-updates/v0.5.47.json';
           const raw=fs.readFileSync(file),v=JSON.parse(raw).version,m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-ci');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
@@ -37,5 +37,25 @@ jobs:
           }
           assert.deepEqual(failures,[]);u.testFiles(dir);
           console.log('Original updater offline validation passed; SHA256='+m.sha256);
-          (async()=>{const {spawn}=require('node:child_process'),p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/home-ci-health'},stdio:'inherit'});try{let health;for(let i=0;i<25;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}assert.equal(health?.mode,'hybrid-v'+v);const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();assert.ok(html.includes('nico-gift-events'));assert.ok(html.includes('r.providerKind'));for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);assert.equal((await(await fetch('http://127.0.0.1:31991/api/rankings/compact')).json()).mode,'hybrid-v'+v);assert.ok(Array.isArray((await(await fetch('http://127.0.0.1:31991/api/nico-gift-events')).json()).events));assert.ok(html.includes('TOP 50 / '));assert.ok(html.includes('上位50件から検索'));assert.ok(html.includes('nicoTop50Window157'));assert.ok(!html.includes('独自勢いpt'));assert.ok(html.includes("metricKeys.niconico=metricKeys.niconico.filter(k=>k!=='momentum');metricKeys.kick=metricKeys.kick.filter(k=>k!=='momentum');"));assert.ok(html.includes("el('dt','独自総合勢い')"));assert.ok(html.includes('独自総合勢い順'));assert.ok(!html.includes('全取得番組 / '));assert.ok(html.includes('nicoWindow149'));const page=await(await fetch('http://127.0.0.1:31991/api/nico-ranking?page=1&pageSize=50')).json();assert.equal(page.schema,1);assert.equal(page.complete,null);assert.ok(Array.isArray(page.rows));console.log('Offline server health, dashboard, compact, event and expanded Nico endpoint passed');}finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
+          (async()=>{const {spawn}=require('node:child_process'),p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/home-ci-health'},stdio:'inherit'});try{let health;for(let i=0;i<25;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}assert.equal(health?.mode,'hybrid-v'+v);const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();fs.writeFileSync('/tmp/event-dashboard-158.html',html);assert.ok(html.includes('nico-gift-events'));assert.ok(html.includes('r.providerKind'));for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);assert.equal((await(await fetch('http://127.0.0.1:31991/api/rankings/compact')).json()).mode,'hybrid-v'+v);assert.ok(Array.isArray((await(await fetch('http://127.0.0.1:31991/api/nico-gift-events')).json()).events));assert.ok(html.includes('TOP 50 / '));assert.ok(html.includes('上位50件から検索'));assert.ok(html.includes('nicoTop50Window157'));assert.ok(!html.includes('独自勢いpt'));assert.ok(html.includes("metricKeys.niconico=metricKeys.niconico.filter(k=>k!=='momentum');metricKeys.kick=metricKeys.kick.filter(k=>k!=='momentum');"));assert.ok(html.includes("el('dt','独自総合勢い')"));assert.ok(html.includes('独自総合勢い順'));assert.ok(!html.includes('全取得番組 / '));assert.ok(html.includes('nicoWindow149'));const page=await(await fetch('http://127.0.0.1:31991/api/nico-ranking?page=1&pageSize=50')).json();assert.equal(page.schema,1);assert.equal(page.complete,null);assert.ok(Array.isArray(page.rows));console.log('Offline server health, dashboard, compact, event and expanded Nico endpoint passed');}finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - name: Check event layout in headless Chrome
+        run: |
+          node - <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
+          const html=fs.readFileSync('/tmp/event-dashboard-158.html','utf8'),fixture=String.raw`
+          <script>
+          try{
+           const panel=document.getElementById('official-event-panel');panel.hidden=false;
+           const root=document.getElementById('event-catalog-142');
+           const n={id:'lv123456789',rank:3,title:'長い番組タイトル'.repeat(15),name:'fixture',userId:'123',momentumScore:95.7,visitors:12345,comments:6789,active10m:100,gift:123456789,advertising:12345,programKind:'user'};
+           const x={liveId:n.id,userId:'123',name:'fixture',rank:1,displayRank:1,points:123456789,delta:500,programCount:3,gaps:0,n,type:'user'};
+           const normal=new Map([[n.id,n]]);
+           root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2}],{metric:'gift',scoreScope:'event'},mode,normal);
+           const check=()=>{let count=0;for(const li of root.querySelectorAll('.event-list-144>li')){const m=li.querySelector('.rank-metrics'),a=li.getBoundingClientRect(),b=m.getBoundingClientRect();if(b.width<=0||b.right>a.right+2||b.left<a.left-2||m.scrollWidth>m.clientWidth+2||a.height>420)throw Error('row geometry '+JSON.stringify({width:a.width,height:a.height,right:b.right,edge:a.right,scroll:m.scrollWidth,client:m.clientWidth}));count++;}if(count!==6)throw Error('row count '+count);};
+           check();document.body.setAttribute('data-event-layout','passed');
+          }catch(e){document.body.setAttribute('data-event-layout','failed');const p=document.createElement('pre');p.textContent=String(e);document.body.append(p);}
+          </script>`;
+          const path='/tmp/event-layout-158.html';fs.writeFileSync(path,html.replace('</body>',fixture+'</body>'));
+          for(const width of [1440,1000,390]){const r=spawnSync('google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-proxy-server','--disable-background-networking','--window-size='+width+',900','--dump-dom','file://'+path],{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024});assert.equal(r.status,0,r.stderr);assert.ok(r.stdout.includes('data-event-layout="passed"'),width+'px '+r.stdout.slice(-2000));console.log('Event layout '+width+'px passed');}
           NODE
