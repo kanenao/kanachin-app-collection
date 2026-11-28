@@ -66,3 +66,13 @@ console.log("r125 numeric CDN and official channel identity tests passed");
 }
 
 ;(async()=>{const article="https://blog.nicovideo.jp/niconews/15111",rank="https://audition.nicovideo.jp/embedded/ranking?key=fixture-gift&max_item_size=25&fixed_result=false",calls=[];const state=await f.cfCollectGiftEvents121(async u=>{calls.push(u);return u===article?'<script>const link="//audition.nicovideo.jp/embedded/ranking?key=fixture-gift"</script>':u===rank?JSON.stringify({ranking:[{rank:1,user:{id:123,name:"fixture"},score:42}]}):"";},"",null,Date.parse("2026-11-28T12:00:00Z"));assert.equal(state.events[0].rows[0].points,42);assert.ok(calls.includes(article));assert.ok(!calls.some(u=>u.includes("/campaign/play/")));console.log("r128 direct official article discovery passed");})().catch(e=>{console.error(e);process.exitCode=1;});
+
+;{
+const u="https://secure-dcdn.cdn.nimg.jp/comch/channel-icon/128x128/ch123.jpg",p=JSON.stringify({data:{program:{id:123456789,title:"fixture"},supplier:{programProviderType:"channel",programProviderId:{value:"ch123"},thumbnailUrl:u}}});
+assert.equal(f.cfWatchChannel121(p,"lv123456789").channelId,"123");
+assert.equal(f.cfWatchChannel121(p,"lv987654321").channelId,"");
+assert.equal(f.cfChannelId121({providerType:"channel",channelId:"123",supplier:{programProviderId:"ch456"}}),"");
+const start=w.indexOf("async function cfChannelIconResponse121("),end=w.indexOf("async function cfCollectGiftEvents121(",start);
+const run=new Function("caches","fetch","readHomeImage","cfChannelIconCandidates121",w.slice(start,end)+";return cfChannelIconResponse121")({default:{match:async()=>null,put:async()=>{}}},async()=>new Response(new Uint8Array([255,216,255,0,0,0,0,0,0,0,0,0,255,217]),{headers:{"content-type":"image/jpeg"}}),async r=>({bytes:new Uint8Array(await r.arrayBuffer()),type:"image/jpeg"}),()=>[u]);
+(async()=>{const res=await run(new Request("https://fixture.example/api/nico-channel-icon?channel=123"));assert.equal(res.status,200);assert.equal(res.headers.get("cross-origin-resource-policy"),"cross-origin");assert.equal(res.headers.get("content-type"),"image/jpeg");console.log("r129 public channel image cross-origin response verified");})().catch(e=>{console.error(e);process.exitCode=1;});
+}
