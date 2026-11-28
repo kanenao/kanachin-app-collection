@@ -126,6 +126,34 @@ a.rank-channel{display:block;width:fit-content;text-decoration:underline;color:v
 @media(max-width:1050px){.rank-list li,.rank-list li.rank-top-three{grid-template-columns:76px minmax(0,1fr);column-gap:8px}}
 @media(max-width:600px){.rank-list li,.rank-list li.rank-top-three{grid-template-columns:57px minmax(0,1fr);column-gap:6px}.rank-position .rank-sparkline svg{height:20px}.rank-position .rank-trend-label{font-size:9px}.rank-content>.nico-stat-note{padding:3px 4px;font-size:10px}}
 
+
+/* Shared top-three medal ribbons and responsive podium */
+.rankings .rank-panel{container-type:inline-size}
+.rankings .rank-list>li[data-position="1"]{--podium-gradient:linear-gradient(105deg,#ff8700,#ffda24);--podium-border:#eeb52b}
+.rankings .rank-list>li[data-position="2"]{--podium-gradient:linear-gradient(105deg,#5389b6,#b2c1d8);--podium-border:#8ca7c6}
+.rankings .rank-list>li[data-position="3"]{--podium-gradient:linear-gradient(105deg,#79391d,#caa18a);--podium-border:#b08368}
+.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;min-width:0;padding:7px 9px;border-radius:5px;background:var(--podium-gradient);color:white;font-size:clamp(15px,2cqw,23px);font-weight:850;line-height:1.2;white-space:nowrap;text-shadow:0 1px 1px #0002}
+.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child::before{content:"";display:block;width:15px;height:13px;flex:0 0 15px;background:#fff;clip-path:polygon(0 16%,27% 45%,50% 0,73% 45%,100% 16%,84% 88%,16% 88%)}
+.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child::after{content:"";position:absolute;inset:-35% auto -35% -55%;width:42%;background:linear-gradient(90deg,transparent,#fff9,transparent);transform:skewX(-22deg);animation:podium-shine-159 5s ease-in-out infinite;pointer-events:none}
+@keyframes podium-shine-159{0%,72%{left:-55%}95%,100%{left:125%}}
+@media(prefers-reduced-motion:reduce){.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child::after{animation:none;display:none}}
+.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>.rank-medal{display:none}
+@container (min-width:900px){
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 10px;align-items:stretch}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li{grid-column:1/-1}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3){grid-column:auto;display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto 1fr;align-items:start;gap:8px;margin:0;min-height:0;border:1px solid var(--podium-border);border-top:3px solid var(--podium-border);border-radius:9px;background:white;padding:9px;box-shadow:0 2px 7px #18223613}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3)>.rank-position{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:5px;overflow:visible;padding:0;min-width:0;text-align:left}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3)>.rank-position>.rank-sparkline{flex:0 0 100%;width:100%;max-width:100%;margin:0}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3)>.rank-position>.rank-sparkline svg{max-width:100%;height:18px}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3)>.rank-content{display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto;min-width:0;width:100%;max-width:100%;height:auto;gap:7px;align-items:start}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3) .rank-top{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:6px;min-width:0}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3) .rank-thumbbox{aspect-ratio:16/9;width:100%;max-width:100%;min-width:0}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3) .rank-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:auto;margin:0;gap:4px;min-width:0;width:100%}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3) .rank-metrics .rank-overall{grid-column:1/-1;grid-row:auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3) .rank-metrics .rank-overall dd{white-space:normal;overflow-wrap:anywhere}
+.rankings .rank-list:has(>li[data-position="1"]:first-child + li[data-position="2"] + li[data-position="3"])>li:nth-child(-n+3) .rank-program-info{min-width:0;overflow-wrap:anywhere}
+}
+@container(max-width:480px){.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child{font-size:15px;padding:5px 4px;gap:3px}.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child::before{width:10px;height:9px;flex-basis:10px}}
 </style>
 </head>
 <body>
@@ -614,8 +642,8 @@ function renderRanking(panel,data,stale=false){
  const items=[];
  for(const [i,row] of displayRankRows(data.entries,type,mode,Date.now()).entries()){
   if(!(type==="nico"?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(row.id))continue;
-  const li=element("li"),rank=element("strong","rank-position",String(i+1)+"位"),body=element("div","rank-content"),top=element("div","rank-top"),heading=element("div","rank-program-info"),link=element("a","rank-title",row.title||row.name||"タイトルなし");
-  li.dataset.rankId=row.id;li.dataset.position=String(i+1);li.dataset.score=typeof row.overallScore==="number"&&Number.isFinite(row.overallScore)?String(row.overallScore):"";if(i<3){li.classList.add("rank-top-three");rank.append(element("span","rank-medal",["GOLD","SILVER","BRONZE"][i]));}
+  const li=element("li"),rank=element("strong","rank-position"),body=element("div","rank-content"),top=element("div","rank-top"),heading=element("div","rank-program-info"),link=element("a","rank-title",row.title||row.name||"タイトルなし");
+  rank.append(element("span","",String(i+1)+"位"));li.dataset.rankId=row.id;li.dataset.position=String(i+1);li.dataset.score=typeof row.overallScore==="number"&&Number.isFinite(row.overallScore)?String(row.overallScore):"";if(i<3){li.classList.add("rank-top-three");rank.append(element("span","rank-medal",["GOLD","SILVER","BRONZE"][i]));}
   const newlyRanked=!data.home&&mode==="overall"&&!stale&&isNewRankEntry(rankingHistory.get(type),data,row.id,Date.now());
   if(newlyRanked){li.classList.add("rank-new-entry");const badge=element("span","rank-new-badge","NEW");badge.setAttribute("aria-label","新規ランクイン");rank.append(badge);rank.append(element("small","rank-prior","新規ランクイン"));}
   else if(mode==="overall"&&!stale&&Number.isSafeInteger(row.rankChange)){const d=row.rankChange;rank.append(element("small","rank-move "+(d>0?"up":d<0?"down":"keep"),d>0?"▲ UP "+d:d<0?"▼ DOWN "+Math.abs(d):"→ KEEP"));rank.append(element("small","rank-prior","（前回"+row.previousRank+"位）"));}else rank.append(element("small","rank-prior",mode==="overall"?"比較待ち":"総合 "+row.displayOverallRank+"位"));if(mode==="overall")rank.append(makeRankGraph(type,row));
