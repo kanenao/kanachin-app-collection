@@ -27,7 +27,7 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const file=process.cwd()+'/live-ranking-updates/v0.5.49.json';
+          const file=process.cwd()+'/live-ranking-updates/v0.5.50.json';
           const raw=fs.readFileSync(file),v=JSON.parse(raw).version,m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-ci');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
@@ -61,6 +61,8 @@ jobs:
             for(const card of cards){const m=card.querySelector('.rank-metrics'),r=card.getBoundingClientRect(),t=m.getBoundingClientRect();if(t.right>r.right+2||m.scrollWidth>m.clientWidth+2)throw Error('podium overflow');}
             const ribbon=cards[0].querySelector('.rank-position>span:first-child');if(!getComputedStyle(ribbon).backgroundImage.includes('gradient')||getComputedStyle(ribbon,'::after').animationName!=='podium-shine-159')throw Error('podium ribbon');
            }
+           for(const tags of root.querySelectorAll('.event-row-tags-160')){const children=[...tags.children],outer=tags.getBoundingClientRect();if(getComputedStyle(tags).display!=='flex'||getComputedStyle(tags).flexWrap!=='wrap')throw Error('tag layout');for(let i=0;i<children.length;i++){const a=children[i].getBoundingClientRect();if(a.right>outer.right+2)throw Error('tag overflow');for(let j=i+1;j<children.length;j++){const b=children[j].getBoundingClientRect();if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)throw Error('overlapping tags');}}}
+           if(root.querySelectorAll('.event-row-tags-160 .event-live-144').length!==3)throw Error('LIVE badge count');
            document.body.setAttribute('data-event-layout','passed');
           }catch(e){document.body.setAttribute('data-event-layout','failed');const p=document.createElement('pre');p.textContent=String(e);document.body.append(p);}
           </script>`;
