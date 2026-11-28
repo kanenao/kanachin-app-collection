@@ -2098,7 +2098,7 @@ function isRankingPagePath(path){
 }
 const sharedDashboardShell127="<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>LIVE配信ランキング | かなちんの作成アプリ集</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f7fb;color:#182338;font-family:system-ui,sans-serif}#screen{position:fixed;inset:0}iframe{position:absolute;inset:0;border:0;width:100%;height:100%;background:#f4f7fb}iframe[hidden],#status[hidden]{display:none}#status{position:relative;z-index:2;padding:16px;background:#fff;border-bottom:1px solid #ccd5e2;line-height:1.7}#status a{color:#245fa9}#status p{margin:0 0 6px}#status.standby{position:fixed;right:12px;bottom:12px;border:1px solid #ccd5e2;border-radius:8px;max-width:calc(100% - 56px);font-size:12px;box-shadow:0 2px 10px #0002}</style></head><body><main id=\"screen\"></main><div id=\"status\" role=\"status\"><p id=\"message\">自宅サーバーのランキング画面に接続中…</p><a href=\"https://kane-nao.tail7d733c.ts.net/dashboard\" target=\"_blank\" rel=\"noopener noreferrer\">自宅版を直接開く</a> ／ <a href=\"/api/ranking-page?view=standby\">予備版を開く</a></div><noscript><a href=\"/api/ranking-page?view=standby\">ランキングを開く</a></noscript><script>\n(()=>{const HOME=\"https://kane-nao.tail7d733c.ts.net\",screen=document.getElementById(\"screen\"),status=document.getElementById(\"status\"),message=document.getElementById(\"message\");let home=null,backup=null,ready=false,lastSeen=0,deadline=0,nextProbe=0,busy=false;\nfunction standby(reason){ready=false;if(home){home.remove();home=null;}if(!backup){backup=document.createElement(\"iframe\");backup.title=\"予備ランキング\";backup.src=\"/api/ranking-page?view=standby\";screen.append(backup);}backup.hidden=false;status.hidden=false;status.className=\"standby\";message.textContent=reason+\" ／ 自動復旧確認中\";nextProbe=Date.now()+60000;}\nfunction openHome(){if(home)return;home=document.createElement(\"iframe\");home.title=\"自宅サーバー共通ランキング\";home.setAttribute(\"sandbox\",\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation\");home.referrerPolicy=\"no-referrer\";home.src=HOME+\"/dashboard?embed=1\";home.style.visibility=\"hidden\";screen.append(home);deadline=Date.now()+18000;lastSeen=0;}\nwindow.addEventListener(\"message\",e=>{if(e.origin!==HOME||!home||e.source!==home.contentWindow||e.data?.type!==\"kanachin-ranking-ready\")return;lastSeen=Date.now();if(!ready){ready=true;home.style.visibility=\"visible\";if(backup){backup.remove();backup=null;}status.hidden=true;status.className=\"\";}});\nasync function check(){if(document.hidden||busy)return;const now=Date.now();if(home&&((!ready&&now>=deadline)||(ready&&now-lastSeen>35000))){standby(\"自宅画面との接続待ち\");return;}if(home||now<nextProbe)return;busy=true;try{const r=await fetch(\"/api/home-ranking-status\",{cache:\"no-store\",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.status===\"online\")openHome();else nextProbe=Date.now()+30000;}catch{nextProbe=Date.now()+30000;}finally{busy=false;}}\nopenHome();setInterval(check,2000);document.addEventListener(\"visibilitychange\",()=>{if(!document.hidden){if(home&&ready)lastSeen=Date.now();void check();}});\n})();\n</script></body></html>";
 // Single source of truth for all public site revision labels. Update this once per release.
-const SITE_REVISION="2026.11.29-r131";
+const SITE_REVISION="2026.11.29-r133";
 function withSiteRevision(html){return html.replaceAll("__SITE_REVISION__",SITE_REVISION);}
 function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
@@ -2355,7 +2355,28 @@ function giftTeamHints132(now){return giftHints129(now).length?[["https://koken.
 function giftHints129(now){return now>=Date.parse("2026-11-16T00:00:00+09:00")&&now<Date.parse("2026-12-03T00:00:00+09:00")?[["https://blog.nicovideo.jp/niconews/15111","紅白歌枠合戦2026（告知候補）"],["https://blog.nicovideo.jp/niconews/15399","出前館×ニコニコ（告知候補）"]]:[];}
 function giftReference129(now){return giftHints129(now).length?[["https://koken.nicovideo.jp/campaign/event/202611-nicoadevent-christmasbanner?conductorId=29386&frameMasterId=54","クリスマスバナー（広告・参考）"],["https://koken.nicovideo.jp/campaign/event/202611-nicoadevent-osechi?conductorId=29220&frameMasterId=54","おせち（広告・参考）"],["https://koken.nicovideo.jp/campaign/play/free_202611-kohaku-shiro?conductorId=29124&frameMasterId=57","紅白・白組（無料ギフト配布・参考）"],["https://koken.nicovideo.jp/campaign/play/free_202611-giftevent-demae31?conductorId=29174&frameMasterId=57","出前イベント（無料ギフト配布・参考）"]]:[];}
 function campaignQuery129(u){const out=new URL(u.origin+u.pathname);for(const k of ["conductorId","frameMasterId"]){const v=u.searchParams.get(k);if(/^[1-9]\d{0,11}$/.test(v||"")&&u.searchParams.getAll(k).length===1)out.searchParams.set(k,v);}return out.href;}
-function extraRankingLinks129(raw,parse,base){const out=new Map();const s=String(raw||"").slice(0,2097152).replace(/&amp;|&#38;|&#x26;|\\u0026/gi,"&").replace(/\\u003d/gi,"=").replace(/\\u003f/gi,"?").replace(/\\\//g,"/");for(const m of s.matchAll(/(?:https:)?\/\/audition\.nicovideo\.jp\/embedded\/ranking\?[^"'<>\\\s]+/gi)){const x=parse(m[0],base);if(x?.type==="ranking")out.set(x.url,x);}return [...out.values()].slice(0,8);}
+function decodeGiftLinks133(raw){
+ let s=String(raw||"").slice(0,2097152);
+ for(let i=0;i<2;i++)s=s.replace(/&amp;|&#0*38;|&#x0*26;|\\u0026/gi,"&").replace(/&quot;|&#0*34;|&#x0*22;/gi,'"').replace(/&apos;|&#0*39;|&#x0*27;/gi,"'").replace(/\\u003d/gi,"=").replace(/\\u003f/gi,"?").replace(/\\u002f|\\\//gi,"/").replace(/\\u003a/gi,":").replace(/(?:https%3a)?%2f%2faudition\.nicovideo\.jp%2fembedded%2franking%3f[a-z0-9%_=.~&-]+/gi,v=>{try{return decodeURIComponent(v)}catch{return v}});
+ return s;
+}
+function giftHtmlRows133(raw,cleanText){
+ const map=new Map(),bad=new Set();
+ for(const m of String(raw||"").slice(0,2097152).matchAll(/<(tr|li)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)){
+  const html=m[2],links=[...html.matchAll(/<a\b[^>]*\bhref\s*=\s*(["'])(?:https:\/\/(?:www\.)?nicovideo\.jp)?\/user\/([1-9]\d{0,14})(?:[/?#][^"']*)?\1[^>]*>([\s\S]*?)<\/a\s*>/gi)];
+  if(!links.length||new Set(links.map(x=>x[2])).size!==1)continue;
+  const name=links.map(x=>cleanText(x[3],100)).find(Boolean);if(!name)continue;
+  const label=cleanText(html.replace(/<[^>]+>/g," "),2000);
+  const ranks=[...label.matchAll(/(?:第\s*)?(\d{1,6})\s*位/g)],scores=[...label.matchAll(/(?:^|[^\d,])(\d[\d,]{0,15})\s*(?:pt\b|ポイント)/gi)];
+  if(ranks.length!==1||scores.length!==1)continue;
+  const rank=Number(ranks[0][1]),points=Number(scores[0][1].replace(/,/g,"")),userId=links[0][2];
+  if(!Number.isSafeInteger(rank)||rank<1||rank>100000||!Number.isSafeInteger(points)||points<0)continue;
+  const row={rank,points,userId,name},old=map.get(userId);
+  if(old&&(old.rank!==rank||old.points!==points))bad.add(userId);else if(!old)map.set(userId,row);
+ }
+ return [...map.values()].filter(r=>!bad.has(r.userId)).sort((a,b)=>a.rank-b.rank).slice(0,25);
+}
+function extraRankingLinks129(raw,parse,base){const out=new Map();const s=decodeGiftLinks133(raw);for(const m of s.matchAll(/(?:https:)?\/\/audition\.nicovideo\.jp\/embedded\/ranking\?[^"'<>\\\s]+/gi)){const x=parse(m[0],base);if(x?.type==="ranking")out.set(x.url,x);}return [...out.values()].slice(0,8);}
 
 function campaignType124(raw){
  try{const u=new URL(raw);if(u.protocol!=="https:"||u.hostname!=="koken.nicovideo.jp"||u.username||u.password||u.port||u.hash)return null;
@@ -2416,7 +2437,7 @@ function cfNicoEventLinks121(raw,article=false,base="https://live.nicovideo.jp/"
  function add(v,title=""){
   const link=cfNicoEventLink121(v,base);if(!link)return;
   if(!article&&!["free-gift","ad-campaign"].includes(link.type)&&!gift(title+" "+(link.key||"")))return;
-  if(link.type==="article"&&article)return;
+  if(link.type==="article"&&article&&!/^https:\/\/koken\.nicovideo\.jp\//.test(base))return;
   const old=map.get(link.url);
   if(!old||(!old.title&&title))map.set(link.url,{...link,title:title||link.key||"ギフトイベント"});
  }
@@ -2445,7 +2466,8 @@ function cfNicoEventRows121(raw){
   for(const k of Object.keys(x))if(!["__proto__","constructor","prototype"].includes(k))walk(x[k],depth+1,ranked||/^(ranking|rankings|rankingItems|rankingEntries|rankingResults|rankingList)$/i.test(k));
  }
  for(const p of cfNicoPayloads121(raw))walk(p,0);
- return [...map.values()].filter(r=>!bad.has(r.userId)).sort((a,b)=>a.rank-b.rank).slice(0,25);
+ const structured=[...map.values()].filter(r=>!bad.has(r.userId)).sort((a,b)=>a.rank-b.rank).slice(0,25);
+ return structured.length||map.size?structured:giftHtmlRows133(raw,clean);
 }
 
 
@@ -2526,10 +2548,10 @@ async function cfCollectGiftEvents121(read,configured="",previous=null,now=Date.
  for(const x of items.values())if(["ranking","free-gift","ad-campaign"].includes(x.type))put(x,x.title);
  const checked=new Set();
  async function inspect(x){checked.add(x.url);const raw=await get(x.url);if(raw==null){if(!x.hint)put(x,x.title);return;}const title=x.team?x.title:clean(raw.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1],150)||x.title||"";
- const links=cfNicoEventLinks121(raw,true,x.url),ranks=[...new Map([...links.filter(y=>y.type==="ranking"),...extraRankingLinks129(raw,cfNicoEventLink121,x.url)].map(y=>[y.url,y])).values()];for(const r of ranks)put(r,title);for(const y of links.filter(y=>y.type==="campaign"))add(y);if(!ranks.length&&!x.hint)put(x,title);}
+ const links=cfNicoEventLinks121(raw,true,x.url),ranks=[...new Map([...links.filter(y=>y.type==="ranking"),...extraRankingLinks129(raw,cfNicoEventLink121,x.url)].map(y=>[y.url,y])).values()];for(const r of ranks)put(r,title);for(const y of links.filter(y=>y.type==="campaign"||y.type==="article"))add(y);if(!ranks.length&&!x.hint)put(x,title);}
  for(const x of [...items.values()].filter(x=>x.team))await inspect(x);
  await Promise.all([...items.values()].filter(x=>!checked.has(x.url)&&["article","campaign"].includes(x.type)).slice(0,4).map(inspect));
- await Promise.all([...items.values()].filter(x=>x.type==="campaign"&&!checked.has(x.url)).slice(0,2).map(inspect));
+ await Promise.all([...items.values()].filter(x=>["campaign","article"].includes(x.type)&&!checked.has(x.url)).slice(0,2).map(inspect));
  const ranked=[...found.values()].filter(x=>x.type==="ranking").slice(0,4);
  const events=await Promise.all(ranked.map(async x=>{const raw=await get(x.url),rows=raw==null?[]:cfNicoEventRows121(raw);return {...x,status:rows.length?"ok":"unparsed",rows,fetchedAt:rows.length?new Date(now).toISOString():null};}));
  for(const x of found.values())if(x.type!=="ranking"&&events.length<8)events.push({...x,status:"link-only",rows:[]});
