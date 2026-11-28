@@ -27,7 +27,7 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const file=process.cwd()+'/live-ranking-updates/v0.5.50.json';
+          const file=process.cwd()+'/live-ranking-updates/v0.5.51.json';
           const raw=fs.readFileSync(file),v=JSON.parse(raw).version,m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-ci');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
@@ -63,6 +63,10 @@ jobs:
            }
            for(const tags of root.querySelectorAll('.event-row-tags-160')){const children=[...tags.children],outer=tags.getBoundingClientRect();if(getComputedStyle(tags).display!=='flex'||getComputedStyle(tags).flexWrap!=='wrap')throw Error('tag layout');for(let i=0;i<children.length;i++){const a=children[i].getBoundingClientRect();if(a.right>outer.right+2)throw Error('tag overflow');for(let j=i+1;j<children.length;j++){const b=children[j].getBoundingClientRect();if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)throw Error('overlapping tags');}}}
            if(root.querySelectorAll('.event-row-tags-160 .event-live-144').length!==3)throw Error('LIVE badge count');
+           for(const row of root.querySelectorAll('.rank-list>li')){const metrics=row.querySelector('.rank-metrics'),score=metrics.querySelector('.rank-overall dd'),detail=metrics.querySelector(':scope > div:not(.rank-overall) > dd');if(parseFloat(getComputedStyle(score).fontSize)<=parseFloat(getComputedStyle(detail).fontSize))throw Error('score hierarchy');if(metrics.children.length<7)throw Error('metrics lost');}
+           const normalPanel=el('section',null,'rank-panel');normalPanel.dataset.platform='niconico';panel.parentNode.append(normalPanel);
+           const normalList=el('ol',null,'rank-list');normalPanel.append(normalList);for(const source of root.querySelector('.rank-list').children){const row=source.cloneNode(true);normalList.append(row);}
+           for(const row of normalList.children){const metrics=row.querySelector('.rank-metrics'),a=row.getBoundingClientRect(),m=metrics.getBoundingClientRect();if(m.right>a.right+2||metrics.scrollWidth>metrics.clientWidth+2)throw Error('normal ranking layout overflow');}
            document.body.setAttribute('data-event-layout','passed');
           }catch(e){document.body.setAttribute('data-event-layout','failed');const p=document.createElement('pre');p.textContent=String(e);document.body.append(p);}
           </script>`;

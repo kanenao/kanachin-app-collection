@@ -140,6 +140,47 @@ a.rank-channel{display:block;width:fit-content;text-decoration:underline;color:v
 .rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>.rank-medal{display:none}
 .rankings .rank-list>li[data-position="1"],.rankings .rank-list>li[data-position="2"],.rankings .rank-list>li[data-position="3"]{border-left:4px solid var(--podium-border);}
 @container(max-width:480px){.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child{font-size:15px;padding:5px 4px;gap:3px}.rankings .rank-list>li:is([data-position="1"],[data-position="2"],[data-position="3"])>.rank-position>span:first-child::before{width:10px;height:9px;flex-basis:10px}}
+
+/* Ranking readability 161: same horizontal rows, clearer hierarchy. */
+.rankings .rank-panel{min-width:0;max-width:100%}
+.rankings .rank-panel-head{gap:8px 12px;flex-wrap:wrap;padding:8px 12px}
+.rankings .rank-panel-head h3{font-size:clamp(15px,1.6vw,19px);line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.rankings .rank-count{font-size:11px;letter-spacing:0;white-space:normal}
+.rankings .rank-view-controls{gap:6px;padding:7px}
+.rankings .rank-view-controls button{min-height:34px;line-height:1.35}
+.rankings .rank-toolbar,.rankings .nico-tools-149,.rankings .kick-tools-152,.rankings .event-mode-151{gap:7px 10px;align-items:center;min-width:0}
+.rankings .rank-toolbar label{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;max-width:100%}
+.rankings .rank-toolbar select,.rankings .nico-tools-149 input,.rankings .nico-tools-149 select,.rankings .kick-tools-152 select,.rankings .event-tools-144 input[type=search]{min-height:33px;max-width:100%;font-size:12px}
+.rankings .rank-mode,.rankings .nico-coverage-149,.rankings .kick-team-summary-152,.rankings .event-live-note-156{font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.rankings .nico-coverage-149{display:flex;flex-wrap:wrap;gap:3px 10px;padding:5px 7px;background:rgba(255,255,255,.65);border-radius:5px}
+.rankings .nico-coverage-149>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.rankings .rank-list>li{min-width:0;max-width:100%;min-height:0;align-items:start;gap:8px 10px;margin-bottom:6px;padding:9px 10px}
+.rankings .rank-list>li>.rank-position{min-width:0;gap:3px}
+.rankings .rank-list>li>.rank-content{min-width:0;max-width:100%;align-items:start;gap:6px 12px}
+.rankings .rank-list .rank-top{min-width:0;align-items:start;gap:8px}
+.rankings .rank-list .rank-program-info{min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.rankings .rank-list .rank-title{font-size:14px;line-height:1.45;font-weight:750;overflow-wrap:anywhere;word-break:break-word}
+.rankings .rank-list .rank-channel{font-size:12px;line-height:1.4;margin-top:4px;overflow-wrap:anywhere}
+.rankings .rank-list .rank-metrics{min-width:0;max-width:100%;gap:4px 5px;margin:0;align-content:start}
+.rankings .rank-list .rank-metrics>div{min-width:0;max-width:100%;padding:5px 7px;overflow-wrap:anywhere}
+.rankings .rank-list .rank-metrics dt{font-size:11px;line-height:1.35;font-weight:500;overflow-wrap:anywhere}
+.rankings .rank-list .rank-metrics dd{font-size:14px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere}
+.rankings .rank-list .rank-metrics .rank-overall{padding:6px 8px}
+.rankings .rank-list .rank-metrics .rank-overall dt{font-weight:750}
+.rankings .rank-list .rank-metrics .rank-overall dd{font-size:21px;line-height:1.2;white-space:normal}
+.rankings .rank-list .rank-unknown{font-weight:400;color:#65758a;font-size:12px}
+.rankings .rank-list .rank-coverage,.rankings .rank-list .rank-sample-age{font-size:10px;line-height:1.4}
+.rankings .rank-list .nico-stat-note{font-size:10px;line-height:1.5;overflow-wrap:anywhere;margin-top:3px;padding:4px 6px}
+.rankings .rank-list .event-stat-151{padding:5px 6px;margin:5px 0 0;max-width:100%}
+.rankings .rank-list .event-stat-grid-151{gap:4px}
+.rankings .rank-list .event-stat-btn-151{min-width:min(105px,100%);max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.rankings .rank-list .event-category-156,.rankings .rank-list .event-badge-144,.rankings .rank-list .kick-team-152{line-height:1.4;max-width:100%;overflow-wrap:anywhere}
+#official-event-panel .event-list-144>li{padding:9px 10px;margin-bottom:6px}
+#official-event-panel .event-list-144 .rank-metrics>div{padding:5px 7px}
+#official-event-panel .event-list-144 .rank-metrics .rank-overall{padding:6px 8px}
+#official-event-panel .event-list-144 .rank-overall dd{font-size:21px}
+@container (max-width:850px){.rankings .rank-list>li>.rank-content{grid-template-columns:minmax(0,1fr);row-gap:7px}.rankings .rank-list .rank-metrics{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto}.rankings .rank-list .rank-metrics .rank-overall{grid-column:1/-1;grid-row:auto;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 8px}.rankings .rank-list .rank-score-track,.rankings .rank-list .rank-coverage{flex:0 0 100%}}
+@container (max-width:480px){.rankings .rank-list>li{padding:6px;gap:6px}.rankings .rank-list .rank-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.rankings .rank-list .rank-metrics>div{padding:4px 5px}.rankings .rank-list .rank-title{font-size:13px}.rankings .rank-list .rank-metrics dd{font-size:13px}.rankings .rank-list .rank-metrics .rank-overall dd{font-size:18px}.rankings .nico-tools-149 input{min-width:0;flex:1 1 140px}#official-event-panel .event-list-144>li{padding:6px}}
 </style>
 </head>
 <body>
