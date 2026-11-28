@@ -21,3 +21,4 @@ jobs:
       - run: node tests/shared-home-dashboard-r127.cjs
       - run: node tests/home-ranking-parity-r126.cjs
       - run: node tests/nico-gift-failover-r122.cjs
+      - run: node tests/nico-event-channel-r133.cjs
