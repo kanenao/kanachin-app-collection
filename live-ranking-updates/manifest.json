@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "channel": "stable",
-  "version": "0.5.52",
-  "bundle": "v0.5.52.json",
-  "sha256": "f2acacd12e886ded455b4a3984aa41837fb09f6cd838e166cafc5c112ced1178"
+  "version": "0.5.53",
+  "bundle": "v0.5.53.json",
+  "sha256": "2726e1c89aae0a44e1cb5953e3400c622d3512bad9db71da786819a7c75e69a9"
 }
