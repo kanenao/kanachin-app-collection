@@ -2798,10 +2798,10 @@ function independentNicoScore138(rows,now=Date.now()){
   const weight=prior*(.8+.4*spread)*(.7+.3*coverage);
   return {key,weight,coverage,neutral,scale:(v,r)=>{const base=top?clamp(Math.log1p(v)/top):0,m=age(r);return rt>0&&m!==null?.65*base+.35*clamp(Math.log1p(v/m)/rt):base;}};
  });
- const total=specs.reduce((a,s)=>a+s.weight,0),metrics=specs.filter(s=>s.coverage>0).map(s=>s.key);
+ const total=specs.filter(s=>s.coverage>0).reduce((a,s)=>a+s.weight,0),metrics=specs.filter(s=>s.coverage>0).map(s=>s.key);
  const ranked=rows.map((r,i)=>{let sum=0,conf=0,used=0,estimated=0;const breakdown={};for(const s of specs){const x=val(r,s.key);if(!x){breakdown[s.key]=null;sum+=s.coverage?s.weight*s.neutral:0;continue;}used++;if(x.estimated)estimated++;conf+=s.weight*(x.estimated?.6:1);const p=s.weight*s.scale(x.v,r);sum+=p;breakdown[s.key]=Math.round(p/total*1000);}
- const momentum=used?Math.round(sum/total*1000):null;return {...r,sourceRank:r.sourceRank??i+1,momentum,momentumScore:momentum===null?null:momentum/10,scoreUsed:used,scoreTotal:5,scoreConfidence:Math.round(conf/total*100),scoreProvisional:used<5||estimated>0,scoreEstimated:estimated,scoreBreakdown:breakdown,scoreModel:'nico-independent-v3'};});
- return {metrics,weights:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.weight/total*1000)/10])),coverage:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.coverage*rows.length)])),rows:ranked.sort((a,b)=>(b.momentum??-1)-(a.momentum??-1)||b.scoreConfidence-a.scoreConfidence||a.sourceRank-b.sourceRank)};
+ const momentum=used?Math.round(sum/total*1000):null;return {...r,sourceRank:r.sourceRank??i+1,momentum,momentumScore:momentum===null?null:momentum/10,scoreUsed:used,scoreTotal:5,scoreConfidence:total?Math.round(conf/total*100*metrics.length/5):0,scoreProvisional:used<5||estimated>0,scoreEstimated:estimated,scoreBreakdown:breakdown,scoreModel:'nico-independent-v3'};});
+ return {metrics,weights:Object.fromEntries(specs.map(s=>[s.key,s.coverage&&total?Math.round(s.weight/total*1000)/10:0])),coverage:Object.fromEntries(specs.map(s=>[s.key,Math.round(s.coverage*rows.length)])),rows:ranked.sort((a,b)=>(b.momentum??-1)-(a.momentum??-1)||b.scoreConfidence-a.scoreConfidence||a.sourceRank-b.sourceRank)};
 }
 
 function adaptiveNicoOverall(entries,now){
