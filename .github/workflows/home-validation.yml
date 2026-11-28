@@ -27,7 +27,7 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const file=process.cwd()+'/live-ranking-updates/v0.5.55.json';
+          const file=process.cwd()+'/live-ranking-updates/v0.5.56.json';
           const raw=fs.readFileSync(file),v=JSON.parse(raw).version,m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-ci');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
@@ -67,6 +67,15 @@ jobs:
            const normalPanel=el('section',null,'rank-panel');normalPanel.dataset.platform='niconico';panel.parentNode.append(normalPanel);
            const normalList=el('ol',null,'rank-list');normalPanel.append(normalList);for(const source of root.querySelector('.rank-list').children){const row=source.cloneNode(true);normalList.append(row);}
            for(const row of normalList.children){const metrics=row.querySelector('.rank-metrics'),a=row.getBoundingClientRect(),m=metrics.getBoundingClientRect();if(m.right>a.right+2||metrics.scrollWidth>metrics.clientWidth+2)throw Error('normal ranking layout overflow');}
+           for(const mode of ['official','independent','observed']){
+            root.replaceChildren();const group={key:'fixture',metric:'gift',scoreScope:'event'},one={...x,points:100,displayRank:1},two={...x,userId:'456',points:50,displayRank:2};
+            eventRows158(root,[one,two],group,mode,normal);const oldList=root.querySelector('.rank-list'),before=rankRaceCapture165(oldList);root.replaceChildren();eventRows158(root,[{...two,points:200,displayRank:1},{...one,points:80,displayRank:2}],group,mode,normal);
+            const next=root.querySelector('.rank-list');rankRacePlay165(next,before,true);
+            if(!next.children[0].classList.contains('rank-race-up-165')||!next.children[1].classList.contains('rank-race-down-165'))throw Error('race movement '+mode);
+            if(!next.children[0].getAnimations().some(a=>a.effect.getTiming().duration>=850))throw Error('race duration');
+            if(!next.children[0].querySelector('.rank-score-fill').getAnimations().length)throw Error('race score bar');
+           }
+           for(const kind of ['niconico','kick']){normalList.replaceChildren();normalPanel.dataset.platform=kind;for(const id of ['1','2']){const li=el('li');li.dataset.rankId=id;li.style.height='80px';normalList.append(li);}const before=rankRaceCapture165(normalList);normalList.prepend(normalList.lastElementChild);rankRacePlay165(normalList,before,true);if(!normalList.firstElementChild.classList.contains('rank-race-up-165'))throw Error('normal race '+kind);const clean=rankRaceCapture165(normalList);rankRacePlay165(normalList,clean,false);if(normalList.firstElementChild.getAnimations().length)throw Error('disabled race');}
            document.body.setAttribute('data-event-layout','passed');
           }catch(e){document.body.setAttribute('data-event-layout','failed');const p=document.createElement('pre');p.textContent=String(e);document.body.append(p);}
           </script>`;
