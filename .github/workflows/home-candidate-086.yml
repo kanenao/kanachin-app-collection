@@ -8,6 +8,7 @@ on:
       - 'tests/gift-official-083.cjs'
       - 'tests/thumbnail-preview-browser-085.cjs'
       - 'tests/populated-dashboard-085.cjs'
+      - 'tests/nico-estimate-layout-086.cjs'
       - '.github/workflows/home-candidate-086.yml'
   workflow_dispatch:
 permissions:
@@ -67,7 +68,7 @@ jobs:
           npm install --prefix /tmp/ranking-browser086 --no-audit --no-fund playwright@1.56.1
           /tmp/ranking-browser086/node_modules/.bin/playwright install --with-deps chromium
           export NODE_PATH=/tmp/ranking-browser086/node_modules
-          for test in safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-187 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192 thumbnail-preview-browser-085 populated-dashboard-085; do
+          for test in safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-187 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192 thumbnail-preview-browser-085 populated-dashboard-085 nico-estimate-layout-086; do
             node "tests/$test.cjs"
           done
   validate-windows:
