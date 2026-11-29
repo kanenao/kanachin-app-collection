@@ -23,6 +23,7 @@ on:
       - 'tests/nico-start-gift-icons-234.cjs'
       - 'tests/nico-gift-lifetime-235.cjs'
       - 'tests/kick-gift-lifetime-236.cjs'
+      - 'tests/public-transport-239.cjs'
       - 'tests/kick-ticker-lifetime-browser-236.cjs'
       - 'tests/nico-start-ticker-browser-234.cjs'
       - 'tests/kick-live-japanese-231.cjs'
@@ -58,7 +59,7 @@ jobs:
           const dir=path.join(root,'.updates','stage-candidate-102');
           fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
-          const extra=['kick-realtime-readable-093','nico-realtime-counters-092','nico-fast-estimates-090','nico-adaptive-momentum-089','thumbnail-refresh-088','nico-live-estimates-083','kick-kpp-evidence-198','kick-japanese-197','kick-live-japanese-231','nico-gift-fast-196','kick-verified-195','kick-kpp-roster-194','kick-kpp-193','ranking-home-errors-191','event-rank-news-188','gift-official-083','nico-gift-news-teams-181','nico-event-active-169','nico-gift-details-168','nico-gift-history-171','nico-gift-event-retention-172','nico-gift-backfill-173','nico-megaphone-gifts-221','kohaku-news-227','nico-official-gift-history-176','gift-lifecycle-232','nico-start-gift-icons-234','nico-gift-lifetime-235','kick-gift-lifetime-236'];
+          const extra=['kick-realtime-readable-093','nico-realtime-counters-092','nico-fast-estimates-090','nico-adaptive-momentum-089','thumbnail-refresh-088','nico-live-estimates-083','kick-kpp-evidence-198','kick-japanese-197','kick-live-japanese-231','nico-gift-fast-196','kick-verified-195','kick-kpp-roster-194','kick-kpp-193','ranking-home-errors-191','event-rank-news-188','gift-official-083','nico-gift-news-teams-181','nico-event-active-169','nico-gift-details-168','nico-gift-history-171','nico-gift-event-retention-172','nico-gift-backfill-173','nico-megaphone-gifts-221','kohaku-news-227','nico-official-gift-history-176','gift-lifecycle-232','nico-start-gift-icons-234','nico-gift-lifetime-235','kick-gift-lifetime-236','public-transport-239'];
           for(const f of extra)fs.copyFileSync('tests/'+f+'.cjs',path.join(dir,f+'.cjs'));
           const failures=[];
           for(const f of [...new Set([...u.TESTS,...extra.map(f=>f+'.cjs')])]){
@@ -71,6 +72,7 @@ jobs:
             try{
               let health;for(let i=0;i<50;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,200));}}
               assert.equal(health?.mode,'hybrid-v'+v);
+              const small=await(await fetch('http://127.0.0.1:31993/health/compact')).json();assert.equal(small.mode,'hybrid-v'+v);assert.ok(Buffer.byteLength(JSON.stringify(small))<1024);const published=await(await fetch('http://127.0.0.1:31993/api/public-ranking/v1')).json();assert.equal(published.mode,'hybrid-v'+v);assert.ok(Array.isArray(published.niconico));assert.ok(Array.isArray(published.kick));
               const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();
               for(const x of ['アクティブ（10分）','アクティブ（独自推定）','同時視聴者（推定）','ギフト収益（試算）','KPP調査候補','Date.now()+duration','setTimeout(failed,8000)','gift-news-global180','Vertical cards','Math.hypot(dx,dy)','rankingDesign222','nicoInventory223','calm motion 224','Always visible Kick revenue 225','Expanded gift inventory 226','Kohaku team standings and final result news 227','Unified gift disclosure 228','Always visible gift event standings 229','Ranking navigation at top 230'])assert.ok(html.includes(x),x);
               fs.writeFileSync('/tmp/safe-gift-home184.html',html);
