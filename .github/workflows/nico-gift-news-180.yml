@@ -1,0 +1,60 @@
+name: Home gift news UI candidate validation
+on:
+  pull_request:
+    paths:
+      - 'live-ranking-updates/v0.5.69-candidate.json'
+      - 'tests/nico-gift-news-180.cjs'
+      - '.github/workflows/nico-gift-news-180.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Validate candidate with original updater and tests
+        env:
+          RANKING_OFFLINE_TEST: '1'
+        run: |
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
+          unzip -q /tmp/base.zip -d /tmp
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync,spawn}=require('node:child_process');
+          const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.69-candidate.json'),v=JSON.parse(raw).version;assert.equal(v,'0.5.69');const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const dir=path.join(root,'.updates','stage-active');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          fs.copyFileSync('tests/nico-event-active-169.cjs',path.join(dir,'event-active-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-details-168.cjs',path.join(dir,'gift-details-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-history-171.cjs',path.join(dir,'gift-history-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-event-retention-172.cjs',path.join(dir,'gift-retention-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-backfill-173.cjs',path.join(dir,'gift-backfill-test.cjs'));
+          fs.copyFileSync('tests/nico-megaphone-gifts-174.cjs',path.join(dir,'megaphone-test.cjs'));
+          fs.copyFileSync('tests/nico-official-gift-history-176.cjs',path.join(dir,'official-gift-history-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-news-180.cjs',path.join(dir,'gift-news-test.cjs'));
+          for(const f of ['gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
+            const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data'},stdio:'inherit',timeout:30000});
+            assert.equal(r.status,0,f);
+          }
+          (async()=>{const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31993',RANKING_DATA_DIR:'/tmp/active-ci-health'},stdio:'inherit'});try{
+            let health;for(let i=0;i<50;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}
+            assert.equal(health?.mode,'hybrid-v'+v);
+            const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();
+            assert.ok(html.includes('sharedNicoActive169(r)'));
+            assert.ok(html.includes('id="nico-gift-details-168"'));
+            assert.ok(html.includes('giftDetailsRow168(r,body)'));
+            assert.ok(html.includes('giftDetailsSummary168(d)'));
+            assert.ok(html.includes('giftTypeBoard171(d,root)'));assert.ok(html.includes('row.nicoGiftBackfill'));assert.ok(html.includes('応援メガホン内訳'));assert.ok(html.includes('megaphones'));
+            assert.ok(html.includes('gift-news-global180'));assert.ok(html.includes('giftNewsRow180(r,body)'));const news=await(await fetch('http://127.0.0.1:31993/api/nico-gift-news')).json();assert.equal(news.complete,false);assert.ok(Array.isArray(news.events));
+            const snap=await(await fetch('http://127.0.0.1:31993/api/rankings')).json();assert.equal(snap.nicoGiftTypeRankings171.complete,false);assert.equal(snap.nicoGiftEventArchive172.policy,'until-event-end');
+            assert.ok(html.includes('sharedNicoActive169(n)'));
+            assert.ok(html.includes('eventNormalRow169(x,normal)'));
+            for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
+            console.log('Candidate offline server and dashboard checks passed');
+          }finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
