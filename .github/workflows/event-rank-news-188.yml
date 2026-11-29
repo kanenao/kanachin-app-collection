@@ -12,6 +12,8 @@ on:
       - 'tests/nico-compact-187.cjs'
       - 'tests/event-rank-news-188.cjs'
       - 'tests/event-rank-browser-188.cjs'
+      - 'tests/gift-recovery-189.cjs'
+      - 'tests/gift-recovery-browser-189.cjs'
       - 'index.html'
       - 'rankings/index.html'
       - 'worker.js'
@@ -31,6 +33,7 @@ jobs:
         env:
           RANKING_OFFLINE_TEST: '1'
         run: |
+          node tests/gift-recovery-189.cjs
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
           echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
           unzip -q /tmp/base.zip -d /tmp
@@ -83,3 +86,4 @@ jobs:
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-official-browser-186.cjs
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/nico-compact-187.cjs
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/event-rank-browser-188.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-recovery-browser-189.cjs
