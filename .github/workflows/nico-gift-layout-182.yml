@@ -5,6 +5,9 @@ on:
       - 'live-ranking-updates/v0.5.71-candidate.json'
       - 'tests/nico-gift-news-teams-181.cjs'
       - 'tests/nico-gift-layout-182.cjs'
+      - 'tests/nico-gift-icons-183.cjs'
+      - 'worker.js'
+      - 'index.html'
       - 'rankings/index.html'
       - '.github/workflows/nico-gift-layout-182.yml'
 permissions:
@@ -58,6 +61,7 @@ jobs:
             assert.ok(html.includes('eventNormalRow169(x,normal)'));
             for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
             require(path.resolve('tests/nico-gift-layout-182.cjs'))(html,fs.readFileSync('rankings/index.html','utf8'));
+            require(path.resolve('tests/nico-gift-icons-183.cjs'))(require(path.join(dir,'server.cjs')),html,fs.readFileSync('rankings/index.html','utf8'),fs.readFileSync('index.html','utf8'),fs.readFileSync('worker.js','utf8'));
             console.log('Candidate offline server and dashboard checks passed');
           }finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
           NODE
