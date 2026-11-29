@@ -10,7 +10,7 @@ for(const file of ['/tmp/safe-gift-home184.html','rankings/index.html']){
  assert.deepEqual(await tabs.locator('button['+attr+']').evaluateAll((nodes,attr)=>nodes.map(n=>n.getAttribute(attr)),attr),['all',nico,'events','kick'],file);
  for(const mode of [nico,'events','kick','all']){
   const b=tabs.locator('button['+attr+'="'+mode+'"]');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true',file+' '+mode);
-  if(!home){assert.equal(await page.locator('#home-nico-gift-events').isVisible(),mode!=='kick');assert.equal(await page.locator('[data-platform="nico"]>.rank-list').isVisible(),mode!=='events'&&mode!=='kick');}
+  if(!home){assert.equal(await page.locator('#home-nico-gift-events').isVisible(),mode!=='kick');assert.equal(await page.locator('[data-platform="nico"]>.rank-list').evaluate(n=>getComputedStyle(n).display!=='none'&&!n.parentElement.hidden),mode!=='events'&&mode!=='kick');}
  }
  for(const width of [1280,768,390]){await page.setViewportSize({width,height:800});assert.ok(await tabs.evaluate(t=>[...t.querySelectorAll('button')].every(b=>{const r=b.getBoundingClientRect(),p=t.getBoundingClientRect();return r.width>0&&r.left>=p.left-1&&r.right<=p.right+1;})),file+' width '+width);}
  await page.close();
