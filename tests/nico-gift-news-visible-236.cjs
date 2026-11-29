@@ -12,10 +12,10 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    const body=document.querySelector('.rank-content'),now=Date.now(),r={id:'lv123456',rank:1,status:'observed',recent:[{key:'g1',name:'テストギフト',point:100,at:now}],eventRanks:[{key:'202611-kohaku-shiro',team:'白組',source:'official-api',scope:'audition-total',rank:13,points:500,checkedAt:new Date(now).toISOString()}]};
    giftNewsState180={status:'ok',rows:[r],events:[],rankings:[],types:{},coverage:{},observed:1};
    gnExtras187(body,'gift').append(gn180('div','','取得ギフト一覧'));
-   if(typeof giftNewsRow180==='function')giftNewsRow180(r,body);else gnPublicRows180();
+   if(typeof giftNewsRow180==='function')giftNewsRow180(r,body);if(typeof gnPublicRows180==='function')gnPublicRows180();
    const events=gnExtras187(body,'events');if(!events.querySelector('.gn-official-box186')){const box=gn180('div','gn-official-box186');events.append(box);gnOfficialCard186(box,r.eventRanks);}
   });
-  const master=page.locator('.gn-gift-master228'),news=page.locator('.gn-news-always236'),events=page.locator('.gn-event-always229');
+  const master=page.locator('.gn-gift-master228'),news=page.locator('.gn-news-always236'),events=page.locator('.gn-event-always229');assert.equal(await news.locator('.gn-row180').count(),1,file+' duplicate news');assert.equal(await page.locator('.gn-row180').count(),1,file+' direct and polling renderers must share news');
   for(const width of [1280,768,390]){await page.setViewportSize({width,height:800});assert.ok(await news.isVisible(),file+' news');assert.match(await news.textContent(),/テストギフト/);assert.ok(await events.isVisible(),file+' events');assert.equal(await master.locator('.gn-extra-gift187').isVisible(),false);assert.ok(await news.evaluate(n=>n.getBoundingClientRect().right<=n.parentElement.getBoundingClientRect().right+2));}
   await master.locator('summary').first().click();assert.ok(await master.locator('.gn-extra-gift187').isVisible());assert.ok(await news.isVisible());
   await master.locator('summary').first().click();assert.ok(await news.isVisible());assert.equal(await master.locator('.gn-extra-gift187').isVisible(),false);
