@@ -2046,7 +2046,7 @@ function adminSameOriginPost(origin,site,mode,dest,expected){
  return (origin===null||origin==="null")&&site==="same-origin"&&mode==="navigate"&&dest==="document";
 }
 async function kickAdminRoute(request,env,path,ctx){
- const url=new URL(request.url),isList=path==="/admin/subscriptions",isBudget=path==="/admin/budget",isErrorLog=path==="/admin/error-log",isStatus=isErrorLog||path==="/admin/status"||path==="/api/kick-connection"||isList||isBudget;
+ const url=new URL(request.url),isList=path==="/admin/subscriptions",isBudget=path==="/admin/budget",isErrorLog=path==="/admin/error-log",isHomeHealth=path==="/admin/ranking-health",isStatus=isHomeHealth||isErrorLog||path==="/admin/status"||path==="/api/kick-connection"||isList||isBudget;
  if(url.protocol!=="https:")return adminResponse("HTTPS required",403);
  if(!adminSecretReady(env.KICK_ADMIN_PASSWORD))return isStatus?adminResponse("管理者認証未設定",503):adminLoginPage("管理者認証の設定が無効です。Cloudflareのランタイム変数 KICK_ADMIN_PASSWORD に半角12〜256文字（空白なし）のパスワードを設定してください。",true,503);
  if(path==="/admin/login"||path==="/admin/logout"){
@@ -2080,6 +2080,7 @@ async function kickAdminRoute(request,env,path,ctx){
  }
  if(request.method!=="GET")return adminResponse("Method not allowed",405,{"allow":"GET"});
  if(!await kickAdminAuthorized(request,env))return isStatus?adminResponse("管理者ログインが必要です。",401):adminLoginPage();
+ if(isHomeHealth)return adminResponse(rankingHealthPage234(await homeRankingStatus(request,true)),200,{"content-type":"text/html; charset=utf-8","content-security-policy":ADMIN_CSP});
  if(isErrorLog){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/ranking-error-log");}catch{return json({status:"error",message:"診断記録を取得できません。"},503,"no-store");}}
  if(isBudget){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/admin-budget");}catch{return json({status:"error",message:"共有取得枠を確認できません。"},503,"no-store");}}
  if(isList)return kickRegisteredChannelsResponse(env);
@@ -2089,6 +2090,7 @@ async function kickAdminRoute(request,env,path,ctx){
   page=page.replace(/<p>KickのDeveloper設定でWebhookを有効にしてから登録してください。[^]*?<div class="kick-registered">/,'<p><strong>自宅サーバー管理モード（無料枠節約）</strong></p><p>公式購読の登録・解除、Webhook受信、D1集計はCloudflare側で停止しています。自宅サーバーの購読は変更しません。</p><div class="kick-registered">').replace('id="kick-registered-rows"','id="kick-registered-rows" data-readonly="1"').replace('公式購読一覧を確認中…</p><div class="kick-registered-scroll">','一覧更新を押すと共通の公式購読を確認できます。</p><div class="kick-registered-scroll">').replace('解除はKick公式アプリ共通の購読を解除します。自宅サーバーにも影響し、ランクイン中は自動で再登録される場合があります。過去の受信履歴は削除しません。','Cloudflare側では閲覧専用です。共通の公式購読と既存の受信履歴を保持します。').replace('制限対象は手動購読ID設定で受信対象外の購読です。','実際の受信・自動購読の状況は自宅サーバーのhealthで確認してください。');
   page=page.replace(/<details><summary>接続設定方法（管理者用）<\/summary>[^]*?<\/details>/,'<details><summary>接続設定方法（管理者用）</summary><p>既存KickアプリのWebhook URLは自宅サーバーのURLのままにしてください。Cloudflare側の登録・解除や受信は停止しています。</p><p>自宅Webhook URL：<code>https://kane-nao.tail7d733c.ts.net/api/kick-webhook</code></p></details>');
  }
+ page=page.replace("</main>",'<section class="kick-api-settings"><h2>自宅サーバー取得状況</h2><p>ニコニコのリアルタイム取得件数・Kickのチャット受信件数・最終集計時刻を確認できます。既存の状態確認キャッシュを共有し、自動巡回は追加しません。</p><a href="/admin/ranking-health">取得状況を確認</a></section></main>');
  page=page.replace("</main>",'<section class="kick-api-settings"><h2>ランキング障害記録</h2><p>直近7日・最大200件（同一エラーは5分間隔）。認証情報・コメント本文・IPは記録しません。</p><a href="/admin/error-log" target="_blank" rel="noopener">Cloudflareエラー記録（JSON）を確認</a><p>自宅サーバーの記録は data/ranking-error-log-v1.json、ブラウザの記録はギフト速報の「エラー記録」ボタンから保存できます。</p></section></main>');
  return adminResponse(page,200,{"content-type":"text/html; charset=utf-8","content-security-policy":ADMIN_CSP});
 }
@@ -2125,7 +2127,7 @@ function adminRouteTarget(path,method){
  if(path==="/admin/kick-api"||path==="/admin/kick-api/")return {redirect:method==="GET"||method==="HEAD"?"/admin":null,legacy:true};
  if(path.startsWith("/admin/kick-api/"))return {legacy:true};
  if(path==="/admin/")return method==="GET"||method==="HEAD"?{redirect:"/admin"}:{path:"/admin"};
- if(["/admin","/admin/status","/admin/login","/admin/logout","/admin/subscribe","/admin/unsubscribe","/admin/subscriptions","/admin/budget","/admin/error-log","/api/kick-connection"].includes(path))return {path};
+ if(["/admin","/admin/status","/admin/login","/admin/logout","/admin/subscribe","/admin/unsubscribe","/admin/subscriptions","/admin/budget","/admin/error-log","/admin/ranking-health","/api/kick-connection"].includes(path))return {path};
  return null;
 }
 
@@ -2138,20 +2140,35 @@ function homeRankingReady(d,now=Date.now()){
  const fresh=(v,max)=>{const age=now-Date.parse(v);return Number.isFinite(age)&&age>=-30000&&age<=max;};
  return fresh(d.updatedAt,45000)&&["niconico","kick"].every((kind)=>d[kind+"Stale"]===false&&Number.isSafeInteger(d[kind])&&d[kind]>0&&d[kind]<=(kind==="niconico"?100:50)&&fresh(d[kind+"FetchedAt"],240000));
 }
-async function homeRankingStatus(request){
- const key=new Request(new URL("/__cache/home-ranking-health-r118",request.url));
- try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<20000)return saved;}}catch{}
- let status="offline",rankingReady=false;
+function rankingHealthSummary234(d,now=Date.now()){
+ if(homeRankingPayload(d)!=="online")return null;
+ const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000?v:null;
+ const age=v=>{const t=Date.parse(v);return Number.isFinite(t)&&t<=now?Math.floor((now-t)/1000):null;};
+ const coverage=(value,keys)=>{const total=count(value?.total);return {total,...Object.fromEntries(keys.map(k=>{const n=count(value?.[k]);return [k,total!==null&&n!==null&&n<=total?n:null];}))};};
+ return {version:d.mode,snapshotAge:age(d.updatedAt),nicoAge:age(d.niconicoFetchedAt),kickAge:age(d.kickFetchedAt),nicoStale:typeof d.niconicoStale==="boolean"?d.niconicoStale:null,kickStale:typeof d.kickStale==="boolean"?d.kickStale:null,nico:coverage(d.nicoRealtimeCoverage,["visitors","comments","gift","advertising","allFresh"]),kick:coverage(d.kickChatCoverage,["subscribed","received","observed10m","publicHistory10m"])};
+}
+function rankingHealthPage234(data){
+ const d=data.diagnostics||{},num=v=>Number.isSafeInteger(v)&&v>=0?String(v):"未取得",age=v=>Number.isSafeInteger(v)&&v>=0?num(v)+" 秒前":"未取得",state=v=>v===true?"更新待ち":v===false?"正常":"未取得";
+ const group=(c,rows)=>rows.map(([label,key])=>"<tr><th>"+label+"</th><td>"+num(c?.[key])+" / "+num(c?.total)+"</td></tr>").join("");
+ const version=/^(?:hybrid-v\d+\.\d+\.\d+|live-bridge)$/.test(d.version||"")?d.version:"未取得";
+ const checked=Number.isFinite(data.checkedAt)?new Date(data.checkedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"}):"未取得";
+ return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自宅サーバー取得状況</title><main><h1>自宅サーバー取得状況</h1><p>接続：'+(data.status==="online"?"オンライン":"接続未確認")+' ／ 強化ランキング：'+(data.rankingReady?"利用可能":"準備中・取得異常")+'</p><p>バージョン：'+version+' ／ 確認時刻：'+checked+'（JST）</p><p>集計：'+age(d.snapshotAge)+' ／ ニコニコ：'+age(d.nicoAge)+'（'+state(d.nicoStale)+'） ／ Kick：'+age(d.kickAge)+'（'+state(d.kickStale)+'）</p><h2>ニコニコ生放送｜取得番組数</h2><table>'+group(d.nico,[["来場者","visitors"],["コメント","comments"],["ギフト","gift"],["広告","advertising"],["全項目が新鮮またはOFF","allFresh"]])+'</table><h2>Kick｜取得番組数</h2><table>'+group(d.kick,[["公式チャット購読確認","subscribed"],["チャット受信","received"],["10分間受信観測","observed10m"],["公開履歴10分","publicHistory10m"]])+'</table><p>未取得は0件と区別しています。受信観測は全件取得の保証ではありません。集計時点の経過秒数を表示します。CPU・メモリ使用量は現行APIから取得できません。</p><p><a href="/admin/ranking-health">再確認（20秒共有キャッシュ）</a> ／ <a href="/admin">管理画面へ戻る</a></p></main></html>';
+}
+async function homeRankingStatus(request,details=false){
+ const key=new Request(new URL("/__cache/home-ranking-health-r234",request.url));
+ const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt};
+ try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<20000)return present(saved);}}catch{}
+ let status="offline",rankingReady=false,diagnostics=null;
  try{
   const response=await fetch(HOME_RANKING_ORIGIN+"/health",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
   if(response.ok&&response.body&&/application\/json/i.test(response.headers.get("content-type")||"")&&Number(response.headers.get("content-length")||0)<=65536){
    const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
-   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>65536){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);}finally{reader.releaseLock();}
+   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>65536){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);}finally{reader.releaseLock();}
   }else await response.body?.cancel();
  }catch{}
- const result={status,rankingReady,checkedAt:Date.now()};
+ const result={status,rankingReady,checkedAt:Date.now(),diagnostics};
  try{await caches.default.put(key,json(result,200,"public, max-age=20"));}catch{}
- return result;
+ return present(result);
 }
 
 function directHomeWebhook(d,now=Date.now()){
