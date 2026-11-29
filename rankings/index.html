@@ -208,7 +208,7 @@ a.rank-channel{display:block;width:fit-content;text-decoration:underline;color:v
 .gn-event-meta182{font-size:11px;line-height:1.4;opacity:.86;margin-top:2px}
 @container (max-width:850px){.rankings .rank-list>li>.rank-content>.gn-under-score182,.rank-list>li>.rank-content>.gn-under-score182{grid-column:1/-1;grid-row:auto}}
 @media(max-width:850px){.rankings .rank-list>li>.rank-content>.gn-under-score182,.rank-list>li>.rank-content>.gn-under-score182{grid-column:1/-1;grid-row:auto}}
-</style></head>
+</style><style>.gn-under-score182>.event-badge-144[hidden]{display:none!important}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page">
@@ -1079,7 +1079,7 @@ function gnRowPaint180(panel,r){
  panel.replaceChildren();const head=gn180('div','gn-head181');head.append(gn180('strong','gn-label180','ギフト速報'));panel.append(head);if(!r){head.append(gn180('span','gn-muted180','取得待ち'));return;}
  const list=gn180('div','gn-row-list180');list.style.setProperty('--gn-rows',String(Math.min(3,Math.max(1,r.recent?.length||0))));for(const e of (r.recent||[]).slice(0,8)){const line=gn180('div','gn-item180');line.append(gn180('time','gn-time180',gnTime180(e.at)),gn180('span','',e.name),gn180('strong','gn-point180','+'+gnNum180(e.point)+' pt'));list.append(line);}if(!list.children.length)list.append(gn180('span','gn-muted180','受信履歴なし・全件保証なし'));
  const top=gn180('div','gn-muted180',gnRank180(r)+(r.status==='stale'||giftNewsState180?.status==='stale'?' ／ 更新待ち':''));const scroll=gn180('div','gn-row-events180');scroll.style.setProperty('--gn-events',String(Math.min(2,Math.max(1,r.eventRanks?.length||0))));for(const e of r.eventRanks||[])scroll.append(gnEventCard182(e));if(!scroll.children.length)scroll.append(gn180('span','gn-muted180','公式順位未取得'));
- const first=r.recent?.[0],previous=giftNewsRowKeys180.get(r.id);if(first&&previous&&previous!==first.key&&r.status==='observed'&&Date.now()-first.at<=60000)list.firstElementChild?.classList.add('gn-flash-row180');if(first)giftNewsRowKeys180.set(r.id,first.key);if(giftNewsRowKeys180.size>1000)giftNewsRowKeys180.delete(giftNewsRowKeys180.keys().next().value);head.append(top);const oldScroll=panel.dataset.gnScroll||'0';panel.append(list,scroll);list.scrollTop=Number(oldScroll);list.onscroll=()=>{panel.dataset.gnScroll=String(list.scrollTop);};
+ const first=r.recent?.[0],previous=giftNewsRowKeys180.get(r.id);if(first&&previous&&previous!==first.key&&r.status==='observed'&&Date.now()-first.at<=60000)list.firstElementChild?.classList.add('gn-flash-row180');if(first)giftNewsRowKeys180.set(r.id,first.key);if(giftNewsRowKeys180.size>1000)giftNewsRowKeys180.delete(giftNewsRowKeys180.keys().next().value);head.append(top);const oldScroll=panel.dataset.gnScroll||'0';panel.append(list,scroll);gnDedup182(panel);list.scrollTop=Number(oldScroll);list.onscroll=()=>{panel.dataset.gnScroll=String(list.scrollTop);};
 }
 async function gnPoll180(){
  if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+10000;
@@ -1110,6 +1110,8 @@ function gnPlaceUnderScore182(panel){
   section.append(panel);
   if(original&&original!==section){for(const node of Array.from(original.children)){if(node.matches('.event-stat-151,.event-badge-144')||(node.matches('.event-category-156')&&node.textContent.startsWith('ギフトイベント参加番組')))section.append(node);}}
  }
- panel.style.removeProperty('grid-column');
+ panel.style.removeProperty('grid-column');gnDedup182(panel);
 }
+
+function gnDedup182(panel){const section=panel.closest('.gn-under-score182');if(!section)return;const teams=new Set(Array.from(panel.querySelectorAll('.gn-event-card182 .gn-team182')).map(x=>x.textContent));for(const node of section.querySelectorAll(':scope > .event-badge-144')){const t=node.textContent.trim();const team=t.startsWith('紅組')?'紅組':t.startsWith('白組')?'白組':null;node.hidden=!!team&&teams.has(team);}}
 </script></body></html>
