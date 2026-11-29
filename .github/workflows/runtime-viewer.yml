@@ -1,0 +1,46 @@
+name: Local ranking runtime viewer
+on:
+  pull_request:
+    paths:
+      - 'tools/Show-RankingRuntime.ps1'
+      - '.github/workflows/runtime-viewer.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/Show-RankingRuntime.ps1'
+      - '.github/workflows/runtime-viewer.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify local display and stale detection
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'ranking-runtime-viewer'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $file = Join-Path $dir 'ranking-runtime-v1.json'
+          $sample = @{schema=1; version='0.5.102'; checkedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); cpuPercentOneCore=0; rssBytes=104857600; heapUsedBytes=52428800; heapTotalBytes=104857600; uptimeSeconds=100}
+          function Verify($expected) {
+            $sample | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding utf8
+            $r = & ./tools/Show-RankingRuntime.ps1 -DataDir $dir
+            if ($r.Status -ne $expected) { throw "Expected $expected, got $($r.Status)" }
+            return $r
+          }
+          $r = Verify 'FRESH'
+          if ($r.RSSMiB -ne 100 -or $r.CPUPercentOneCore -ne 0) { throw 'Unit conversion or zero CPU failed' }
+          $sample.cpuPercentOneCore = $null
+          $r = Verify 'FRESH'
+          if ($r.CPUPercentOneCore -ne 'PENDING') { throw 'Pending CPU failed' }
+          $sample.checkedAt = [DateTimeOffset]::UtcNow.AddMinutes(-10).ToUnixTimeMilliseconds()
+          $null = Verify 'STALE'
+          $sample.checkedAt = [DateTimeOffset]::UtcNow.AddMinutes(10).ToUnixTimeMilliseconds()
+          $null = Verify 'CLOCK_MISMATCH'
+          $sample.rssBytes = -1
+          $null = Verify 'UNAVAILABLE'
+          Remove-Item -LiteralPath $file
+          $r = & ./tools/Show-RankingRuntime.ps1 -DataDir $dir
+          if ($r.Status -ne 'UNAVAILABLE') { throw 'Missing file handling failed' }
