@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {kickKppObserve193:f}=require('./server.cjs');
+const start=Date.parse('2026-11-29T06:00:00Z'),fx={rate:150,date:'2026-11-27'},samples=new Map(),row={id:'test',startedAt:new Date(start).toISOString(),viewers:100};
+const run=(seconds,opts={})=>{const now=start+seconds*1000;return f({...row,...opts.row},{source:'Kick公式API',at:new Date(now).toISOString(),...opts.current},now,!!opts.stale,opts.noFx?null:fx,samples,opts.confirmed??'test');};
+assert.equal(run(0,{confirmed:''}).status,'unconfirmed');
+assert.equal(run(0).status,'waiting');
+const a=run(60);assert.equal(a.status,'estimated');assert.equal(a.observedSeconds,60);assert.equal(a.jpy,25);
+assert.equal(run(60).jpy,25);assert.equal(run(360).jpy,25);assert.equal(run(420,{stale:true}).jpy,null);assert.equal(run(420,{noFx:true}).jpy,null);assert.equal(run(480,{row:{startedAt:new Date(start+480000).toISOString()}}).status,'waiting');
+console.log('KPP confirmed-only, sampled viewer hours, FX, duplicate, gaps, stale, stream reset passed');
