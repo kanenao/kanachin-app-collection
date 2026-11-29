@@ -22,6 +22,8 @@ on:
       - 'tests/kick-kpp-193.cjs'
       - 'tests/kick-kpp-roster-194.cjs'
       - 'tests/kick-yen-parity-194.cjs'
+      - 'tests/kick-verified-195.cjs'
+      - 'tests/kick-verified-cf-195.cjs'
       - 'index.html'
       - 'rankings/index.html'
       - 'worker.js'
@@ -42,6 +44,7 @@ jobs:
           RANKING_OFFLINE_TEST: '1'
         run: |
           node tests/kick-yen-parity-194.cjs
+          node tests/kick-verified-cf-195.cjs
           node tests/ranking-cf-errors-191.cjs
           node tests/gift-recovery-189.cjs
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
@@ -64,10 +67,11 @@ jobs:
           fs.copyFileSync('tests/nico-gift-news-teams-181.cjs',path.join(dir,'gift-news-test.cjs'));
           fs.copyFileSync('tests/gift-official-186.cjs',path.join(dir,'gift-official-test.cjs'));
           fs.copyFileSync('tests/event-rank-news-188.cjs',path.join(dir,'event-rank-news-test.cjs'));
+          fs.copyFileSync('tests/kick-verified-195.cjs',path.join(dir,'kick-verified-test.cjs'));
           fs.copyFileSync('tests/kick-kpp-roster-194.cjs',path.join(dir,'kick-kpp-roster-test.cjs'));
           fs.copyFileSync('tests/kick-kpp-193.cjs',path.join(dir,'kick-kpp-test.cjs'));
           fs.copyFileSync('tests/ranking-home-errors-191.cjs',path.join(dir,'ranking-errors-test.cjs'));
-          for(const f of ['kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
+          for(const f of ['kick-verified-test.cjs','kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
             const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data'},stdio:'inherit',timeout:30000});
             assert.equal(r.status,0,f);
           }

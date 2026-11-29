@@ -739,7 +739,7 @@ function renderRanking(panel,data,stale=false){
    account.title="配信者ページを開く";account.target="_blank";account.rel="noopener noreferrer";
    account.append(profile);
    heading.append(account);
-  }else{const account=element("a","rank-kick-account");account.href="https://kick.com/"+encodeURIComponent(row.id);account.target="_blank";account.rel="noopener noreferrer";account.append(element("span","rank-channel",row.name||row.id));heading.append(account);}
+  }else{const account=element("a","rank-kick-account");account.href="https://kick.com/"+encodeURIComponent(row.id);account.target="_blank";account.rel="noopener noreferrer";account.append(element("span","rank-channel",row.name||row.id));if(row.kickVerified===true){const badge=element("span","kick-verified-195","✓");badge.title="Kick認証済み（KPP参加とは別）";badge.setAttribute("role","img");badge.setAttribute("aria-label","Kick認証済み");badge.style.cssText="display:inline-flex;align-items:center;justify-content:center;background:#53fc18;color:#102309;border-radius:50%;width:1.1em;height:1.1em;font-size:.9em;font-weight:900;margin-left:5px;vertical-align:middle;flex-shrink:0";account.append(badge);}heading.append(account);}
   const thumb=thumbnail(row,type),existing=existingRows.get(row.id);
   if(existing&&existing.querySelector(".rank-thumbbox")===thumb){top.append(heading);}else{top.append(thumb,heading);}
   const metrics=element("dl","rank-metrics");
