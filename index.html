@@ -373,12 +373,12 @@ function gnPaintAll189(){
  if(typeof gnPublicRows180==='function')gnRenderSafe189(()=>gnPublicRows180());
 }
 async function gnPoll180(){
- if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+10000;
+ if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+30000;
  try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));const newest=d.events[0];const fresh=giftNewsInit180&&newest&&newest.key!==giftNewsLast180&&!giftNewsKnown180.has(newest.key)&&newest.at>=Date.now()-60000&&newest.status==='observed';for(const e of d.events)giftNewsKnown180.add(e.key);if(giftNewsKnown180.size>2000)giftNewsKnown180=new Set([...giftNewsKnown180].slice(-1000));giftNewsInit180=true;giftNewsLast180=newest?.key||'';giftNewsState180=d;giftNewsFlashKey180=fresh?newest.key:'';if(fresh&&d.status==='ok'){giftNewsCursor180=0;gnRenderSafe189(()=>gnTicker180(true));}gnPaintAll189();}
  catch(e){gnErrorLog191('fetch',e);if(giftNewsState180){giftNewsState180={...giftNewsState180,status:'stale'};gnPaintAll189();}else{const root=document.getElementById('gift-news-global180');if(root){gnRenderSafe189(()=>gnTicker180());}}}
  finally{giftNewsBusy180=false;}
 }
-document.addEventListener('DOMContentLoaded',()=>{giftNewsNext180=0;gnPoll180();});setInterval(gnPoll180,10000);setInterval(()=>{if(!document.hidden){giftNewsCursor180++;eventNewsCursor192++;gnRenderSafe189(()=>gnTicker180());}},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){giftNewsNext180=0;gnPoll180();}});gnPoll180();
+setInterval(gnPoll180,30000);setInterval(()=>{if(!document.hidden){giftNewsCursor180++;eventNewsCursor192++;gnRenderSafe189(()=>gnTicker180());}},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){gnPoll180();}});gnPoll180();
 
 function gnPublicRows180(){const map=new Map((giftNewsState180?.rows||[]).map(x=>[x.id,x]));for(const li of document.querySelectorAll('[data-platform="nico"] .rank-list > li[data-rank-id]')){const body=li.querySelector('.rank-content');if(!body)continue;let panel=body.querySelector('.gn-row180');if(!panel){panel=gn180('div','gn-row180');panel.dataset.gnProgram=li.dataset.rankId;gnExtras187(body,'gift').append(panel);}gnRowPaint180(panel,map.get(li.dataset.rankId));const entry=map.get(li.dataset.rankId);let official=body.querySelector('.gn-official-box186');if(entry?.eventRanks?.length||official){if(!official){official=gn180('div','gn-official-box186');official.dataset.gnOfficial186=li.dataset.rankId;gnExtras187(body,'events').append(official);}gnOfficialCard186(official,entry?.eventRanks);}}}
 
