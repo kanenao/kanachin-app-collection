@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),{giftLifecycle232:f,giftLifeMeta232:meta,giftLifeFinalEvidence232:evidence}=require('./server.cjs');
+const now=Date.parse('2026-11-30T00:00:00+09:00'),key='202611-giftevent-test',rows=[{userId:'123',rank:1,points:100,name:'試験'}],e={type:'ranking',key,url:'https://audition.nicovideo.jp/embedded/ranking?key='+key+'&fixed_result=false',status:'ok',title:'試験イベント',start:now-86400000,end:now,fetchedAt:new Date(now-1000).toISOString(),rows};
+let state=f([], [e],{},now-500);assert.equal(state.active.length,1);
+state=f([], [e],state,now);assert.ok(state.ended.has(key));assert.equal(state.active.length,0);
+const final={...e,key:key+':final',url:e.url.replace('false','true'),fetchedAt:new Date(now+1000).toISOString()};
+state=f([], [final],state,now+1000);assert.equal(state.finals.length,0);
+state=f([], [{...final,finalEvidence:true}],state,now+1000);assert.equal(state.finals.length,1);
+state=f([], [],JSON.parse(JSON.stringify(state)),now+2000);assert.equal(state.finals.length,1);assert.ok(state.ended.has(key));
+assert.equal(f([], [{...final,finalEvidence:true,sourceMode:'cloudflare'}],{},now+1000).finals.length,0);
+assert.equal(f([], [{...final,finalEvidence:true,rows:[rows[0],rows[0]]}],{},now+1000).finals.length,0);
+assert.equal(evidence('<h2>確定結果</h2>'),true);assert.equal(evidence('<h2>暫定順位</h2>'),false);
+assert.equal(meta(JSON.stringify({key,startAt:'2026-11-29T00:00:00+09:00',endAt:'2026-11-30T00:00:00+09:00'}),key).end,now);
+assert.equal(meta(JSON.stringify({key:'another-event',startAt:'2026-11-29T00:00:00+09:00',endAt:'2026-11-30T00:00:00+09:00'}),key),null);
+console.log('Gift lifecycle: dynamic discovery, end, verified final, archive, and unsafe input rejection passed');
