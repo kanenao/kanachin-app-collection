@@ -10,3 +10,22 @@ assert.equal(parse({meta:{status:200},data:{histories:[row(1,'花','https://evil
 accept(id,page,now,store);accept(id,page,now,store);
 const d=details(id,now*1000,store);assert.equal(d.observedCount,4);assert.equal(d.observedPoints,170);assert.equal(d.megaphones.length,2);assert.equal(d.megaphones.find(x=>x.name==='応援メガホン 赤').count,2);
 (async()=>{let n=0;const p=await fetchPage(id,now,async(url,opt)=>{n++;assert.equal(url,'https://api.gift.nicovideo.jp/v3/contents/nage_agv/lv351910120/histories?limit=30');assert.equal(opt.redirect,'error');return new Response(JSON.stringify(raw));});assert.equal(n,1);assert.equal(p.events.length,4);await assert.rejects(fetchPage(id,now,async()=>new Response('',{status:429})),/429/);await assert.rejects(fetchPage('../other',now,async()=>{throw Error('unexpected fetch');}),/program id/);console.log('Official gift history fixture, separate contribution, thumbnails, request URL and duplicate IDs passed');})().catch(e=>{console.error(e);process.exitCode=1;});
+
+
+const {parseSold177,parseTotal178,parseCatalog178,enrichSold178,giftJson178}=require('./live-stats.cjs');
+const counts=parseSold177({meta:{status:200},data:{totalSoldCounts:[
+{itemId:'nicolive_audition_red',itemName:'応援メガホン 赤',thumbnailUrl:red,totalSoldCount:12},
+{itemId:'nicolive_audition_yellow',itemName:'応援メガホン 黄',thumbnailUrl:yellow,totalSoldCount:26},
+{itemId:'nicolive_audition_blue',itemName:'応援メガホン 青',totalSoldCount:25},
+{itemId:'user137883301_2509_300_2',itemName:'おはようゆきみ',totalSoldCount:2},
+{itemId:'premiumticket_30',itemName:'プレミアム会員権（30日）',totalSoldCount:1},
+{itemId:'202408unei_niconico_26',itemName:'エビのにぎり（わさび多め）',totalSoldCount:1},
+{itemId:'ball_baseball',itemName:'野球ボール',totalSoldCount:3},
+{itemId:'wakotsucha2',itemName:'わこつ茶',totalSoldCount:1},
+{itemId:'ball_football',itemName:'サッカーボール',totalSoldCount:1},
+{itemId:'ball_basketball',itemName:'バスケットボール',totalSoldCount:1}],hasReceivedPremiumTickets:true}},now);
+assert.equal(counts.totalCount,73);assert.equal(counts.megaphoneCount,63);assert.equal(counts.typeCount,10);
+const totalRaw={meta:{status:200},data:{totalPoint:3045}},catRaw={meta:{status:200},data:{itemGroups:[{itemGroupName:'ゆきみギフトshop',items:[{id:'user137883301_2509_300_2',name:'おはようゆきみ',point:300,price:330}]},{itemGroupName:'ボールギフト',items:[{id:'ball_baseball',name:'野球ボール',point:30,price:33}]},{itemGroupName:'ニコ生ゲーム',items:[{id:'perfectbattingball',name:'野球ボール',point:100,price:110}]}]}};
+assert.equal(parseTotal178(totalRaw,now).point,3045);assert.equal(parseTotal178({meta:{status:200},data:{totalPoint:0}},now).point,0);assert.throws(()=>parseTotal178({meta:{status:200},data:{}},now),/invalid/);
+const cat=parseCatalog178(catRaw,now),merged=enrichSold178(counts,cat);assert.equal(cat.items.size,3);assert.equal(merged.items.find(x=>x.itemId==='ball_baseball').catalogPoint,30);assert.equal(merged.items.find(x=>x.itemId==='nicolive_audition_red').catalogPoint,null);assert.equal(merged.totalCount,73);
+(async()=>{const t=await giftJson178(id,'total',now,async url=>{assert.ok(url.endsWith('/totalGiftPoint'));return new Response(JSON.stringify(totalRaw));});assert.equal(t.point,3045);const c=await giftJson178(id,'catalog',now,async url=>{assert.ok(url.endsWith('/itemgroups'));return new Response(JSON.stringify(catRaw));});assert.equal(c.items.size,3);console.log('Official counts, exact total, distinct IDs and catalog prices passed');})().catch(e=>{console.error(e);process.exitCode=1;});
