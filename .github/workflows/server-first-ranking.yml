@@ -6,6 +6,7 @@ on:
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
       - 'tests/platform-live-start-237.cjs'
+      - 'tests/gift-lifetime-readable-241.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
       - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
@@ -17,6 +18,7 @@ on:
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
       - 'tests/platform-live-start-237.cjs'
+      - 'tests/gift-lifetime-readable-241.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
       - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
@@ -34,5 +36,6 @@ jobs:
           node-version: '22.16.0'
       - run: node tests/server-first-ranking-230.cjs
       - run: node tests/platform-live-start-237.cjs
+      - run: node tests/gift-lifetime-readable-241.cjs
       - run: node tests/home-ranking-edge-cache-232.cjs
       - run: node tests/ranking-admin-health-234.cjs
