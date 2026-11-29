@@ -6,6 +6,7 @@ on:
       - 'live-ranking-updates/validation/**'
       - 'tests/nico-live-estimates-083.cjs'
       - 'tests/gift-official-083.cjs'
+      - 'tests/thumbnail-preview-browser-083.cjs'
       - '.github/workflows/home-candidate-083.yml'
   workflow_dispatch:
 permissions:
@@ -65,6 +66,48 @@ jobs:
           npm install --prefix /tmp/ranking-browser083 --no-audit --no-fund playwright@1.56.1
           /tmp/ranking-browser083/node_modules/.bin/playwright install --with-deps chromium
           export NODE_PATH=/tmp/ranking-browser083/node_modules
-          for test in safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-187 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192; do
+          for test in safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-187 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192 thumbnail-preview-browser-083; do
             node "tests/$test.cjs"
           done
+  validate-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      RANKING_OFFLINE_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify and extract original Windows-compatible base
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base-083.zip'
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+      - name: Validate candidate updater and local Windows server
+        shell: pwsh
+        run: |
+          @'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+          const root=path.join(process.env.RUNNER_TEMP,'live-ranking-server-v0.4.7'),u=require(path.join(root,'updater.cjs'));
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.83.json'),v=JSON.parse(raw).version;
+          assert.equal(v,'0.5.83');
+          const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const dir=path.join(root,'.updates','stage-windows-083');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          process.env.RANKING_DATA_DIR=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'rank-data-'));
+          u.testFiles(dir);
+          (async()=>{
+            const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993'},stdio:'inherit'});
+            try{
+              let health;for(let i=0;i<60;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,250));}}
+              assert.equal(health?.mode,'hybrid-v'+v);
+              const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.ok(html.includes('Date.now()+60000'));
+              const ranks=await(await fetch('http://127.0.0.1:31993/api/rankings/compact')).json();assert.equal(ranks.mode,'hybrid-v'+v);
+              console.log('Windows candidate validation and offline server boot passed; SHA256='+m.sha256);
+            }finally{p.kill();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          '@ | node -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
