@@ -5,6 +5,8 @@ on:
       - 'index.html'
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
+      - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
   push:
     branches: [main]
@@ -12,6 +14,8 @@ on:
       - 'index.html'
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
+      - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
 permissions:
   contents: read
@@ -25,3 +29,4 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/server-first-ranking-230.cjs
+      - run: node tests/home-ranking-edge-cache-232.cjs
