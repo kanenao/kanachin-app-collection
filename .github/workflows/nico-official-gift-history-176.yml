@@ -2,7 +2,7 @@ name: Official gift history API validation
 on:
   pull_request:
     paths:
-      - 'live-ranking-updates/v0.5.68-candidate.json'
+      - 'live-ranking-updates/v*.json'
       - 'tests/nico-event-active-169.cjs'
       - 'tests/nico-gift-history-171.cjs'
       - 'tests/nico-gift-event-retention-172.cjs'
@@ -33,8 +33,7 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync,spawn}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const raw=fs.readFileSync('live-ranking-updates/v0.5.68-candidate.json'),v=JSON.parse(raw).version;
-          const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const m=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json'));assert.match(m.bundle,/^v\d+\.\d+\.\d+\.json$/);const raw=fs.readFileSync(path.join('live-ranking-updates',m.bundle)),v=JSON.parse(raw).version;assert.equal(m.version,v);assert.equal(m.sha256,u.sha(raw));
           const dir=path.join(root,'.updates','stage-active');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
           fs.copyFileSync('tests/nico-event-active-169.cjs',path.join(dir,'event-active-test.cjs'));
