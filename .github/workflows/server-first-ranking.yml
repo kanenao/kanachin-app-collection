@@ -6,6 +6,7 @@ on:
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
   push:
@@ -15,6 +16,7 @@ on:
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
 permissions:
@@ -30,3 +32,4 @@ jobs:
           node-version: '22.16.0'
       - run: node tests/server-first-ranking-230.cjs
       - run: node tests/home-ranking-edge-cache-232.cjs
+      - run: node tests/ranking-admin-health-234.cjs
