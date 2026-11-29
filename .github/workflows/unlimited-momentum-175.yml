@@ -57,7 +57,7 @@ jobs:
             assert.ok(html.includes('id="nico-gift-details-168"'));
             assert.ok(html.includes('giftDetailsRow168(r,body)'));
             assert.ok(html.includes('giftDetailsSummary168(d)'));
-            assert.ok(html.includes('giftTypeBoard171(d,root)'));assert.ok(html.includes('row.nicoGiftBackfill'));assert.ok(html.includes('応援メガホン内訳'));assert.ok(html.includes('megaphones'));
+            for(const marker of ['giftTypeBoard171(d,root)','row.nicoGiftBackfill','nicoInventory223(g,sold)','megaphones'])assert.ok(html.includes(marker),marker);
             const snap=await(await fetch('http://127.0.0.1:31993/api/rankings')).json();assert.equal(snap.nicoGiftTypeRankings171.complete,false);assert.equal(snap.nicoGiftEventArchive172.policy,'until-event-end');
             assert.ok(html.includes('sharedNicoActive169(n)'));
             assert.ok(html.includes('eventNormalRow169(x,normal)'));
