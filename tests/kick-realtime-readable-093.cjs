@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),{kickRealtime217:f}=require('./server.cjs');
+const now=1800000000000,at=new Date(now).toISOString(),current={at,source:'Kick公式API'},r={startedAt:new Date(now-3600000).toISOString(),viewers:100,viewerRate:-5.5,viewerRateSampledAt:at,receivedComments:10,chatWindowSeconds:30,chatPartial:false,chatSampledAt:at,activeUsers:20,activeWindowSeconds:600,activeSampledAt:at,chatSubscriptionVerified:true,webhookChatReceived:12,webhookActiveReceived:30,webhookActiveSeconds:600,webhookChatSampledAt:at,webhookChatObservedAt:at,kicksGift:100,giftedSubscriptionsReceived:2,kicksGiftSubscriptionVerified:true,giftSubSubscriptionVerified:true,kickGiftAggregateAt:now,kickKicksLastAt:now-20000,scoreKicks10m:10,scoreGiftSubs10m:1,scoreGiftWindowSeconds:600,scoreGiftSampledAt:at,giftedSubscriptions:9,kickGiftStockSampledAt:at,kickRevenueEstimate:{totalJpy:1500,partial:false}};
+let x=f(r,current,now,false,{home:true}).metrics;
+assert.equal(x.viewers.value,100);assert.equal(x.viewerRate.value,-5.5);assert.equal(x.receivedComments.value,12);assert.equal(x.activeUsers.value,30);assert.equal(x.kicksGift.lastEventAt,now-20000);assert.equal(x.revenue.value,1500);assert.equal(x.scoreKicks10m.seconds,600);
+x=f({...r,webhookChatSampledAt:new Date(now-50000).toISOString()},current,now,false,{home:true}).metrics;assert.equal(x.receivedComments.value,10);assert.equal(x.activeUsers.value,20);
+x=f({...r,activeUsers:null,activeSampledAt:null,webhookActiveSeconds:50,scoreGiftWindowSeconds:null,scoreKicks10m:null,kickKicksShort217:{value:5,seconds:50}},current,now,false,{home:true}).metrics;assert.equal(x.activeUsers.status,'partial');assert.equal(x.activeUsers.seconds,50);assert.equal(x.scoreKicks10m.status,'partial');
+x=f({...r,kicksGift:null,giftedSubscriptionsReceived:null,kickGiftAggregateAt:null},current,now,false,{home:true}).metrics;assert.equal(x.kicksGift.status,'missing');assert.equal(x.revenue.value,null);
+x=f(r,current,now,true,{home:true}).metrics;assert.equal(x.viewers.status,'cached');
+x=f({...r,webhookChatReceived:0},current,now,false,{home:true}).metrics;assert.equal(x.receivedComments.value,0);
+console.log('Kick realtime: verified webhook preference, fallback, partial windows, signed viewer growth, 24h receipt timestamps and missing data passed');
