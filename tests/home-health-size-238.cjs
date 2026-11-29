@@ -8,4 +8,7 @@ for(const [data,status,type,expected,reason] of [[fixture,200,'application/json'
  const v=await run({url:'https://example.invalid'});assert.equal(v.status,expected);assert.equal(v.reason,reason);
 }
 const run=make(async()=>{throw new DOMException('timeout','TimeoutError');},{default:{match:async()=>null,put:async()=>{}}},Request,URL,AbortSignal,TextDecoder,x=>x,'https://example.invalid');assert.equal((await run({url:'https://example.invalid'})).reason,'timeout');
+for(const legacy of [false,true]){
+ const calls=[],run=make(async url=>{calls.push(url);if(legacy&&url.endsWith('/health/compact'))return new Response(null,{status:404});return new Response(JSON.stringify(fixture),{headers:{'content-type':'application/json'}});},{default:{match:async()=>null,put:async()=>{}}},Request,URL,AbortSignal,TextDecoder,x=>x,'https://example.invalid');const v=await run({url:'https://example.invalid'});assert.equal(v.status,'online');assert.equal(v.transport,legacy?'legacy':'compact-v1');assert.equal(calls.length,legacy?2:1);
+}
 console.log('Large health response and failure diagnostics passed');})().catch(e=>{console.error(e);process.exitCode=1;});
