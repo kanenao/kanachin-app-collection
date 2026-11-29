@@ -24,6 +24,7 @@ on:
       - 'tests/kick-yen-parity-194.cjs'
       - 'tests/kick-verified-195.cjs'
       - 'tests/kick-verified-cf-195.cjs'
+      - 'tests/nico-gift-fast-196.cjs'
       - 'index.html'
       - 'rankings/index.html'
       - 'worker.js'
@@ -54,7 +55,7 @@ jobs:
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync,spawn}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
           const raw=fs.readFileSync('live-ranking-updates/v0.5.80-candidate.json'),v=JSON.parse(raw).version;assert.equal(v,'0.5.80');const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
-          const previous=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.79.json')),next=JSON.parse(raw);for(const k of Object.keys(previous.files))if(!['server.cjs','dashboard.html'].includes(k))assert.equal(next.files[k],previous.files[k],k);
+          const previous=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.79.json')),next=JSON.parse(raw);for(const k of Object.keys(previous.files))if(!['server.cjs','dashboard.html','live-stats.cjs'].includes(k))assert.equal(next.files[k],previous.files[k],k);
           const dir=path.join(root,'.updates','stage-active');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
           fs.copyFileSync('tests/nico-event-active-169.cjs',path.join(dir,'event-active-test.cjs'));
@@ -67,11 +68,12 @@ jobs:
           fs.copyFileSync('tests/nico-gift-news-teams-181.cjs',path.join(dir,'gift-news-test.cjs'));
           fs.copyFileSync('tests/gift-official-186.cjs',path.join(dir,'gift-official-test.cjs'));
           fs.copyFileSync('tests/event-rank-news-188.cjs',path.join(dir,'event-rank-news-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-fast-196.cjs',path.join(dir,'nico-gift-fast-test.cjs'));
           fs.copyFileSync('tests/kick-verified-195.cjs',path.join(dir,'kick-verified-test.cjs'));
           fs.copyFileSync('tests/kick-kpp-roster-194.cjs',path.join(dir,'kick-kpp-roster-test.cjs'));
           fs.copyFileSync('tests/kick-kpp-193.cjs',path.join(dir,'kick-kpp-test.cjs'));
           fs.copyFileSync('tests/ranking-home-errors-191.cjs',path.join(dir,'ranking-errors-test.cjs'));
-          for(const f of ['kick-verified-test.cjs','kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
+          for(const f of ['nico-gift-fast-test.cjs','kick-verified-test.cjs','kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
             const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data'},stdio:'inherit',timeout:30000});
             assert.equal(r.status,0,f);
           }
