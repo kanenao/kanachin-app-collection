@@ -565,7 +565,9 @@ function compareRanking(current,previous,type){
 }
 const rankPanels=[...document.querySelectorAll(".rank-panel")],rankPrevious=new Map(),rankBusy=new Set(),rankLast=new Map();
 const rankingRevision="__SITE_REVISION__";
-let enhancedMode=false,enhancedChecked230=false,enhancedBusy=false,enhancedTimer=null,enhancedNextAt=0;const enhancedFrames=new Map(),enhancedThumbs=new Map();
+let enhancedMode=false,enhancedChecked230=false,enhancedBusy=false,enhancedTimer=null,enhancedNextAt=0;const enhancedFrames=new Map(),enhancedThumbs=new Map(),enhancedPaint230=new Map();
+// Skip exact duplicate snapshots only; refresh periodically for age labels and image retries.
+function shouldPaintHome230(previous,next,lastPaint,now){return !previous||!Number.isFinite(lastPaint)||now-lastPaint>=30000||JSON.stringify(previous)!==JSON.stringify(next);}
 const numeric=v=>Number.isSafeInteger(v)&&v>=0;
 const format=v=>v.toLocaleString("ja-JP");
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
@@ -1026,7 +1028,7 @@ function connectLive(){
   ws.addEventListener("close",()=>{if(generation!==liveGeneration)return;liveSocket=null;autoUpdating=false;autoNextAt=Math.max(Date.now()+1000,Math.min(autoNextAt,Date.now()+AUTO_RANK_INTERVAL));liveStatus("共有接続切断・60秒自動更新で補完");showAutoCountdown();if(!document.hidden&&liveAttempts<6){const delay=Math.min(60000,2000*2**liveAttempts++);liveRetry=setTimeout(connectLive,delay);}});
  }catch{liveSocket=null;autoUpdating=false;liveStatus("共有接続できません・60秒自動更新で補完");showAutoCountdown();}
 }
-document.querySelector("#rank-refresh").addEventListener("click",()=>{checkRankingHealth();if(!enhancedChecked230||enhancedMode){void checkEnhanced();return;}if(liveSocketOpen()){liveSocket.send("refresh");liveStatus("共有データ更新要求済み");}else{autoNextAt=Date.now()+AUTO_RANK_INTERVAL;loadRanking(true);liveAttempts=0;connectLive();}showAutoCountdown();});
+document.querySelector("#rank-refresh").addEventListener("click",()=>{checkRankingHealth();if(!enhancedChecked230||enhancedMode){enhancedPaint230.clear();void checkEnhanced();return;}if(liveSocketOpen()){liveSocket.send("refresh");liveStatus("共有データ更新要求済み");}else{autoNextAt=Date.now()+AUTO_RANK_INTERVAL;loadRanking(true);liveAttempts=0;connectLive();}showAutoCountdown();});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){clearTimeout(liveRetry);liveRetry=null;++liveGeneration;try{liveSocket?.close();}catch{}liveSocket=null;}else{liveAttempts=0;autoUpdating=false;autoNextAt=Date.now()+AUTO_RANK_INTERVAL;connectLive();}showAutoCountdown();});
 for(const panel of rankPanels)panel.querySelector(".rank-sort").addEventListener("change",()=>{const data=(enhancedMode?enhancedFrames:rankPrevious).get(panel.dataset.platform);if(data)renderRanking(panel,data,!panel.querySelector(".rank-status").hidden);});
 const rankViewButtons=[...document.querySelectorAll("[data-rank-view]")];
@@ -1102,7 +1104,7 @@ function enhancedThumbnail(row,type){
 function setEnhancedMode(on,reason){
  const label=document.getElementById("rank-hybrid-label"),detail=document.getElementById("rank-hybrid-detail"),box=document.getElementById("rank-hybrid-mode");
  if(on!==enhancedMode){
-  enhancedMode=on;enhancedThumbs.clear();nicoThumbPrune(new Set());kickThumbPrune(new Set());
+  enhancedMode=on;enhancedThumbs.clear();enhancedPaint230.clear();nicoThumbPrune(new Set());kickThumbPrune(new Set());
   for(const panel of rankPanels){panel.querySelector(".rank-list").replaceChildren();panel.querySelector(".rank-status").hidden=false;panel.querySelector(".rank-status").textContent="切替中…";}
   if(on){clearTimeout(liveRetry);liveRetry=null;++liveGeneration;try{liveSocket?.close();}catch{}liveSocket=null;autoUpdating=false;autoPaused=false;}
   else{enhancedFrames.clear();liveAttempts=0;autoPaused=false;autoUpdating=false;autoNextAt=Date.now()+1000;rankingSnapshotTried=false;for(const panel of rankPanels){const type=panel.dataset.platform,data=rankPrevious.get(type);if(data&&Date.now()-Date.parse(data.fetchedAt)<=900000)renderRanking(panel,data,true);else{rankPrevious.delete(type);liveBaselines.delete(type);panel.querySelector(".rank-status").textContent="通常ランキング取得中…";}}connectLive();}
@@ -1125,7 +1127,7 @@ async function checkEnhanced(){
   const valid=(f,max)=>f?.home===true&&f.status==="ok"&&Array.isArray(f.entries)&&f.entries.length<=max&&Number.isFinite(Date.parse(f.fetchedAt))&&Date.parse(f.fetchedAt)<=now+30000;
   if(d.status!=="ok"||!Number.isFinite(d.checkedAt)||now-d.checkedAt>30000||!valid(d.frames?.nico,100)||!valid(d.frames?.kick,50))throw Error("data");
   enhancedChecked230=true;enhancedNextAt=now+10000;setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
-  for(const p of rankPanels){const data=d.frames[p.dataset.platform];enhancedFrames.set(p.dataset.platform,data);renderRanking(p,data,data.stale===true);p.querySelector(".rank-count").textContent="TOP "+(p.dataset.platform==="nico"?100:50)+" / "+data.entries.length+"件";}
+  for(const p of rankPanels){const type=p.dataset.platform,data=d.frames[type],previous=enhancedFrames.get(type);const paint=shouldPaintHome230(previous,data,enhancedPaint230.get(type),now);enhancedFrames.set(type,data);if(paint){renderRanking(p,data,data.stale===true);enhancedPaint230.set(type,now);}const count=p.querySelector(".rank-count"),label="TOP "+(type==="nico"?100:50)+" / "+data.entries.length+"件";if(count.textContent!==label)count.textContent=label;}
  }catch{const first=!enhancedChecked230;enhancedChecked230=true;setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
  finally{enhancedBusy=false;enhancedNextAt=Date.now()+(enhancedMode?10000:30000);if(!document.hidden)enhancedTimer=setTimeout(checkEnhanced,enhancedMode?10000:30000);showAutoCountdown();}
 }
