@@ -50,7 +50,7 @@ jobs:
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
           const raw=require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.102-candidate.json'],{maxBuffer:4*1024*1024}),v=JSON.parse(raw).version;
           assert.equal(v,'0.5.102');
-          assert.ok(raw.equals(fs.readFileSync('live-ranking-updates/v0.5.102.json')),'distribution must match tested candidate byte for byte');
+          assert.ok(raw.equals(require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.102.json'],{maxBuffer:4*1024*1024})),'distribution must match tested candidate byte for byte');
           const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-candidate-102');
           fs.mkdirSync(dir,{recursive:true});
@@ -113,7 +113,7 @@ jobs:
           const root=path.join(process.env.RUNNER_TEMP,'live-ranking-server-v0.4.7'),u=require(path.join(root,'updater.cjs'));
           const raw=require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.102-candidate.json'],{maxBuffer:4*1024*1024}),v=JSON.parse(raw).version;
           assert.equal(v,'0.5.102');
-          assert.ok(raw.equals(fs.readFileSync('live-ranking-updates/v0.5.102.json')),'distribution must match tested candidate byte for byte');
+          assert.ok(raw.equals(require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.102.json'],{maxBuffer:4*1024*1024})),'distribution must match tested candidate byte for byte');
           const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-windows-102');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
