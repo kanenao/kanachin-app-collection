@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {officialGiftParse176:parse,officialGiftFetch176:fetchPage,officialGiftAccept176:accept,giftDetails168:details}=require('./live-stats.cjs');
+const now=1795913812,id='lv351910120',red='https://secure-dcdn.cdn.nimg.jp/nicoad/res/nage/thumbnail/nicolive_audition_red.png?updatedAt=1733820873',yellow='https://secure-dcdn.cdn.nimg.jp/nicoad/res/nage/thumbnail/nicolive_audition_yellow.png?updatedAt=1733820899',ebi='https://ir.cdn.nimg.jp/res/nage/thumbnail/202408unei_niconico_26.png?updatedAt=1723602379';
+const row=(nicoadId,name,thumbnailUrl,adPoint,contribution,startedAt)=>({nicoadId,item:{name,thumbnailUrl},adPoint,contribution,startedAt});
+const raw={meta:{status:200},data:{nextCount:30,serverTime:now,histories:[row(273815461,'エビのにぎり（わさび多め）',ebi,100,1000,1795913426),row(273815421,'応援メガホン 黄',yellow,10,10,1795913380),row(273815109,'応援メガホン 赤',red,30,30,1795912996),row(273815099,'応援メガホン 赤',red,30,30,1795912986)]}};
+const page=parse(raw,now),store=new Map();
+assert.equal(page.events.length,4);assert.equal(page.nextCount,30);assert.equal(page.events[0].point,100);assert.equal(page.events[0].contribution,1000);assert.equal(page.events[2].thumbnail,red);assert.equal(page.events[2].itemId,page.events[3].itemId);
+assert.equal(parse({meta:{status:200},data:{histories:[row(1,'花','https://evil.example/nage/thumbnail/x.png',10,10,now-1)]}},now).events[0].thumbnail,null);
+accept(id,page,now,store);accept(id,page,now,store);
+const d=details(id,now*1000,store);assert.equal(d.observedCount,4);assert.equal(d.observedPoints,170);assert.equal(d.megaphones.length,2);assert.equal(d.megaphones.find(x=>x.name==='応援メガホン 赤').count,2);
+(async()=>{let n=0;const p=await fetchPage(id,now,async(url,opt)=>{n++;assert.equal(url,'https://api.gift.nicovideo.jp/v3/contents/nage_agv/lv351910120/histories?limit=30');assert.equal(opt.redirect,'error');return new Response(JSON.stringify(raw));});assert.equal(n,1);assert.equal(p.events.length,4);await assert.rejects(fetchPage(id,now,async()=>new Response('',{status:429})),/429/);await assert.rejects(fetchPage('../other',now,async()=>{throw Error('unexpected fetch');}),/program id/);console.log('Official gift history fixture, separate contribution, thumbnails, request URL and duplicate IDs passed');})().catch(e=>{console.error(e);process.exitCode=1;});
