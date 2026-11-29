@@ -2098,7 +2098,7 @@ function isRankingPagePath(path){
 }
 const sharedDashboardShell127="<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>LIVE配信ランキング | かなちんの作成アプリ集</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f7fb;color:#182338;font-family:system-ui,sans-serif}#screen{position:fixed;inset:0}iframe{position:absolute;inset:0;border:0;width:100%;height:100%;background:#f4f7fb}iframe[hidden],#status[hidden]{display:none}#status{position:relative;z-index:2;padding:16px;background:#fff;border-bottom:1px solid #ccd5e2;line-height:1.7}#status a{color:#245fa9}#status p{margin:0 0 6px}#status.standby{position:fixed;right:12px;bottom:12px;border:1px solid #ccd5e2;border-radius:8px;max-width:calc(100% - 56px);font-size:12px;box-shadow:0 2px 10px #0002}</style></head><body><main id=\"screen\"></main><div id=\"status\" role=\"status\"><p id=\"message\">自宅サーバーのランキング画面に接続中…</p><a href=\"https://kane-nao.tail7d733c.ts.net/dashboard\" target=\"_blank\" rel=\"noopener noreferrer\">自宅版を直接開く</a> ／ <a href=\"/api/ranking-page?view=standby\">予備版を開く</a></div><noscript><a href=\"/api/ranking-page?view=standby\">ランキングを開く</a></noscript><script>\n(()=>{const HOME=\"https://kane-nao.tail7d733c.ts.net\",screen=document.getElementById(\"screen\"),status=document.getElementById(\"status\"),message=document.getElementById(\"message\");let home=null,backup=null,ready=false,lastSeen=0,deadline=0,nextProbe=0,busy=false;\nfunction standby(reason){ready=false;if(home){home.remove();home=null;}if(!backup){backup=document.createElement(\"iframe\");backup.title=\"予備ランキング\";backup.src=\"/api/ranking-page?view=standby\";screen.append(backup);}backup.hidden=false;status.hidden=false;status.className=\"standby\";message.textContent=reason+\" ／ 自動復旧確認中\";nextProbe=Date.now()+60000;}\nfunction openHome(){if(home)return;home=document.createElement(\"iframe\");home.title=\"自宅サーバー共通ランキング\";home.setAttribute(\"sandbox\",\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation\");home.referrerPolicy=\"no-referrer\";home.src=HOME+\"/dashboard?embed=1\";home.style.visibility=\"hidden\";screen.append(home);deadline=Date.now()+18000;lastSeen=0;}\nwindow.addEventListener(\"message\",e=>{if(e.origin!==HOME||!home||e.source!==home.contentWindow||e.data?.type!==\"kanachin-ranking-ready\")return;lastSeen=Date.now();if(!ready){ready=true;home.style.visibility=\"visible\";if(backup){backup.remove();backup=null;}status.hidden=true;status.className=\"\";}});\nasync function check(){if(document.hidden||busy)return;const now=Date.now();if(home&&((!ready&&now>=deadline)||(ready&&now-lastSeen>35000))){standby(\"自宅画面との接続待ち\");return;}if(home||now<nextProbe)return;busy=true;try{const r=await fetch(\"/api/home-ranking-status\",{cache:\"no-store\",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.status===\"online\")openHome();else nextProbe=Date.now()+30000;}catch{nextProbe=Date.now()+30000;}finally{busy=false;}}\nopenHome();setInterval(check,2000);document.addEventListener(\"visibilitychange\",()=>{if(!document.hidden){if(home&&ready)lastSeen=Date.now();void check();}});\n})();\n</script></body></html>";
 // Single source of truth for all public site revision labels. Update this once per release.
-const SITE_REVISION="2026.11.29-r136";
+const SITE_REVISION="2026.11.29-r137";
 function withSiteRevision(html){return html.replaceAll("__SITE_REVISION__",SITE_REVISION);}
 function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
@@ -2161,7 +2161,7 @@ function enhancedHomeFrames(d,now=Date.now()){
   const seen=new Set();const entries=[];
   for(const r of d[kind].slice(0,counts[type])){
    if(!r||typeof r.id!=="string"||!(type==="nico"?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(r.id)||seen.has(r.id))continue;seen.add(r.id);
-   const row={id:r.id,name:text(r.name,100),title:text(r.title),startedAt:text(r.startedAt,50),duration:text(r.duration,40),home:true,rank:entries.length+1,overallUsed:new Set(used).size,overallTotal:total,overallScore:typeof r.momentumScore==="number"&&Number.isFinite(r.momentumScore)&&r.momentumScore>=0&&r.momentumScore<=100?r.momentumScore:null,thumbnail:text(r.thumbnail,2048),thumbnailCandidates:[...(Array.isArray(r.thumbnailCandidates)?r.thumbnailCandidates:[]),...(Array.isArray(r.programThumbnails)?r.programThumbnails:[])].filter(x=>typeof x==="string"&&x.length<=2048).slice(0,8),profileUrl:text(r.profileUrl,300),providerKind:text(r.providerKind,20),channelId:typeof r.channelId==="number"&&Number.isSafeInteger(r.channelId)&&r.channelId>0?String(r.channelId):text(r.channelId,20),userId:typeof r.userId==="number"&&Number.isSafeInteger(r.userId)&&r.userId>0?String(r.userId):text(r.userId,20),previousRank:Number.isInteger(r.previousRank)&&r.previousRank>=1&&r.previousRank<=counts[type]?r.previousRank:null};
+   const row={id:r.id,name:text(r.name,100),title:text(r.title),startedAt:text(r.startedAt,50),duration:text(r.duration,40),home:true,rank:entries.length+1,overallUsed:new Set(used).size,overallTotal:total,scoreModel:text(r.scoreModel,50),overallScore:typeof r.momentumScore==="number"&&Number.isFinite(r.momentumScore)&&r.momentumScore>=0?r.momentumScore:null,thumbnail:text(r.thumbnail,2048),thumbnailCandidates:[...(Array.isArray(r.thumbnailCandidates)?r.thumbnailCandidates:[]),...(Array.isArray(r.programThumbnails)?r.programThumbnails:[])].filter(x=>typeof x==="string"&&x.length<=2048).slice(0,8),profileUrl:text(r.profileUrl,300),providerKind:text(r.providerKind,20),channelId:typeof r.channelId==="number"&&Number.isSafeInteger(r.channelId)&&r.channelId>0?String(r.channelId):text(r.channelId,20),userId:typeof r.userId==="number"&&Number.isSafeInteger(r.userId)&&r.userId>0?String(r.userId):text(r.userId,20),previousRank:Number.isInteger(r.previousRank)&&r.previousRank>=1&&r.previousRank<=counts[type]?r.previousRank:null};
    row.rankChange=row.previousRank===null?null:row.previousRank-row.rank;
    for(const k of ["momentumDelta","visitorDelta","commentDelta","viewerDelta","rankDelta"])row[k]=Number.isSafeInteger(r[k])?r[k]:null;
    for(const k of ["visitorsSource","commentsSource","advertisingSource","giftSource"])row[k]=text(r[k],100);
@@ -2810,7 +2810,44 @@ function adaptiveNicoOverall(entries,now){
  return {entries:ranked.rows.map(r=>({...r,overallScore:r.momentumScore,overallUsed:r.scoreUsed,overallTotal:r.scoreTotal,overallConfidence:r.scoreConfidence})),used:ranked.metrics.length,total:5,weight:100,keys:ranked.metrics.join(",")};
 }
 
-function scoreOverall(entries,type,now){if(type==='nico')return adaptiveNicoOverall(entries,now);
+
+function unlimitedMomentum175(rows,kind,now=Date.now()){
+ const nico=kind==='nico'||kind==='niconico',valid=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER,integer=v=>Number.isSafeInteger(v)&&v>=0,stamp=v=>typeof v==='number'?v:Date.parse(v||''),fresh=(v,ms)=>Number.isFinite(stamp(v))&&stamp(v)<=now+30000&&now-stamp(v)<=ms;
+ const val=v=>valid(v)?v:null,first=(...v)=>v.find(x=>x!==null&&x!==undefined)??null;
+ const active=r=>integer(r.active10m)?{v:r.active10m,estimated:false}:integer(r.activeEstimate)&&fresh(r.activeEstimateAt,240000)?{v:r.activeEstimate,estimated:true}:null;
+ const rate=r=>typeof r.viewerRate==='number'&&Number.isFinite(r.viewerRate)&&Math.abs(r.viewerRate)<=Number.MAX_SAFE_INTEGER&&fresh(r.viewerRateSampledAt,90000)?Math.max(0,r.viewerRate):null;
+ const chat=r=>{
+  if(r.chatWindowSeconds===30&&r.chatPartial!==true&&integer(r.receivedComments)&&fresh(r.chatSampledAt??r.sampledAt,45000))return r.receivedComments;
+  if(r.chatPartial===false&&fresh(r.sampledAt,45000)&&integer(r.chatCounts?.[30]))return r.chatCounts[30];
+  if(r.chatSubscriptionVerified===true&&r.webhookActiveSeconds>=30&&fresh(r.webhookChatSampledAt,45000)&&integer(r.webhookChatReceived))return r.webhookChatReceived;
+  return null;
+ };
+ const kickActive=r=>r.activeWindowSeconds===600&&r.activePartial!==true&&fresh(r.activeSampledAt??r.sampledAt,90000)&&integer(r.activeUsers)?r.activeUsers:r.chatSubscriptionVerified===true&&r.webhookActiveSeconds===600&&fresh(r.webhookChatSampledAt,45000)&&integer(r.webhookActiveReceived)?r.webhookActiveReceived:null;
+ const gift=(r,key,flag)=>r[flag]===true&&r.scoreGiftWindowSeconds===600&&fresh(r.scoreGiftSampledAt,90000)&&integer(r[key])?r[key]:null;
+ const specs=nico?[['visitors',1,r=>val(r.visitors)],['comments',5,r=>val(r.comments)],['active10m',20,r=>active(r)?.v??null],['advertising',.01,r=>val(r.advertising)],['gift',.02,r=>val(r.gift)]]:[['viewers',10,r=>val(r.viewers)],['viewerRate',20,rate],['receivedComments',10,chat],['activeUsers',20,kickActive],['scoreKicks10m',1,r=>gift(r,'scoreKicks10m','kicksGiftSubscriptionVerified')],['scoreGiftSubs10m',500,r=>gift(r,'scoreGiftSubs10m','giftSubSubscriptionVerified')],['giftedSubscriptions',10,r=>fresh(r.kickGiftStockSampledAt??r.detailAt,600000)?val(r.giftedSubscriptions):null]];
+ const coverage=Object.fromEntries(specs.map(([key])=>[key,0])),weights=Object.fromEntries(specs.map(([key,w])=>[key,w]));
+ const ranked=rows.map((r,i)=>{
+  const scoreBreakdown={},scoreContributions={};let score=0,used=0,estimated=0;
+  for(const [key,w,get] of specs){const value=get(r),observed=value!==null;let points=null;if(observed){points=Math.round(value*w*100)/100;score+=points;used++;coverage[key]++;if(nico&&key==='active10m'&&active(r)?.estimated)estimated++;}scoreBreakdown[key]=points;scoreContributions[key]={points,observed};}
+  const momentumScore=used?Math.round(score):null;
+  return {...r,sourceRank:r.sourceRank??i+1,momentumScore,momentum:momentumScore===null?null:momentumScore*10,scoreUsed:used,scoreTotal:specs.length,scoreConfidence:Math.round((used-estimated*.4)/specs.length*100),scoreEstimated:estimated,scoreProvisional:used<specs.length||estimated>0,scoreBreakdown,scoreContributions,scoreModel:'unlimited-points-v1'};
+ });
+ ranked.sort((a,b)=>(b.momentumScore??-1)-(a.momentumScore??-1)||b.scoreConfidence-a.scoreConfidence||a.sourceRank-b.sourceRank);
+ return {rows:ranked,metrics:specs.map(([key])=>key).filter(k=>coverage[k]>0),weights,coverage};
+}
+
+function pointsOverall175(entries,type,now){
+ const prepared=entries.map((r,i)=>({...r,sourceRank:r.sourceRank??i+1,
+  ...(type==='nico'?{active10m:Number.isSafeInteger(r.activitySampleEnd)&&r.activitySampleEnd*1000<=now+30000&&now-r.activitySampleEnd*1000<=240000?r.active10m:null}:{}),
+  ...(type==='kick'&&r.chatPartial===false&&r.chatCounts&&Number.isSafeInteger(r.chatCounts[30])?{receivedComments:r.chatCounts[30],chatWindowSeconds:30,chatSampledAt:r.sampledAt}:{}),
+  ...(type==='kick'&&r.viewerRateSampledAt==null&&r.viewerRate!=null&&r.viewerChange!=null?{viewerRateSampledAt:r.fetchedAt??null}:{})
+ }));
+ const ranked=unlimitedMomentum175(prepared,type,now);
+ return {entries:ranked.rows.map(r=>({...r,overallScore:r.momentumScore,overallUsed:r.scoreUsed,overallTotal:r.scoreTotal,overallConfidence:r.scoreConfidence})),used:ranked.metrics.length,total:type==='nico'?5:7,weight:ranked.metrics.length,keys:'unlimited-points-v1:'+ranked.metrics.join(',')};
+}
+
+function scoreOverall(entries,type,now){return pointsOverall175(entries,type,now);}
+function legacyScoreOverall175(entries,type,now){if(type==='nico')return adaptiveNicoOverall(entries,now);
  const spec=overallWeights[type],rows=entries.map((row,index)=>({...row,sourceRank:index+1}));
  const chatFresh=row=>{const age=now-Date.parse(row.sampledAt);return row.chatPartial===false&&Number.isFinite(age)&&age>=0&&age<=45000;};
  const commonChatSeconds=type==="kick"&&rows.length?[30,15,10,5].find(sec=>rows.every(row=>chatFresh(row)&&Number.isSafeInteger(row.chatCounts?.[sec])&&row.chatCounts[sec]>=0))??null:null;
@@ -2845,7 +2882,7 @@ function compareRanking(current,previous,type){
   const old=before.get(row.id),same=!!old&&current.source===previous?.source&&(current.sourceMetric||current.metric)===(previous?.sourceMetric||previous?.metric)&&seconds>=1&&seconds<=240&&(type==="nico"||(Number.isFinite(Date.parse(row.startedAt))&&Date.parse(row.startedAt)===Date.parse(old.startedAt)));
   const delta=(key,monotonic=false)=>same&&Number.isSafeInteger(row[key])&&Number.isSafeInteger(old[key])&&(!monotonic||row[key]>=old[key])?row[key]-old[key]:null;
   const rankComparable=!!old&&current.source===previous?.source&&current.metric===previous?.metric&&seconds>=1&&seconds<=240;
-  return {...row,previousRank:rankComparable?old.rank:null,rankChange:rankComparable?old.rank-i-1:null,viewerChange:delta("viewers"),viewerRate:delta("viewers")===null?null:delta("viewers")*60/seconds,visitorChange:delta("visitors",true),commentChange:delta("comments",true)};
+  return {...row,previousRank:rankComparable?old.rank:null,rankChange:rankComparable?old.rank-i-1:null,viewerChange:delta("viewers"),viewerRate:delta("viewers")===null?null:delta("viewers")*60/seconds,viewerRateSampledAt:current.fetchedAt,visitorChange:delta("visitors",true),commentChange:delta("comments",true)};
  });
 }
 function compactTrendFrame(frame,type){
@@ -2862,7 +2899,7 @@ function collectSharedTrend(old,frame,type,stats,now=Date.now()){
  const ranked=scoreOverall(compareRanking({...frame,entries},previous,type),type,now);
  const ranks=Object.fromEntries(ranked.entries.filter(r=>raw.entries.some(x=>x.id===r.id)).map((r,i)=>[r.id,i+1]));
  const starts=Object.fromEntries(raw.entries.map(r=>[r.id,r.startedAt]));
- const sample={at,source:frame.source,metric:"総合勢い r80 / "+ranked.keys,ranks,starts};
+ const sample={at,source:frame.source,metric:"独自総合勢いポイント v1 / "+ranked.keys,ranks,starts};
  const byTime=new Map(samples.map(x=>[x.at,x]));byTime.set(at,sample);
  return {current:raw,previous,samples:[...byTime.values()].sort((x,y)=>x.at-y.at).slice(-21)};
 }

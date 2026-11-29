@@ -357,7 +357,44 @@ function adaptiveNicoOverall(entries,now){
  return {entries:ranked.rows.map(r=>({...r,overallScore:r.momentumScore,overallUsed:r.scoreUsed,overallTotal:r.scoreTotal,overallConfidence:r.scoreConfidence})),used:ranked.metrics.length,total:5,weight:100,keys:ranked.metrics.join(",")};
 }
 
-function scoreOverall(entries,type,now){if(type==='nico')return adaptiveNicoOverall(entries,now);
+
+function unlimitedMomentum175(rows,kind,now=Date.now()){
+ const nico=kind==='nico'||kind==='niconico',valid=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER,integer=v=>Number.isSafeInteger(v)&&v>=0,stamp=v=>typeof v==='number'?v:Date.parse(v||''),fresh=(v,ms)=>Number.isFinite(stamp(v))&&stamp(v)<=now+30000&&now-stamp(v)<=ms;
+ const val=v=>valid(v)?v:null,first=(...v)=>v.find(x=>x!==null&&x!==undefined)??null;
+ const active=r=>integer(r.active10m)?{v:r.active10m,estimated:false}:integer(r.activeEstimate)&&fresh(r.activeEstimateAt,240000)?{v:r.activeEstimate,estimated:true}:null;
+ const rate=r=>typeof r.viewerRate==='number'&&Number.isFinite(r.viewerRate)&&Math.abs(r.viewerRate)<=Number.MAX_SAFE_INTEGER&&fresh(r.viewerRateSampledAt,90000)?Math.max(0,r.viewerRate):null;
+ const chat=r=>{
+  if(r.chatWindowSeconds===30&&r.chatPartial!==true&&integer(r.receivedComments)&&fresh(r.chatSampledAt??r.sampledAt,45000))return r.receivedComments;
+  if(r.chatPartial===false&&fresh(r.sampledAt,45000)&&integer(r.chatCounts?.[30]))return r.chatCounts[30];
+  if(r.chatSubscriptionVerified===true&&r.webhookActiveSeconds>=30&&fresh(r.webhookChatSampledAt,45000)&&integer(r.webhookChatReceived))return r.webhookChatReceived;
+  return null;
+ };
+ const kickActive=r=>r.activeWindowSeconds===600&&r.activePartial!==true&&fresh(r.activeSampledAt??r.sampledAt,90000)&&integer(r.activeUsers)?r.activeUsers:r.chatSubscriptionVerified===true&&r.webhookActiveSeconds===600&&fresh(r.webhookChatSampledAt,45000)&&integer(r.webhookActiveReceived)?r.webhookActiveReceived:null;
+ const gift=(r,key,flag)=>r[flag]===true&&r.scoreGiftWindowSeconds===600&&fresh(r.scoreGiftSampledAt,90000)&&integer(r[key])?r[key]:null;
+ const specs=nico?[['visitors',1,r=>val(r.visitors)],['comments',5,r=>val(r.comments)],['active10m',20,r=>active(r)?.v??null],['advertising',.01,r=>val(r.advertising)],['gift',.02,r=>val(r.gift)]]:[['viewers',10,r=>val(r.viewers)],['viewerRate',20,rate],['receivedComments',10,chat],['activeUsers',20,kickActive],['scoreKicks10m',1,r=>gift(r,'scoreKicks10m','kicksGiftSubscriptionVerified')],['scoreGiftSubs10m',500,r=>gift(r,'scoreGiftSubs10m','giftSubSubscriptionVerified')],['giftedSubscriptions',10,r=>fresh(r.kickGiftStockSampledAt??r.detailAt,600000)?val(r.giftedSubscriptions):null]];
+ const coverage=Object.fromEntries(specs.map(([key])=>[key,0])),weights=Object.fromEntries(specs.map(([key,w])=>[key,w]));
+ const ranked=rows.map((r,i)=>{
+  const scoreBreakdown={},scoreContributions={};let score=0,used=0,estimated=0;
+  for(const [key,w,get] of specs){const value=get(r),observed=value!==null;let points=null;if(observed){points=Math.round(value*w*100)/100;score+=points;used++;coverage[key]++;if(nico&&key==='active10m'&&active(r)?.estimated)estimated++;}scoreBreakdown[key]=points;scoreContributions[key]={points,observed};}
+  const momentumScore=used?Math.round(score):null;
+  return {...r,sourceRank:r.sourceRank??i+1,momentumScore,momentum:momentumScore===null?null:momentumScore*10,scoreUsed:used,scoreTotal:specs.length,scoreConfidence:Math.round((used-estimated*.4)/specs.length*100),scoreEstimated:estimated,scoreProvisional:used<specs.length||estimated>0,scoreBreakdown,scoreContributions,scoreModel:'unlimited-points-v1'};
+ });
+ ranked.sort((a,b)=>(b.momentumScore??-1)-(a.momentumScore??-1)||b.scoreConfidence-a.scoreConfidence||a.sourceRank-b.sourceRank);
+ return {rows:ranked,metrics:specs.map(([key])=>key).filter(k=>coverage[k]>0),weights,coverage};
+}
+
+function pointsOverall175(entries,type,now){
+ const prepared=entries.map((r,i)=>({...r,sourceRank:r.sourceRank??i+1,
+  ...(type==='nico'?{active10m:Number.isSafeInteger(r.activitySampleEnd)&&r.activitySampleEnd*1000<=now+30000&&now-r.activitySampleEnd*1000<=240000?r.active10m:null}:{}),
+  ...(type==='kick'&&r.chatPartial===false&&r.chatCounts&&Number.isSafeInteger(r.chatCounts[30])?{receivedComments:r.chatCounts[30],chatWindowSeconds:30,chatSampledAt:r.sampledAt}:{}),
+  ...(type==='kick'&&r.viewerRateSampledAt==null&&r.viewerRate!=null&&r.viewerChange!=null?{viewerRateSampledAt:r.fetchedAt??null}:{})
+ }));
+ const ranked=unlimitedMomentum175(prepared,type,now);
+ return {entries:ranked.rows.map(r=>({...r,overallScore:r.momentumScore,overallUsed:r.scoreUsed,overallTotal:r.scoreTotal,overallConfidence:r.scoreConfidence})),used:ranked.metrics.length,total:type==='nico'?5:7,weight:ranked.metrics.length,keys:'unlimited-points-v1:'+ranked.metrics.join(',')};
+}
+
+function scoreOverall(entries,type,now){return pointsOverall175(entries,type,now);}
+function legacyScoreOverall175(entries,type,now){if(type==='nico')return adaptiveNicoOverall(entries,now);
  const spec=overallWeights[type],rows=entries.map((row,index)=>({...row,sourceRank:index+1}));
  const chatFresh=row=>{const age=now-Date.parse(row.sampledAt);return row.chatPartial===false&&Number.isFinite(age)&&age>=0&&age<=45000;};
  const commonChatSeconds=type==="kick"&&rows.length?[30,15,10,5].find(sec=>rows.every(row=>chatFresh(row)&&Number.isSafeInteger(row.chatCounts?.[sec])&&row.chatCounts[sec]>=0))??null:null;
@@ -392,7 +429,7 @@ function compareRanking(current,previous,type){
   const old=before.get(row.id),same=!!old&&current.source===previous?.source&&(current.sourceMetric||current.metric)===(previous?.sourceMetric||previous?.metric)&&seconds>=1&&seconds<=240&&(type==="nico"||(Number.isFinite(Date.parse(row.startedAt))&&Date.parse(row.startedAt)===Date.parse(old.startedAt)));
   const delta=(key,monotonic=false)=>same&&Number.isSafeInteger(row[key])&&Number.isSafeInteger(old[key])&&(!monotonic||row[key]>=old[key])?row[key]-old[key]:null;
   const rankComparable=!!old&&current.source===previous?.source&&current.metric===previous?.metric&&seconds>=1&&seconds<=240;
-  return {...row,previousRank:rankComparable?old.rank:null,rankChange:rankComparable?old.rank-i-1:null,viewerChange:delta("viewers"),viewerRate:delta("viewers")===null?null:delta("viewers")*60/seconds,visitorChange:delta("visitors",true),commentChange:delta("comments",true)};
+  return {...row,previousRank:rankComparable?old.rank:null,rankChange:rankComparable?old.rank-i-1:null,viewerChange:delta("viewers"),viewerRate:delta("viewers")===null?null:delta("viewers")*60/seconds,viewerRateSampledAt:current.fetchedAt,visitorChange:delta("visitors",true),commentChange:delta("comments",true)};
  });
 }
 const rankPanels=[...document.querySelectorAll(".rank-panel")],rankPrevious=new Map(),rankBusy=new Set(),rankLast=new Map();
@@ -589,7 +626,7 @@ function mergeNicoStatsRecord(old,row,now){
 }
 function rescoreNico(base,now){
  const entries=[...base.entries].sort((a,b)=>(a.sourceRank??0)-(b.sourceRank??0)).map(mergeNicoSupplement);
- const ranked=scoreOverall(entries,"nico",now),metric="総合勢い r80 / "+ranked.keys;
+ const ranked=scoreOverall(entries,"nico",now),metric="独自総合勢いポイント v1 / "+ranked.keys;
  const history=rankingHistory.get("nico");
  const data={...base,entries:ranked.entries,metric,overallUsed:ranked.used,overallTotal:ranked.total,overallWeight:ranked.weight};
  const prior=previousRankSnapshot(history,data),oldRanks=new Map((prior?.entries||[]).map((r,i)=>[r.id,r.rank??i+1]));
@@ -702,7 +739,7 @@ function renderRanking(panel,data,stale=false){
   const thumb=thumbnail(row,type),existing=existingRows.get(row.id);
   if(existing&&existing.querySelector(".rank-thumbbox")===thumb){top.append(heading);}else{top.append(thumb,heading);}
   const metrics=element("dl","rank-metrics");
-  const overall=element("div","rank-overall");overall.append(element("dt","","独自総合勢い"),element("dd","",typeof row.overallScore==="number"?row.overallScore.toFixed(1)+" / 100":"集計待ち"));overall.title=(type==="nico"?"実測できた項目":"全候補で確認できた項目")+" "+(row.overallUsed??0)+"/"+(row.overallTotal??0)+"項目で採点"+(type==="nico"&&Number.isInteger(row.overallConfidence)?"・観測率 "+row.overallConfidence+"%":"")+(row.overallChatSeconds?"・チャット共通"+row.overallChatSeconds+"秒":"");const track=element("span","rank-score-track"),fill=element("span","rank-score-fill");fill.style.width=(typeof row.overallScore==="number"&&Number.isFinite(row.overallScore)?Math.max(0,Math.min(100,row.overallScore)):0)+"%";track.append(fill);overall.append(track,element("span","rank-coverage",(row.overallUsed===row.overallTotal&&row.overallTotal>0?"確認済み "+row.overallUsed+"項目":"暫定・"+(row.overallUsed??0)+"/"+(row.overallTotal??0)+"項目")+(data.home&&Number.isInteger(row.overallConfidence)?"・信頼度"+row.overallConfidence+"%":"")));metrics.append(overall);
+  const overall=element("div","rank-overall");overall.append(element("dt","","独自総合勢い"),element("dd","",typeof row.overallScore==="number"?(data.home&&row.scoreModel!=="unlimited-points-v1"?row.overallScore.toFixed(1)+" / 100（旧方式）":Math.round(row.overallScore).toLocaleString("ja-JP")+" pt"):"集計待ち"));overall.title=(type==="nico"?"実測できた項目":"全候補で確認できた項目")+" "+(row.overallUsed??0)+"/"+(row.overallTotal??0)+"項目で採点"+(type==="nico"&&Number.isInteger(row.overallConfidence)?"・観測率 "+row.overallConfidence+"%":"")+(row.overallChatSeconds?"・チャット共通"+row.overallChatSeconds+"秒":"");const track=element("span","rank-score-track"),fill=element("span","rank-score-fill");overall.append(element("span","rank-coverage",(row.overallUsed===row.overallTotal&&row.overallTotal>0?"確認済み "+row.overallUsed+"項目":"暫定・"+(row.overallUsed??0)+"/"+(row.overallTotal??0)+"項目")+(data.home&&Number.isInteger(row.overallConfidence)?"・信頼度"+row.overallConfidence+"%":"")));metrics.append(overall);
   if(type==="nico"){
    metric(metrics,"来場者",row.visitors,"人",stale?null:row.visitorChange);metric(metrics,"コメント",row.comments,"件",stale?null:row.commentChange);
    for(const [key,label] of [["advertising","広告（累計）"],["gift","ギフト（累計）"]]){metric(metrics,label,row[key],"pt");const at=row[key+"At"];if(numeric(row[key])&&Number.isFinite(at)){metrics.lastElementChild.title="取得時刻 "+new Date(at).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});if(!data.home&&Date.now()-at>120000)metrics.lastElementChild.querySelector("dd").append(element("small","rank-sample-age","（前回）"));}}const prevActive=!data.home&&!numeric(row.active10m)&&numeric(row.lastActive10m)&&Number.isFinite(row.lastActiveAt)&&Date.now()-row.lastActiveAt*1000<=1800000;metric(metrics,"アクティブ（10分）",prevActive?row.lastActive10m:row.active10m,"人");if(prevActive){metrics.lastElementChild.querySelector("dd").append(element("small","rank-sample-age","（前回 "+new Date(row.lastActiveAt*1000).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"})+"）"));metrics.lastElementChild.title="前回の10分実測・現在の採点対象外";}if(numeric(row.active10m)&&Number.isFinite(row.activitySampleEnd)){const end=Number(row.activitySampleEnd)*1000;metrics.lastElementChild.title="集計終了時刻 "+new Date(end).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});}if(row.active10m==null&&numeric(row.active60s))metric(metrics,"アクティブ（1分実測）",row.active60s,"人");else if(row.active10m==null&&numeric(row.activeRecent)&&Number.isSafeInteger(row.activityRecentSeconds)&&row.activityRecentSeconds>0&&row.activityRecentSeconds<=600){metric(metrics,"アクティブ（"+row.activityRecentSeconds+"秒実測）",row.activeRecent,"人");if(Number.isFinite(row.activityRecentEnd))metrics.lastElementChild.title="集計終了時刻 "+new Date(row.activityRecentEnd*1000).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});}if(row.advertising==null||row.gift==null||row.active10m==null){const detail=element("small","nico-stat-note",(data.home?(row.activeStage||row.statisticsStage||"追加統計を順次確認中"):(row.statisticsStage||"追加統計を順次確認中")).replace("statistics受信・広告またはギフトなし","公式統計受信済み・広告またはギフト未取得"));body.append(detail);}
@@ -750,7 +787,7 @@ function acceptRankFrame(panel,data,previous,progress=false){
  const before=previous?.sourceMetric===data.sourceMetric?previous:sharedTrendBaseline(type,data);
  const ranked=scoreOverall(compareRanking(data,before,type),type,now);
  data.entries=ranked.entries;data.overallUsed=ranked.used;data.overallTotal=ranked.total;data.overallWeight=ranked.weight;
- data.metric="総合勢い r80 / "+ranked.keys;
+ data.metric="独自総合勢いポイント v1 / "+ranked.keys;
  const prior=before?.metric===data.metric?before:previousRankSnapshot(history,data);
  const oldRanks=new Map((prior?.entries||[]).map((r,i)=>[r.id,r.rank??i+1]));
  data.entries=data.entries.map((r,i)=>({...r,previousRank:oldRanks.get(r.id)??null,rankChange:oldRanks.has(r.id)?oldRanks.get(r.id)-i-1:null}));
