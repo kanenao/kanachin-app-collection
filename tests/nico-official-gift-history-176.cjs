@@ -29,3 +29,12 @@ const totalRaw={meta:{status:200},data:{totalPoint:3045}},catRaw={meta:{status:2
 assert.equal(parseTotal178(totalRaw,now).point,3045);assert.equal(parseTotal178({meta:{status:200},data:{totalPoint:0}},now).point,0);assert.throws(()=>parseTotal178({meta:{status:200},data:{}},now),/invalid/);
 const cat=parseCatalog178(catRaw,now),merged=enrichSold178(counts,cat);assert.equal(cat.items.size,3);assert.equal(merged.items.find(x=>x.itemId==='ball_baseball').catalogPoint,30);assert.equal(merged.items.find(x=>x.itemId==='nicolive_audition_red').catalogPoint,null);assert.equal(merged.totalCount,73);
 (async()=>{const t=await giftJson178(id,'total',now,async url=>{assert.ok(url.endsWith('/totalGiftPoint'));return new Response(JSON.stringify(totalRaw));});assert.equal(t.point,3045);const c=await giftJson178(id,'catalog',now,async url=>{assert.ok(url.endsWith('/itemgroups'));return new Response(JSON.stringify(catRaw));});assert.equal(c.items.size,3);console.log('Official counts, exact total, distinct IDs and catalog prices passed');})().catch(e=>{console.error(e);process.exitCode=1;});
+
+const {compareGift179}=require('./live-stats.cjs');
+const ms=now*1000,h={checkedAt:ms,observedCount:30,observedPoints:495},sold={checkedAt:ms,totalCount:73},t={checkedAt:ms,point:3045};
+let cmp=compareGift179(h,sold,t,ms);assert.equal(cmp.status,'history-smaller');assert.equal(cmp.countDifference,43);assert.equal(cmp.pointDifference,2550);assert.equal(cmp.complete,false);
+assert.equal(compareGift179({...h,observedCount:73,observedPoints:3045},sold,t,ms).status,'consistent');
+assert.equal(compareGift179(h,sold,{...t,checkedAt:ms-100000},ms).status,'different-sample-times');
+assert.equal(compareGift179(h,sold,{...t,checkedAt:ms-400000},ms).status,'stale');
+assert.equal(compareGift179(null,sold,t,ms).status,'pending');
+console.log('Coverage reconciliation: missing data, matching snapshots, stale samples, no invented events passed');

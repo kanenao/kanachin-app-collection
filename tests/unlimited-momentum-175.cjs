@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {unlimitedMomentum175:score}=require('./server.cjs');
+const now=1800000000000;
+const a={id:'a',visitors:10000,comments:20000,active10m:1000,advertising:1000000,gift:500000};
+const b={...a,id:'b',comments:40000,gift:1000000};
+const r=score([a,b,{id:'missing'}],'niconico',now);
+assert.equal(r.rows[0].id,'b');assert.equal(r.rows[1].momentumScore,150000);assert.equal(r.rows[0].momentumScore,260000);assert.equal(r.rows[2].momentumScore,null);
+assert.equal(score([a],'niconico',now).rows[0].momentumScore,r.rows[1].momentumScore);
+assert.equal(score([{id:'zero',visitors:0}],'niconico',now).rows[0].momentumScore,0);
+assert.equal(score([{id:'partial',visitors:100}],'niconico',now).rows[0].scoreProvisional,true);
+assert.equal(score([{...a,active10m:null,activeEstimate:1000,activeEstimateAt:now-300000}],'niconico',now).rows[0].scoreUsed,4);
+const k={id:'kick',viewers:2000,viewerRate:100,viewerRateSampledAt:now,receivedComments:500,chatWindowSeconds:30,chatSampledAt:now,activeUsers:1000,activeWindowSeconds:600,activeSampledAt:now,scoreKicks10m:10000,kicksGiftSubscriptionVerified:true,scoreGiftSubs10m:10,giftSubSubscriptionVerified:true,scoreGiftWindowSeconds:600,scoreGiftSampledAt:now,giftedSubscriptions:100,kickGiftStockSampledAt:now};
+const x=score([k],'kick',now).rows[0];assert.equal(x.momentumScore,63000);assert.equal(x.scoreUsed,7);
+assert.equal(score([{...k,viewerRate:-100}],'kick',now).rows[0].momentumScore,61000);
+assert.equal(score([{...k,kicksGiftSubscriptionVerified:false}],'kick',now).rows[0].scoreBreakdown.scoreKicks10m,null);
+assert.equal(score([{...a,officialCampaigns142:[{points:99999}]}],'niconico',now).rows[0].officialCampaigns142[0].points,99999);
+console.log('Uncapped score, fixed weights, missing/stale data and official score preservation passed');
