@@ -1,3 +1,4 @@
+import { auditionResponse } from "./nico-audition.mjs";
 import rankingPageHtml from "./rankings/index.html";
 import homePageHtml from "./index.html";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
@@ -2669,6 +2670,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
+ if(url.pathname==="/api/nico-auditions")return auditionResponse(request,caches.default);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
  if(url.pathname==="/api/home-ranking-status")return request.method==="GET"?json(await homeRankingStatus(request)):json({status:"error"},405);

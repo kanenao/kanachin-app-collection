@@ -1,0 +1,33 @@
+name: Nico audition CAPI tests
+on:
+  pull_request:
+    paths:
+      - 'nico-audition.mjs'
+      - 'tests/nico-audition.test.mjs'
+      - 'worker.js'
+      - 'rankings/index.html'
+      - '.github/workflows/nico-audition-capi.yml'
+  push:
+    branches: ['feature/nico-audition-capi']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/nico-audition.test.mjs
+      - run: node --input-type=module --check < worker.js
+      - run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const html=fs.readFileSync('rankings/index.html','utf8');
+          for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+            if(/\bsrc=|type=["'](?:application\/json|application\/ld\+json)/i.test(m[1])) continue;
+            new vm.Script(m[2]);
+          }
+          JS
