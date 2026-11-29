@@ -1,0 +1,20 @@
+name: Compact public transport validation
+on:
+  pull_request:
+    paths:
+      - worker.js
+      - index.html
+      - tests/home-health-size-238.cjs
+      - .github/workflows/public-transport-239.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/home-health-size-238.cjs
