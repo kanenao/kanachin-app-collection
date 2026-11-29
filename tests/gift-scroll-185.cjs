@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
 (async()=>{const browser=await chromium.launch({headless:true});try{
  for(const file of ['/tmp/safe-gift-home184.html','rankings/index.html','index.html']){
  const html=fs.readFileSync(file,'utf8'),script=[...html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi)].map(m=>m[1]).find(x=>x.includes('function gnBoard180'));
- assert.ok(script,file);const css=[...html.matchAll(/<style[^>]*>([^]*?)<[/]style>/gi)].map(m=>m[1]).filter(x=>x.includes('.gn-scroll185')).join('\n');assert.ok(css,file);
+ assert.ok(script,file);const css=[...html.matchAll(/<style[^>]*>([^]*?)<[/]style>/gi)].map(m=>m[1]).filter(x=>x.includes('.gn-scroll185')||x.includes('.gn-ranks180')).join('\n');assert.ok(css,file);
  const page=await browser.newPage({viewport:{width:1280,height:800}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>route.fulfill({status:200,contentType:'application/json',body:'{"status":"unavailable"}'}));
  await page.setContent('<style>'+css+'</style><div style="height:900px"></div><section id="nico-gift-details-168"></section><div style="height:900px"></div>');
