@@ -2658,9 +2658,22 @@ async function cfGiftEvents121(request,ctx){
 
 async function enhancedHomeRanking(request,ctx,env){
  if(request.method!=="GET")return json({status:"error"},405);
+ // Opt-in conditional transfer: legacy applications still receive ordinary JSON.
+ async function deliver(data){
+  if(data.status!=="ok"||request.headers.get("x-ranking-conditional")!=="1")return json(data);
+  try{
+   const {checkedAt,...snapshot}=data;
+   const bytes=new TextEncoder().encode(JSON.stringify(snapshot));
+   const digest=await crypto.subtle.digest("SHA-256",bytes);
+   const tag='W/"'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")+'"';
+   const headers={"cache-control":"no-store","etag":tag,"x-ranking-checked-at":String(checkedAt),"x-content-type-options":"nosniff"};
+   if(request.headers.get("if-none-match")===tag)return new Response(null,{status:304,headers});
+   return new Response(JSON.stringify(data),{headers:{...headers,"content-type":"application/json; charset=utf-8"}});
+  }catch{return json(data);}
+ }
  const key=new Request(new URL("/__cache/home-ranking-data-r232",request.url));
  // Share a short, validated server snapshot across viewers at the same edge. Failures expire quickly.
- try{const cached=await caches.default.match(key);if(cached){const saved=await cached.json(),age=Date.now()-saved?.checkedAt,ttl=saved?.status==="ok"?8000:3000;if(Number.isFinite(age)&&age>=0&&age<ttl&&(saved.status==="ok"||saved.status==="unavailable"))return json(saved);}}catch{}
+ try{const cached=await caches.default.match(key);if(cached){const saved=await cached.json(),age=Date.now()-saved?.checkedAt,ttl=saved?.status==="ok"?8000:3000;if(Number.isFinite(age)&&age>=0&&age<ttl&&(saved.status==="ok"||saved.status==="unavailable"))return deliver(saved);}}catch{}
  let result={status:"unavailable",frames:{},checkedAt:Date.now()};
  try{
   const response=await fetch(HOME_RANKING_ORIGIN+"/api/rankings/compact",{headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
@@ -2672,7 +2685,7 @@ async function enhancedHomeRanking(request,ctx,env){
 
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
- return json(result);
+ return deliver(result);
 }
 
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
