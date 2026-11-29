@@ -32,7 +32,7 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync,spawn}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const raw=fs.readFileSync('live-ranking-updates/v0.5.83.json'),v=JSON.parse(raw).version;
+          const raw=require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.83.json'],{maxBuffer:4*1024*1024}),v=JSON.parse(raw).version;
           assert.equal(v,'0.5.83');
           const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-candidate-083');
@@ -92,7 +92,7 @@ jobs:
           @'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
           const root=path.join(process.env.RUNNER_TEMP,'live-ranking-server-v0.4.7'),u=require(path.join(root,'updater.cjs'));
-          const raw=fs.readFileSync('live-ranking-updates/v0.5.83.json'),v=JSON.parse(raw).version;
+          const raw=require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.83.json'],{maxBuffer:4*1024*1024}),v=JSON.parse(raw).version;
           assert.equal(v,'0.5.83');
           const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
           const dir=path.join(root,'.updates','stage-windows-083');fs.mkdirSync(dir,{recursive:true});
