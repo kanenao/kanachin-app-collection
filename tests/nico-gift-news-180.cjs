@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {giftNews180,giftNewsDashboard180}=require('./server.cjs');
+const now=Date.parse('2026-11-29T10:45:00+09:00');
+const ev={key:'red-event',title:'紅組イベント',metric:'gift',scoreScope:'event',rank:4,points:1234,checkedAt:new Date(now-1000).toISOString()};
+const row=(id,rank,point)=>({id,userId:'1234',name:'テスト',rank,previousRank:rank+1,officialCampaigns142:[ev,{...ev,scoreScope:'annual'},{...ev,metric:'advertising'},{...ev,rank:null}],nicoGiftDetails:{status:'observed',observedCount:2,observedPoints:point,recent10mCount:1,recent10mPoints:point,checkedAt:now,recent:[{id:'sender-private-token',name:'応援メガホン 青',point,at:now-1000},{id:'sender-private-token',name:'応援メガホン 青',point,at:now-1000},{id:'future',point:1,at:now+60000}]}});
+const d=giftNews180({niconico:[row('lv123456',6,100),row('lv123457',7,100),row('lv123458',8,10)],nicoGiftTypeRankings171:{programs:3,events:3,byPoints:[{name:'テスト',points:210,count:3}]}},now);
+assert.equal(d.events.length,3);assert.equal(d.observed,3);assert.equal(d.complete,false);assert.equal(d.rows[0].eventRanks.length,1);assert.equal(d.rows[0].eventRanks[0].rank,4);assert.equal(d.rows[0].rank,6);assert.deepEqual(d.rankings.map(x=>x.giftRank),[1,1,3]);assert.equal(d.types.byPoints[0].points,210);assert.ok(!JSON.stringify(d).includes('sender-private-token'));assert.equal(d.events[0].key.length,24);
+const stale=row('lv123456',6,100);stale.nicoGiftDetails.status='stale';stale.officialCampaigns142=[{...ev,checkedAt:new Date(now-700000).toISOString()}];const s=giftNews180({niconico:[stale]},now);assert.equal(s.rankings.length,0);assert.equal(s.rows[0].eventRanks[0].stale,true);assert.equal(s.events[0].status,'stale');assert.equal(giftNews180({},now).events.length,0);
+const html='<html><head></head><body><script>function render(d){giftDetailsSummary168(d);if(kind==="niconico")giftDetailsRow168(r,body);}</script></body></html>';
+const out=giftNewsDashboard180(html,'var giftNewsState180=null;','');assert.ok(out.includes('gift-news-global180'));assert.ok(out.includes('giftNewsRow180(r,body)'));assert.ok(out.indexOf('var giftNewsState180')<out.indexOf('function render(d)'));assert.throws(()=>giftNewsDashboard180('<body></body>','',''));
+console.log('gift news: 17 assertions passed');
