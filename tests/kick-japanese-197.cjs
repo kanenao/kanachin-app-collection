@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),{kickDisplayName167:f}=require('./server.cjs');
+const empty={teams:{}};
+assert.equal(f('58262995','pokekamen',empty),'ポケカメン');
+assert.equal(f('59161152','teamtemaki',empty),'テマキ');
+assert.equal(f('86860872','abzou',empty),'海老蔵🦐');
+assert.equal(f('75858781','yami8311',empty),'ヤミー');
+assert.equal(f('58262995','本人の日本語名',empty),'本人の日本語名');
+assert.equal(f('99999999','unknown',empty),'unknown');
+assert.equal(f('58262995','pokekamen',{teams:{a:{names:{58262995:'別名A'}},b:{names:{58262995:'別名B'}}}}),'pokekamen');
+console.log('Japanese names, original name priority, unknown and conflicts passed');
