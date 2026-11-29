@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),{kickKppRoster194:f}=require('./server.cjs');
+const now=Date.parse('2026-11-29T06:00:00Z'),row={slug:'Example',status:'confirmed',checkedAt:new Date(now).toISOString(),source:'https://kick.com/example'};
+const wrap=(...entries)=>({schema:1,entries});
+assert.deepEqual([...f(wrap(row),now).keys()],['example']);
+assert.equal(f(wrap({...row,checkedAt:new Date(now-31*86400000).toISOString()}),now).size,0);
+assert.equal(f(wrap({slug:'example',status:'revoked'}),now).size,0);
+assert.throws(()=>f(wrap(row,{...row,slug:'example'}),now));
+assert.throws(()=>f(wrap({...row,source:'http://kick.com/example'}),now));
+assert.throws(()=>f(wrap({...row,checkedAt:new Date(now+86400000).toISOString()}),now));
+assert.throws(()=>f({schema:2,entries:[]},now));
+console.log('KPP roster evidence, expiry, revocation, duplicate, invalid input passed');
