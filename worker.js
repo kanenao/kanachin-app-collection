@@ -2139,18 +2139,22 @@ function homeRankingReady(d,now=Date.now()){
  return fresh(d.updatedAt,45000)&&["niconico","kick"].every((kind)=>d[kind+"Stale"]===false&&Number.isSafeInteger(d[kind])&&d[kind]>0&&d[kind]<=(kind==="niconico"?100:50)&&fresh(d[kind+"FetchedAt"],240000));
 }
 async function homeRankingStatus(request){
- const key=new Request(new URL("/__cache/home-ranking-health-r118",request.url));
- try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<20000)return saved;}}catch{}
- let status="offline",rankingReady=false;
+ const key=new Request(new URL("/__cache/home-ranking-health-r237",request.url));
+ try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<(saved.status==="online"?20000:5000))return saved;}}catch{}
+ let status="offline",rankingReady=false,reason="network",httpStatus=null;
  try{
-  const response=await fetch(HOME_RANKING_ORIGIN+"/health",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
-  if(response.ok&&response.body&&/application\/json/i.test(response.headers.get("content-type")||"")&&Number(response.headers.get("content-length")||0)<=65536){
+  const response=await fetch(HOME_RANKING_ORIGIN+"/health",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(6500)});
+  httpStatus=response.status;
+  if(!response.ok){reason="http";await response.body?.cancel();}
+  else if(!response.body||!/application\/json/i.test(response.headers.get("content-type")||"")){reason="format";await response.body?.cancel();}
+  else if(Number(response.headers.get("content-length")||0)>65536){reason="size";await response.body.cancel();}
+  else{
    const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
-   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>65536){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);}finally{reader.releaseLock();}
-  }else await response.body?.cancel();
- }catch{}
- const result={status,rankingReady,checkedAt:Date.now()};
- try{await caches.default.put(key,json(result,200,"public, max-age=20"));}catch{}
+   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>65536){reason="size";await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();reason="format";const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);reason=status==="online"?(rankingReady?"ready":"warming"):"invalid-health";}finally{reader.releaseLock();}
+  }
+ }catch(e){if(e?.name==="TimeoutError"||e?.name==="AbortError")reason="timeout";}
+ const result={status,rankingReady,reason,httpStatus,checkedAt:Date.now()};
+ try{await caches.default.put(key,json(result,200,status==="online"?"public, max-age=20":"public, max-age=5"));}catch{}
  return result;
 }
 
