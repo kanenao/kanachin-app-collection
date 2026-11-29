@@ -297,6 +297,13 @@ html:not([data-rank-layout222=list]) .rankings .rank-list>li[data-rank-id] .kick
 .rankings .rank-list>li.rank-race-up-165,.rankings .rank-list>li.rank-race-down-165{outline-width:1px;outline-offset:-1px}
 .rankings .rank-list>li.rank-race-up-165{outline-color:#9cccb0}.rankings .rank-list>li.rank-race-down-165{outline-color:#dab1b3}
 @media(prefers-reduced-motion:reduce){.rankings .rank-list>li{animation:none!important;transition:none!important}}
+</style><style>/* Kohaku team standings and final result news 227 */
+.gn-kohaku-heading227{padding:7px 9px;border-radius:5px;margin:6px 0 0!important;color:#842e41}
+.gn-kohaku-heading227.gn-white181{color:#25568b}
+.gn-kohaku-list227{max-height:340px;overflow:auto;overscroll-behavior:contain;min-width:0;background:#fff;border:1px solid #c7d7e9;border-radius:5px}
+.gn-kohaku-row227{display:grid;grid-template-columns:45px minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid #e2eaf3;font-size:12px;overflow-wrap:anywhere}
+.gn-kohaku-row227.gn-kohaku-top227{background:#f1f7ff}.gn-kohaku-row227 a{color:#174d86}.gn-kohaku-row227 b{white-space:nowrap}
+#gift-news-global180 .gn-final227{grid-column:1/-1;flex-basis:100%}#gift-news-global180 .gn-final-label227{background:#8a354c;color:white}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -1145,7 +1152,7 @@ var eventNewsCursor192=0,eventNewsLast192='';function gnEventTicker192(){const l
  if(!e)content.append(gn180('span','','新着ギフト取得待ち'));
  else{const link=gn180('a','',e.program);link.href=e.userId?'https://www.nicovideo.jp/user/'+e.userId:'https://live.nicovideo.jp/watch/'+e.id;link.target='_blank';link.rel='noopener noreferrer';content.append(gn180('span','gn-time180',gnTime180(e.at)),link,gnGiftImage184(e),gn180('strong','gn-point180',e.name+' +'+gnNum180(e.point)+' pt'),gn180('span','gn-rank180',gnRank180(e)));for(const ev of e.eventRanks||[])content.append(gnEventNode181(ev));if(e.status!=='observed')content.append(gn180('span','','更新待ち'));}
  giftLane.append(content);if(reset&&fresh)content.classList.add('gn-flash180');
- const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnEventTicker192());gnErrorExport191(root);
+ const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnEventTicker192());const finalLane227=gnKohakuTicker227();if(finalLane227)root.append(finalLane227);gnErrorExport191(root);
 }
 
 function gnScroll185(node,label){
@@ -1219,6 +1226,32 @@ function gnEventNews188(root,d){
  if(!list.children.length)list.append(gn180('p','gn-muted180','公式順位取得待ち・順位変動は2回以上の取得後に表示'));
  root.append(list);
 }
+function gnKohakuBoard227(root,d){
+ const groups=d.eventNews?.kohaku;if(!Array.isArray(groups)||!groups.length)return;
+ for(const team of ['紅組','白組']){
+  const g=groups.find(x=>x?.team===team),rows=Array.isArray(g?.rows)?g.rows:[],final=g?.status==='final'&&g.finalConfirmed===true;
+  const label=team+'｜'+(final?'確定順位':rows.length?'公式暫定順位':'公式発表待ち');
+  root.append(gn180('h4','gn-kohaku-heading227 '+(team==='紅組'?'gn-red181':'gn-white181'),'紅白歌枠合戦2026・'+label));
+  const list=gnScroll185(gn180('div','gn-ranks180 gn-kohaku-list227'),label);
+  const stamp=g?.checkedAt?new Date(g.checkedAt).toLocaleString('ja-JP')+' 確認':'';
+  for(const r of rows){if(!/^[1-9]\d{0,14}$/.test(String(r.userId||''))||!Number.isSafeInteger(r.rank)||r.rank<1)continue;
+   const line=gn180('div','gn-kohaku-row227'+(r.rank<=15?' gn-kohaku-top227':''));line.dataset.gnKey185=team+':'+r.userId;line.dataset.gnValue185=JSON.stringify([r,g.status,stamp]);
+   const link=gn180('a','',r.name);link.href='https://www.nicovideo.jp/user/'+r.userId;link.target='_blank';link.rel='noopener noreferrer';
+   line.append(gn180('strong','',r.rank+'位'),link,gn180('b','gn-point180',gnNum180(r.points)+' pt'));list.append(line);
+  }
+  if(!list.children.length)list.append(gn180('p','gn-muted180','公式イベント順位取得待ち'));
+  root.append(list,gn180('p','gn-muted180',stamp+(final?' ／ 公式確定結果':' ／ 確定結果発表待ち・年間累計とは別集計')));
+ }
+}
+function gnKohakuTicker227(){
+ const groups=giftNewsState180?.eventNews?.kohaku;if(!Array.isArray(groups)||!groups.length)return null;
+ const rows=groups.filter(g=>g?.status==='final'&&g.finalConfirmed===true).flatMap(g=>(g.rows||[]).filter(r=>Number.isSafeInteger(r.rank)&&r.rank>0&&r.rank<=15&&/^[1-9]\d{0,14}$/.test(String(r.userId||''))).map(r=>({...r,team:g.team,at:g.checkedAt})));
+ const lane=gn180('div','gn-lane192 gn-final227');lane.setAttribute('aria-label','紅白歌枠合戦2026 確定順位速報');lane.append(gn180('strong','gn-label180 gn-final-label227','紅白・確定順位速報'));
+ const body=gn180('div','gn-ticker-content180'),r=rows[eventNewsCursor192%Math.max(1,rows.length)];
+ if(r){const a=gn180('a','',r.name);a.href='https://www.nicovideo.jp/user/'+r.userId;a.target='_blank';a.rel='noopener noreferrer';body.append(gn180('strong','',r.team+' '+r.rank+'位（確定）'),a,gn180('strong','gn-point180',gnNum180(r.points)+' pt'));}
+ else body.append(gn180('span','','公式確定結果の発表待ち'));
+ lane.append(body);return lane;
+}
 function gnBoard180(){
  const liveRoot=document.getElementById('nico-gift-details-168'),d=giftNewsState180;if(!liveRoot||!d)return;const root=document.createElement('div');
  const sig=JSON.stringify([d.status,d.observed,d.events,d.rankings,d.types,d.coverage,d.eventNews,giftNewsMode180]);if(liveRoot.dataset.gnSig===sig&&liveRoot.querySelector('.gn-scroll185'))return;
@@ -1228,7 +1261,7 @@ function gnBoard180(){
  if(!list.children.length)list.append(gn180('p','','速報待ち'));root.append(list);
  root.append(gn180('h4','','直近10分ギフト順位（取得分）'));const ranks=gnScroll185(gn180('div','gn-ranks180 gn-rank10m185'),'直近10分ギフト順位（取得分）');for(const r of d.rankings||[]){const a=gn180('a','gn-item180',r.giftRank+'位 '+r.name+' ／ '+gnNum180(r.points)+' pt'+(r.rank?' ／ 総合'+r.rank+'位':''));a.href='https://live.nicovideo.jp/watch/'+r.id;a.target='_blank';a.rel='noopener noreferrer';a.dataset.gnKey185=String(r.id);a.dataset.gnValue185=JSON.stringify(r);ranks.append(a);}root.append(ranks);
  root.append(gn180('h4','','ギフト種類別ランキング（過去24時間・取得分）'));const c=d.coverage||{};root.append(gn180('p','gn-muted180','保存 '+gnNum180(c.programs)+'番組・'+gnNum180(c.events)+'件 ／ 名称未取得 '+gnNum180(c.unknownNames)+'件'+(c.truncated?' ／ 保存上限あり':'')));
- const modes=[['byPoints','累計pt','points',' pt'],['byCount','件数','count','件'],['byRecent','直近10分pt','recent10mPoints',' pt'],['byMax','最高額','maxPoint',' pt'],['megaphones','応援メガホン','points',' pt']],tabs=gn180('div','gn-tabs180');const mode=modes.find(x=>x[0]===giftNewsMode180)||modes[0];for(const m of modes){const b=gn180('button','',m[1]);b.type='button';b.setAttribute('aria-pressed',String(m[0]===mode[0]));b.onclick=()=>{giftNewsMode180=m[0];gnBoard180();};tabs.append(b);}root.append(tabs);const groups=gnScroll185(gn180('div','gn-ranks180 gn-types185'),'ギフト種類別ランキング');const values=d.types?.[mode[0]]||[],max=Math.max(1,...values.map(x=>x[mode[2]]||0));for(const [i,x] of values.entries()){const row=gn180('div','gn-type180'),label=gn180('div','gn-item180');row.dataset.gnKey185=mode[0]+':'+String(x.itemId||x.name);row.dataset.gnValue185=JSON.stringify([i,x,max]);label.append(gnGiftImage184(x),gn180('span','',i+1+'位 '+x.name),gn180('strong','',gnNum180(x[mode[2]])+mode[3]+' ／ '+gnNum180(x.count)+'件'));const bar=gn180('div','gn-bar180'),fill=gn180('div','');fill.style.width=((x[mode[2]]||0)/max*100)+'%';bar.append(fill);row.append(label,bar);groups.append(row);}root.append(groups);gnEventNews188(root,d);
+ const modes=[['byPoints','累計pt','points',' pt'],['byCount','件数','count','件'],['byRecent','直近10分pt','recent10mPoints',' pt'],['byMax','最高額','maxPoint',' pt'],['megaphones','応援メガホン','points',' pt']],tabs=gn180('div','gn-tabs180');const mode=modes.find(x=>x[0]===giftNewsMode180)||modes[0];for(const m of modes){const b=gn180('button','',m[1]);b.type='button';b.setAttribute('aria-pressed',String(m[0]===mode[0]));b.onclick=()=>{giftNewsMode180=m[0];gnBoard180();};tabs.append(b);}root.append(tabs);const groups=gnScroll185(gn180('div','gn-ranks180 gn-types185'),'ギフト種類別ランキング');const values=d.types?.[mode[0]]||[],max=Math.max(1,...values.map(x=>x[mode[2]]||0));for(const [i,x] of values.entries()){const row=gn180('div','gn-type180'),label=gn180('div','gn-item180');row.dataset.gnKey185=mode[0]+':'+String(x.itemId||x.name);row.dataset.gnValue185=JSON.stringify([i,x,max]);label.append(gnGiftImage184(x),gn180('span','',i+1+'位 '+x.name),gn180('strong','',gnNum180(x[mode[2]])+mode[3]+' ／ '+gnNum180(x.count)+'件'));const bar=gn180('div','gn-bar180'),fill=gn180('div','');fill.style.width=((x[mode[2]]||0)/max*100)+'%';bar.append(fill);row.append(label,bar);groups.append(row);}root.append(groups);gnEventNews188(root,d);gnKohakuBoard227(root,d);
  if(gnPatchBoard185(liveRoot,root))liveRoot.dataset.gnSig=sig;else delete liveRoot.dataset.gnSig;
 }
 function giftNewsRow180(r,body){
