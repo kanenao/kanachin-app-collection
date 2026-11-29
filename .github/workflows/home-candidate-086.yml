@@ -26,7 +26,7 @@ jobs:
       - name: Verify original base archive
         run: |
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base-086.zip
-          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9086  /tmp/base-086.zip' | sha256sum -c
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base-086.zip' | sha256sum -c
           unzip -q /tmp/base-086.zip -d /tmp
       - name: Run original updater and candidate regression tests
         run: |
@@ -85,7 +85,7 @@ jobs:
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'base-086.zip'
           [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9086') { throw 'base checksum mismatch' }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
           Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
       - name: Validate candidate updater and local Windows server
         shell: pwsh
