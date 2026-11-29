@@ -14,6 +14,7 @@ on:
       - 'tests/event-rank-browser-188.cjs'
       - 'tests/gift-recovery-189.cjs'
       - 'tests/gift-recovery-browser-189.cjs'
+      - 'tests/gift-tab-190.cjs'
       - 'index.html'
       - 'rankings/index.html'
       - 'worker.js'
@@ -87,3 +88,4 @@ jobs:
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/nico-compact-187.cjs
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/event-rank-browser-188.cjs
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-recovery-browser-189.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-tab-190.cjs
