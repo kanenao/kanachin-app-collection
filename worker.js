@@ -3069,13 +3069,13 @@ function safeGiftNews180(d,now=Date.now()){
  const common=r=>({id:r.id,userId:uid(r.userId),rank:positive(r.rank),previousRank:positive(r.previousRank),giftRank:positive(r.giftRank),status:r.status==='observed'?'observed':'stale',eventRanks:ranks(r.eventRanks)});
  const rows=arr(d.rows,300).filter(r=>validId(r?.id)).map(r=>({...common(r),name:txt(r.name),recent:arr(r.recent,12).map(gift).filter(Boolean)}));
  const events=arr(d.events,30).filter(e=>validId(e?.id)&&e.at>=now-600000&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program)}));
- const rankings=arr(d.rankings,10).filter(r=>validId(r?.id)&&positive(r.giftRank)&&num(r.points)!==null).map(r=>({id:r.id,name:txt(r.name),rank:positive(r.rank),giftRank:r.giftRank,points:r.points}));
+ const rankings=arr(d.rankings,50).filter(r=>validId(r?.id)&&positive(r.giftRank)&&num(r.points)!==null).map(r=>({id:r.id,name:txt(r.name),rank:positive(r.rank),giftRank:r.giftRank,points:r.points}));
  const types={};for(const k of ['byPoints','byCount','byRecent','byMax','megaphones'])types[k]=arr(d.types?.[k],30).map(x=>({name:txt(x?.name)||'名称未取得',points:num(x?.points),count:num(x?.count),recent10mPoints:num(x?.recent10mPoints),maxPoint:num(x?.maxPoint),thumbnail:validGiftImage184(x?.thumbnail)}));
  return {status:'ok',checkedAt:d.checkedAt,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
 }
 async function cfGiftNews180(request){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
- const key=new Request(new URL('/__cache/nico-gift-news-r184',request.url));
+ const key=new Request(new URL('/__cache/nico-gift-news-r186',request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let result;
  try{const r=await fetch(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(4000)});if(!r.ok||!r.body||!/^application\/json\b/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('home response');}const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1048576){await reader.cancel();throw Error('size');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}result=json(safeGiftNews180(JSON.parse(raw)),200,'public, max-age=10');}catch{result=json({status:'unavailable',events:[],rows:[]},200,'public, max-age=15');}
