@@ -29,6 +29,8 @@ on:
       - 'tests/kick-japanese-cf-197.cjs'
       - 'tests/kick-kpp-evidence-198.cjs'
       - 'tests/kick-kpp-evidence-cf-198.cjs'
+      - 'tests/nico-live-estimates-199.cjs'
+      - 'tests/nico-live-estimates-cf-199.cjs'
       - 'index.html'
       - 'rankings/index.html'
       - 'worker.js'
@@ -48,6 +50,7 @@ jobs:
         env:
           RANKING_OFFLINE_TEST: '1'
         run: |
+          node tests/nico-live-estimates-cf-199.cjs
           node tests/kick-kpp-evidence-cf-198.cjs
           node tests/kick-japanese-cf-197.cjs
           node tests/kick-yen-parity-194.cjs
@@ -74,6 +77,7 @@ jobs:
           fs.copyFileSync('tests/nico-gift-news-teams-181.cjs',path.join(dir,'gift-news-test.cjs'));
           fs.copyFileSync('tests/gift-official-186.cjs',path.join(dir,'gift-official-test.cjs'));
           fs.copyFileSync('tests/event-rank-news-188.cjs',path.join(dir,'event-rank-news-test.cjs'));
+          fs.copyFileSync('tests/nico-live-estimates-199.cjs',path.join(dir,'nico-live-estimates-test.cjs'));
           fs.copyFileSync('tests/kick-kpp-evidence-198.cjs',path.join(dir,'kick-kpp-evidence-test.cjs'));
           fs.copyFileSync('tests/kick-japanese-197.cjs',path.join(dir,'kick-japanese-test.cjs'));
           fs.copyFileSync('tests/nico-gift-fast-196.cjs',path.join(dir,'nico-gift-fast-test.cjs'));
@@ -81,7 +85,7 @@ jobs:
           fs.copyFileSync('tests/kick-kpp-roster-194.cjs',path.join(dir,'kick-kpp-roster-test.cjs'));
           fs.copyFileSync('tests/kick-kpp-193.cjs',path.join(dir,'kick-kpp-test.cjs'));
           fs.copyFileSync('tests/ranking-home-errors-191.cjs',path.join(dir,'ranking-errors-test.cjs'));
-          for(const f of ['kick-kpp-evidence-test.cjs','kick-japanese-test.cjs','nico-gift-fast-test.cjs','kick-verified-test.cjs','kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
+          for(const f of ['nico-live-estimates-test.cjs','kick-kpp-evidence-test.cjs','kick-japanese-test.cjs','nico-gift-fast-test.cjs','kick-verified-test.cjs','kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
             const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data'},stdio:'inherit',timeout:30000});
             assert.equal(r.status,0,f);
           }

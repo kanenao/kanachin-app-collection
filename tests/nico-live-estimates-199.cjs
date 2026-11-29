@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),{nicoLiveEstimate199:f}=require('./server.cjs');
+const t=Date.parse('2026-11-29T06:00:00Z'),state=new Map();
+const row=(i,extra={})=>({id:'lv123456',startedAt:new Date(t-3600000).toISOString(),comments:100+i*30,visitors:200+i*10,commentsAt:t+i*60000,visitorsAt:t+i*60000,...extra});
+let x=f(row(0),state,t);assert.equal(x.activeEstimate,null);assert.equal(x.nicoConcurrentEstimate,null);
+for(let i=1;i<=10;i++)x=f(row(i),state,t+i*60000);
+assert.equal(x.activeEstimate,100);assert.equal(x.activeEstimateSeconds,600);assert.equal(x.nicoConcurrentEstimate.value,50);assert.equal(x.nicoConcurrentEstimate.low,30);assert.equal(x.nicoConcurrentEstimate.high,100);
+x=f(row(11,{active10m:80,activitySampleEnd:(t+660000)/1000,nicoGiftOfficialTotal:{status:'observed',point:10000,checkedAt:t+660000}}),state,t+660000);
+assert.equal(x.activeEstimate,null);assert.equal(x.nicoGiftIncomeEstimate.jpy,4000);
+x=f(row(12,{nicoGiftOfficialTotal:{status:'stale',point:10000,checkedAt:t}}),state,t+720000);assert.equal(x.nicoGiftIncomeEstimate,null);assert.ok(x.activeEstimate>=80);
+x=f(row(13,{comments:0,visitors:0}),state,t+780000);assert.equal(x.activeEstimate,null);assert.equal(x.nicoConcurrentEstimate,null);
+console.log('Nico rolling estimate, measured priority, arrival scenario, gift calculation and counter reset passed');
