@@ -63,7 +63,7 @@ jobs:
               let health;for(let i=0;i<50;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,200));}}
               assert.equal(health?.mode,'hybrid-v'+v);
               const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();
-              for(const x of ['アクティブ（10分）','アクティブ（独自推定）','同時視聴者（推定）','ギフト収益（試算）','KPP調査候補','Date.now()+duration','setTimeout(failed,8000)','gift-news-global180','rankStable218','順位を固定'])assert.ok(html.includes(x),x);
+              for(const x of ['アクティブ（10分）','アクティブ（独自推定）','同時視聴者（推定）','ギフト収益（試算）','KPP調査候補','Date.now()+duration','setTimeout(failed,8000)','gift-news-global180','Vertical cards','Math.hypot(dx,dy)'])assert.ok(html.includes(x),x);
               fs.writeFileSync('/tmp/safe-gift-home184.html',html);
               for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
               const news=await(await fetch('http://127.0.0.1:31993/api/nico-gift-news')).json();assert.equal(news.complete,false);assert.ok(Array.isArray(news.events));
