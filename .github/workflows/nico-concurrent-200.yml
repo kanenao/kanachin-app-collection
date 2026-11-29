@@ -1,0 +1,131 @@
+name: Nico concurrent viewer cohort validation
+on:
+  pull_request:
+    paths:
+      - 'live-ranking-updates/v0.5.83-candidate.json'
+      - 'tests/nico-gift-news-teams-181.cjs'
+      - 'tests/safe-gift-panel-184.cjs'
+      - 'tests/safe-gift-browser-184.cjs'
+      - 'tests/gift-scroll-185.cjs'
+      - 'tests/gift-official-186.cjs'
+      - 'tests/gift-official-browser-186.cjs'
+      - 'tests/nico-compact-187.cjs'
+      - 'tests/event-rank-news-188.cjs'
+      - 'tests/event-rank-browser-188.cjs'
+      - 'tests/gift-recovery-189.cjs'
+      - 'tests/gift-recovery-browser-189.cjs'
+      - 'tests/gift-tab-190.cjs'
+      - 'tests/ranking-home-errors-191.cjs'
+      - 'tests/ranking-cf-errors-191.cjs'
+      - 'tests/ranking-browser-errors-191.cjs'
+      - 'tests/event-ticker-192.cjs'
+      - 'tests/kick-kpp-193.cjs'
+      - 'tests/kick-kpp-roster-194.cjs'
+      - 'tests/kick-yen-parity-194.cjs'
+      - 'tests/kick-verified-195.cjs'
+      - 'tests/kick-verified-cf-195.cjs'
+      - 'tests/nico-gift-fast-196.cjs'
+      - 'tests/kick-japanese-197.cjs'
+      - 'tests/kick-japanese-cf-197.cjs'
+      - 'tests/kick-kpp-evidence-198.cjs'
+      - 'tests/kick-kpp-evidence-cf-198.cjs'
+      - 'tests/nico-live-estimates-199.cjs'
+      - 'tests/nico-live-estimates-cf-199.cjs'
+      - 'tests/nico-concurrent-200.cjs'
+      - 'tests/nico-concurrent-cf-200.cjs'
+      - 'tests/nico-gift-income-201.cjs'
+      - 'tests/nico-gift-income-cf-201.cjs'
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'worker.js'
+      - '.github/workflows/nico-concurrent-200.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Validate candidate with original updater and tests
+        env:
+          RANKING_OFFLINE_TEST: '1'
+        run: |
+          node tests/nico-gift-income-cf-201.cjs
+          node tests/nico-concurrent-cf-200.cjs
+          node tests/nico-live-estimates-cf-199.cjs
+          node tests/kick-kpp-evidence-cf-198.cjs
+          node tests/kick-japanese-cf-197.cjs
+          node tests/kick-yen-parity-194.cjs
+          node tests/kick-verified-cf-195.cjs
+          node tests/ranking-cf-errors-191.cjs
+          node tests/gift-recovery-189.cjs
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
+          unzip -q /tmp/base.zip -d /tmp
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync,spawn}=require('node:child_process');
+          const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.83-candidate.json'),v=JSON.parse(raw).version;assert.equal(v,'0.5.83');const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const previous=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.82.json')),next=JSON.parse(raw);for(const k of Object.keys(previous.files))if(!['server.cjs','dashboard.html','live-stats.cjs'].includes(k))assert.equal(next.files[k],previous.files[k],k);
+          const dir=path.join(root,'.updates','stage-active');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          fs.copyFileSync('tests/nico-event-active-169.cjs',path.join(dir,'event-active-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-details-168.cjs',path.join(dir,'gift-details-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-history-171.cjs',path.join(dir,'gift-history-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-event-retention-172.cjs',path.join(dir,'gift-retention-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-backfill-173.cjs',path.join(dir,'gift-backfill-test.cjs'));
+          fs.copyFileSync('tests/nico-megaphone-gifts-174.cjs',path.join(dir,'megaphone-test.cjs'));
+          fs.copyFileSync('tests/nico-official-gift-history-176.cjs',path.join(dir,'official-gift-history-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-news-teams-181.cjs',path.join(dir,'gift-news-test.cjs'));
+          fs.copyFileSync('tests/gift-official-186.cjs',path.join(dir,'gift-official-test.cjs'));
+          fs.copyFileSync('tests/event-rank-news-188.cjs',path.join(dir,'event-rank-news-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-income-201.cjs',path.join(dir,'nico-gift-income-test.cjs'));
+          fs.copyFileSync('tests/nico-concurrent-200.cjs',path.join(dir,'nico-concurrent-test.cjs'));
+          fs.copyFileSync('tests/nico-live-estimates-199.cjs',path.join(dir,'nico-live-estimates-test.cjs'));
+          fs.copyFileSync('tests/kick-kpp-evidence-198.cjs',path.join(dir,'kick-kpp-evidence-test.cjs'));
+          fs.copyFileSync('tests/kick-japanese-197.cjs',path.join(dir,'kick-japanese-test.cjs'));
+          fs.copyFileSync('tests/nico-gift-fast-196.cjs',path.join(dir,'nico-gift-fast-test.cjs'));
+          fs.copyFileSync('tests/kick-verified-195.cjs',path.join(dir,'kick-verified-test.cjs'));
+          fs.copyFileSync('tests/kick-kpp-roster-194.cjs',path.join(dir,'kick-kpp-roster-test.cjs'));
+          fs.copyFileSync('tests/kick-kpp-193.cjs',path.join(dir,'kick-kpp-test.cjs'));
+          fs.copyFileSync('tests/ranking-home-errors-191.cjs',path.join(dir,'ranking-errors-test.cjs'));
+          for(const f of ['nico-gift-income-test.cjs','nico-concurrent-test.cjs','nico-live-estimates-test.cjs','kick-kpp-evidence-test.cjs','kick-japanese-test.cjs','nico-gift-fast-test.cjs','kick-verified-test.cjs','kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
+            const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data'},stdio:'inherit',timeout:30000});
+            assert.equal(r.status,0,f);
+          }
+          (async()=>{const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31993',RANKING_DATA_DIR:'/tmp/active-ci-health'},stdio:'inherit'});try{
+            let health;for(let i=0;i<50;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}
+            assert.equal(health?.mode,'hybrid-v'+v);
+            const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();
+            assert.ok(html.includes('sharedNicoActive169(r)'));
+            assert.ok(html.includes('id="nico-gift-details-168"'));
+            assert.ok(html.includes('giftDetailsRow168(r,body)'));
+            assert.ok(html.includes('giftDetailsSummary168(d)'));
+            assert.ok(html.includes('giftTypeBoard171(d,root)'));assert.ok(html.includes('row.nicoGiftBackfill'));assert.ok(html.includes('応援メガホン内訳'));assert.ok(html.includes('megaphones'));
+            assert.ok(html.includes('gift-news-global180'));assert.ok(html.includes('gn-red181'));assert.ok(html.includes('gn-white181'));assert.ok(html.includes('公式累計'));assert.ok(html.includes('giftNewsRow180(r,body)'));const news=await(await fetch('http://127.0.0.1:31993/api/nico-gift-news')).json();assert.equal(news.complete,false);assert.ok(Array.isArray(news.events));
+            const snap=await(await fetch('http://127.0.0.1:31993/api/rankings')).json();assert.equal(snap.nicoGiftTypeRankings171.complete,false);assert.equal(snap.nicoGiftEventArchive172.policy,'until-event-end');
+            assert.ok(html.includes('sharedNicoActive169(n)'));
+            assert.ok(html.includes('eventNormalRow169(x,normal)'));
+            for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
+            require(path.resolve('tests/safe-gift-panel-184.cjs'))(require(path.join(dir,'server.cjs')),html);
+            fs.writeFileSync('/tmp/safe-gift-home184.html',html);
+            console.log('Candidate offline server and dashboard checks passed');
+          }finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - name: Browser layout and broken image regression
+        run: |
+          npm install --prefix /tmp/gift-browser184 --no-audit --no-fund playwright@1.56.1
+          /tmp/gift-browser184/node_modules/.bin/playwright install --with-deps chromium
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/safe-gift-browser-184.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-scroll-185.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-official-browser-186.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/nico-compact-187.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/event-rank-browser-188.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-recovery-browser-189.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-tab-190.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/ranking-browser-errors-191.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/event-ticker-192.cjs

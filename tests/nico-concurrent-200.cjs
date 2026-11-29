@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),{nicoConcurrent200:f}=require('./server.cjs');
+const t=Date.parse('2026-11-29T06:00:00Z'),start=t-3600000,st=new Map();
+const row=(i,n,extra={})=>({id:'lv123456',startedAt:new Date(start).toISOString(),visitors:n,visitorsAt:t+i*60000,...extra});
+let x=f(row(0,1000),st,t);assert.equal(x,null);assert.equal(f(row(1,1010),st,t+60000),null);
+for(let i=2;i<=30;i++)x=f(row(i,1000+10*i),st,t+i*60000);
+assert.equal(x.value,50);assert.equal(x.low,30);assert.equal(x.high,95);assert.equal(x.seconds,1800);assert.equal(x.coverage,'extended');
+const same=f(row(30,1300),st,t+30*60000);assert.deepEqual(same,x);
+const surge=f(row(31,1500),st,t+31*60000);assert.ok(surge.value>200);assert.ok(surge.high>=surge.value&&surge.value>=surge.low);
+const quiet=f(row(32,1500),st,t+32*60000);assert.ok(quiet.value<surge.value);
+assert.equal(f(row(36,1520),st,t+36*60000),null);assert.equal(f(row(37,1),st,t+37*60000),null);
+assert.equal(f(row(38,2),st,t+42*60000),null);assert.equal(f(row(38,2,{id:'lv999999'}),st,t+38*60000),null);
+const low=new Map();f(row(0,100000),low,t);f(row(1,100000),low,t+60000);const z=f(row(2,100000),low,t+120000);assert.equal(z.value,0);assert.equal(z.partial,true);assert.equal(z.coverage,'warming');
+console.log('Nico concurrent cohort: steady state, burst, decay, gaps, resets, stale and partial coverage passed');
