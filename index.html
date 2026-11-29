@@ -61,6 +61,14 @@ a.rank-channel{display:block;width:fit-content;text-decoration:underline;color:v
 .rankings .gn-gift-master228[open]>.gn-extras187{padding:6px;box-sizing:border-box;max-width:100%;min-width:0;margin:0}
 .rankings .gn-gift-master228 .nico-gift-details215>summary{color:#123e76!important;background:#e3effd!important}
 .rankings .gn-gift-master228 .nico-gift-details215>summary .nico-panel-meta215{color:#123e76!important}
+</style><style>/* Always visible gift event standings 229 */
+.rankings .gn-compact187>.gn-event-always229{grid-column:1/-1!important;grid-row:auto!important;display:grid;gap:5px;min-width:0;max-width:100%;padding:6px;box-sizing:border-box;background:#f3faf5;border:1px solid #b6d5bf;border-radius:7px;margin:3px 0}
+.rankings .gn-event-always229:before{content:'🏆 ギフトイベント情報';display:block;color:#195e38;font-size:12px;font-weight:800;line-height:1.5}
+.rankings .gn-event-always229:not(:has(> :not([hidden]):not(:empty))){display:none!important}
+.rankings .gn-event-always229 .event-stat-151{max-width:none}
+.rankings .gn-event-always229 .gn-official-box186{margin:0;min-width:0}
+.rankings .gn-gift-master228 .gn-extras187{grid-template-columns:minmax(0,1fr)!important}
+.rankings .gn-gift-master228 .gn-extra-gift187{grid-column:1/-1!important;grid-row:auto!important}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -252,13 +260,14 @@ var gnGiftOpen228=new Map();
 function gnExtras187(body,kind){
  const content=body.closest('.rank-content');if(!content)return body;
  content.classList.add('gn-compact187');
- const key=content.closest('[data-rank-id]')?.dataset.rankId||'';let master=content.querySelector(':scope > .gn-gift-master228');if(!master){master=gn180('details','gn-gift-master228');const summary=gn180('summary','','🎁 ギフト関連情報（取得ギフト・速報・イベント）');master.append(summary,gn180('div','gn-extras187'));master.open=key?gnGiftOpen228.get(key)===true:false;master.addEventListener('toggle',()=>{if(!master.isConnected)return;if(key){gnGiftOpen228.set(key,master.open);if(gnGiftOpen228.size>2500)gnGiftOpen228.delete(gnGiftOpen228.keys().next().value);}if(master.open){const gift=master.querySelector('.nico-gift-details215');if(gift)gift.open=true;}});content.append(master);}const extras=master.querySelector(':scope > .gn-extras187');
+ if(kind==='events'){let events=content.querySelector(':scope > .gn-extra-events187');if(!events){events=gn180('div','gn-extra-events187 gn-event-always229');events.setAttribute('aria-label','ギフトイベント情報');content.append(events);}return events;}
+ const key=content.closest('[data-rank-id]')?.dataset.rankId||'';let master=content.querySelector(':scope > .gn-gift-master228');if(!master){master=gn180('details','gn-gift-master228');const summary=gn180('summary','','🎁 ギフト関連情報（取得ギフト・速報）');master.append(summary,gn180('div','gn-extras187'));master.open=key?gnGiftOpen228.get(key)===true:false;master.addEventListener('toggle',()=>{if(!master.isConnected)return;if(key){gnGiftOpen228.set(key,master.open);if(gnGiftOpen228.size>2500)gnGiftOpen228.delete(gnGiftOpen228.keys().next().value);}if(master.open){const gift=master.querySelector('.nico-gift-details215');if(gift)gift.open=true;}});content.insertBefore(master,content.querySelector(':scope > .gn-event-always229'));}const extras=master.querySelector(':scope > .gn-extras187');
  let section=extras.querySelector(':scope > .gn-extra-'+kind+'187');if(!section){section=gn180('div','gn-extra-'+kind+'187');extras.append(section);}
  return section;
 }
 function gnResetExtras187(body){
  const content=body.closest('.rank-content'),master=content?.querySelector(':scope > .gn-gift-master228');
- if(!master)return;const key=content.closest('[data-rank-id]')?.dataset.rankId;if(key)gnGiftOpen228.set(key,master.open);body.dataset.gnScroll187=String(master.querySelector('.gn-row-list180')?.scrollTop||0);master.remove();
+ if(!content)return;content.querySelector(':scope > .gn-event-always229')?.remove();if(!master)return;const key=content.closest('[data-rank-id]')?.dataset.rankId;if(key)gnGiftOpen228.set(key,master.open);body.dataset.gnScroll187=String(master.querySelector('.gn-row-list180')?.scrollTop||0);master.remove();
 }
 function gnOfficialCard186(box,entries,key){
  const values=(Array.isArray(entries)?entries:[]).filter(e=>e.source==='official-api'&&(!key||e.key===key)&&Number.isSafeInteger(e.rank)&&e.rank>0&&Number.isSafeInteger(e.points)&&e.points>=0);
