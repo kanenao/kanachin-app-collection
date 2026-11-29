@@ -682,12 +682,72 @@ function displayRankRows(entries,type,mode,now){
  return rows.sort((a,b)=>{const x=rankingSortValue(a,type,mode,now),y=rankingSortValue(b,type,mode,now);if(x===null||y===null)return x===y?a.displayOverallRank-b.displayOverallRank:x===null?1:-1;return y-x||a.displayOverallRank-b.displayOverallRank;});
 }
 
+
+/* Keep live metric updates separate from visual row movements. */
+const rankStableStates218=new WeakMap();
+let rankInteractionAt218=-Infinity;
+for(const event of ['wheel','touchmove','pointerdown'])window.addEventListener(event,()=>{rankInteractionAt218=Date.now();},{passive:true,capture:true});
+window.addEventListener('keydown',e=>{if(['PageDown','PageUp','ArrowDown','ArrowUp','Home','End',' '].includes(e.key))rankInteractionAt218=Date.now();});
+function rankStableOrder218(previous,target){
+ const ids=new Set(target),old=previous.filter(id=>ids.has(id)),seen=new Set(old);
+ return old.concat(target.filter(id=>!seen.has(id)));
+}
+function rankStableMove218(list,ids){
+ const nodes=new Map(Array.from(list.children,n=>[n.dataset.rankId,n]));
+ for(let i=0;i<ids.length;i++){const node=nodes.get(ids[i]),at=list.children[i]||null;if(!node||node===at)continue;if(typeof list.moveBefore==='function')list.moveBefore(node,at);else list.insertBefore(node,at);}
+}
+function rankStableAnchor218(list,before){
+ if(!before?.size||!list.getClientRects().length||list.getBoundingClientRect().top>=90)return;
+ const old=[...before].find(([id,r])=>r.viewportBottom>90&&r.viewportTop<window.innerHeight&&Array.from(list.children).some(n=>n.dataset.rankId===id));
+ if(!old)return;
+ const node=Array.from(list.children).find(n=>n.dataset.rankId===old[0]);
+ const dy=node.getBoundingClientRect().top-old[1].viewportTop;
+ if(Number.isFinite(dy)&&Math.abs(dy)>2)window.scrollBy({top:dy,behavior:'instant'});
+}
+function rankStable218(list,scope,before,key=list){
+ if(!list||!list.isConnected)return true;
+ let state=rankStableStates218.get(key);
+ if(!state){state={scope,last:Date.now(),fixed:false,timer:null,pending:null,control:null};rankStableStates218.set(key,state);}
+ if(state.scope!==scope){clearTimeout(state.timer);state.timer=null;state.pending=null;state.scope=scope;state.last=Date.now();before=null;}
+ state.list=list;
+ if(!state.control?.isConnected){
+  const bar=document.createElement('div');bar.className='rank-stable218';bar.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;margin:4px 0 8px';
+  const button=document.createElement('button'),note=document.createElement('span');button.type='button';button.style.cssText='font:inherit;padding:4px 8px;cursor:pointer';bar.append(button,note);list.before(bar);state.control=bar;state.button=button;state.note=note;
+  button.addEventListener('click',()=>{state.fixed=!state.fixed;state.last=0;rankStableFlush218(state);rankStableLabel218(state);});
+ }
+ const target=Array.from(list.children,n=>n.dataset.rankId);
+ if(!target.length||target.some(id=>!id)||new Set(target).size!==target.length){clearTimeout(state.timer);state.timer=null;state.pending=null;rankStableLabel218(state);return true;}
+ const previous=before?[...before.keys()]:[],held=rankStableOrder218(previous,target),changed=held.some((id,i)=>id!==target[i]);
+ if(!changed){clearTimeout(state.timer);state.timer=null;state.pending=null;rankStableLabel218(state);rankStableAnchor218(list,before);return true;}
+ const now=Date.now(),wait=Math.max(state.last+10000-now,rankInteractionAt218+1500-now);
+ if(state.fixed||wait>0||document.hidden){
+  rankStableMove218(list,held);rankStableAnchor218(list,before);state.pending=target;clearTimeout(state.timer);state.timer=null;
+  if(!state.fixed)state.timer=setTimeout(()=>rankStableFlush218(state),Math.max(50,wait,document.hidden?1000:0));
+  rankStableLabel218(state);return false;
+ }
+ clearTimeout(state.timer);state.timer=null;state.pending=null;state.last=now;rankStableAnchor218(list,before);rankStableLabel218(state);return true;
+}
+function rankStableLabel218(s){
+ if(!s.button?.isConnected)return;
+ s.button.textContent=s.fixed?'順位固定を解除':'順位を固定';s.button.setAttribute('aria-pressed',String(s.fixed));
+ s.note.textContent=s.pending?'並び替え保留中（順位・数値は最新）':s.fixed?'並び順を固定中（数値は更新）':'順位移動は最大10秒に1回・操作中は待機';
+}
+function rankStableFlush218(s){
+ clearTimeout(s.timer);s.timer=null;
+ if(s.fixed||!s.pending||!s.list?.isConnected)return;
+ const wait=Math.max(s.last+10000-Date.now(),rankInteractionAt218+1500-Date.now());
+ if(wait>0||document.hidden){s.timer=setTimeout(()=>rankStableFlush218(s),Math.max(50,wait,document.hidden?1000:0));return;}
+ const before=rankRaceCapture165(s.list),target=s.pending;s.pending=null;s.last=Date.now();
+ rankStableMove218(s.list,target);rankStableAnchor218(s.list,before);rankStableLabel218(s);
+ if(s.list.getBoundingClientRect().top>=90)rankRacePlay165(s.list,before,true);
+}
+
 const rankRaceMotions165=new WeakMap(),rankRaceBars165=new WeakMap();
 function rankRaceAllowed165(){return !document.hidden&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function rankRaceCapture165(list){
  if(!list||!list.getClientRects().length)return null;
  const origin=list.getBoundingClientRect().top,rows=new Map();
- for(const [index,node] of Array.from(list.children).entries()){const id=node.dataset.rankId;if(!id||rows.has(id))continue;const fill=node.querySelector('.rank-score-fill'),track=fill?.parentElement;rows.set(id,{top:node.getBoundingClientRect().top-origin,index,score:node.querySelector('.rank-overall dd')?.textContent||'',width:track&&track.clientWidth>0?Math.min(100,100*fill.getBoundingClientRect().width/track.clientWidth):null});}
+ for(const [index,node] of Array.from(list.children).entries()){const id=node.dataset.rankId;if(!id||rows.has(id))continue;const fill=node.querySelector('.rank-score-fill'),track=fill?.parentElement;rows.set(id,{top:node.getBoundingClientRect().top-origin,viewportTop:node.getBoundingClientRect().top,viewportBottom:node.getBoundingClientRect().bottom,index,score:node.querySelector('.rank-overall dd')?.textContent||'',width:track&&track.clientWidth>0?Math.min(100,100*fill.getBoundingClientRect().width/track.clientWidth):null});}
  for(const node of list.children){rankRaceMotions165.get(node)?.cancel();node.classList.remove('rank-race-up-165','rank-race-down-165','rank-moved-up','rank-moved-down');const fill=node.querySelector('.rank-score-fill');if(fill)rankRaceBars165.get(fill)?.cancel();}
  return rows;
 }
@@ -698,7 +758,7 @@ function rankRacePlay165(list,before,enabled=true){
   if(!node.dataset.rankId||typeof node.animate!=='function')continue;
   if(!old){const anim=node.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,easing:'ease-out'});rankRaceMotions165.set(node,anim);continue;}
   const dy=old.top-top;
-  if(Math.abs(dy)>2&&(old.index!==index||Math.abs(dy)>8)){const duration=Math.min(1300,850+Math.abs(old.index-index)*45),anim=node.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],{duration,easing:'cubic-bezier(.22,.72,.24,1)'});rankRaceMotions165.set(node,anim);if(old.index!==index)node.classList.add(old.index>index?'rank-race-up-165':'rank-race-down-165');anim.onfinish=()=>{if(rankRaceMotions165.get(node)===anim)node.classList.remove('rank-race-up-165','rank-race-down-165');};}
+  if(Math.abs(dy)>2&&old.index!==index&&Math.abs(dy)<window.innerHeight){const duration=Math.min(750,450+Math.abs(old.index-index)*35),anim=node.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],{duration,easing:'cubic-bezier(.22,.72,.24,1)'});rankRaceMotions165.set(node,anim);if(old.index!==index)node.classList.add(old.index>index?'rank-race-up-165':'rank-race-down-165');anim.onfinish=()=>{if(rankRaceMotions165.get(node)===anim)node.classList.remove('rank-race-up-165','rank-race-down-165');};}
   const fill=node.querySelector('.rank-score-fill'),target=fill&&Number.parseFloat(fill.style.width);if(fill&&Number.isFinite(target)&&Number.isFinite(old.width)&&Math.abs(target-old.width)>.5){const anim=fill.animate([{width:old.width+'%'},{width:target+'%'}],{duration:950,easing:'cubic-bezier(.22,.72,.24,1)'});rankRaceBars165.set(fill,anim);}
  }
 }
@@ -760,7 +820,8 @@ function renderRanking(panel,data,stale=false){
  if(data.home){for(const key of enhancedThumbs.keys())if(key.startsWith(type+":")&&!ids.has(key.slice(type.length+1)))enhancedThumbs.delete(key);}else if(type==="nico")nicoThumbPrune(ids);else kickThumbPrune(ids);
  for(const child of Array.from(list.children))if(!keep.has(child))child.remove();
  for(let i=0;i<items.length;i++){const node=items[i],at=list.children[i]||null;if(node===at)continue;if(node.parentNode===list&&typeof list.moveBefore==="function")list.moveBefore(node,at);else list.insertBefore(node,at);}
- rankRacePlay165(list,before,!panel.hidden&&!stale&&previousMode===mode);
+ const moved218=rankStable218(list,JSON.stringify([type,mode,!!data.home]),before);
+ rankRacePlay165(list,before,moved218&&!panel.hidden&&!stale&&previousMode===mode&&list.getBoundingClientRect().top>=90);
 
 }
 async function checkRankingHealth(){const node=document.querySelector("#rank-health");try{const res=await fetch("/api/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("HTTP "+res.status);const d=await res.json();node.hidden=d.status==="ok"&&d.revision===rankingRevision;node.textContent=node.hidden?"":"公開版が旧版です。";}catch{node.hidden=false;node.textContent="ランキングAPIに接続できません。";}}
