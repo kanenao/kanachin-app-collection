@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {nicoGiftArchiveUpdate235:update,nicoGiftArchiveTotals235:totals,nicoGiftArchiveLoad235:load}=require('./server.cjs');
+const now=Date.parse('2026-11-30T01:00:00+09:00'),state=new Map();
+const row=(id,userId,points,at=now,start=now-3600000)=>({id,userId,providerKind:'user',programKind:'user',startedAt:start,nicoGiftOfficialTotal:{status:'observed',point:points,checkedAt:at}});
+assert.equal(update(state,[row('lv123456','123',1000)],now),true);
+assert.equal(update(state,[row('lv123456','123',1000)],now),false);
+assert.equal(update(state,[row('lv123456','123',1500,now+1000)],now+1000),true);
+assert.equal(totals(state).get('123').points,1500);
+assert.equal(update(state,[row('lv123457','123',2000,now+2000)],now+2000),true);
+assert.equal(totals(state).get('123').points,3500);assert.equal(totals(state).get('123').jpy,1400);assert.equal(totals(state).get('123').programs,2);
+assert.equal(update(state,[row('lv123456','456',9999,now+3000)],now+3000),false);
+assert.equal(update(state,[row('lv123456','123',9999,now+3000)],now+3000,true),false);
+assert.equal(update(state,[{...row('lv123458','123',9999,now+3000),providerKind:'channel'}],now+3000),false);
+assert.equal(update(state,[row('lv123456','123',1500,now+4000)],now+4000),false);
+assert.equal(update(state,[row('lv123456','123',9999,now+3000)],now+4000),false);
+assert.equal(update(state,[row('lv123456','123',1400,now+5000)],now+5000),true);
+assert.equal(totals(state).get('123').points,3400);
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nico-gifts-235-')),file=path.join(dir,'archive.json');
+try{fs.writeFileSync(file,JSON.stringify({schema:1,programs:[...state.values()]}));const restored=load(file);assert.equal(restored.readOnly,false);assert.equal(totals(restored.state).get('123').points,3400);fs.writeFileSync(file,'broken');assert.equal(load(file).readOnly,true);assert.equal(load(path.join(dir,'missing')).readOnly,false);}finally{fs.rmSync(dir,{recursive:true,force:true});}
+console.log('Broadcaster gift archive: unique programs, latest correction, separate users, stale data rejection and restart persistence passed');
