@@ -52,6 +52,7 @@ jobs:
               assert.equal(health?.mode,'hybrid-v'+v);
               const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();
               for(const x of ['アクティブ（10分）','アクティブ（独自推定）','同時視聴者（推定）','ギフト収益（試算）','KPP調査候補','Date.now()+60000','setTimeout(failed,8000)','gift-news-global180'])assert.ok(html.includes(x),x);
+              fs.writeFileSync('/tmp/safe-gift-home184.html',html);
               for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
               const news=await(await fetch('http://127.0.0.1:31993/api/nico-gift-news')).json();assert.equal(news.complete,false);assert.ok(Array.isArray(news.events));
               const ranks=await(await fetch('http://127.0.0.1:31993/api/rankings/compact')).json();assert.equal(ranks.mode,'hybrid-v'+v);
@@ -59,3 +60,11 @@ jobs:
             }finally{p.kill();}
           })().catch(e=>{console.error(e);process.exitCode=1;});
           NODE
+      - name: Browser regressions for ranking layout and scrolling
+        run: |
+          npm install --prefix /tmp/ranking-browser083 --no-audit --no-fund playwright@1.56.1
+          /tmp/ranking-browser083/node_modules/.bin/playwright install --with-deps chromium
+          export NODE_PATH=/tmp/ranking-browser083/node_modules
+          for test in safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-187 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192; do
+            node "tests/$test.cjs"
+          done
