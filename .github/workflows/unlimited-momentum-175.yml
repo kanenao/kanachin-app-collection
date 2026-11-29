@@ -7,7 +7,7 @@ on:
       - 'tests/nico-gift-history-171.cjs'
       - 'tests/nico-gift-event-retention-172.cjs'
       - 'tests/nico-gift-backfill-173.cjs'
-      - 'tests/nico-megaphone-gifts-174.cjs'
+      - 'tests/nico-megaphone-gifts-221.cjs'
       - 'tests/unlimited-momentum-175.cjs'
       - 'worker.js'
       - 'rankings/index.html'
@@ -43,7 +43,7 @@ jobs:
           fs.copyFileSync('tests/nico-gift-history-171.cjs',path.join(dir,'gift-history-test.cjs'));
           fs.copyFileSync('tests/nico-gift-event-retention-172.cjs',path.join(dir,'gift-retention-test.cjs'));
           fs.copyFileSync('tests/nico-gift-backfill-173.cjs',path.join(dir,'gift-backfill-test.cjs'));
-          fs.copyFileSync('tests/nico-megaphone-gifts-174.cjs',path.join(dir,'megaphone-test.cjs'));
+          fs.copyFileSync('tests/nico-megaphone-gifts-221.cjs',path.join(dir,'megaphone-test.cjs'));
           fs.copyFileSync('tests/unlimited-momentum-175.cjs',path.join(dir,'unlimited-momentum-test.cjs'));
           for(const f of [...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','unlimited-momentum-test.cjs']){
             const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data'},stdio:'inherit',timeout:30000});
