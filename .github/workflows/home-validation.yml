@@ -27,8 +27,8 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
           const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
-          const file=process.cwd()+'/live-ranking-updates/v0.5.59.json';
-          const raw=fs.readFileSync(file),v=JSON.parse(raw).version,m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const m=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json'));assert.match(m.bundle,/^v\d+\.\d+\.\d+\.json$/);const file=path.join(process.cwd(),'live-ranking-updates',m.bundle);
+          const raw=fs.readFileSync(file),v=JSON.parse(raw).version;assert.equal(m.version,v);assert.equal(m.sha256,u.sha(raw));
           const dir=path.join(root,'.updates','stage-ci');fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
           const failures=[];for(const f of u.TESTS){
