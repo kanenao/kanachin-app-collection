@@ -13,6 +13,15 @@ async function scenario(ok){
 }
 (async()=>{
  await scenario(true);await scenario(false);
+ const paintSource=ranking.match(/function shouldPaintHome230\([^\n]+/)[0];
+ const paint=vm.runInNewContext(paintSource+'\nshouldPaintHome230');
+ const f={fetchedAt:'same',entries:[{id:'lv123',gift:5}]};
+ assert.equal(paint(null,f,0,10000),true);
+ assert.equal(paint(f,JSON.parse(JSON.stringify(f)),10000,20000),false);
+ assert.equal(paint(f,{...f,entries:[{id:'lv123',gift:6}]},10000,20000),true);
+ assert.equal(paint(f,{...f,stale:true},10000,20000),true);
+ assert.equal(paint(f,f,10000,40000),true);
+ assert.equal(paint(f,f,undefined,20000),true);
  assert.match(ranking,/function connectLive\(\)\{\s*if\(!enhancedChecked230\|\|enhancedMode/);
  assert.match(ranking,/async function loadRanking\(force=false,only=null\)\{\s*if\(!enhancedChecked230\|\|enhancedMode/);
  assert.match(ranking,/tickDurations\(\);if\(!enhancedChecked230\|\|enhancedMode\)/);
