@@ -315,6 +315,10 @@ html:not([data-rank-layout222=list]) .rankings .rank-list>li[data-rank-id] .kick
 .rankings .gn-gift-master228 .nico-gift-details215>summary{color:#123e76!important;background:#e3effd!important}
 .rankings .gn-gift-master228 .nico-gift-details215>summary .nico-panel-meta215{color:#123e76!important}
 </style><style>/* Always visible gift event standings 229 */
+.rankings .gn-compact187>.gn-news-always236{grid-column:1/-1!important;grid-row:auto!important;min-width:0;max-width:100%;box-sizing:border-box;margin:3px 0}
+.rankings .gn-news-always236:empty,.rankings .gn-news-always236:not(:has(> :not([hidden]))){display:none!important}
+.rankings .gn-news-always236>.gn-row180{min-width:0;max-width:100%;box-sizing:border-box;margin:0}
+
 .rankings .gn-compact187>.gn-event-always229{grid-column:1/-1!important;grid-row:auto!important;display:grid;gap:5px;min-width:0;max-width:100%;padding:6px;box-sizing:border-box;background:#f3faf5;border:1px solid #b6d5bf;border-radius:7px;margin:3px 0}
 .rankings .gn-event-always229:before{content:'🏆 ギフトイベント情報';display:block;color:#195e38;font-size:12px;font-weight:800;line-height:1.5}
 .rankings .gn-event-always229:not(:has(> :not([hidden]):not(:empty))){display:none!important}
@@ -1215,14 +1219,15 @@ var gnGiftOpen228=new Map();
 function gnExtras187(body,kind){
  const content=body.closest('.rank-content');if(!content)return body;
  content.classList.add('gn-compact187');
+ if(kind==='news'){let news=content.querySelector(':scope > .gn-news-always236');if(!news){news=gn180('div','gn-news-always236');news.setAttribute('aria-label','ギフト速報');content.insertBefore(news,content.querySelector(':scope > .gn-event-always229'));}return news;}
  if(kind==='events'){let events=content.querySelector(':scope > .gn-extra-events187');if(!events){events=gn180('div','gn-extra-events187 gn-event-always229');events.setAttribute('aria-label','ギフトイベント情報');content.append(events);}return events;}
- const key=content.closest('[data-rank-id]')?.dataset.rankId||'';let master=content.querySelector(':scope > .gn-gift-master228');if(!master){master=gn180('details','gn-gift-master228');const summary=gn180('summary','','🎁 ギフト関連情報（取得ギフト・速報）');master.append(summary,gn180('div','gn-extras187'));master.open=key?gnGiftOpen228.get(key)===true:false;master.addEventListener('toggle',()=>{if(!master.isConnected)return;if(key){gnGiftOpen228.set(key,master.open);if(gnGiftOpen228.size>2500)gnGiftOpen228.delete(gnGiftOpen228.keys().next().value);}if(master.open){const gift=master.querySelector('.nico-gift-details215');if(gift)gift.open=true;}});content.insertBefore(master,content.querySelector(':scope > .gn-event-always229'));}const extras=master.querySelector(':scope > .gn-extras187');
+ const key=content.closest('[data-rank-id]')?.dataset.rankId||'';let master=content.querySelector(':scope > .gn-gift-master228');if(!master){master=gn180('details','gn-gift-master228');const summary=gn180('summary','','🎁 取得ギフト（詳細）');master.append(summary,gn180('div','gn-extras187'));master.open=key?gnGiftOpen228.get(key)===true:false;master.addEventListener('toggle',()=>{if(!master.isConnected)return;if(key){gnGiftOpen228.set(key,master.open);if(gnGiftOpen228.size>2500)gnGiftOpen228.delete(gnGiftOpen228.keys().next().value);}if(master.open){const gift=master.querySelector('.nico-gift-details215');if(gift)gift.open=true;}});content.insertBefore(master,content.querySelector(':scope > .gn-event-always229'));}const extras=master.querySelector(':scope > .gn-extras187');
  let section=extras.querySelector(':scope > .gn-extra-'+kind+'187');if(!section){section=gn180('div','gn-extra-'+kind+'187');extras.append(section);}
  return section;
 }
 function gnResetExtras187(body){
  const content=body.closest('.rank-content'),master=content?.querySelector(':scope > .gn-gift-master228');
- if(!content)return;content.querySelector(':scope > .gn-event-always229')?.remove();if(!master)return;const key=content.closest('[data-rank-id]')?.dataset.rankId;if(key)gnGiftOpen228.set(key,master.open);body.dataset.gnScroll187=String(master.querySelector('.gn-row-list180')?.scrollTop||0);master.remove();
+ if(!content)return;const news=content.querySelector(':scope > .gn-news-always236');if(news){body.dataset.gnScroll187=String(news.querySelector('.gn-row-list180')?.scrollTop||0);news.remove();}content.querySelector(':scope > .gn-event-always229')?.remove();if(!master)return;const key=content.closest('[data-rank-id]')?.dataset.rankId;if(key)gnGiftOpen228.set(key,master.open);master.remove();
 }
 function gnOfficialCard186(box,entries,key){
  const values=(Array.isArray(entries)?entries:[]).filter(e=>e.source==='official-api'&&(!key||e.key===key)&&Number.isSafeInteger(e.rank)&&e.rank>0&&gnPositive220(e.points));
@@ -1348,11 +1353,11 @@ function gnPublicRows180(){
   const body=li.querySelector('.rank-content');if(!body)continue;
   const entry=map.get(li.dataset.rankId),off=li.dataset.giftOff220==='true',received=!off&&gnHasNews220(entry),present=!off&&(received||li.dataset.giftPresent220==='true');
   let panel=body.querySelector('.gn-row180');
-  if(received){if(!panel){panel=gn180('div','gn-row180');panel.dataset.gnProgram=li.dataset.rankId;gnExtras187(body,'gift').append(panel);}gnRowPaint180(panel,entry);}else panel?.remove();
+  if(received){if(!panel){panel=gn180('div','gn-row180');panel.dataset.gnProgram=li.dataset.rankId;gnExtras187(body,'news').append(panel);}gnRowPaint180(panel,entry);}else panel?.remove();
   const ranks=present?(entry?.eventRanks||[]).filter(gnPositiveEvent220):[];
   let official=body.querySelector('.gn-official-box186');
   if(ranks.length){if(!official){official=gn180('div','gn-official-box186');official.dataset.gnOfficial186=li.dataset.rankId;gnExtras187(body,'events').append(official);}gnOfficialCard186(official,ranks);}else official?.remove();
-  for(const section of body.querySelectorAll('.gn-extra-gift187,.gn-extra-events187'))if(!section.children.length)section.remove();
+  for(const section of body.querySelectorAll('.gn-extra-gift187,.gn-extra-events187,.gn-news-always236'))if(!section.children.length)section.remove();
   const extras=body.querySelector('.gn-extras187');if(extras&&!extras.children.length)extras.closest('.gn-gift-master228')?.remove();
  }
 }
