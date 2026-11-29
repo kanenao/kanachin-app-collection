@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),{kickVerifiedNote195:note,kickVerifiedStatus195:status}=require('./server.cjs');
+const now=Date.parse('2026-11-29T06:00:00Z'),cache=new Map(),row={kickBroadcasterId:'123'};
+assert.equal(status(row,now,now,cache).kickVerified,null);
+assert.equal(note({user_id:123,is_verified:true},now,now,cache),true);
+assert.equal(status(row,now,now,cache).kickVerified,true);
+assert.equal(status({kickBroadcasterId:'999'},now,now,cache).kickVerified,null);
+assert.equal(note({user_id:123,is_verified:false},now+1000,now+1000,cache),true);
+assert.equal(note({user_id:123,is_verified:true},now,now+1000,cache),false);
+assert.equal(status(row,now,now+1000,cache).kickVerified,false);
+assert.equal(status(row,now,now+86402000,cache).kickVerified,null);
+assert.equal(status({...row,kickVerifiedApi195:true},now+2000,now+2000,cache).kickVerified,true);
+assert.equal(note({user_id:123,is_verified:'true'},now+3000,now+3000,cache),false);
+console.log('Kick verified: explicit boolean, identity, order, expiry, revocation, API and webhook passed');
