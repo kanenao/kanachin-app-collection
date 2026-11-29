@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict'),{parseKppEvidence198:parse,kppEvidenceStatus198:status}=require('./server.cjs');
+const now=Date.parse('2026-11-29T06:00:00Z'),date=new Date(now).toISOString(),e={broadcasterId:'123',slug:'test',status:'confirmed',kind:'self',source:'https://x.com/example/status/123',checkedAt:date,evidenceAt:date},row={id:'test',kickBroadcasterId:'123',kickVerified:true};
+const wrap=(...entries)=>({schema:2,entries}),read=(r=row,records=parse(wrap(e),now),legacy='',at=now)=>status(r,records,legacy,at).status;
+assert.equal(read(),'confirmed');assert.equal(read({...row,kickBroadcasterId:'999'}),'identity-review');assert.equal(read({...row,id:'renamed'}),'identity-review');assert.equal(read({...row,kickVerified:false}),'identity-review');
+assert.equal(read(row,new Map()),'verified-only');assert.equal(read(row,new Map(),'test'),'legacy-review');assert.equal(read({...row,kickVerified:null},new Map()),'unconfirmed');
+assert.equal(read(row,parse(wrap({...e,status:'revoked'}),now)),'revoked');assert.equal(read(row,parse(wrap({...e,kind:'reference',status:'reference',source:'https://kicktrends.jp/streamer/test'}),now)),'reference');
+assert.equal(read(row,parse(wrap({...e,evidenceAt:new Date(now-31*86400000).toISOString()}),now)),'expired');assert.equal(read(row,parse(wrap(e),now),'',now+31*86400000),'expired');
+assert.throws(()=>parse(wrap(e,{...e,slug:'another'}),now));assert.throws(()=>parse(wrap({...e,kind:'reference'}),now));assert.throws(()=>parse(wrap({...e,kind:'official',source:'https://kick.com.evil.test/test'}),now));assert.throws(()=>parse(wrap({...e,evidenceAt:new Date(now+1).toISOString()}),now));
+console.log('KPP evidence identity, source class, expiry, revocation, verified-only and legacy review passed');
