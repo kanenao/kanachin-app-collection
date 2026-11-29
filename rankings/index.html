@@ -565,7 +565,7 @@ function compareRanking(current,previous,type){
 }
 const rankPanels=[...document.querySelectorAll(".rank-panel")],rankPrevious=new Map(),rankBusy=new Set(),rankLast=new Map();
 const rankingRevision="__SITE_REVISION__";
-let enhancedMode=false,enhancedBusy=false,enhancedTimer=null,enhancedNextAt=0;const enhancedFrames=new Map(),enhancedThumbs=new Map();
+let enhancedMode=false,enhancedChecked230=false,enhancedBusy=false,enhancedTimer=null,enhancedNextAt=0;const enhancedFrames=new Map(),enhancedThumbs=new Map();
 const numeric=v=>Number.isSafeInteger(v)&&v>=0;
 const format=v=>v.toLocaleString("ja-JP");
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
@@ -938,7 +938,7 @@ async function readKickRankFrames(res,apply){
  }finally{reader.releaseLock();}
 }
 async function loadRanking(force=false,only=null){
- if(enhancedMode||document.hidden&&!force)return;
+ if(!enhancedChecked230||enhancedMode||document.hidden&&!force)return;
  const button=document.querySelector("#rank-refresh");
  await Promise.all(rankPanels.filter(panel=>!only||panel.dataset.platform===only).map(async panel=>{
   const type=panel.dataset.platform,now=Date.now();if(rankBusy.has(type)||now-(rankLast.get(type)||0)<(force?10000:9750))return;
@@ -946,10 +946,10 @@ async function loadRanking(force=false,only=null){
   try{
    const previous=rankPrevious.get(type);
    const res=await fetch("/api/rankings/"+type+(type==="kick"?"?stream=1":""),{cache:"no-store",signal:AbortSignal.timeout(45000)});
-   if(!res.ok){let reason="ランキングAPI HTTP "+res.status;try{const error=await res.json();if(typeof error.message==="string")reason=error.message.slice(0,200);}catch{}throw Error(reason);}
+   if(enhancedMode)return;if(!res.ok){let reason="ランキングAPI HTTP "+res.status;try{const error=await res.json();if(typeof error.message==="string")reason=error.message.slice(0,200);}catch{}throw Error(reason);}
    if(type==="kick")await readKickRankFrames(res,(data,progress)=>acceptRankFrame(panel,data,previous,progress));
-   else{const data=await res.json();if(previous?.fetchedAt===data.fetchedAt&&!data.stale){if(!panel.querySelector(".rank-status").hidden)renderRanking(panel,previous);return;}acceptRankFrame(panel,data,previous);}
-  }catch(e){const previous=rankPrevious.get(type);renderRanking(panel,previous||{status:"error",entries:[],message:String(e?.message||"通信失敗").slice(0,180)},!!previous);}
+   else{const data=await res.json();if(enhancedMode)return;if(previous?.fetchedAt===data.fetchedAt&&!data.stale){if(!panel.querySelector(".rank-status").hidden)renderRanking(panel,previous);return;}acceptRankFrame(panel,data,previous);}
+  }catch(e){if(!enhancedMode){const previous=rankPrevious.get(type);renderRanking(panel,previous||{status:"error",entries:[],message:String(e?.message||"通信失敗").slice(0,180)},!!previous);}}
   finally{rankBusy.delete(type);button.disabled=rankBusy.size>0;}
  }));
 }
@@ -963,8 +963,8 @@ function showAutoCountdown(){
 }
 function shouldRecoverNico(now,started,lastFrame,lastAttempt){return now-started>=15000&&(!lastFrame||now-lastFrame>=120000)&&(!lastAttempt||now-lastAttempt>=60000);}
 async function autoRankTick(){
- tickDurations();if(enhancedMode){showAutoCountdown();return;}
- if(!document.hidden&&!rankingSnapshotTried&&rankPrevious.size<2&&Date.now()-nicoRecoveryStarted>=1000){rankingSnapshotTried=true;void fetch("/api/rankings-snapshot",{cache:"no-store",signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).then(data=>{if(data?.status!=="ok")return;for(const panel of rankPanels){const type=panel.dataset.platform,frame=data[type];if(frame?.status==="ok"&&frame.entries?.length&&!rankPrevious.has(type))try{acceptRankFrame(panel,{...frame,fromSnapshot:true},null);}catch{}}}).catch(()=>{});}
+ tickDurations();if(!enhancedChecked230||enhancedMode){showAutoCountdown();return;}
+ if(!document.hidden&&!rankingSnapshotTried&&rankPrevious.size<2&&Date.now()-nicoRecoveryStarted>=1000){rankingSnapshotTried=true;void fetch("/api/rankings-snapshot",{cache:"no-store",signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).then(data=>{if(enhancedMode||data?.status!=="ok")return;for(const panel of rankPanels){const type=panel.dataset.platform,frame=data[type];if(frame?.status==="ok"&&frame.entries?.length&&!rankPrevious.has(type))try{acceptRankFrame(panel,{...frame,fromSnapshot:true},null);}catch{}}}).catch(()=>{});}
  if(document.hidden||autoPaused){showAutoCountdown();return;}
  if(liveSocketOpen()&&!autoFallbackRunning&&shouldRecoverNico(Date.now(),nicoRecoveryStarted,nicoFrameAt,nicoRecoveryLast)&&!rankBusy.has("nico")){nicoRecoveryLast=Date.now();void loadRanking(false,"nico");}
  if(!liveSocketOpen()&&!autoFallbackRunning&&Date.now()>=autoNextAt){
@@ -1015,7 +1015,7 @@ function liveFrame(frame){
  try{acceptRankFrame(panel,data,baseline.previous,type==="kick"&&!data.done&&!data.stale);if(type==="nico"&&!data.stale&&data.entries?.length)nicoFrameAt=Date.now();}catch(e){const status=panel.querySelector(".rank-status");status.hidden=false;status.textContent="表示処理エラー・再取得待ち";}
 }
 function connectLive(){
- if(enhancedMode||document.hidden||liveSocketOpen()||liveSocket?.readyState===WebSocket.CONNECTING)return;
+ if(!enhancedChecked230||enhancedMode||document.hidden||liveSocketOpen()||liveSocket?.readyState===WebSocket.CONNECTING)return;
  clearTimeout(liveRetry);liveRetry=null;
  const generation=++liveGeneration,url=new URL("/api/rankings-live",location.href);url.protocol=location.protocol==="https:"?"wss:":"ws:";
  liveStatus("共有ライブ接続中…");
@@ -1026,7 +1026,7 @@ function connectLive(){
   ws.addEventListener("close",()=>{if(generation!==liveGeneration)return;liveSocket=null;autoUpdating=false;autoNextAt=Math.max(Date.now()+1000,Math.min(autoNextAt,Date.now()+AUTO_RANK_INTERVAL));liveStatus("共有接続切断・60秒自動更新で補完");showAutoCountdown();if(!document.hidden&&liveAttempts<6){const delay=Math.min(60000,2000*2**liveAttempts++);liveRetry=setTimeout(connectLive,delay);}});
  }catch{liveSocket=null;autoUpdating=false;liveStatus("共有接続できません・60秒自動更新で補完");showAutoCountdown();}
 }
-document.querySelector("#rank-refresh").addEventListener("click",()=>{checkRankingHealth();if(enhancedMode){void checkEnhanced();return;}if(liveSocketOpen()){liveSocket.send("refresh");liveStatus("共有データ更新要求済み");}else{autoNextAt=Date.now()+AUTO_RANK_INTERVAL;loadRanking(true);liveAttempts=0;connectLive();}showAutoCountdown();});
+document.querySelector("#rank-refresh").addEventListener("click",()=>{checkRankingHealth();if(!enhancedChecked230||enhancedMode){void checkEnhanced();return;}if(liveSocketOpen()){liveSocket.send("refresh");liveStatus("共有データ更新要求済み");}else{autoNextAt=Date.now()+AUTO_RANK_INTERVAL;loadRanking(true);liveAttempts=0;connectLive();}showAutoCountdown();});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){clearTimeout(liveRetry);liveRetry=null;++liveGeneration;try{liveSocket?.close();}catch{}liveSocket=null;}else{liveAttempts=0;autoUpdating=false;autoNextAt=Date.now()+AUTO_RANK_INTERVAL;connectLive();}showAutoCountdown();});
 for(const panel of rankPanels)panel.querySelector(".rank-sort").addEventListener("change",()=>{const data=(enhancedMode?enhancedFrames:rankPrevious).get(panel.dataset.platform);if(data)renderRanking(panel,data,!panel.querySelector(".rank-status").hidden);});
 const rankViewButtons=[...document.querySelectorAll("[data-rank-view]")];
@@ -1124,14 +1124,14 @@ async function checkEnhanced(){
   if(!res.ok)throw Error("status");const d=await res.json(),now=Date.now();
   const valid=(f,max)=>f?.home===true&&f.status==="ok"&&Array.isArray(f.entries)&&f.entries.length<=max&&Number.isFinite(Date.parse(f.fetchedAt))&&Date.parse(f.fetchedAt)<=now+30000;
   if(d.status!=="ok"||!Number.isFinite(d.checkedAt)||now-d.checkedAt>30000||!valid(d.frames?.nico,100)||!valid(d.frames?.kick,50))throw Error("data");
-  enhancedNextAt=now+10000;setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
+  enhancedChecked230=true;enhancedNextAt=now+10000;setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
   for(const p of rankPanels){const data=d.frames[p.dataset.platform];enhancedFrames.set(p.dataset.platform,data);renderRanking(p,data,data.stale===true);p.querySelector(".rank-count").textContent="TOP "+(p.dataset.platform==="nico"?100:50)+" / "+data.entries.length+"件";}
- }catch{setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");}
+ }catch{const first=!enhancedChecked230;enhancedChecked230=true;setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
  finally{enhancedBusy=false;enhancedNextAt=Date.now()+(enhancedMode?10000:30000);if(!document.hidden)enhancedTimer=setTimeout(checkEnhanced,enhancedMode?10000:30000);showAutoCountdown();}
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(enhancedTimer);else void checkEnhanced();});
 
-void pollHomeGift120();setInterval(()=>void pollHomeGift120(),60000);checkRankingHealth();connectLive();void checkEnhanced();showAutoCountdown();setInterval(autoRankTick,1000);void pollRankingNotices();setInterval(()=>{if(!liveSocketOpen())void pollRankingNotices();},30000);
+void pollHomeGift120();setInterval(()=>void pollHomeGift120(),60000);checkRankingHealth();liveStatus("自宅サーバーを優先確認中…");void checkEnhanced();showAutoCountdown();setInterval(autoRankTick,1000);void pollRankingNotices();setInterval(()=>{if(!liveSocketOpen())void pollRankingNotices();},30000);
 </script>
 <script>
 (()=>{
@@ -1333,7 +1333,7 @@ async function gnPoll180(){
  catch(e){gnErrorLog191('fetch',e);if(giftNewsState180){giftNewsState180={...giftNewsState180,status:'stale'};gnPaintAll189();}else{const root=document.getElementById('gift-news-global180');if(root){gnRenderSafe189(()=>gnTicker180());}}}
  finally{giftNewsBusy180=false;}
 }
-document.addEventListener('DOMContentLoaded',()=>{giftNewsNext180=0;gnPoll180();});setInterval(gnPoll180,10000);setInterval(()=>{if(!document.hidden){giftNewsCursor180++;eventNewsCursor192++;gnRenderSafe189(()=>gnTicker180());}},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){giftNewsNext180=0;gnPoll180();}});gnPoll180();
+setInterval(gnPoll180,10000);setInterval(()=>{if(!document.hidden){giftNewsCursor180++;eventNewsCursor192++;gnRenderSafe189(()=>gnTicker180());}},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){gnPoll180();}});gnPoll180();
 
 function gnPublicRows180(){
  const map=new Map((giftNewsState180?.rows||[]).map(x=>[x.id,x]));
