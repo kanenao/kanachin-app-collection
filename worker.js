@@ -2152,21 +2152,23 @@ function rankingHealthPage234(data){
  const group=(c,rows)=>rows.map(([label,key])=>"<tr><th>"+label+"</th><td>"+num(c?.[key])+" / "+num(c?.total)+"</td></tr>").join("");
  const version=/^(?:hybrid-v\d+\.\d+\.\d+|live-bridge)$/.test(d.version||"")?d.version:"未取得";
  const checked=Number.isFinite(data.checkedAt)?new Date(data.checkedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"}):"未取得";
- return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自宅サーバー取得状況</title><main><h1>自宅サーバー取得状況</h1><p>接続：'+(data.status==="online"?"オンライン":"接続未確認")+' ／ 強化ランキング：'+(data.rankingReady?"利用可能":"準備中・取得異常")+'</p><p>バージョン：'+version+' ／ 確認時刻：'+checked+'（JST）</p><p>集計：'+age(d.snapshotAge)+' ／ ニコニコ：'+age(d.nicoAge)+'（'+state(d.nicoStale)+'） ／ Kick：'+age(d.kickAge)+'（'+state(d.kickStale)+'）</p><h2>ニコニコ生放送｜取得番組数</h2><table>'+group(d.nico,[["来場者","visitors"],["コメント","comments"],["ギフト","gift"],["広告","advertising"],["全項目が新鮮またはOFF","allFresh"]])+'</table><h2>Kick｜取得番組数</h2><table>'+group(d.kick,[["公式チャット購読確認","subscribed"],["チャット受信","received"],["10分間受信観測","observed10m"],["公開履歴10分","publicHistory10m"]])+'</table><p>未取得は0件と区別しています。受信観測は全件取得の保証ではありません。集計時点の経過秒数を表示します。CPU・メモリ使用量は現行APIから取得できません。</p><p><a href="/admin/ranking-health">再確認（20秒共有キャッシュ）</a> ／ <a href="/admin">管理画面へ戻る</a></p></main></html>';
+ const reason=({"connection":"接続失敗（通信経路・サーバーを確認）","timeout":"応答タイムアウト","format":"JSON以外または応答本文なし","size":"応答サイズ超過","invalid-json":"JSON解析失敗","invalid-health":"状態APIの形式不一致","ranking-pending":"接続済み・集計準備中または古いデータ","ready":"正常"}[data.reason])||(/^http-[1-5][0-9]{2}$/.test(data.reason||"")?"HTTP "+data.reason.slice(5):"未判定");
+ return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自宅サーバー取得状況</title><main><h1>自宅サーバー取得状況</h1><p>接続：'+(data.status==="online"?"オンライン":"接続未確認")+' ／ 強化ランキング：'+(data.rankingReady?"利用可能":"準備中・取得異常")+'</p><p>接続判定：'+reason+'</p><p>バージョン：'+version+' ／ 確認時刻：'+checked+'（JST）</p><p>集計：'+age(d.snapshotAge)+' ／ ニコニコ：'+age(d.nicoAge)+'（'+state(d.nicoStale)+'） ／ Kick：'+age(d.kickAge)+'（'+state(d.kickStale)+'）</p><h2>ニコニコ生放送｜取得番組数</h2><table>'+group(d.nico,[["来場者","visitors"],["コメント","comments"],["ギフト","gift"],["広告","advertising"],["全項目が新鮮またはOFF","allFresh"]])+'</table><h2>Kick｜取得番組数</h2><table>'+group(d.kick,[["公式チャット購読確認","subscribed"],["チャット受信","received"],["10分間受信観測","observed10m"],["公開履歴10分","publicHistory10m"]])+'</table><p>未取得は0件と区別しています。受信観測は全件取得の保証ではありません。集計時点の経過秒数を表示します。CPU・メモリ使用量は現行APIから取得できません。</p><p><a href="/admin/ranking-health">再確認（20秒共有キャッシュ）</a> ／ <a href="/admin">管理画面へ戻る</a></p></main></html>';
 }
 async function homeRankingStatus(request,details=false){
- const key=new Request(new URL("/__cache/home-ranking-health-r234",request.url));
+ const key=new Request(new URL("/__cache/home-ranking-health-r242",request.url));
  const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt};
  try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<20000)return present(saved);}}catch{}
- let status="offline",rankingReady=false,diagnostics=null;
+ let status="offline",rankingReady=false,diagnostics=null,reason="connection";
  try{
   const response=await fetch(HOME_RANKING_ORIGIN+"/health",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
+  reason=!response.ok?"http-"+response.status:!response.body||!/application\/json/i.test(response.headers.get("content-type")||"")?"format":Number(response.headers.get("content-length")||0)>65536?"size":"invalid-json";
   if(response.ok&&response.body&&/application\/json/i.test(response.headers.get("content-type")||"")&&Number(response.headers.get("content-length")||0)<=65536){
    const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
-   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>65536){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);}finally{reader.releaseLock();}
+   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>65536){reason="size";await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);reason=status!=="online"?"invalid-health":rankingReady?"ready":"ranking-pending";}finally{reader.releaseLock();}
   }else await response.body?.cancel();
- }catch{}
- const result={status,rankingReady,checkedAt:Date.now(),diagnostics};
+ }catch(e){if(e?.name==="TimeoutError"||e?.name==="AbortError")reason="timeout";}
+ const result={status,rankingReady,checkedAt:Date.now(),diagnostics,reason};
  try{await caches.default.put(key,json(result,200,"public, max-age=20"));}catch{}
  return present(result);
 }
