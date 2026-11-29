@@ -566,6 +566,7 @@ function compareRanking(current,previous,type){
 const rankPanels=[...document.querySelectorAll(".rank-panel")],rankPrevious=new Map(),rankBusy=new Set(),rankLast=new Map();
 const rankingRevision="__SITE_REVISION__";
 let enhancedMode=false,enhancedChecked230=false,enhancedBusy=false,enhancedTimer=null,enhancedNextAt=0;const enhancedFrames=new Map(),enhancedThumbs=new Map(),enhancedPaint230=new Map();
+let homeConditional233=null;
 // Skip exact duplicate snapshots only; refresh periodically for age labels and image retries.
 function shouldPaintHome230(previous,next,lastPaint,now){return !previous||!Number.isFinite(lastPaint)||now-lastPaint>=30000||JSON.stringify(previous)!==JSON.stringify(next);}
 const numeric=v=>Number.isSafeInteger(v)&&v>=0;
@@ -1122,13 +1123,17 @@ function setEnhancedMode(on,reason){
 async function checkEnhanced(){
  clearTimeout(enhancedTimer);if(document.hidden||enhancedBusy)return;enhancedBusy=true;
  try{
-  const res=await fetch("/api/home-ranking-data",{cache:"no-store",signal:AbortSignal.timeout(8000)});
-  if(!res.ok)throw Error("status");const d=await res.json(),now=Date.now();
+  const headers={"x-ranking-conditional":"1"};if(homeConditional233?.tag)headers["if-none-match"]=homeConditional233.tag;
+  const res=await fetch("/api/home-ranking-data",{cache:"no-store",headers,signal:AbortSignal.timeout(8000)});
+  const now=Date.now(),tag=res.headers?.get?.("etag")||"";let d;
+  if(res.status===304){const stamp=res.headers?.get?.("x-ranking-checked-at");if(!homeConditional233||tag!==homeConditional233.tag||!stamp||!/^\d{1,16}$/.test(stamp))throw Error("conditional response");d={...homeConditional233.data,checkedAt:Number(stamp)};}
+  else{if(!res.ok)throw Error("status");d=await res.json();}
   const valid=(f,max)=>f?.home===true&&f.status==="ok"&&Array.isArray(f.entries)&&f.entries.length<=max&&Number.isFinite(Date.parse(f.fetchedAt))&&Date.parse(f.fetchedAt)<=now+30000;
-  if(d.status!=="ok"||!Number.isFinite(d.checkedAt)||now-d.checkedAt>30000||!valid(d.frames?.nico,100)||!valid(d.frames?.kick,50))throw Error("data");
+  if(d.status!=="ok"||!Number.isFinite(d.checkedAt)||now-d.checkedAt>30000||d.checkedAt-now>30000||!valid(d.frames?.nico,100)||!valid(d.frames?.kick,50))throw Error("data");
+  homeConditional233=/^W\/"[a-f0-9]{64}"$/.test(tag)?{tag,data:d}:null;
   enhancedChecked230=true;enhancedNextAt=now+10000;setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
   for(const p of rankPanels){const type=p.dataset.platform,data=d.frames[type],previous=enhancedFrames.get(type);const paint=shouldPaintHome230(previous,data,enhancedPaint230.get(type),now);enhancedFrames.set(type,data);if(paint){renderRanking(p,data,data.stale===true);enhancedPaint230.set(type,now);}const count=p.querySelector(".rank-count"),label="TOP "+(type==="nico"?100:50)+" / "+data.entries.length+"件";if(count.textContent!==label)count.textContent=label;}
- }catch{const first=!enhancedChecked230;enhancedChecked230=true;setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
+ }catch{homeConditional233=null;const first=!enhancedChecked230;enhancedChecked230=true;setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
  finally{enhancedBusy=false;enhancedNextAt=Date.now()+(enhancedMode?10000:30000);if(!document.hidden)enhancedTimer=setTimeout(checkEnhanced,enhancedMode?10000:30000);showAutoCountdown();}
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(enhancedTimer);else void checkEnhanced();});

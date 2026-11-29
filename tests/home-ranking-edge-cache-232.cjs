@@ -3,9 +3,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const worker=fs.readFileSync('worker.js','utf8');
 const start=worker.indexOf('async function enhancedHomeRanking(request,ctx,env){'),end=worker.indexOf('export default',start);
 assert.ok(start>=0&&end>start);
-let now=100000,fetches=0,saved=null,success=true,ttl='';
+let now=100000,fetches=0,saved=null,success=true,ttl='',gift=5;
 const request=new Request('https://example.com/api/home-ranking-data');
-const ctx=vm.createContext({Request,Response,URL,TextDecoder,AbortSignal,Date:{now:()=>now},HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>saved?.clone(),put:async(key,value)=>{saved=value.clone();ttl=value.headers.get('cache-control');}}},fetch:async()=>{fetches++;return success?new Response(JSON.stringify({mode:'hybrid-v0.5.99'}),{headers:{'content-type':'application/json'}}):new Response(null,{status:503});},json:(value,status=200,cache='no-store')=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':cache}}),enhancedHomeFrames:()=>({status:'ok',checkedAt:now,frames:{nico:{},kick:{}}}),directHomeWebhook:()=>true,cloudflareOwnsKickWebhook:()=>false});
+const ctx=vm.createContext({Request,Response,URL,TextDecoder,TextEncoder,crypto:require('node:crypto').webcrypto,AbortSignal,Date:{now:()=>now},HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>saved?.clone(),put:async(key,value)=>{saved=value.clone();ttl=value.headers.get('cache-control');}}},fetch:async()=>{fetches++;return success?new Response(JSON.stringify({mode:'hybrid-v0.5.99'}),{headers:{'content-type':'application/json'}}):new Response(null,{status:503});},json:(value,status=200,cache='no-store')=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':cache}}),enhancedHomeFrames:()=>({status:'ok',checkedAt:now,frames:{nico:{entries:[{id:'lv123',gift}]},kick:{}}}),directHomeWebhook:()=>true,cloudflareOwnsKickWebhook:()=>false});
 const fn=vm.runInContext(worker.slice(start,end)+'\nenhancedHomeRanking',ctx);
 (async()=>{
  const run=async()=>{const r=await fn(request,null,{});assert.equal(r.headers.get('cache-control'),'no-store');return r.json();};
@@ -17,5 +17,10 @@ const fn=vm.runInContext(worker.slice(start,end)+'\nenhancedHomeRanking',ctx);
  success=true;now++;assert.equal((await run()).status,'ok');assert.equal(fetches,4);
  now-=1;assert.equal((await run()).status,'ok');assert.equal(fetches,5,'future cache must not be reused');
  const bad=await fn(new Request(request,{method:'POST'}),null,{});assert.equal(bad.status,405);assert.equal(fetches,5);
- console.log('Fresh shared edge cache, expiry, short failure cache, recovery, future timestamp and method checks passed');
+ const opt=(tag)=>new Request(request,{headers:{'x-ranking-conditional':'1',...(tag?{'if-none-match':tag}:{})}});
+ const first=await fn(opt(),null,{}),tag=first.headers.get('etag');assert.equal(first.status,200);assert.match(tag,/^W\/"[a-f0-9]{64}"$/);assert.equal((await first.json()).frames.nico.entries[0].gift,5);
+ now+=8000;const unchanged=await fn(opt(tag),null,{});assert.equal(unchanged.status,304);assert.equal(unchanged.headers.get('x-ranking-checked-at'),String(now));assert.equal(await unchanged.text(),'');
+ gift=6;now+=8000;const changed=await fn(opt(tag),null,{});assert.equal(changed.status,200);assert.notEqual(changed.headers.get('etag'),tag);assert.equal((await changed.json()).frames.nico.entries[0].gift,6);
+ success=false;now+=8000;const offline=await fn(opt(changed.headers.get('etag')),null,{});assert.equal(offline.status,200);assert.equal((await offline.json()).status,'unavailable');assert.equal(offline.headers.get('etag'),null);
+ console.log('Fresh shared edge cache, expiry, short failure cache, recovery and conditional transfer passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
