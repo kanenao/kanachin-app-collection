@@ -3063,7 +3063,7 @@ export class RankingLiveHub extends DurableObject{
 function safeGiftNews180(d,now=Date.now()){
  const num=v=>Number.isSafeInteger(v)&&v>=0?v:null,positive=v=>num(v)>0?v:null,txt=(v,n=120)=>typeof v==='string'?v.slice(0,n):'',arr=(v,n)=>Array.isArray(v)?v.slice(0,n):[],validId=v=>/^lv\d{5,15}$/.test(v||''),uid=v=>/^[1-9]\d{0,14}$/.test(String(v||''))?String(v):null;
  if(d?.status!=='ok'||!Number.isFinite(d.checkedAt)||d.checkedAt>now+30000||now-d.checkedAt>60000||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('invalid gift news');
- const ranks=v=>arr(v,6).filter(e=>positive(e?.rank)&&num(e.points)!==null&&Number.isFinite(Date.parse(e.checkedAt))&&Date.parse(e.checkedAt)<=now+30000).map(e=>({key:txt(e.key,100),title:txt(e.title),rank:e.rank,points:e.points,checkedAt:e.checkedAt,stale:e.stale===true||now-Date.parse(e.checkedAt)>600000}));
+ const ranks=v=>arr(v,6).filter(e=>e?.source==='official-api'&&!/^kohaku-event-/.test(e.key||'')&&positive(e.rank)&&num(e.points)!==null&&Number.isFinite(Date.parse(e.checkedAt))&&Date.parse(e.checkedAt)<=now+30000&&(/^(?:202611-kohaku-(?:aka|shiro))$/.test(e.key)||e.scope==='event')).map(e=>{const team=e.key==='202611-kohaku-aka'?'紅組':e.key==='202611-kohaku-shiro'?'白組':null;return {key:txt(e.key,100),title:team||txt(e.title),team,scope:team?'audition-total':'event',source:'official-api',rank:e.rank,points:e.points,checkedAt:e.checkedAt,stale:e.stale===true||now-Date.parse(e.checkedAt)>180000};});
  const gift=e=>e&&/^[a-f0-9]{24}$/.test(e.key||'')&&num(e.point)!==null&&Number.isFinite(e.at)&&e.at<=now+30000&&e.at>=now-86400000?{key:e.key,name:txt(e.name)||'名称未取得',point:e.point,at:e.at}:null;
  const common=r=>({id:r.id,userId:uid(r.userId),rank:positive(r.rank),previousRank:positive(r.previousRank),giftRank:positive(r.giftRank),status:r.status==='observed'?'observed':'stale',eventRanks:ranks(r.eventRanks)});
  const rows=arr(d.rows,300).filter(r=>validId(r?.id)).map(r=>({...common(r),name:txt(r.name),recent:arr(r.recent,12).map(gift).filter(Boolean)}));
@@ -3074,7 +3074,7 @@ function safeGiftNews180(d,now=Date.now()){
 }
 async function cfGiftNews180(request){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
- const key=new Request(new URL('/__cache/nico-gift-news-r180',request.url));
+ const key=new Request(new URL('/__cache/nico-gift-news-r181',request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let result;
  try{const r=await fetch(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(4000)});if(!r.ok||!r.body||!/^application\/json\b/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('home response');}const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1048576){await reader.cancel();throw Error('size');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}result=json(safeGiftNews180(JSON.parse(raw)),200,'public, max-age=10');}catch{result=json({status:'unavailable',events:[],rows:[]},200,'public, max-age=15');}
