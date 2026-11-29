@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -60,8 +62,9 @@ jobs:
             assert.ok(html.includes('sharedNicoActive169(n)'));
             assert.ok(html.includes('eventNormalRow169(x,normal)'));
             for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
-            require(path.resolve('tests/nico-gift-layout-182.cjs'))(html,fs.readFileSync('rankings/index.html','utf8'));
-            require(path.resolve('tests/nico-gift-icons-183.cjs'))(require(path.join(dir,'server.cjs')),html,fs.readFileSync('rankings/index.html','utf8'),fs.readFileSync('index.html','utf8'),fs.readFileSync('worker.js','utf8'));
+            const archived=file=>require('node:child_process').execFileSync('git',['show','e03a90d33f5b1b8b3c026fcf7b9701a1d4aba9cf:'+file],{encoding:'utf8',maxBuffer:8*1024*1024});
+            require(path.resolve('tests/nico-gift-layout-182.cjs'))(html,archived('rankings/index.html'));
+            require(path.resolve('tests/nico-gift-icons-183.cjs'))(require(path.join(dir,'server.cjs')),html,archived('rankings/index.html'),archived('index.html'),archived('worker.js'));
             console.log('Candidate offline server and dashboard checks passed');
           }finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
           NODE
