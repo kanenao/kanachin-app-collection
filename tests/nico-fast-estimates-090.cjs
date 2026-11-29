@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),{nicoFastEstimate213:f,nicoFeatureFlags213:flags,nicoFeatureMerge213:merge,createNicoMomentum212}=require('./server.cjs');
+const t=1800000000000, state=new Map(),r={id:'lv123456',startedAt:t-600000,visitors:100,comments:60,visitorsAt:t,commentsAt:t};
+let x=f(r,state,t);assert.equal(x.activeEstimate,20);assert.equal(x.nicoConcurrentEstimate.value,50);assert.equal(x.activeEstimateInitial,true);assert.equal(x.nicoConcurrentEstimate.initial,true);
+x=f({...r,visitors:105,comments:66,visitorsAt:t+15000,commentsAt:t+15000},state,t+15000);assert.ok(x.activeEstimate>20);assert.ok(x.nicoConcurrentEstimate.value>50);
+x=f({...r,visitors:0,comments:0},new Map(),t);assert.equal(x.activeEstimate,0);assert.equal(x.nicoConcurrentEstimate.value,0);
+x=f({...r,visitorsAt:t-600000,commentsAt:t-600000},new Map(),t);assert.equal(x.activeEstimate,null);assert.equal(x.nicoConcurrentEstimate,null);
+x=f({...r,comments:null,active10m:12,activitySampleEnd:t/1000},new Map(),t);assert.equal(x.activeEstimate,12);
+assert.deepEqual(flags({isGiftEnabled:false,isNicoadEnabled:true}),{nicoGiftEnabled:false,nicoAdvertisingEnabled:true});assert.deepEqual(flags({isGiftEnabled:'false'}),{nicoGiftEnabled:null,nicoAdvertisingEnabled:null});
+assert.equal(merge({nicoGiftEnabled:true},{nicoGiftEnabled:false,detailAt:t},t-1000,t).nicoGiftEnabled,false);
+assert.equal(merge({nicoGiftEnabled:false},null,t-700000,t).nicoGiftEnabled,null);
+assert.equal(f({...r,nicoGiftEnabled:false,nicoGiftOfficialTotal:{status:'observed',point:10000,checkedAt:t}},new Map(),t).nicoGiftIncomeEstimate,null);
+const score=createNicoMomentum212();score([{...r,gift:100,giftAt:t,nicoGiftEnabled:false}],t);const result=score([{...r,gift:10000,giftAt:t+120000,nicoGiftEnabled:false,commentsAt:t+120000,visitorsAt:t+120000}],t+120000).rows[0];assert.equal(result.scoreBreakdown.giftRate,null);
+console.log('Fast Nico estimates: initial/15-second/zero/stale/measured fallback, explicit OFF flags and scoring exclusion passed');
