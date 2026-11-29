@@ -46,6 +46,8 @@ jobs:
           const html=fs.readFileSync('/tmp/event-dashboard-158.html','utf8'),fixture=String.raw`
           <script>
           try{
+           // The legacy fixture verifies the explicit horizontal list layout; card mode is covered separately by dashboard-design-222.cjs.
+           document.documentElement.dataset.rankLayout222='list';
            const panel=document.getElementById('official-event-panel');panel.hidden=false;
            const root=document.getElementById('event-catalog-142');
            const n={id:'lv123456789',rank:3,title:'長い番組タイトル'.repeat(15),name:'fixture',userId:'123',momentumScore:95.7,visitors:12345,comments:6789,active10m:100,gift:123456789,advertising:12345,programKind:'user'};
