@@ -46,13 +46,16 @@ jobs:
           const html=fs.readFileSync('/tmp/event-dashboard-158.html','utf8'),fixture=String.raw`
           <script>
           try{
+           // The legacy fixture verifies the explicit horizontal list layout; card mode is covered separately by dashboard-design-222.cjs.
+           document.documentElement.dataset.rankLayout222='list';
            const panel=document.getElementById('official-event-panel');panel.hidden=false;
            const root=document.getElementById('event-catalog-142');
            const n={id:'lv123456789',rank:3,title:'長い番組タイトル'.repeat(15),name:'fixture',userId:'123',momentumScore:95.7,visitors:12345,comments:6789,active10m:100,gift:123456789,advertising:12345,programKind:'user'};
            const x={liveId:n.id,userId:'123',name:'fixture',rank:1,displayRank:1,points:123456789,delta:500,programCount:3,gaps:0,n,type:'user'};
            const normal=new Map([[n.id,n]]);
            root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2}],{metric:'gift',scoreScope:'event'},mode,normal);
-           const check=()=>{let count=0;for(const li of root.querySelectorAll('.event-list-144>li')){const m=li.querySelector('.rank-metrics'),a=li.getBoundingClientRect(),b=m.getBoundingClientRect();if(b.width<=0||b.right>a.right+2||b.left<a.left-2||m.scrollWidth>m.clientWidth+2||a.height>420)throw Error('row geometry '+JSON.stringify({width:a.width,height:a.height,right:b.right,edge:a.right,scroll:m.scrollWidth,client:m.clientWidth}));count++;}if(count!==6)throw Error('row count '+count);};
+           // Current cards include additional acquisition metadata; retain a 600px fixture bound and all overflow assertions.
+           const check=()=>{let count=0;for(const li of root.querySelectorAll('.event-list-144>li')){const m=li.querySelector('.rank-metrics'),a=li.getBoundingClientRect(),b=m.getBoundingClientRect();if(b.width<=0||b.right>a.right+2||b.left<a.left-2||m.scrollWidth>m.clientWidth+2||a.height<=0||a.height>600)throw Error('row geometry '+JSON.stringify({width:a.width,height:a.height,right:b.right,edge:a.right,scroll:m.scrollWidth,client:m.clientWidth}));count++;}if(count!==6)throw Error('row count '+count);};
            check();
            root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2},{...x,liveId:null,userId:'789',displayRank:3},{...x,liveId:null,userId:'987',displayRank:4}],{metric:'gift',scoreScope:'event'},mode,normal);
            for(const list of root.querySelectorAll('.event-list-144')){const cards=[...list.children],a=cards[0].getBoundingClientRect(),b=cards[1].getBoundingClientRect(),c=cards[2].getBoundingClientRect(),d=cards[3].getBoundingClientRect(),wide=panel.clientWidth>=920;
@@ -72,7 +75,7 @@ jobs:
             eventRows158(root,[one,two],group,mode,normal);const oldList=root.querySelector('.rank-list'),before=rankRaceCapture165(oldList);root.replaceChildren();eventRows158(root,[{...two,points:200,displayRank:1},{...one,points:80,displayRank:2}],group,mode,normal);
             const next=root.querySelector('.rank-list');rankRacePlay165(next,before,true);
             if(!next.children[0].classList.contains('rank-race-up-165')||!next.children[1].classList.contains('rank-race-down-165'))throw Error('race movement '+mode);
-            if(!next.children[0].getAnimations().some(a=>a.effect.getTiming().duration>=850))throw Error('race duration');
+            if(!next.children[0].getAnimations().some(a=>[220,300].includes(a.effect.getTiming().duration)))throw Error('calm race duration');
             if(!next.children[0].querySelector('.rank-score-fill').getAnimations().length)throw Error('race score bar');
            }
            for(const kind of ['niconico','kick']){normalList.replaceChildren();normalPanel.dataset.platform=kind;for(const id of ['1','2']){const li=el('li');li.dataset.rankId=id;li.style.height='80px';normalList.append(li);}const before=rankRaceCapture165(normalList);normalList.prepend(normalList.lastElementChild);rankRacePlay165(normalList,before,true);if(!normalList.firstElementChild.classList.contains('rank-race-up-165'))throw Error('normal race '+kind);const clean=rankRaceCapture165(normalList);rankRacePlay165(normalList,clean,false);if(normalList.firstElementChild.getAnimations().length)throw Error('disabled race');}
