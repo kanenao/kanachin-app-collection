@@ -18,7 +18,7 @@ async function scenario(ok){
  const ctx=vm.createContext({Date,AbortSignal,clearTimeout(){},setTimeout(){},document:{hidden:false,getElementById(){return {textContent:''}}},homeConditional233:{tag,data},enhancedChecked230:true,enhancedMode:true,enhancedBusy:false,enhancedTimer:null,enhancedNextAt:0,autoNextAt:0,rankPanels:[],enhancedFrames:new Map(),fetch:async(url,options)=>{events.push(options.headers['if-none-match']);return reply},setEnhancedMode(on){ctx.enhancedMode=on;},connectLive(){},pollHomeGift120(){},showAutoCountdown(){}});
  await vm.runInContext(source+'\ncheckEnhanced()',ctx);assert.equal(ctx.enhancedMode,true);assert.equal(events[0],tag);assert.equal(ctx.homeConditional233.tag,tag);
  reply=new Response(null,{status:304,headers:{etag:'bad','x-ranking-checked-at':String(now)}});
- await vm.runInContext(source+'\ncheckEnhanced()',ctx);assert.equal(ctx.enhancedMode,false);assert.equal(ctx.homeConditional233,null);
+ await vm.runInContext(source+'\ncheckEnhanced()',ctx);assert.equal(ctx.enhancedMode,true,'retain last good ranking during brief failure');assert.equal(ctx.homeConditional233,null);vm.runInContext('checkEnhanced.lastGoodAt=Date.now()-31000',ctx);await vm.runInContext('checkEnhanced()',ctx);assert.equal(ctx.enhancedMode,false,'fallback after grace period');
 
  const paintSource=ranking.match(/function shouldPaintHome230\([^\n]+/)[0];
  const paint=vm.runInNewContext(paintSource+'\nshouldPaintHome230');

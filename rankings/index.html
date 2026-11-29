@@ -1230,9 +1230,9 @@ async function checkEnhanced(){
   const valid=(f,max)=>f?.home===true&&f.status==="ok"&&Array.isArray(f.entries)&&f.entries.length<=max&&Number.isFinite(Date.parse(f.fetchedAt))&&Date.parse(f.fetchedAt)<=now+30000;
   if(d.status!=="ok"||!Number.isFinite(d.checkedAt)||now-d.checkedAt>30000||d.checkedAt-now>30000||!valid(d.frames?.nico,100)||!valid(d.frames?.kick,50))throw Error("data");
   homeConditional233=/^W\/"[a-f0-9]{64}"$/.test(tag)?{tag,data:d}:null;
-  enhancedChecked230=true;enhancedNextAt=now+10000;setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
+  checkEnhanced.lastGoodAt=now;enhancedChecked230=true;enhancedNextAt=now+10000;setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
   for(const p of rankPanels){const type=p.dataset.platform,data=d.frames[type],previous=enhancedFrames.get(type);const paint=shouldPaintHome230(previous,data,enhancedPaint230.get(type),now);enhancedFrames.set(type,data);if(paint){renderRanking(p,data,data.stale===true);enhancedPaint230.set(type,now);}const count=p.querySelector(".rank-count"),label="TOP "+(type==="nico"?100:50)+" / "+data.entries.length+"件";if(count.textContent!==label)count.textContent=label;}
- }catch{homeConditional233=null;const first=!enhancedChecked230;enhancedChecked230=true;setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
+ }catch{homeConditional233=null;const first=!enhancedChecked230;enhancedChecked230=true;const age=Date.now()-checkEnhanced.lastGoodAt;if(enhancedMode&&Number.isFinite(age)&&age>=0&&age<30000){const detail=document.getElementById("rank-hybrid-detail");if(detail)detail.textContent="一時的な通信エラー｜最後に取得したランキングを保持しています（更新停止・再接続中）。";return;}setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
  finally{enhancedBusy=false;enhancedNextAt=Date.now()+(enhancedMode?10000:30000);if(!document.hidden)enhancedTimer=setTimeout(checkEnhanced,enhancedMode?10000:30000);showAutoCountdown();}
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(enhancedTimer);else void checkEnhanced();});
@@ -1250,10 +1250,10 @@ void pollHomeGift120();setInterval(()=>void pollHomeGift120(),60000);checkRankin
    if(!response.ok)throw Error("status unavailable");
    const data=await response.json();
    if(!["online","offline"].includes(data.status)||!Number.isFinite(data.checkedAt))throw Error("invalid status");
-   if(data.status==="online"){box.hidden=true;}
-   else{title.textContent="メンテナンス中｜自宅サーバー版ランキング";message.textContent="自宅サーバー版は現在一時停止中、または通信できない状態です。通常モードのCloudflareランキングを表示します。";time.textContent="最終確認："+new Date(data.checkedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+" JST ・ 自動で再確認します";box.hidden=false;}
+   if(data.status==="online"||enhancedMode){box.hidden=true;}
+   else{title.textContent="自宅サーバー版｜接続確認中";message.textContent="自宅サーバーから有効な応答を確認できませんでした。停止と断定せず、自動で再確認します。通常モードのCloudflareランキングを表示します。";time.textContent="最終確認："+new Date(data.checkedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+" JST ・ 自動で再確認します";box.hidden=false;}
   }catch{
-   title.textContent="自宅サーバー版の接続状況を確認できません";message.textContent="従来のCloudflare版ランキングをご利用ください。自動で再確認します。";time.textContent="";box.hidden=false;
+   title.textContent="自宅サーバー版の接続状況を確認できません";message.textContent="従来のCloudflare版ランキングをご利用ください。自動で再確認します。";time.textContent="";box.hidden=enhancedMode;
   }finally{busy=false;if(!document.hidden)timer=setTimeout(check,30000);}
  }
  document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(timer);else check();});
