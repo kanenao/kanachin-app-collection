@@ -1,0 +1,32 @@
+name: Server-first ranking regression
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'tests/server-first-ranking-230.cjs'
+      - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'worker.js'
+      - '.github/workflows/server-first-ranking.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'tests/server-first-ranking-230.cjs'
+      - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'worker.js'
+      - '.github/workflows/server-first-ranking.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/server-first-ranking-230.cjs
+      - run: node tests/home-ranking-edge-cache-232.cjs

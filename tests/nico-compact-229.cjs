@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
-(async()=>{const browser=await chromium.launch({headless:true});try{for(const file of ['/tmp/safe-gift-home184.html','rankings/index.html','index.html']){
+(async()=>{const browser=await chromium.launch({headless:true});try{for(const file of process.argv.slice(2).length?process.argv.slice(2):['/tmp/safe-gift-home184.html','rankings/index.html','index.html']){
  const html=fs.readFileSync(file,'utf8'),script=[...html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi)].map(m=>m[1]).find(x=>x.includes('function gnExtras187'));assert.ok(script,file);
  if(file.startsWith('/tmp/')){assert.ok(html.includes("if(kind==='niconico')gnResetExtras187(body);"));assert.ok(html.includes("function eventStat151(body,r){const giftPresent="));assert.ok(html.includes("function giftDetailsRow168(row,body){const li="));}
  const css=[...html.matchAll(/<style[^>]*>([^]*?)<[/]style>/gi)].map(m=>m[1]).join('\n');const page=await browser.newPage({viewport:{width:1280,height:800}});

@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const worker=fs.readFileSync('worker.js','utf8');
+const start=worker.indexOf('async function enhancedHomeRanking(request,ctx,env){'),end=worker.indexOf('export default',start);
+assert.ok(start>=0&&end>start);
+let now=100000,fetches=0,saved=null,success=true,ttl='';
+const request=new Request('https://example.com/api/home-ranking-data');
+const ctx=vm.createContext({Request,Response,URL,TextDecoder,AbortSignal,Date:{now:()=>now},HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>saved?.clone(),put:async(key,value)=>{saved=value.clone();ttl=value.headers.get('cache-control');}}},fetch:async()=>{fetches++;return success?new Response(JSON.stringify({mode:'hybrid-v0.5.99'}),{headers:{'content-type':'application/json'}}):new Response(null,{status:503});},json:(value,status=200,cache='no-store')=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':cache}}),enhancedHomeFrames:()=>({status:'ok',checkedAt:now,frames:{nico:{},kick:{}}}),directHomeWebhook:()=>true,cloudflareOwnsKickWebhook:()=>false});
+const fn=vm.runInContext(worker.slice(start,end)+'\nenhancedHomeRanking',ctx);
+(async()=>{
+ const run=async()=>{const r=await fn(request,null,{});assert.equal(r.headers.get('cache-control'),'no-store');return r.json();};
+ assert.equal((await run()).status,'ok');assert.equal(fetches,1);assert.equal(ttl,'public, max-age=8');
+ now+=7999;assert.equal((await run()).status,'ok');assert.equal(fetches,1);
+ now++;assert.equal((await run()).status,'ok');assert.equal(fetches,2);
+ success=false;now+=8000;assert.equal((await run()).status,'unavailable');assert.equal(fetches,3);assert.equal(ttl,'public, max-age=3');
+ now+=2999;assert.equal((await run()).status,'unavailable');assert.equal(fetches,3);
+ success=true;now++;assert.equal((await run()).status,'ok');assert.equal(fetches,4);
+ now-=1;assert.equal((await run()).status,'ok');assert.equal(fetches,5,'future cache must not be reused');
+ const bad=await fn(new Request(request,{method:'POST'}),null,{});assert.equal(bad.status,405);assert.equal(fetches,5);
+ console.log('Fresh shared edge cache, expiry, short failure cache, recovery, future timestamp and method checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
