@@ -5,6 +5,7 @@ on:
       - 'index.html'
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
+      - 'tests/platform-live-start-237.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
       - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
@@ -15,6 +16,7 @@ on:
       - 'index.html'
       - 'rankings/index.html'
       - 'tests/server-first-ranking-230.cjs'
+      - 'tests/platform-live-start-237.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
       - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
@@ -31,5 +33,6 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/server-first-ranking-230.cjs
+      - run: node tests/platform-live-start-237.cjs
       - run: node tests/home-ranking-edge-cache-232.cjs
       - run: node tests/ranking-admin-health-234.cjs
