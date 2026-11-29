@@ -2654,7 +2654,7 @@ async function enhancedHomeRanking(request,ctx,env){
   const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok")result.serverVersion=home.mode;
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
 
- }catch{}
+ }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  try{await caches.default.put(key,json(result,200,"public, max-age=3"));}catch{}
  return json(result);
 }
@@ -3090,7 +3090,7 @@ async function cfGiftNews180(request,ctx){
 
 function rankingErrorCode191(e){
  const msg=String(e?.message||'');
- return e?.name==='TimeoutError'||e?.name==='AbortError'?'timeout':/^HTTP [1-5]\d\d$/.test(msg)?msg:msg==='size'?'response-limit':msg==='invalid gift news'?'invalid-response':msg==='home response'?'upstream-response':'network-failure';
+ return e?.name==='TimeoutError'||e?.name==='AbortError'?'timeout':/^HTTP [1-5]\d\d$/.test(msg)?msg:(msg==='size'||msg==='home size')?'response-limit':msg==='invalid gift news'?'invalid-response':msg==='home response'?'upstream-response':'network-failure';
 }
 async function cfRecordError191(ctx,request,area,e){
  if(!ctx||!['gift-relay','home-ranking'].includes(area))return;

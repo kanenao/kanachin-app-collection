@@ -1140,7 +1140,7 @@ function gnRowPaint180(panel,r){
 }
 function gnErrorLog191(area,error){
  try{
- const at=Date.now(),msg=String(error?.message||''),code=error?.name==='TimeoutError'||error?.name==='AbortError'?'timeout':/^HTTP [1-5]\d\d$/.test(msg)?msg:msg==='format'?'invalid-response':area==='render'?'render-failure':'network-failure';
+ const at=Date.now(),msg=String(error?.message||''),code=error?.name==='TimeoutError'||error?.name==='AbortError'?'timeout':/^HTTP [1-5]\d\d$/.test(msg)?msg:msg==='format'?'invalid-response':msg==='stale'?'stale-response':area==='render'?'render-failure':'network-failure';
  const key='kanachin-gift-errors-v1',raw=JSON.parse(localStorage.getItem(key)||'[]'),rows=Array.isArray(raw)?raw.filter(x=>x&&Number.isFinite(x.at)&&at-x.at<=604800000&&x.at<=at):[];
  const old=rows.at(-1);if(old&&old.area===area&&old.code===code&&at-old.at<60000)return;
  rows.push({at,area,code,revision:'2026.11.29-r147',source:'browser'});localStorage.setItem(key,JSON.stringify(rows.slice(-100)));
@@ -1155,7 +1155,7 @@ function gnErrorExport191(root){
  }catch{}
 }
 function gnRenderSafe189(fn){
- try{fn();}catch(e){gnErrorLog191('render',e);if(Date.now()-(gnRenderSafe189.last||0)>60000){gnRenderSafe189.last=Date.now();console.warn('Gift news render:',e?.message||'render failure');}}
+ try{fn();}catch(e){gnErrorLog191('render',e);if(Date.now()-(gnRenderSafe189.last||0)>60000){gnRenderSafe189.last=Date.now();console.warn('Gift news render: render-failure');}}
 }
 function gnPaintAll189(){
  gnRenderSafe189(()=>gnTicker180());gnRenderSafe189(()=>gnBoard180());gnRenderSafe189(()=>gnRefreshOfficial186());
@@ -1165,7 +1165,7 @@ function gnPaintAll189(){
 }
 async function gnPoll180(){
  if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+10000;
- try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');const newest=d.events[0];const fresh=giftNewsInit180&&newest&&newest.key!==giftNewsLast180&&!giftNewsKnown180.has(newest.key)&&newest.at>=Date.now()-60000&&newest.status==='observed';for(const e of d.events)giftNewsKnown180.add(e.key);if(giftNewsKnown180.size>2000)giftNewsKnown180=new Set([...giftNewsKnown180].slice(-1000));giftNewsInit180=true;giftNewsLast180=newest?.key||'';giftNewsState180=d;giftNewsFlashKey180=fresh?newest.key:'';if(fresh&&d.status==='ok'){giftNewsCursor180=0;gnRenderSafe189(()=>gnTicker180(true));}gnPaintAll189();}
+ try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));const newest=d.events[0];const fresh=giftNewsInit180&&newest&&newest.key!==giftNewsLast180&&!giftNewsKnown180.has(newest.key)&&newest.at>=Date.now()-60000&&newest.status==='observed';for(const e of d.events)giftNewsKnown180.add(e.key);if(giftNewsKnown180.size>2000)giftNewsKnown180=new Set([...giftNewsKnown180].slice(-1000));giftNewsInit180=true;giftNewsLast180=newest?.key||'';giftNewsState180=d;giftNewsFlashKey180=fresh?newest.key:'';if(fresh&&d.status==='ok'){giftNewsCursor180=0;gnRenderSafe189(()=>gnTicker180(true));}gnPaintAll189();}
  catch(e){gnErrorLog191('fetch',e);if(giftNewsState180){giftNewsState180={...giftNewsState180,status:'stale'};gnPaintAll189();}else{const root=document.getElementById('gift-news-global180');if(root){root.textContent='ギフト速報 ／ 接続待ち';gnErrorExport191(root);}}}
  finally{giftNewsBusy180=false;}
 }

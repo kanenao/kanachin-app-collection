@@ -17,6 +17,7 @@ on:
       - 'tests/gift-tab-190.cjs'
       - 'tests/ranking-home-errors-191.cjs'
       - 'tests/ranking-cf-errors-191.cjs'
+      - 'tests/ranking-browser-errors-191.cjs'
       - 'index.html'
       - 'rankings/index.html'
       - 'worker.js'
@@ -93,3 +94,4 @@ jobs:
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/event-rank-browser-188.cjs
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-recovery-browser-189.cjs
           NODE_PATH=/tmp/gift-browser184/node_modules node tests/gift-tab-190.cjs
+          NODE_PATH=/tmp/gift-browser184/node_modules node tests/ranking-browser-errors-191.cjs
