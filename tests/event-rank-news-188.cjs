@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),{eventRankNews188}=require('./server.cjs');
+const now=Date.parse('2026-11-29T15:00:00+09:00'),key='202611-kohaku-shiro';
+const event=(at,rank,points,extra={})=>({key,metric:'gift',status:'api',scoreScope:'annual',checkedAt:new Date(at).toISOString(),rows:[{userId:'123',name:'白組配信者',rank,points}],...extra});
+const state={samples:new Map(),changes:[]};
+const first=eventRankNews188({officialCampaigns142:[event(now,5,100)]},[],now,state);assert.equal(first.standings[0].rank,5);assert.equal(first.changes.length,0);
+const next=eventRankNews188({officialCampaigns142:[event(now+60000,3,500)]},[],now+60000,state);assert.equal(next.changes.length,1);assert.equal(next.changes[0].previousRank,5);assert.equal(next.changes[0].deltaPoints,400);assert.equal(next.changes[0].scope,'audition-total');
+assert.equal(eventRankNews188({officialCampaigns142:[event(now+60000,3,500)]},[],now+60000,state).changes.length,1);
+assert.equal(eventRankNews188({officialCampaigns142:[event(now+120000,3,500,{status:'imported'})]},[],now+120000,state).standings.length,0);
+assert.equal(eventRankNews188({officialCampaigns142:[event(now+120000,3,500,{metric:'advertising'})]},[],now+120000,state).standings.length,0);
+const end=Date.parse('2026-11-30T00:00:00+09:00');assert.equal(eventRankNews188({officialCampaigns142:[event(end,1,600)]},[],end,state).standings.length,0);
+const unknown=eventRankNews188({officialCampaigns142:[event(now,5,100,{key:'202611-giftevent-demae31',scoreScope:'event'})]},[],now,{samples:new Map(),changes:[]});assert.equal(unknown.standings[0].period,'unknown');assert.equal(unknown.standings[0].scope,'event');
+console.log('Official event feed: current standings, actual changes, duplicate suppression, scope, end and missing dates passed');

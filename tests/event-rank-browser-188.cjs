@@ -1,0 +1,10 @@
+'use strict';
+const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({headless:true});try{for(const file of ['/tmp/safe-gift-home184.html','rankings/index.html','index.html']){
+ const html=fs.readFileSync(file,'utf8'),script=[...html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi)].map(m=>m[1]).find(x=>x.includes('function gnEventNews188'));assert.ok(script,file);
+ const css=[...html.matchAll(/<style[^>]*>([^]*?)<[/]style>/gi)].map(m=>m[1]).join('\n');const page=await browser.newPage({viewport:{width:1280,height:800}});
+ await page.route('**/*',r=>r.fulfill({status:200,contentType:'application/json',body:'{"status":"unavailable"}'}));await page.setContent('<style>'+css+'</style><section id="nico-gift-details-168"></section>');await page.addScriptTag({content:script});
+ await page.evaluate(()=>{const at=Date.now(),e={id:'one',key:'202611-kohaku-shiro',title:'紅白歌枠合戦2026・白組',team:'白組',scope:'audition-total',period:'active',userId:'123',name:'配信者',rank:3,previousRank:5,points:500,deltaPoints:400,at};giftNewsState180={status:'ok',observed:1,events:[],rankings:[],types:{},coverage:{},eventNews:{changes:Array.from({length:20},(_,i)=>({...e,id:String(i),name:'配信者'+i})),standings:[]}};gnBoard180();});
+ for(const width of [1280,390]){await page.setViewportSize({width,height:800});const state=await page.evaluate(()=>{const root=document.getElementById('nico-gift-details-168'),list=root.querySelector('.gn-event-news188');list.scrollTop=100;const y=list.scrollTop;giftNewsState180={...giftNewsState180,observed:2};gnBoard180();return {same:list===root.querySelector('.gn-event-news188'),scroll:list.scrollTop===y&&y>0,fit:list.getBoundingClientRect().right<=root.getBoundingClientRect().right+1,text:list.textContent};});assert.ok(state.same&&state.scroll&&state.fit,file);assert.match(state.text,/▲ 5→3位/);assert.match(state.text,/\+400 pt/);assert.match(state.text,/公式累計/);}
+ await page.close();
+ }console.log('Official event news UI and retained scroll passed');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
