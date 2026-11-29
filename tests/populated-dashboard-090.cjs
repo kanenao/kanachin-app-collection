@@ -28,7 +28,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   assert.equal(await page.locator('li[data-rank-id="lv123456789"]').count(),1);
   assert.equal(await detail.evaluate(d=>d.open),true);assert.match(await main.textContent(),/約70人/);assert.match(await detail.textContent(),/取得中/);await detail.locator('summary').click();assert.equal(await detail.evaluate(d=>d.open),false);
   await page.evaluate(s=>render(s),{...snapshot,niconico:[{...n,nicoGiftEnabled:false,nicoAdvertisingEnabled:false,activeEstimateInitial:true,nicoConcurrentEstimate:{...n.nicoConcurrentEstimate,initial:true}}]});
-  for(const label of ['広告pt','ギフトpt','ギフト収益（試算）']){const node=main.locator('div').filter({has:page.locator('dt',{hasText:label})});assert.equal(await node.locator('dd').textContent(),'－');}
+  const labels=await page.evaluate(()=>['advertising','gift','nicoGiftIncomeEstimate'].map(k=>labels[k]));for(const label of labels){const node=main.locator(':scope > div').filter({has:page.getByText(label,{exact:true})});assert.equal(await node.count(),1,label);assert.equal(await node.locator('dd').textContent(),'－');}
   assert.match(await main.textContent(),/暫定/);
   assert.deepEqual(errors,[]);
   console.log('Populated dashboard: both platform rows, measured and missing activity, repeated rendering passed');
