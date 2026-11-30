@@ -567,7 +567,7 @@ html[data-rank-layout222=list] .rank-list>li[data-mini275="1"] .rank-mini275{dis
 .rank-mini275 .rank-bar275[data-move=up]{fill:#16814e;opacity:.85}
 .rank-mini275 .rank-bar275[data-move=down]{fill:#c03c45;opacity:.85}
 @media(max-width:480px){.rank-mini275 svg{height:19px!important}.rank-mini275 small{font-size:9px!important}}
-</style></head>
+</style><style id="auto-thumb276">.rank-thumbbox>.auto-thumb-frame276{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;opacity:1!important;z-index:2;pointer-events:none}.rank-thumbbox:has(.nico-preview-image-148)>.auto-thumb-frame276,.rank-thumbbox:hover>.auto-thumb-frame276{display:none!important}.auto-thumb-toggle276{font:inherit;font-size:11px;min-height:26px;padding:3px 7px;border:1px solid #a9c6e5;border-radius:5px;color:#174578;background:#edf5ff;cursor:pointer}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page">
@@ -1839,4 +1839,54 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  function enqueue(li){if(!li)return;pending.add(li);if(!queued){queued=true;queueMicrotask(()=>{queued=false;const batch=[...pending];pending.clear();batch.forEach(paint);});}}
  root.querySelectorAll(selector).forEach(enqueue);
  new MutationObserver(records=>{for(const r of records){if(r.target.nodeType===1)enqueue(r.target.closest(selector));for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches(selector))enqueue(n);else n.querySelectorAll(selector).forEach(enqueue);}}}).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['d','cx','cy']});
-})();</script></body></html>
+})();</script><script id="auto-thumb-script276">(function autoThumbnail276(home){
+ const root=document.querySelector('.rankings');if(!root)return;
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)'),sel='.rank-list:not(.event-simple246)>li[data-rank-id]',states=new Map();let running=false,cursor=0,enabled=true,epoch=0;
+ const controls=document.createElement('button');controls.type='button';controls.className='auto-thumb-toggle276';controls.textContent='動くサムネ：ON';controls.setAttribute('aria-pressed','true');
+ const clear=s=>{if(s.timer)clearInterval(s.timer);s.overlay?.remove();for(const f of s.frames)URL.revokeObjectURL(f.url);};
+ const reset=()=>{epoch++;for(const s of states.values())clear(s);states.clear();};
+ try{enabled=localStorage.getItem('auto-thumbnail-276')!=='off';}catch{}
+ const showControl=()=>{controls.textContent='動くサムネ：'+(enabled?'ON':'OFF');controls.setAttribute('aria-pressed',String(enabled));};
+ controls.addEventListener('click',()=>{enabled=!enabled;try{localStorage.setItem('auto-thumbnail-276',enabled?'on':'off');}catch{}if(!enabled)reset();showControl();});showControl();
+ (root.querySelector('#rank-layout222')||root.querySelector('.heading')||root).append(controls);
+ const visible=box=>{const r=box.getBoundingClientRect();return box.isConnected&&r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;};
+ const manual=box=>box.matches(':hover,.nico-preview-active')||!!box.querySelector('.nico-preview-image-148');
+ function stopPlayback(s){if(s.timer)clearInterval(s.timer);s.timer=null;s.overlay?.remove();s.overlay=null;}
+ function play(s){
+  if(s.frames.length<2||s.timer||manual(s.box)||!visible(s.box))return;
+  const img=document.createElement('img');img.className='auto-thumb-frame276';img.alt='';img.setAttribute('aria-hidden','true');s.overlay=img;s.box.append(img);
+  let n=0;const frame=()=>{if(!enabled||document.hidden||motion.matches||!visible(s.box)||manual(s.box)){stopPlayback(s);return;}img.src=s.frames[n++%s.frames.length].url;};frame();s.timer=setInterval(frame,1000);
+ }
+ async function tick(){
+  if(running||!enabled||document.hidden||motion.matches)return;
+  const candidates=[];
+  for(const li of root.querySelectorAll(sel)){
+   const id=li.dataset.rankId,kind=/^lv[0-9]{5,15}$/.test(id)?'nico':/^[a-z0-9_-]{1,40}$/.test(id)?'kick':null,box=li.querySelector('.rank-thumbbox');
+   if(!kind||!box||!visible(box))continue;
+   const key=kind+':'+id,identity=box.querySelector('img:not(.auto-thumb-frame276)')?.getAttribute('src')||'';
+   candidates.push({key,id,kind,box,identity});
+  }
+  const keys=new Set(candidates.map(x=>x.key));for(const [key,s] of states)if(!keys.has(key)||!s.box.isConnected){clear(s);states.delete(key);}
+  if(!candidates.length)return;
+  const c=candidates[cursor++%candidates.length];if(manual(c.box))return;
+  let s=states.get(c.key);if(s&&(s.box!==c.box||c.kind==='kick'&&s.identity!==c.identity)){clear(s);states.delete(c.key);s=null;}
+  if(!s){s={box:c.box,identity:c.identity,frames:[],timer:null,overlay:null};states.set(c.key,s);}
+  const stamp=epoch;running=true;let objectUrl='';
+  try{
+   const endpoint=home?'/api/thumbnail?platform='+(c.kind==='nico'?'niconico':'kick'):'/api/home-ranking-thumbnail?service='+c.kind;
+   const response=await fetch(endpoint+'&id='+encodeURIComponent(c.id)+'&preview=1',{cache:'no-store',signal:AbortSignal.timeout(7500)});
+   if(!response.ok||!/^image\/(?:jpeg|png|webp|gif|avif)(?:;|$)/i.test(response.headers.get('content-type')||''))return;
+   const blob=await response.blob();if(!blob.size||blob.size>4194304)return;
+   const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());const signature=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+   if(stamp!==epoch||states.get(c.key)!==s||!visible(c.box)||manual(c.box))return;
+   if(!s.frames.some(f=>f.signature===signature)){
+    objectUrl=URL.createObjectURL(blob);const probe=new Image();probe.src=objectUrl;await probe.decode();
+    if(stamp!==epoch||states.get(c.key)!==s||!visible(c.box))return;
+    s.frames.push({url:objectUrl,signature});objectUrl='';
+    while(s.frames.length>3)URL.revokeObjectURL(s.frames.shift().url);
+   }
+   play(s);
+  }catch{}finally{if(objectUrl)URL.revokeObjectURL(objectUrl);running=false;}
+ }
+ setInterval(tick,12000);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});window.addEventListener('pagehide',reset);motion.addEventListener?.('change',()=>{if(motion.matches)reset();});
+})(false);</script></body></html>

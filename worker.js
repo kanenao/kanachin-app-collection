@@ -2363,17 +2363,18 @@ async function homeThumbnailResponse(request){
  const headers={"x-content-type-options":"nosniff","cross-origin-resource-policy":"same-origin"};
  if(request.method!=="GET")return new Response(null,{status:405,headers:{...headers,allow:"GET","cache-control":"no-store"}});
  const url=new URL(request.url),service=url.searchParams.get("service"),id=url.searchParams.get("id"),target=homeThumbnailTarget(service,id);
+ const preview=url.searchParams.get("preview")==="1";
  if(!target)return new Response(null,{status:400,headers:{...headers,"cache-control":"no-store"}});
  // Fixed origin, validated public ranking ID, no user-provided upstream URL.
  // Ignore browser cache busters and never follow upstream redirects.
- const key=new Request(new URL("/__cache/home-image-r126/"+service+"/"+id,url.origin));
+ const key=new Request(new URL("/__cache/home-image-r126/"+service+"/"+id+(preview?"/preview":""),url.origin));
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let image=null;
  try{
-  const upstream=await fetch(HOME_RANKING_ORIGIN+target,{method:"GET",headers:{accept:"image/webp,image/jpeg,image/png"},redirect:"manual",signal:AbortSignal.timeout(8000)});
+  const upstream=await fetch(HOME_RANKING_ORIGIN+target+(preview?"&preview=1":""),{method:"GET",headers:{accept:"image/webp,image/jpeg,image/png"},redirect:"manual",signal:AbortSignal.timeout(8000)});
   image=await readHomeImage(upstream,4194304);
  }catch{}
- const result=image?new Response(image.bytes,{status:200,headers:{...headers,"content-type":image.type,"cache-control":"public, max-age=60"}}):new Response(null,{status:404,headers:{...headers,"cache-control":"public, max-age=15"}});
+ const result=image?new Response(image.bytes,{status:200,headers:{...headers,"content-type":image.type,"cache-control":preview?"public, max-age=12":"public, max-age=60"}}):new Response(null,{status:404,headers:{...headers,"cache-control":preview?"public, max-age=8":"public, max-age=15"}});
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
 }
