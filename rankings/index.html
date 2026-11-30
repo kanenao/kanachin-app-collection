@@ -553,6 +553,20 @@ html[data-rank-layout222=list] .rankings .rank-list:not(.event-simple246)>li[dat
 html[data-rank-layout222=list] .rankings .rank-list:not(.event-simple246)>li[data-rank-id]:not(:has(.event-race-content246)) .revenue-card242>:is(.revenue-head242,.revenue-title242,.revenue-note242){grid-column:1/-1}
 html[data-rank-layout222=list] .rankings .rank-list:not(.event-simple246)>li[data-rank-id]:not(:has(.event-race-content246)) .revenue-card242>.revenue-grid242{grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr))!important;min-width:0}
 }
+</style><style id="rank-mini275">
+/* 275: mini rank chart, fixed footprint, list view only. */
+.rank-mini275{display:none}
+html[data-rank-layout222=list] .rank-list>li[data-mini275="1"]>.rank-position .rank-sparkline{display:none!important}
+html[data-rank-layout222=list] .rank-list>li[data-mini275="1"] .rank-mini275{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;width:100%;max-width:240px;min-width:0;margin:2px 0 0;padding:2px 4px;box-sizing:border-box;border:1px solid var(--clear-line,#b9cfe8);border-radius:4px;background:var(--clear-bg,#edf5ff);color:var(--clear-ink,#163b65);overflow:hidden}
+.rank-mini275 svg{width:100%!important;height:22px!important;display:block;overflow:hidden}
+.rank-mini275 small{font-size:9px!important;line-height:1.2!important;color:inherit!important;white-space:normal;overflow-wrap:anywhere}
+.rank-mini275 .rank-spark-guide{stroke:#a7b9cd;stroke-opacity:.5}
+.rank-mini275 .rank-spark-path{stroke:var(--clear-ink,#163b65);stroke-width:1.1;fill:none;vector-effect:non-scaling-stroke}
+.rank-mini275 .rank-spark-dot{fill:var(--clear-ink,#163b65);stroke:none}
+.rank-mini275 .rank-bar275{fill:var(--clear-ink,#325a88);opacity:.55}
+.rank-mini275 .rank-bar275[data-move=up]{fill:#16814e;opacity:.85}
+.rank-mini275 .rank-bar275[data-move=down]{fill:#c03c45;opacity:.85}
+@media(max-width:480px){.rank-mini275 svg{height:19px!important}.rank-mini275 small{font-size:9px!important}}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -1782,4 +1796,47 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
-</script></body></html>
+</script><script id="rank-mini-script275">(function rankMini275(){
+ const root=document.querySelector('.rankings');if(!root)return;
+ const pending=new Set(),memo=new WeakMap();let queued=false;
+ const ns='http://www.w3.org/2000/svg',selector='.rank-list>li[data-rank-id]';
+ function paint(li){
+  if(!li.isConnected||li.closest('.event-simple246'))return;
+  const old=li.querySelector(':scope > .rank-position .rank-sparkline'),heading=li.querySelector(':scope > .rank-content .rank-program-info');
+  if(!heading)return;
+  const svg=old?.matches('svg')?old:old?.querySelector('svg'),prior=memo.get(li),existing=heading.querySelector(':scope > .rank-mini275');
+  if(!svg){existing?.remove();delete li.dataset.mini275;memo.delete(li);return;}
+  const signature=svg.outerHTML;
+  if(prior?.signature===signature&&prior.heading===heading&&existing===prior.node)return;
+  const copy=svg.cloneNode(true),v=(copy.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
+  if(v.length!==4||v.some(x=>!Number.isFinite(x))||v[2]<=0||v[3]<=0)return;
+  const [x0,y0,w,h]=v,bottom=y0+h-2;
+  const pts=[],moves=new Map(),key=(x,y)=>Math.round(x*10)+':'+Math.round(y*10);
+  for(const path of copy.querySelectorAll('path.rank-spark-path')){
+   let previous=null;
+   for(const match of (path.getAttribute('d')||'').matchAll(/([ML])\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/g)){
+    const x=Number(match[2]),y=Number(match[3]);
+    if(match[1]==='L'&&previous&&x>previous.x)moves.set(key(x,y),y<previous.y?'up':y>previous.y?'down':'keep');
+    previous={x,y};if(Number.isFinite(x)&&Number.isFinite(y))pts.push(previous);
+   }
+  }
+  const dots=[...copy.querySelectorAll('circle.rank-spark-dot,circle[cx][cy]')].map(c=>({x:Number(c.getAttribute('cx')),y:Number(c.getAttribute('cy'))}));
+  const unique=new Map();for(const p of (dots.length?dots:pts))if(Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=x0&&p.x<=x0+w&&p.y>=y0&&p.y<=y0+h)unique.set(key(p.x,p.y),p);
+  const points=[...unique.values()].sort((a,b)=>a.x-b.x).slice(-120);
+  if(!points.length)return;
+  const g=document.createElementNS(ns,'g');g.setAttribute('aria-hidden','true');
+  const width=Math.min(w*.022,Math.max(w*.006,w/Math.max(40,points.length)*.7));
+  for(const p of points){
+   const bar=document.createElementNS(ns,'rect');bar.setAttribute('class','rank-bar275');bar.setAttribute('x',String(Math.max(x0,p.x-width/2)));bar.setAttribute('y',String(Math.min(p.y,bottom-1)));bar.setAttribute('width',String(width));bar.setAttribute('height',String(Math.max(1,bottom-p.y)));bar.dataset.move=moves.get(key(p.x,p.y))||'keep';g.append(bar);
+  }
+  const first=copy.querySelector('path.rank-spark-path,circle');if(first&&first.parentNode===copy)copy.insertBefore(g,first);else copy.append(g);
+  copy.setAttribute('preserveAspectRatio','none');
+  const node=document.createElement('span');node.className='rank-mini275';node.title=copy.querySelector('title')?.textContent||old.title||'順位推移・取得済み観測値';
+  const label=document.createElement('small');label.textContent='順位推移 · '+points.length+'回観測';node.append(copy,label);
+  if(existing)existing.replaceWith(node);else heading.append(node);
+  li.dataset.mini275='1';memo.set(li,{signature,heading,node});
+ }
+ function enqueue(li){if(!li)return;pending.add(li);if(!queued){queued=true;queueMicrotask(()=>{queued=false;const batch=[...pending];pending.clear();batch.forEach(paint);});}}
+ root.querySelectorAll(selector).forEach(enqueue);
+ new MutationObserver(records=>{for(const r of records){if(r.target.nodeType===1)enqueue(r.target.closest(selector));for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches(selector))enqueue(n);else n.querySelectorAll(selector).forEach(enqueue);}}}).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['d','cx','cy']});
+})();</script></body></html>
