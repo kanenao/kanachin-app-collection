@@ -18,6 +18,8 @@ on:
       - 'tests/rank-clear-260.cjs'
       - 'tests/kick-thumbnail-recovery-261.cjs'
       - 'tests/event-gift-267.cjs'
+      - 'tests/event-gift-relay-271.cjs'
+      - 'tests/gift-recovery-189.cjs'
       - 'tests/revenue-period-268.cjs'
       - 'tests/kohaku-compact-269.cjs'
       - 'tests/kohaku-news-227.cjs'
@@ -51,6 +53,8 @@ on:
       - 'tests/rank-clear-260.cjs'
       - 'tests/kick-thumbnail-recovery-261.cjs'
       - 'tests/event-gift-267.cjs'
+      - 'tests/event-gift-relay-271.cjs'
+      - 'tests/gift-recovery-189.cjs'
       - 'tests/revenue-period-268.cjs'
       - 'tests/kohaku-compact-269.cjs'
       - 'tests/kohaku-news-227.cjs'
@@ -143,6 +147,8 @@ jobs:
       - name: Event gift observation regression
         run: |
           node tests/event-gift-267.cjs
+          node tests/event-gift-relay-271.cjs
+          node tests/gift-recovery-189.cjs
           node tests/revenue-period-268.cjs
       - name: Browser regressions for ranking layout and scrolling
         run: |
