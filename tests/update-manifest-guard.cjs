@@ -4,7 +4,7 @@ const dir=path.join(__dirname,'..','live-ranking-updates');
 const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
 assert.equal(manifest.schema,1);
 assert.equal(manifest.channel,'stable');
-assert.match(manifest.version,/^0\\.5\\.\\d+$/);
+assert.match(manifest.version,/^0\.5\.\d+$/);
 assert.equal(manifest.bundle,'v'+manifest.version+'.json');
 const raw=fs.readFileSync(path.join(dir,manifest.bundle));
 assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),manifest.sha256,'stable bundle SHA-256 mismatch');
