@@ -441,7 +441,7 @@ function gnAudition249(root,d){
  const label='紅白歌枠合戦2026 出演者ギフトオーディション・'+team;
  const list=gnScroll185(gn180('div','gn-ranks180 gn-aud-list249'+cls),label);
  root.append(gn180('h4','gn-aud-head249'+cls,label));
- for(const r of rows){const line=gn180('div','gn-kohaku-row227');line.dataset.gnKey185=team+':'+r.userId;line.dataset.gnValue185=JSON.stringify(r);const a=gn180('a','',r.name);a.href='https://www.nicovideo.jp/user/'+encodeURIComponent(r.userId);a.target='_blank';a.rel='noopener noreferrer';line.append(gn180('strong','',r.rank+'位'),a,gn180('b','',gnNum180(r.points)+' pt'));list.append(line);}
+ for(const r of rows){const line=gn180('div','gn-kohaku-row227');line.dataset.gnKey185='audition:'+team+':'+r.userId;line.dataset.gnValue185=JSON.stringify(r);const a=gn180('a','',r.name);a.href='https://www.nicovideo.jp/user/'+encodeURIComponent(r.userId);a.target='_blank';a.rel='noopener noreferrer';line.append(gn180('strong','',r.rank+'位'),gnRaceIcon245(a,r.userId),gn180('b','',gnNum180(r.points)+' pt'));list.append(line);}
  if(!list.children.length)list.append(gn180('p','gn-muted180','公式オーディション順位取得待ち'));
  root.append(list,gn180('p','gn-muted180 gn-aud-stamp249'+cls,(g?.checkedAt?new Date(g.checkedAt).toLocaleString('ja-JP')+' 確認 ／ ':'')+'年間加算含む・イベント順位とは別集計'+(g?.stale?' ／ 前回取得分':'')+(g?.status==='imported'?' ／ 手動取り込み':'')));
  }
@@ -458,7 +458,7 @@ function gnKohakuBoard227(root,d){
   for(const r of rows){if(!/^[1-9]\d{0,14}$/.test(String(r.userId||''))||!Number.isSafeInteger(r.rank)||r.rank<1)continue;
    const line=gn180('div','gn-kohaku-row227'+(r.rank<=15?' gn-kohaku-top227':''));if(r.rank<=3)line.dataset.podium239=String(r.rank);line.dataset.gnKey185=team+':'+r.userId;line.dataset.gnValue185=JSON.stringify([r,g.status,stamp]);
    const link=gn180('a','',r.name);link.href='https://www.nicovideo.jp/user/'+r.userId;link.target='_blank';link.rel='noopener noreferrer';
-   line.append(gn180('strong','',r.rank+'位'),link,gn180('b','gn-point180',gnNum180(r.points)+' pt'));list.append(line);
+   line.append(gn180('strong','',r.rank+'位'),gnRaceIcon245(link,r.userId),gn180('b','gn-point180',gnNum180(r.points)+' pt'));list.append(line);
   }
   if(!list.children.length)list.append(gn180('p','gn-muted180','公式イベント順位取得待ち'));
   root.append(list,gn180('p','gn-muted180 gn-kohaku-stamp239 '+(team==='紅組'?'gn-red181':'gn-white181'),stamp+(final?' ／ 公式確定結果':' ／ 確定結果発表待ち・年間累計とは別集計')));
