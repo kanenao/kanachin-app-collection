@@ -1493,7 +1493,7 @@ function gnAudition249(root,d){
  const g=groups.find(x=>x.team===team),rows=g?.rows||[],cls=team==='紅組'?' gn-red181':' gn-white181';
  const label='紅白歌枠合戦2026 年間ランキング・'+team+(g?.finalConfirmed?'｜公式確定順位':Date.now()>=Date.parse('2026-11-30T00:00:00+09:00')?'｜終了・確定確認待ち':'');
  const list=gnScroll185(gn180('div','gn-ranks180 gn-aud-list249'+cls),label);
- root.append(gn180('h4','gn-aud-head249'+cls,label));const official=gn180('a','gn-muted180','公式年間ランキングを開く');official.href='https://koken.nicovideo.jp/campaign/event/202611-kohaku-'+(team==='紅組'?'aka':'shiro');official.target='_blank';official.rel='noopener noreferrer';root.append(official);
+ root.append(gn180('h4','gn-aud-head249'+cls,label));root.append(gn180('p','gn-muted180','取得 '+gnNum180(rows.length)+' 人 ／ スクロールで全件'));const official=gn180('a','gn-muted180','公式年間ランキングを開く');official.href='https://koken.nicovideo.jp/campaign/event/202611-kohaku-'+(team==='紅組'?'aka':'shiro');official.target='_blank';official.rel='noopener noreferrer';root.append(official);
  for(const r of rows){const line=gn180('div','gn-kohaku-row227');line.dataset.gnKey185='audition:'+team+':'+r.userId;line.dataset.gnValue185=JSON.stringify(r);const a=gn180('a','',r.name);a.href='https://www.nicovideo.jp/user/'+encodeURIComponent(r.userId);a.target='_blank';a.rel='noopener noreferrer';line.append(gn180('strong','',r.rank+'位'),gnRaceIcon245(a,r.userId),gn180('b','',gnNum180(r.points)+' pt'));list.append(line);}
  if(!list.children.length)list.append(gn180('p','gn-muted180','公式オーディション順位取得待ち'));
  root.append(list,gn180('p','gn-muted180 gn-aud-stamp249'+cls,(g?.checkedAt?new Date(g.checkedAt).toLocaleString('ja-JP')+' 確認 ／ ':'')+'年間加算含む・上位10名／イベント順位とは別集計'+(g?.stale?' ／ 前回取得分':'')+(g?.status==='imported'?' ／ 手動取り込み':'')));
