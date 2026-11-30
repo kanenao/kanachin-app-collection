@@ -742,7 +742,7 @@ html .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[da
 html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]>.rank-position>.rank-stock288>svg.rank-candles288{min-height:26px!important}
 html[data-rank-layout222=simple] .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]:not([data-simple-open287="1"])>.rank-position>.rank-stock288{display:none!important}
 @media(min-width:760px){html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]{grid-template-columns:116px minmax(0,1fr)!important}}
-</style></head>
+</style><style id="kick-thumb-style289">.kick-thumb .kick-thumb-status289{position:absolute;inset:0;display:grid;place-items:center;color:#17663b;background:#e8f5eb;font-size:11px;text-align:center}.kick-thumb{position:relative}.kick-thumb img:not([hidden]){display:block!important;opacity:1!important;visibility:visible!important}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page">
@@ -1156,33 +1156,43 @@ function kickThumbPrune(ids){
  for(const [id,state] of kickThumbStates){if(!ids.has(id)){clearTimeout(state.timer);state.probe=null;state.img.removeAttribute("src");kickThumbStates.delete(id);}}
 }
 function kickThumbLoad(state,urls){
- state.index=0;state.loading=true;clearTimeout(state.timer);
- const probe=element("img");state.probe=probe;probe.referrerPolicy="no-referrer";
- const current=()=>state.probe===probe&&kickThumbStates.get(state.id)===state;
- function finish(){if(!current())return;clearTimeout(state.timer);state.loading=false;state.probe=null;}
- // Keep the last successful image during a refresh. Empty frames stay blank.
- function next(){if(!current())return;state.index++;if(state.index<urls.length)probe.src=urls[state.index];else finish();}
- probe.addEventListener("load",()=>{if(!current())return;state.loaded=true;state.img.src=probe.src;state.img.hidden=false;finish();});
- probe.addEventListener("error",next);
- state.timer=setTimeout(finish,45000);
- if(urls.length)probe.src=urls[0];else finish();
+ state.loading=true;clearTimeout(state.timer);
+ const token={};state.probe=token;let index=0,attempt=0;
+ const current=()=>state.probe===token&&kickThumbStates.get(state.id)===state;
+ function finish(){if(!current())return;clearTimeout(state.timer);state.loading=false;state.probe=null;state.retryAt=Date.now()+(state.loaded?60000:15000);if(!state.loaded){state.msg.hidden=false;state.msg.textContent="画像再取得中";}}
+ function next(){
+  if(!current())return;clearTimeout(state.timer);
+  if(index>=urls.length){finish();return;}
+  const n=++attempt,probe=element("img");probe.referrerPolicy="no-referrer";
+  const valid=()=>current()&&n===attempt;
+  const failed=()=>{if(valid())next();};
+  probe.addEventListener("load",()=>{if(!valid())return;if(!probe.naturalWidth||!probe.naturalHeight){next();return;}state.loaded=true;state.img.src=probe.src;state.img.hidden=false;state.msg.hidden=true;finish();});
+  probe.addEventListener("error",failed);
+  state.timer=setTimeout(failed,8500);probe.src=urls[index++];
+ }
+ next();
+}
+function kickThumbCandidates289(row,now=Date.now()){
+ const direct=[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||((row.home||row.thumbnailVerified===true)?kickExplicitImage(v):"")).filter(Boolean))].slice(0,4);
+ const id=encodeURIComponent(row.id),slot=Math.floor(now/30000),live="/api/live-thumbnail?service=kick&id="+id+"&slot="+slot,home="/api/home-ranking-thumbnail?service=kick&id="+id+"&slot="+slot;
+ return {signature:[row.home?"home":"edge",...direct].join("\n"),urls:[...direct,...(row.home?[home]:[]),live]};
 }
 function kickThumbnail(row){
  let state=kickThumbStates.get(row.id);
  if(!state){
-  const box=element("div","rank-thumbbox kick-thumb"),img=element("img");
-  img.alt="";img.hidden=true;img.referrerPolicy="no-referrer";box.append(img);
-  state={id:row.id,box,img,loaded:false,loading:false,probe:null,slot:-1,startedAt:row.startedAt||"",timer:null};
+  const box=element("div","rank-thumbbox kick-thumb"),img=element("img"),msg=element("span","kick-thumb-status289","画像取得中");
+  img.alt="";img.hidden=true;img.referrerPolicy="no-referrer";box.append(msg,img);
+  state={id:row.id,box,img,msg,loaded:false,loading:false,probe:null,signature:"",retryAt:0,startedAt:row.startedAt||"",streamId:String(row.kickStreamId||""),timer:null};
   kickThumbStates.set(row.id,state);
  }
- if(row.startedAt&&state.startedAt&&state.startedAt!==row.startedAt){clearTimeout(state.timer);state.probe=null;state.loaded=false;state.loading=false;state.img.hidden=true;state.img.removeAttribute("src");state.slot=-1;}
- if(row.startedAt)state.startedAt=row.startedAt;
- const slot=Math.floor(Date.now()/(state.loaded?60000:30000));
- const direct=[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||(row.thumbnailVerified===true?kickExplicitImage(v):"")).filter(Boolean))].slice(0,4);
- if(!state.loading&&state.slot!==slot){state.slot=slot;kickThumbLoad(state,[...direct,"/api/live-thumbnail?service=kick&id="+encodeURIComponent(row.id)+"&slot="+Math.floor(Date.now()/30000)]);}
+ const streamId=String(row.kickStreamId||"");
+ if(row.startedAt&&state.startedAt&&row.startedAt!==state.startedAt||streamId&&state.streamId&&streamId!==state.streamId){clearTimeout(state.timer);state.probe=null;state.loaded=false;state.loading=false;state.img.hidden=true;state.img.removeAttribute("src");state.msg.hidden=false;state.msg.textContent="画像取得中";state.signature="";state.retryAt=0;}
+ if(row.startedAt)state.startedAt=row.startedAt;if(streamId)state.streamId=streamId;
+ const candidates=kickThumbCandidates289(row);
+ if(!state.loading&&(state.signature!==candidates.signature||Date.now()>=state.retryAt)){state.signature=candidates.signature;kickThumbLoad(state,candidates.urls);}
  return state.box;
 }
-function thumbnail(row,type){return row.home?enhancedThumbnail(row,type):type==="nico"?nicoThumbnail(row):kickThumbnail(row);}
+function thumbnail(row,type){return type==="kick"?kickThumbnail(row):row.home?enhancedThumbnail(row,type):nicoThumbnail(row);}
 function metric(list,label,value,unit="",delta=null){
  const wrap=element("div"),dt=element("dt","",label),dd=element("dd",numeric(value)?"":"rank-unknown",numeric(value)?format(value)+unit:"未取得");
  if(/保存.*累計|保存分の収益試算/.test(label))wrap.classList.add("rank-gift-saved239");
@@ -1470,7 +1480,7 @@ function renderRanking(panel,data,stale=false){
   }else items.push(li);
  }
  const keep=new Set(items),ids=new Set(items.map(li=>li.dataset.rankId));
- if(data.home){for(const key of enhancedThumbs.keys())if(key.startsWith(type+":")&&!ids.has(key.slice(type.length+1)))enhancedThumbs.delete(key);}else if(type==="nico")nicoThumbPrune(ids);else kickThumbPrune(ids);
+ if(type==="kick")kickThumbPrune(ids);else if(data.home){for(const key of enhancedThumbs.keys())if(key.startsWith(type+":")&&!ids.has(key.slice(type.length+1)))enhancedThumbs.delete(key);}else nicoThumbPrune(ids);
  for(const child of Array.from(list.children))if(!keep.has(child))child.remove();
  for(let i=0;i<items.length;i++){const node=items[i],at=list.children[i]||null;if(node===at)continue;if(node.parentNode===list&&typeof list.moveBefore==="function")list.moveBefore(node,at);else list.insertBefore(node,at);}
  for(const item of items){const body=item.querySelector('.rank-content');if(!body.querySelector(':scope > .rank-simple-toggle287')){const b=element('button','rank-simple-toggle287');b.type='button';body.append(b);b.addEventListener('click',()=>{item.dataset.simpleOpen287=item.dataset.simpleOpen287==='1'?'0':'1';paintSimple287(item,b);});paintSimple287(item,b);}}
