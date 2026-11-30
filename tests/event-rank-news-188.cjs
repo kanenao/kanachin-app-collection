@@ -20,3 +20,11 @@ assert.equal(fullFeed.standings.length,60);assert.equal(fullFeed.standings.at(-1
 const two=eventRankNews188({officialCampaigns142:[whole,{...whole,key:'202611-giftevent-demae31',scoreScope:'event'}]},[],now);
 assert.equal(two.standings.length,120);
 console.log('All received official standings retained across events and fast partial samples');
+
+// Latest samples supplement, never replace, the widest official standings.
+if (Object.hasOwn(fullFeed,'latestStandings')) {
+ assert.equal(fullFeed.latestStandings.length,60);assert.equal(fullFeed.latestStandings[0].at,now+1000);assert.equal(fullFeed.latestStandings.at(-1).at,now);
+ const s={samples:new Map(),changes:[]};eventRankNews188({officialCampaigns142:[event(now,5,100)]},[],now,s);
+ const same=eventRankNews188({officialCampaigns142:[event(now+30000,5,100)]},[],now+30000,s);assert.equal(same.changes.length,0);assert.equal(same.latestStandings[0].priorRank,5);assert.equal(same.latestStandings[0].priorAt,now);assert.equal(same.latestStandings[0].priorPoints,100);
+ console.log('Fast latest samples and unchanged official rank baseline passed');
+}
