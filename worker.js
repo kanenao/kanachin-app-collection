@@ -1629,7 +1629,7 @@ function kickOrderedThumbnailFields(live){
 function kickFrameCandidates(live){
  if(!live||typeof live!=="object"||live.is_live===false)return [];
  const values=kickOrderedThumbnailFields(live);
- for(const v of [live.thumbnail,live.thumbnail_url,live.thumbnailUrl]){
+ for(const v of [live.thumbnail,live.thumbnail_url,live.thumbnailUrl,live.thumbnail_image_url,live.thumbnailImageUrl,live.preview_image_url,live.previewImageUrl,live.preview,live.preview_image]){
   if(typeof v==="string")values.push(v);
   else if(v&&typeof v==="object"){
    for(const k of ["url","src","link"])if(typeof v[k]==="string")values.push(v[k]);
@@ -1815,6 +1815,11 @@ async function thumbnailResponse(raw,type,preview=false,verified=false){
   return new Response(bytes,{headers:{"content-type":contentType,"cache-control":preview?"public, max-age=3":type==="kick"?"public, max-age=60":"public, max-age=30","x-content-type-options":"nosniff"}});
  }catch{return null;}
 }
+function homeKickThumbnailRows261(data,id,now=Date.now()){
+ const age=now-data?.checkedAt,frame=data?.frames?.kick,at=Date.parse(frame?.fetchedAt);
+ if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>15000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
+ return frame.entries.some(r=>r?.id===id)?frame.entries:[];
+}
 async function liveThumbnail(request){
  const url=new URL(request.url),type=url.searchParams.get("service"),id=url.searchParams.get("id")||"";
  if(request.method!=="GET")return new Response(null,{status:405});
@@ -1824,8 +1829,9 @@ async function liveThumbnail(request){
  const sourceKey=new Request(url.origin+"/__cache/nico-preview-source-r59/"+id);
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let rows=[];
- // Restrict public requests to programs currently present in a cached ranking.
- for(const cacheKey of rankingCacheKeys(url.origin,type)){
+ // Prefer validated home ranking membership, then normal ranking cache. No user-supplied upstream URLs.
+ if(type==="kick")try{const cached=await caches.default.match(new Request(new URL("/__cache/home-ranking-data-r232",url.origin)));if(cached)rows=homeKickThumbnailRows261(await cached.json(),id);}catch{}
+ for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
  if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});

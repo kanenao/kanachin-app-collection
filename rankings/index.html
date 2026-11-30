@@ -1328,7 +1328,7 @@ function enhancedThumbnail(row,type){
   img.addEventListener("error",()=>{if(++state.index<state.urls.length)img.src=state.urls[state.index];else{state.loaded=false;img.style.opacity="0";msg.hidden=false;}});
  }
  const slot=Math.floor(Date.now()/60000),target=enhancedChannelTarget121(row,type),direct=type==="nico"?enhancedNicoImages120(row):[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||kickExplicitImage(v)).filter(Boolean))].slice(0,8),signature=[target.url,...direct].join("\n");
- if(state.slot!==slot||state.signature!==signature){state.slot=slot;state.signature=signature;state.urls=["/api/home-ranking-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id)+"&slot="+slot,...direct,"/api/live-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id),...(target.only&&target.url?[target.url]:[])];state.index=0;
+ if(state.slot!==slot||state.signature!==signature){state.slot=slot;state.signature=signature;const relay="/api/home-ranking-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id)+"&slot="+slot,fallback="/api/live-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id);state.urls=type==="nico"?[...direct,relay,fallback,...(target.only&&target.url?[target.url]:[])]:[relay,...direct,fallback];state.index=0;
  if(!state.loaded||!state.urls.includes(state.img.getAttribute("src")))state.img.src=state.urls[0];else state.index=state.urls.indexOf(state.img.getAttribute("src"));}
  return state.box;
 }

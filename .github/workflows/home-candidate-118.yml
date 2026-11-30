@@ -14,6 +14,7 @@ on:
       - 'tests/kohaku-separate-248.cjs'
       - 'tests/kohaku-board-249.cjs'
       - 'tests/rank-clear-260.cjs'
+      - 'tests/kick-thumbnail-recovery-261.cjs'
       - 'tests/kohaku-news-227.cjs'
       - 'tests/nico-gift-news-teams-181.cjs'
       - 'tests/event-color-251.cjs'
@@ -42,6 +43,7 @@ on:
       - 'tests/kohaku-separate-248.cjs'
       - 'tests/kohaku-board-249.cjs'
       - 'tests/rank-clear-260.cjs'
+      - 'tests/kick-thumbnail-recovery-261.cjs'
       - 'tests/kohaku-news-227.cjs'
       - 'tests/nico-gift-news-teams-181.cjs'
       - 'tests/event-color-251.cjs'
@@ -98,7 +100,7 @@ jobs:
           const dir=path.join(root,'.updates','stage-candidate-118');
           fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
-          const extra=['gift-revenue-254','gift-lifetime-238','kick-realtime-readable-093','nico-realtime-counters-092','nico-fast-estimates-090','nico-adaptive-momentum-089','thumbnail-refresh-088','nico-live-estimates-083','kick-kpp-evidence-198','kick-japanese-197','nico-gift-fast-196','kick-verified-195','kick-kpp-roster-194','kick-kpp-193','ranking-home-errors-191','event-rank-news-188','gift-official-083','nico-gift-news-teams-181','nico-event-active-169','nico-gift-details-168','nico-gift-history-171','nico-gift-event-retention-172','nico-gift-backfill-173','nico-megaphone-gifts-221','kohaku-news-227','nico-official-gift-history-176'];
+          const extra=['kick-thumbnail-recovery-261','gift-revenue-254','gift-lifetime-238','kick-realtime-readable-093','nico-realtime-counters-092','nico-fast-estimates-090','nico-adaptive-momentum-089','thumbnail-refresh-088','nico-live-estimates-083','kick-kpp-evidence-198','kick-japanese-197','nico-gift-fast-196','kick-verified-195','kick-kpp-roster-194','kick-kpp-193','ranking-home-errors-191','event-rank-news-188','gift-official-083','nico-gift-news-teams-181','nico-event-active-169','nico-gift-details-168','nico-gift-history-171','nico-gift-event-retention-172','nico-gift-backfill-173','nico-megaphone-gifts-221','kohaku-news-227','nico-official-gift-history-176'];
           for(const f of extra)fs.copyFileSync('tests/'+f+'.cjs',path.join(dir,f+'.cjs'));
           const failures=[];
           for(const f of [...new Set([...u.TESTS,...extra.map(f=>f+'.cjs')])]){
