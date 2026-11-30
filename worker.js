@@ -2730,6 +2730,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
+ if(url.pathname==='/api/nico-gift-period-rankings'&&request.method==='GET'){const period=url.searchParams.get('period');if(!['day','week','month'].includes(period))return json({status:'error'},400,'no-store');try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-period-ranks?period='+period);}catch{return json({status:'unavailable',rows:[]},503,'no-store');}}
  if(url.pathname==='/api/nico-gift-archive'&&request.method==='GET'){try{const ns=ctx.exports.RankingLiveHub,query=new URLSearchParams();const cursor=url.searchParams.get('cursor');if(cursor)query.set('cursor',cursor);return await ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-read?'+query);}catch{return json({status:'unavailable',entries:[]},503,'no-store');}}
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
@@ -3019,6 +3020,7 @@ export class RankingLiveHub extends DurableObject{
   const internal=new URL(request.url);
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-ingest'&&request.method==='POST'){try{const d=await request.json();if(d?.status!=='ok')return new Response(null,{status:400});await saveGiftArchive291(this.ctx.storage,d);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-warm'&&request.method==='POST'){try{const raw=await fetchBounded(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'}},12*1024*1024);await saveGiftArchive291(this.ctx.storage,safeGiftNews180(JSON.parse(raw)));return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-period-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month'].includes(period))return json({status:'error'},400,'no-store');const now=Date.now(),bucket=giftPeriods293(now)[period];this.giftPeriodCache293 ||= new Map();const old=this.giftPeriodCache293.get(period);if(old&&old.start===bucket&&now-old.end<60000)return json(old,200,'no-store');const result=await giftPeriodQuery293(this.ctx.storage,period,now);this.giftPeriodCache293.set(period,result);return json(result,200,'no-store');}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-read'&&request.method==='GET'){const cursor=internal.searchParams.get('cursor')||'';if(cursor&&(!/^gift291:\d{13}:(?:gift|official|linked):[a-zA-Z0-9_.!~*'()%|-]+$/.test(cursor)||cursor.length>500))return json({status:'error'},400,'no-store');const page=await this.ctx.storage.list({prefix:'gift291:',reverse:true,limit:101,...(cursor?{end:cursor}:{})}),rows=[...page];return json({status:'ok',entries:rows.slice(0,100).map(([k,v])=>v),nextCursor:rows.length>100?rows[99][0]:null},200,'no-store');}
 
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-data"&&request.method==="GET")return json(await hybridGiftState122(this),200,"no-store");
@@ -3162,6 +3164,30 @@ async function saveGiftArchive291(storage,d){
   await storage.transaction(async txn=>{const old=await txn.get(batch.map(([k])=>k)),next={};for(const [k,v] of batch){const prev=old.get(k);if(!prev||prev.kind==='linked'&&prev.pending&&!v.pending)next[k]=v;}if(Object.keys(next).length)await txn.put(next);written+=Object.keys(next).length;});
  }
  return written;
+}
+function giftPeriods293(at){
+ const shifted=new Date(at+32400000),day=Date.UTC(shifted.getUTCFullYear(),shifted.getUTCMonth(),shifted.getUTCDate())-32400000;
+ return {day,week:day-((shifted.getUTCDay()+6)%7)*86400000,month:Date.UTC(shifted.getUTCFullYear(),shifted.getUTCMonth(),1)-32400000};
+}
+function giftPeriodRows293(records,period,now=Date.now()){
+ const start=giftPeriods293(now)[period],owners=new Map();let count=0,unknown=0,total=0,first=null,last=null;
+ if(!Number.isFinite(start))return null;
+ for(const record of records){const g=record?.gift;if(record?.kind!=='gift'||!g||!Number.isSafeInteger(record.at)||record.at<start||record.at>now||!Number.isSafeInteger(g.point)||g.point<=0)continue;
+  first=first===null?record.at:Math.min(first,record.at);last=last===null?record.at:Math.max(last,record.at);count++;total+=g.point;
+  if(!/^[1-9]\d{0,14}$/.test(String(g.userId||''))){unknown++;continue;}
+  const owner='user:'+g.userId;let row=owners.get(owner);if(!row){row={owner,name:g.program||owner,points:0,count:0,since:record.at,latestAt:record.at};owners.set(owner,row);}
+  row.points+=g.point;row.count++;row.since=Math.min(row.since,record.at);if(record.at>=row.latestAt){row.latestAt=record.at;row.name=g.program||row.name;}
+ }
+ const rows=[...owners.values()].sort((a,b)=>b.points-a.points||a.owner.localeCompare(b.owner)).map((r,i)=>({...r,rank:i+1}));
+ return {start,end:now,first,last,count,unknown,total,ownerCount:rows.length,rows:rows.slice(0,100)};
+}
+async function giftPeriodQuery293(storage,period,now=Date.now()){
+ const start=giftPeriods293(now)[period];if(!Number.isFinite(start))return null;
+ const prefix='gift291:',from=prefix+String(start).padStart(13,'0')+':',end=prefix+String(now+1).padStart(13,'0')+':';
+ const records=[];let cursor=null,truncated=false;
+ // Bounded read, only requested calendar period; report partial results explicitly.
+ for(let i=0;i<20;i++){const batch=await storage.list({prefix,start:cursor||from,end,limit:501});const rows=[...batch].filter(([k])=>k!==cursor);for(const [,v] of rows)records.push(v);if(batch.size<501)break;cursor=rows.at(-1)?.[0];if(!cursor)break;if(i===19)truncated=true;}
+ return {...giftPeriodRows293(records,period,now),status:'ok',period,truncated,complete:false,source:'archive-observed'};
 }
 async function giftArchiveHub291(ctx,d){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-ingest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});}
 async function cfGiftNews180(request,ctx){
