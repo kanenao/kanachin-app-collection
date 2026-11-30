@@ -15,6 +15,10 @@ for(const file of ['rankings/index.html','/tmp/safe-gift-home184.html']){
  compare.eventNews.latestStandings[0].priorRank=2;rows=fn(compare,now,new Map());assert.match(rows[0].move,/▼ 2→3位/);
  for(const invalid of [{...gift,at:NaN},{...gift,at:now-600001},{...gift,at:now+1},{...gift,key:''},{...gift,key:undefined}])assert.equal(fn({...noBaseline,events:[invalid]},now,new Map()).length,0);
  rows=fn({...noBaseline,eventNews:{...noBaseline.eventNews,changes:{}}},now,new Map());assert.match(rows[0].move,/順位変動未確認/);
+ const pendingPacket={...d,eventNews:{events:[null,{key:s.key,period:'active'}],standings:[s,upper,{...upper,userId:'789',points:1300},{...upper,userId:'999',at:s.at-1,points:9000},{...upper,key:'other',userId:'111',points:9999}],changes:[]}};
+ rows=fn(pendingPacket,now,new Map());assert.equal(rows.length,1);assert.match(rows[0].outlook,/301 pt/);assert.match(rows[0].outlook,/差 51 pt/);
+ const noUpper={...pendingPacket,eventNews:{...pendingPacket.eventNews,standings:[s,{...upper,at:s.at-1}]}};
+ rows=fn(noUpper,now,new Map());assert.match(rows[0].outlook,/取得待ち/);
  d.eventNews.events[0].period='ended';assert.equal(fn(d,now).length,0);d.eventNews.events[0].period='active';d.eventNews.standings=[{...s,stale:true}];assert.equal(fn(d,now).length,0);
 }
 console.log('Linked gift event news: identity, deduplication, conditional estimate, KEEP, ended/stale exclusion');

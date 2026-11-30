@@ -1638,11 +1638,11 @@ var eventNewsCursor192=0,eventNewsLast192='';function gnEventColor251(e){const t
  return history;
 }
 function gnLinkedEvent274(d,now=Date.now(),history=gnLinkedEvent274.history||(gnLinkedEvent274.history=new Map())){
- const f=d?.eventNews||{},standings=Array.isArray(f.latestStandings)?f.latestStandings:Array.isArray(f.standings)?f.standings:[],catalog=Array.isArray(f.events)?new Map(f.events.map(e=>[e.key,e])):null;
+ const f=d?.eventNews||{},standings=Array.isArray(f.latestStandings)?f.latestStandings:Array.isArray(f.standings)?f.standings:[],catalog=Array.isArray(f.events)?new Map(f.events.filter(e=>e&&typeof e.key==='string').map(e=>[e.key,e])):null;
  const valid=e=>e&&typeof e.key==='string'&&/^[1-9]\d{0,14}$/.test(String(e.userId||''))&&Number.isSafeInteger(e.rank)&&e.rank>0&&Number.isSafeInteger(e.points)&&e.points>=0&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=180000&&!e.stale&&e.period!=='ended'&&e.metric!=='advertising'&&!/nicoadevent/i.test(e.key)&&(!catalog||catalog.has(e.key)&&catalog.get(e.key)?.period!=='ended');
- const groups=new Map(),members=new Map();
+ const rankSamples=new Map(),members=new Map();
  for(const s of standings.filter(valid)){const k=s.key+'|'+s.userId,old=members.get(k);if(!old||s.at>old.at)members.set(k,s);}
- for(const s of members.values()){if(!groups.has(s.key))groups.set(s.key,[]);groups.get(s.key).push(s);}
+ const sampleKey=(key,at,rank)=>JSON.stringify([key,at,rank]);for(const s of members.values()){const k=sampleKey(s.key,s.at,s.rank),p=rankSamples.get(k);if(p===undefined||s.points>p)rankSamples.set(k,s.points);}
  const byUser=new Map();for(const s of members.values()){const id=String(s.userId);if(!byUser.has(id))byUser.set(id,[]);byUser.get(id).push(s);}
  if(d?.status==='ok')gnEventHistory275(members,now,history);
  const rows=[],seen=new Set();
@@ -1650,9 +1650,9 @@ function gnLinkedEvent274(d,now=Date.now(),history=gnLinkedEvent274.history||(gn
   if(!/^[1-9]\d{0,14}$/.test(String(gift.userId||''))||!Number.isSafeInteger(gift.point)||gift.point<=0||!Number.isFinite(gift.at)||gift.at<now-600000||gift.at>now||typeof gift.key!=='string'||!gift.key||!['observed','saved'].includes(gift.status))continue;
   for(const s of byUser.get(String(gift.userId))||[]){
    const id=s.key+'|'+gift.key;if(seen.has(id))continue;seen.add(id);
-   const upper=(groups.get(s.key)||[]).find(v=>v.rank===s.rank-1&&v.at===s.at&&v.points>=s.points);
-   const need=upper?upper.points-s.points+1:null;
-   const actual=(Array.isArray(f.changes)?f.changes:[]).filter(v=>valid(v)&&v.key===s.key&&String(v.userId)===String(s.userId)&&v.at>=gift.at&&v.at<=s.at&&v.rank===s.rank&&v.points===s.points&&Number.isSafeInteger(v.previousRank)&&v.previousRank>0).sort((a,b)=>b.at-a.at)[0];
+   const upperPoints=rankSamples.get(sampleKey(s.key,s.at,s.rank-1));
+   const gap=upperPoints>=s.points?upperPoints-s.points+1:null;const need=Number.isSafeInteger(gap)?gap:null;
+   
    const pending=s.at<=gift.at;
    const before=(history.get(s.key+'|'+s.userId)||[]).filter(v=>v.at<gift.at&&gift.at-v.at<=180000).at(-1);
    const previous=before?.rank;
