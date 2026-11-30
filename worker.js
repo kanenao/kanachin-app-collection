@@ -2218,7 +2218,7 @@ function enhancedHomeFrames(d,now=Date.now()){
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
    if(type==="kick"){
-    row.kickOriginalName=text(r.kickOriginalName,100);
+    row.kickOriginalName=text(r.kickOriginalName,100);row.kickOfficialId=num(r.kickBroadcasterId??r.kickOfficialId);
     row.kickVerified=typeof r.kickVerified==="boolean"&&Number.isFinite(r.kickVerifiedAt)&&r.kickVerifiedAt<=now+60000&&now-r.kickVerifiedAt<=86400000?r.kickVerified:null;row.kickVerifiedAt=row.kickVerified===null?null:r.kickVerifiedAt;const rev=r.kickRevenueEstimate;if(d.kickStale===false&&rev?.windowHours===24){const rate=rev.rate,day=Date.parse(rev.rateDate+'T00:00:00Z'),validFx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&/^\d{4}-\d{2}-\d{2}$/.test(rev.rateDate||'')&&Number.isFinite(day)&&day<=now&&now-day<=7*86400000;if(validFx){const subJpy=num(rev.subJpy),kicksJpy=num(rev.kicksJpy),sum=(subJpy??0)+(kicksJpy??0);row.kickRevenueEstimate={windowHours:24,subJpy,kicksJpy,totalJpy:(subJpy!==null||kicksJpy!==null)&&Number.isSafeInteger(sum)?sum:null,partial:rev.partial===true||subJpy===null||kicksJpy===null,rate,rateDate:rev.rateDate};}}const kpp=r.kickKppEstimate;if(kpp&&["estimated","waiting","unconfirmed"].includes(kpp.status)){const amount=num(kpp.jpy),seconds=num(kpp.observedSeconds),checked=kpp.participationCheckedAt,valid=["confirmed","verified-only","legacy-review","identity-review","expired","revoked","reference","unconfirmed"],p=valid.includes(kpp.participation)?kpp.participation:"unconfirmed",confirmed=p==="confirmed"&&Number.isFinite(checked)&&checked<=now&&now-checked<=30*86400000;row.kickKppEstimate={status:confirmed?(kpp.status==="estimated"&&amount!==null&&seconds>0?"estimated":"waiting"):"unconfirmed",jpy:confirmed&&kpp.status==="estimated"&&seconds>0?amount:null,observedSeconds:confirmed?seconds??0:0,participation:p==="confirmed"&&!confirmed?"expired":p,participationCheckedAt:Number.isFinite(checked)&&checked<=now?checked:null};}row.kicksGiftSubscriptionVerified=r.kicksGiftSubscriptionVerified===true;row.kicksGiftRecordCount=num(r.kicksGiftRecordCount);row.giftSubSubscriptionVerified=r.giftSubSubscriptionVerified===true;row.chatSubscriptionVerified=r.chatSubscriptionVerified===true;row.webhookChatStage=text(r.webhookChatStage,160);row.webhookChatSampledAt=text(r.webhookChatSampledAt,50);
     const webhookAge=now-Date.parse(row.webhookChatSampledAt);// The home server already chooses the active measurement. Preserve it.
     row.viewerChange=Number.isSafeInteger(r.viewerDelta)?r.viewerDelta:null;
@@ -2717,7 +2717,7 @@ async function enhancedHomeRanking(request,ctx,env){
  return deliver(result);
 }
 
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));jobs.push(ns.get(ns.idFromName('nico-gift-archive-v291')).fetch(new Request('https://internal/gift-archive-warm',{method:'POST'})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));jobs.push(ns.get(ns.idFromName('nico-gift-archive-v291')).fetch(new Request('https://internal/gift-archive-warm',{method:'POST'})));jobs.push(ns.get(ns.idFromName('kick-gift-revenue-v295')).fetch(new Request('https://internal/kick-revenue-warm',{method:'POST'})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
@@ -2730,6 +2730,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
+ if(url.pathname==='/api/kick-gift-revenue-rankings'&&request.method==='GET'){const period=url.searchParams.get('period');if(!['day','week','month','all'].includes(period))return json({status:'error'},400,'no-store');try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName('kick-gift-revenue-v295')).fetch('https://internal/kick-revenue-ranks?period='+period);}catch{return json({status:'unavailable',rows:[]},503,'no-store');}}
  if(url.pathname==='/api/nico-gift-period-rankings'&&request.method==='GET'){const period=url.searchParams.get('period');if(!['day','week','month'].includes(period))return json({status:'error'},400,'no-store');try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-period-ranks?period='+period);}catch{return json({status:'unavailable',rows:[]},503,'no-store');}}
  if(url.pathname==='/api/nico-gift-archive'&&request.method==='GET'){try{const ns=ctx.exports.RankingLiveHub,query=new URLSearchParams();const cursor=url.searchParams.get('cursor');if(cursor)query.set('cursor',cursor);return await ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-read?'+query);}catch{return json({status:'unavailable',entries:[]},503,'no-store');}}
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
@@ -3020,6 +3021,8 @@ export class RankingLiveHub extends DurableObject{
   const internal=new URL(request.url);
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-ingest'&&request.method==='POST'){try{const d=await request.json();if(d?.status!=='ok')return new Response(null,{status:400});await saveGiftArchive291(this.ctx.storage,d);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-warm'&&request.method==='POST'){try{const raw=await fetchBounded(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'}},12*1024*1024);await saveGiftArchive291(this.ctx.storage,safeGiftNews180(JSON.parse(raw)));return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+  if(internal.hostname==='internal'&&internal.pathname==='/kick-revenue-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month','all'].includes(period))return json({status:'error'},400,'no-store');let stale=false;try{await kickRevenueCollect295(this);}catch{stale=true;}const data=await this.ctx.storage.list({prefix:'kick-revenue295:',limit:1001}),rows=[...data.values()];return json({...kickRevenueRows295(rows.slice(0,1000),period),stale,truncated:rows.length>1000},200,'no-store');}
+  if(internal.hostname==='internal'&&internal.pathname==='/kick-revenue-warm'&&request.method==='POST'){try{await kickRevenueCollect295(this);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-period-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month'].includes(period))return json({status:'error'},400,'no-store');const now=Date.now(),bucket=giftPeriods293(now)[period];this.giftPeriodCache293 ||= new Map();const old=this.giftPeriodCache293.get(period);if(old&&old.start===bucket&&now-old.end<60000)return json(old,200,'no-store');const result=await giftPeriodQuery293(this.ctx.storage,period,now);this.giftPeriodCache293.set(period,result);return json(result,200,'no-store');}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-read'&&request.method==='GET'){const cursor=internal.searchParams.get('cursor')||'';if(cursor&&(!/^gift291:\d{13}:(?:gift|official|linked):[a-zA-Z0-9_.!~*'()%|-]+$/.test(cursor)||cursor.length>500))return json({status:'error'},400,'no-store');const page=await this.ctx.storage.list({prefix:'gift291:',reverse:true,limit:101,...(cursor?{end:cursor}:{})}),rows=[...page];return json({status:'ok',entries:rows.slice(0,100).map(([k,v])=>v),nextCursor:rows.length>100?rows[99][0]:null},200,'no-store');}
 
@@ -3188,6 +3191,34 @@ async function giftPeriodQuery293(storage,period,now=Date.now()){
  // Bounded read, only requested calendar period; report partial results explicitly.
  for(let i=0;i<20;i++){const batch=await storage.list({prefix,start:cursor||from,end,limit:501});const rows=[...batch].filter(([k])=>k!==cursor);for(const [,v] of rows)records.push(v);if(batch.size<501)break;cursor=rows.at(-1)?.[0];if(!cursor)break;if(i===19)truncated=true;}
  return {...giftPeriodRows293(records,period,now),status:'ok',period,truncated,complete:false,source:'archive-observed'};
+}
+function kickRevenueSnapshot295(frame,now=Date.now()){
+ if(frame?.status!=='ok'||frame.stale===true||!Array.isArray(frame.entries))return [];
+ const at=Date.parse(frame.fetchedAt);if(!Number.isFinite(at)||at>now+30000||now-at>180000)return [];
+ return frame.entries.flatMap(r=>{const ledger=r.kickGiftLifetime,rev=r.kickRevenueEstimate,id=String(r.id||'');if(!/^[a-z0-9_-]{1,40}$/.test(id)||!ledger||(!ledger.kicks&&!ledger.subscriptions))return [];
+ const owner=Number.isSafeInteger(r.kickOfficialId)&&r.kickOfficialId>0?'id:'+r.kickOfficialId:'slug:'+id;
+ const rate=rev?.rate,rateDate=rev?.rateDate,day=Date.parse(rateDate+'T00:00:00Z'),fx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&day<=now&&now-day<=7*86400000?{rate,rateDate}:null;
+ return [{owner,id,name:r.name||id,ledger,at:now,fx}];});
+}
+function kickRevenueRows295(saved,period,now=Date.now()){
+ const buckets=giftPeriods293(now),field={day:'today',week:'week',month:'month',all:'total'}[period];if(!field)return null;
+ const fx=saved.filter(r=>r.fx&&Date.parse(r.fx.rateDate+'T00:00:00Z')<=now&&now-Date.parse(r.fx.rateDate+'T00:00:00Z')<=7*86400000).sort((a,b)=>b.fx.rateDate.localeCompare(a.fx.rateDate)||b.at-a.at)[0]?.fx||null;
+ const rows=[];for(const r of saved){if(period!=='all'&&giftPeriods293(r.at)[period]!==buckets[period])continue;
+ const n=v=>Number.isSafeInteger(v)&&v>=0?v:null,k=n(r.ledger?.kicks?.[field]),s=n(r.ledger?.subscriptions?.[field]);if(!(k>0||s>0))continue;
+ const raw=fx?((k??0)*.0095+(s??0)*4.75)*fx.rate:null,jpy=raw===null?null:n(Math.round(raw)),starts=[r.ledger?.kicks?.since,r.ledger?.subscriptions?.since].filter(Number.isSafeInteger);
+ rows.push({owner:r.owner,id:r.id,name:r.name,kicks:k,subscriptions:s,jpy,partial:k===null||s===null,since:starts.length?Math.min(...starts):null,at:r.at,stale:now-r.at>180000});
+ }
+ rows.sort((a,b)=>(b.jpy??-1)-(a.jpy??-1)||a.owner.localeCompare(b.owner));
+ return {status:'ok',period,start:period==='all'?null:buckets[period],end:now,rate:fx?.rate??null,rateDate:fx?.rateDate??null,complete:false,ownerCount:rows.length,rows:rows.slice(0,100).map((r,i)=>({...r,rank:r.jpy===null?null:i+1}))};
+}
+async function kickRevenueCollect295(hub,now=Date.now()){
+ if(hub.kickRevenueLast295&&now-hub.kickRevenueLast295<60000)return hub.kickRevenueLast295;
+ const raw=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/rankings/compact',{headers:{accept:'application/json'}},2097152)),frame=enhancedHomeFrames(raw,now)?.frames?.kick;
+ if(!frame||frame.stale)throw Error('Kick home snapshot unavailable');
+ const rows=kickRevenueSnapshot295(frame,now),updates={};for(const r of rows)updates['kick-revenue295:'+r.owner]=r;
+ // Store last observed cumulative counters, not sums of successive snapshots.
+ if(Object.keys(updates).length)await hub.ctx.storage.put(updates);
+ hub.kickRevenueLast295=now;return now;
 }
 async function giftArchiveHub291(ctx,d){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-ingest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});}
 async function cfGiftNews180(request,ctx){
