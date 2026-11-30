@@ -1745,7 +1745,7 @@ async function kickEndpointImages(id,known,suffix){
  try{
   const payload=JSON.parse(await fetchBounded("https://kick.com/api/v2/channels/"+encodeURIComponent(id)+suffix,{headers:{accept:"application/json"}},1024*1024));
   const live=kickLivePayload(payload,id,suffix==="/livestream");
-  if(!live)return [];
+  if(!live||(!known?.startedAt&&!known?.kickStreamId&&live.is_live!==true))return [];
   const started=time(live.start_time??live.started_at??live.created_at),expected=time(known?.startedAt);
   if(started&&expected&&Math.abs(Date.parse(started)-Date.parse(expected))>60000)return [];
   return kickFrameCandidates(live).map(v=>kickProxyImage(v)||validatedThumb(v,"kick")).filter(Boolean);
@@ -1834,7 +1834,7 @@ async function liveThumbnail(request){
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
- if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
+ // An edge-local cache miss must not prevent a verified direct Kick live lookup.
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
@@ -1861,8 +1861,8 @@ async function liveThumbnail(request){
   if(!result&&rows.length){try{const saved=await caches.default.match(sourceKey);if(saved)result=await tryImages([(await saved.json())?.url],true);}catch{}}
  }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true);
  if(!result&&type==="nico"&&rows.length)result=await tryImages(initial.slice(0,2));
- if(!result&&type==="kick")result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
- if(!result&&type==="kick")result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
+ if(!result&&type==="kick"&&rows.length)result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
+ if(!result&&type==="kick"&&rows.length)result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
  if(!result&&type==="kick"){
   for(const suffix of ["/livestream",""]){
    result=await tryImages((await kickEndpointImages(id,known,suffix)).slice(0,2),true);
@@ -1870,7 +1870,7 @@ async function liveThumbnail(request){
   }
   if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
- if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age=25"}});
+ if(!result)result=new Response(null,{status:404,headers:{"cache-control":type==="kick"?"public, max-age=5":"public, max-age=25"}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
@@ -2363,17 +2363,18 @@ async function homeThumbnailResponse(request){
  const headers={"x-content-type-options":"nosniff","cross-origin-resource-policy":"same-origin"};
  if(request.method!=="GET")return new Response(null,{status:405,headers:{...headers,allow:"GET","cache-control":"no-store"}});
  const url=new URL(request.url),service=url.searchParams.get("service"),id=url.searchParams.get("id"),target=homeThumbnailTarget(service,id);
+ const preview=url.searchParams.get("preview")==="1";
  if(!target)return new Response(null,{status:400,headers:{...headers,"cache-control":"no-store"}});
  // Fixed origin, validated public ranking ID, no user-provided upstream URL.
  // Ignore browser cache busters and never follow upstream redirects.
- const key=new Request(new URL("/__cache/home-image-r126/"+service+"/"+id,url.origin));
+ const key=new Request(new URL("/__cache/home-image-r126/"+service+"/"+id+(preview?"/preview":""),url.origin));
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let image=null;
  try{
-  const upstream=await fetch(HOME_RANKING_ORIGIN+target,{method:"GET",headers:{accept:"image/webp,image/jpeg,image/png"},redirect:"manual",signal:AbortSignal.timeout(8000)});
+  const upstream=await fetch(HOME_RANKING_ORIGIN+target+(preview?"&preview=1":""),{method:"GET",headers:{accept:"image/webp,image/jpeg,image/png"},redirect:"manual",signal:AbortSignal.timeout(8000)});
   image=await readHomeImage(upstream,4194304);
  }catch{}
- const result=image?new Response(image.bytes,{status:200,headers:{...headers,"content-type":image.type,"cache-control":"public, max-age=60"}}):new Response(null,{status:404,headers:{...headers,"cache-control":"public, max-age=15"}});
+ const result=image?new Response(image.bytes,{status:200,headers:{...headers,"content-type":image.type,"cache-control":preview?"public, max-age=12":"public, max-age=60"}}):new Response(null,{status:404,headers:{...headers,"cache-control":preview?"public, max-age=8":"public, max-age=15"}});
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
 }
@@ -3136,9 +3137,16 @@ function safeGiftNews180(d,now=Date.now()){
  const eventLine=e=>{if(!e||e.period==='ended'||now>=Date.parse('2026-11-30T00:00:00+09:00')&&/^202611-kohaku-(?:aka|shiro)$/.test(e.key||'')||!/^202611-(?:kohaku-(?:aka|shiro)|giftevent-(?:demae31|ccvtuber))$/.test(e.key||'')||!uid(e.userId)||!positive(e.rank)||num(e.points)===null||!Number.isFinite(e.at)||e.at>now||now-e.at>600000)return null;const team=e.key.endsWith('-aka')?'紅組':e.key.endsWith('-shiro')?'白組':null;return {id:txt(e.id,150),key:e.key,title:txt(e.title,100),team,scope:team?'audition-total':'event',period:e.period==='active'?'active':'unknown',userId:uid(e.userId),name:txt(e.name,100),rank:e.rank,points:e.points,at:e.at,previousRank:positive(e.previousRank),deltaPoints:Number.isSafeInteger(e.deltaPoints)?e.deltaPoints:null,stale:e.stale===true||now-e.at>180000};};
  const kohaku=arr(d.eventNews?.kohaku,2).filter(g=>['kohaku-event-red','kohaku-event-white'].includes(g?.key)&&g.source==='https://live.nicovideo.jp/watch/lv351700250').map(g=>{const at=Date.parse(g.checkedAt||''),rows=Number.isFinite(at)&&at<=now?arr(g.rows,1000).filter((r,i)=>r?.rank===i+1&&uid(r.userId)&&num(r.points)!==null&&txt(r.name)).map(r=>({rank:r.rank,userId:uid(r.userId),name:txt(r.name,100),points:r.points})):[];const final=g.status==='final'&&g.finalConfirmed===true&&at>=Date.parse('2026-11-30T00:00:00+09:00')&&rows.length>=15&&rows.length===g.rows.length&&new Set(rows.map(r=>r.userId)).size===rows.length;return {key:g.key,team:g.key.endsWith('-red')?'紅組':'白組',status:final?'final':rows.length?'provisional':'pending',finalConfirmed:final,checkedAt:rows.length?g.checkedAt:null,source:g.source,rows};});
  const audition=arr(d.eventNews?.audition,2).filter(g=>['202611-kohaku-aka','202611-kohaku-shiro'].includes(g?.key)).map(g=>({key:g.key,team:g.key.endsWith('-aka')?'紅組':'白組',status:['api','imported'].includes(g.status)?g.status:'pending',checkedAt:Number.isFinite(Date.parse(g.checkedAt))&&Date.parse(g.checkedAt)<=now?g.checkedAt:null,stale:g.stale===true,finalConfirmed:g.finalConfirmed===true&&g.status==='api'&&Date.parse(g.checkedAt)>=Date.parse('2026-11-30T00:00:00+09:00')&&Date.parse(g.checkedAt)<=now,rows:Number.isFinite(Date.parse(g.checkedAt))&&Date.parse(g.checkedAt)<=now?arr(g.rows,3000).filter(r=>positive(r?.rank)&&uid(r.userId)&&num(r.points)!==null&&txt(r.name)).map(r=>({rank:r.rank,userId:uid(r.userId),name:txt(r.name,100),points:r.points})):[]}));
- const eventNews={audition,standings:arr(d.eventNews?.standings,12000).map(eventLine).filter(Boolean),changes:arr(d.eventNews?.changes,50).map(eventLine).filter(Boolean),kohaku,complete:false};
- const revenueRankings=arr(d.revenueRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&num(r.points)!==null).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,checkedAt:num(r.checkedAt)}));const revenueNews=arr(d.revenueNews,100).filter(e=>validId(e?.id)&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program),totalPoints:num(e.totalPoints),revenueRank:positive(e.revenueRank)}));
- return {status:'ok',checkedAt:d.checkedAt,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,eventNews,revenueRankings,revenueNews,coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
+ const standings=arr(d.eventNews?.standings,12000).map(eventLine).filter(Boolean),changes=arr(d.eventNews?.changes,50).map(eventLine).filter(Boolean);
+ const liveKeys=new Set(standings.map(e=>e.key)),seenEvents=new Set(),eventMeta=[];
+ for(const e of arr(d.eventNews?.events,100)){
+  if(!e||!liveKeys.has(e.key)||seenEvents.has(e.key)||!['active','unknown'].includes(e.period))continue;
+  const team=e.key==='202611-kohaku-aka'?'紅組':e.key==='202611-kohaku-shiro'?'白組':null;
+  seenEvents.add(e.key);eventMeta.push({key:e.key,title:txt(e.title,100)||'公式イベント',team,scope:team?'audition-total':'event',period:e.period});
+ }
+ const eventNews={audition,events:eventMeta,standings,changes,kohaku,complete:false};
+ const revenueRankings=arr(d.revenueRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&num(r.points)!==null).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,checkedAt:num(r.checkedAt),since:num(r.since),programs:num(r.programs)}));const revenueNews=arr(d.revenueNews,100).filter(e=>validId(e?.id)&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program),totalPoints:num(e.totalPoints),revenueRank:positive(e.revenueRank)}));
+ return {status:'ok',checkedAt:d.checkedAt,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,eventNews,revenueRankings,revenueNews,revenueCoverage:{since:num(d.revenueCoverage?.since),programs:num(d.revenueCoverage?.programs)},coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
 }
 async function cfGiftNews180(request,ctx){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');

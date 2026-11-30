@@ -36,6 +36,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await page.evaluate(s=>render(s),{...snapshot,niconico:[received]});assert.equal(await master.evaluate(d=>d.open),true);assert.equal(await gift.evaluate(d=>d.open),true);assert.ok(await group.isVisible());await master.locator(':scope > summary').click();assert.equal(await master.evaluate(d=>d.open),false);assert.equal(await group.isVisible(),false);await page.evaluate(s=>render(s),{...snapshot,niconico:[received]});assert.equal(await master.evaluate(d=>d.open),false);await master.locator(':scope > summary').click();assert.ok(await group.isVisible());
   await detail.locator('summary').click();assert.ok(await detail.getByText('視聴・アクティブ',{exact:true}).isVisible());assert.ok(await detail.getByText('広告・ギフト設定と収益',{exact:true}).isVisible());
   for(const width of [1280,390]){await page.setViewportSize({width,height:800});assert.ok(await gift.evaluate(d=>d.scrollWidth<=d.clientWidth+2));}
+  await page.locator('[data-layout222=card]').click(); // Legacy inventory geometry is a card-mode contract.
   const manyItems=Array.from({length:8},(_,i)=>({itemId:'type'+i,name:'ギフト '+i+' 長い名称テスト',count:i+1,catalogPoint:100}));
   const many={...received,nicoGiftSoldCounts:{totalCount:36,typeCount:8,items:manyItems},nicoGiftDetails:{...received.nicoGiftDetails,types:[],megaphones:[]}};
   await page.evaluate(s=>render(s),{...snapshot,niconico:[many]});
@@ -59,6 +60,14 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   const controls=page.locator('#rank-layout222');assert.equal(await controls.count(),1);
   const list=controls.locator('[data-layout222=list]'),card=controls.locator('[data-layout222=card]');
   await page.setViewportSize({width:1440,height:800});await list.click();assert.equal(await list.getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>document.documentElement.dataset.rankLayout222),'list');assert.equal(await row.count(),1);assert.equal(await kr.count(),1);assert.ok(await rv.isVisible());
+  // Verify real populated rows in the new default list, including real revenue values and freshness.
+  assert.ok(html.includes('id="ranking-density274"'));
+  for(const width of [1440,768,390,320]){
+   await page.setViewportSize({width,height:800});
+   for(const r of [row,kr]){const geo=await r.evaluate(e=>({fit:e.scrollWidth<=e.clientWidth+2,metricFit:e.querySelector('.rank-metrics').scrollWidth<=e.querySelector('.rank-metrics').clientWidth+2,thumb:e.querySelector('.rank-thumbbox').getBoundingClientRect().width}));assert.ok(geo.fit&&geo.metricFit&&geo.thumb>0&&geo.thumb<=113,width+' '+JSON.stringify(geo));}
+   assert.ok(await rv.isVisible());assert.match(await rv.textContent(),/¥822/);assert.match(await main.textContent(),/約400円/);
+  }
+  await page.setViewportSize({width:1440,height:800});
   await page.reload();await list.waitFor();assert.equal(await list.getAttribute('aria-pressed'),'true','remember selected layout');
   await card.click();assert.equal(await card.getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>document.documentElement.dataset.rankLayout222),'card');
   assert.equal(await page.locator('#gift-news-global180').count(),1);assert.equal(await page.locator('#nico-gift-details-168').count(),1);
