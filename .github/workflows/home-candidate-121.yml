@@ -18,6 +18,7 @@ on:
       - 'tests/rank-clear-260.cjs'
       - 'tests/kick-thumbnail-recovery-261.cjs'
       - 'tests/event-gift-267.cjs'
+      - 'tests/revenue-period-268.cjs'
       - 'tests/kohaku-news-227.cjs'
       - 'tests/nico-gift-news-teams-181.cjs'
       - 'tests/event-color-251.cjs'
@@ -49,6 +50,7 @@ on:
       - 'tests/rank-clear-260.cjs'
       - 'tests/kick-thumbnail-recovery-261.cjs'
       - 'tests/event-gift-267.cjs'
+      - 'tests/revenue-period-268.cjs'
       - 'tests/kohaku-news-227.cjs'
       - 'tests/nico-gift-news-teams-181.cjs'
       - 'tests/event-color-251.cjs'
@@ -137,7 +139,9 @@ jobs:
           })().catch(e=>{console.error(e);process.exitCode=1;});
           NODE
       - name: Event gift observation regression
-        run: node tests/event-gift-267.cjs
+        run: |
+          node tests/event-gift-267.cjs
+          node tests/revenue-period-268.cjs
       - name: Browser regressions for ranking layout and scrolling
         run: |
           npm install --prefix /tmp/ranking-browser093 --no-audit --no-fund playwright@1.56.1
