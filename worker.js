@@ -1817,7 +1817,7 @@ async function thumbnailResponse(raw,type,preview=false,verified=false){
 }
 function homeKickThumbnailRows261(data,id,now=Date.now()){
  const age=now-data?.checkedAt,frame=data?.frames?.kick,at=Date.parse(frame?.fetchedAt);
- if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>15000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
+ if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>90000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
  return frame.entries.some(r=>r?.id===id)?frame.entries:[];
 }
 async function liveThumbnail(request){
@@ -1825,12 +1825,12 @@ async function liveThumbnail(request){
  if(request.method!=="GET")return new Response(null,{status:405});
  if(!(type==="nico"?/^lv\d{5,15}$/.test(id):type==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return new Response(null,{status:400});
  const preview=type==="nico"&&url.searchParams.get("preview")==="1";
- const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r51")+"/"+type+"/"+id+(preview?"/preview":""));
+ const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r289")+"/"+type+"/"+id+(preview?"/preview":""));
  const sourceKey=new Request(url.origin+"/__cache/nico-preview-source-r59/"+id);
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let rows=[];
  // Prefer validated home ranking membership, then normal ranking cache. No user-supplied upstream URLs.
- if(type==="kick")try{const cached=await caches.default.match(new Request(new URL("/__cache/home-ranking-data-r232",url.origin)));if(cached)rows=homeKickThumbnailRows261(await cached.json(),id);}catch{}
+ if(type==="kick")try{const cached=await caches.default.match(new Request(new URL("/__cache/home-kick-thumbnail-members289",url.origin)));if(cached)rows=homeKickThumbnailRows261(await cached.json(),id);if(!rows.length){const fresh=await caches.default.match(new Request(new URL("/__cache/home-ranking-data-r232",url.origin)));if(fresh)rows=homeKickThumbnailRows261(await fresh.json(),id);}}catch{}
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
@@ -1870,7 +1870,7 @@ async function liveThumbnail(request){
   }
   if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
- if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age=25"}});
+ if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age="+(type==="kick"?5:25)}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
@@ -2713,7 +2713,7 @@ async function enhancedHomeRanking(request,ctx,env){
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
 
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
- try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
+ try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));if(result.status==="ok"&&result.frames?.kick?.status==="ok"&&result.frames.kick.stale!==true){const k=new Request(new URL("/__cache/home-kick-thumbnail-members289",request.url));await caches.default.put(k,json({status:"ok",checkedAt:result.checkedAt,frames:{kick:result.frames.kick}},200,"public, max-age=90"));}}catch{}
  return deliver(result);
 }
 
