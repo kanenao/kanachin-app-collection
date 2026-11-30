@@ -1745,7 +1745,7 @@ async function kickEndpointImages(id,known,suffix){
  try{
   const payload=JSON.parse(await fetchBounded("https://kick.com/api/v2/channels/"+encodeURIComponent(id)+suffix,{headers:{accept:"application/json"}},1024*1024));
   const live=kickLivePayload(payload,id,suffix==="/livestream");
-  if(!live)return [];
+  if(!live||(!known?.startedAt&&!known?.kickStreamId&&live.is_live!==true))return [];
   const started=time(live.start_time??live.started_at??live.created_at),expected=time(known?.startedAt);
   if(started&&expected&&Math.abs(Date.parse(started)-Date.parse(expected))>60000)return [];
   return kickFrameCandidates(live).map(v=>kickProxyImage(v)||validatedThumb(v,"kick")).filter(Boolean);
@@ -1834,7 +1834,7 @@ async function liveThumbnail(request){
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
- if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
+ // An edge-local cache miss must not prevent a verified direct Kick live lookup.
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
@@ -1861,8 +1861,8 @@ async function liveThumbnail(request){
   if(!result&&rows.length){try{const saved=await caches.default.match(sourceKey);if(saved)result=await tryImages([(await saved.json())?.url],true);}catch{}}
  }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true);
  if(!result&&type==="nico"&&rows.length)result=await tryImages(initial.slice(0,2));
- if(!result&&type==="kick")result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
- if(!result&&type==="kick")result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
+ if(!result&&type==="kick"&&rows.length)result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
+ if(!result&&type==="kick"&&rows.length)result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
  if(!result&&type==="kick"){
   for(const suffix of ["/livestream",""]){
    result=await tryImages((await kickEndpointImages(id,known,suffix)).slice(0,2),true);
@@ -1870,7 +1870,7 @@ async function liveThumbnail(request){
   }
   if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
- if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age=25"}});
+ if(!result)result=new Response(null,{status:404,headers:{"cache-control":type==="kick"?"public, max-age=5":"public, max-age=25"}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
