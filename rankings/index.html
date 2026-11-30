@@ -692,6 +692,9 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 #nico-gift-details-168 .gn-box272 .gn-event-news188:not(.gn-current247){display:block!important;flex:0 0 auto!important;min-height:142px!important;max-height:142px!important;height:142px!important;overflow-y:auto!important;overflow-x:hidden!important}
 #nico-gift-details-168 .gn-box272 .gn-event-news188:not(.gn-current247)>.gn-event-line188{display:grid!important;min-height:40px!important;box-sizing:border-box}
 #nico-gift-details-168 .gn-box272 .gn-event-news188:not(.gn-current247)>.gn-event-line188 .gn-event-score188{min-width:0;flex-wrap:wrap}
+</style><style id="gn-event-scroll277">
+#nico-gift-details-168 .gn-event-news188:not(.gn-current247){display:block!important;box-sizing:border-box!important;min-height:142px!important;height:142px!important;max-height:142px!important;overflow-y:scroll!important;overflow-x:hidden!important;overflow-anchor:none!important;align-self:stretch!important;flex:0 0 142px!important}
+#nico-gift-details-168 .gn-event-news188:not(.gn-current247)>.gn-event-line188{display:grid!important;position:relative!important;min-height:40px!important;flex-shrink:0!important;box-sizing:border-box!important}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -1685,7 +1688,7 @@ function gnEventTickerLinked274(){
 }
 function gnEventNewsLinked274(root,d){
  gnEventNewsLegacy274(root,d);
- const list=root.querySelector('.gn-event-news188:not(.gn-current247)');if(!list)return;list.style.setProperty('display','block','important');list.style.setProperty('height','142px','important');list.style.setProperty('max-height','142px','important');list.style.setProperty('overflow-y','auto','important');list.style.setProperty('overflow-x','hidden','important');
+ const list=root.querySelector('.gn-event-news188:not(.gn-current247)');if(!list)return;list.style.setProperty('overflow','auto','important');list.style.setProperty('min-height','142px','important');list.style.setProperty('flex','0 0 142px','important');list.style.setProperty('align-self','stretch','important');list.style.setProperty('box-sizing','border-box','important');list.style.setProperty('overflow-anchor','none','important');list.style.setProperty('display','block','important');list.style.setProperty('height','142px','important');list.style.setProperty('max-height','142px','important');list.style.setProperty('overflow-y','auto','important');list.style.setProperty('overflow-x','hidden','important');
  if(d?.status!=='ok'){const previous=gnEventNewsLinked274.last||[];const active=Array.isArray(d?.eventNews?.events)?new Set(d.eventNews.events.filter(x=>x.period!=='ended').map(x=>x.key)):null;for(const e of previous.filter(x=>Date.now()-x.at<=600000&&(!active||active.has(x.key)))){const row=gnLinkedLine274(e);row.append(gn180('small','gn-muted180','前回取得分・再接続中'));list.prepend(row);}return;}
  const rows=gnLinkedEvent274(d);gnEventNewsLinked274.last=rows;
  if(!rows.length)return;
@@ -1768,7 +1771,7 @@ function gnCompact272(root,next){
   [...fresh.children].forEach((n,i)=>{
    const prior=map.get(key(n,i));
    if(!prior){desired.push(n);return;}
-   if(n.classList.contains('gn-scroll185')){if(!gnUpdateScroll185(prior,n))ok=false;if(n.matches('.gn-event-news188:not(.gn-current247)'))prior.style.cssText=n.style.cssText;desired.push(prior);}
+   if(n.classList.contains('gn-scroll185')){if(n.matches('.gn-event-news188:not(.gn-current247)')&&prior.style.cssText!==n.style.cssText){const top=prior.scrollTop;prior.style.cssText=n.style.cssText;prior.scrollTop=top;}if(!gnUpdateScroll185(prior,n))ok=false;desired.push(prior);}
    else if(n.dataset.gnSection272){reconcile(prior,n);desired.push(prior);}
    else if(n.classList.contains('gn-tabs180')&&prior.children.length===n.children.length){[...n.children].forEach((x,j)=>prior.children[j].setAttribute('aria-pressed',x.getAttribute('aria-pressed')));desired.push(prior);}
    else if(prior.outerHTML===n.outerHTML||prior.contains(document.activeElement)){if(prior.outerHTML!==n.outerHTML)ok=false;desired.push(prior);}
@@ -1779,7 +1782,7 @@ function gnCompact272(root,next){
    for(const n of [...old.children])if(!desired.includes(n))n.remove();
   }
  }
- root.classList.add('gn-compact-board272');reconcile(root,frag);root.dataset.gnReady185='1';return ok;
+ const feedSelector='.gn-event-news188:not(.gn-current247)',feedBefore=root.querySelector(feedSelector),scrollBefore=feedBefore?.scrollTop||0,keysBefore=feedBefore?[...feedBefore.children].map(n=>n.dataset.gnKey185).join('|'):'';root.classList.add('gn-compact-board272');reconcile(root,frag);const feedAfter=root.querySelector(feedSelector);if(feedAfter&&feedBefore===feedAfter&&scrollBefore>0&&keysBefore===[...feedAfter.children].map(n=>n.dataset.gnKey185).join('|'))feedAfter.scrollTop=scrollBefore;root.dataset.gnReady185='1';return ok;
 }
 function gnPatchBoard185(root,next){if(root.id==='nico-gift-details-168')return gnCompact272(root,next);
  if(root.dataset.gnReady185!=='1'||root.children.length!==next.children.length||!root.querySelector('.gn-scroll185')){
