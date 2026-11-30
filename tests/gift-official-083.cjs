@@ -4,9 +4,9 @@ const {giftNews180}=require('./server.cjs');const now=Date.now(),key='202611-koh
 const official={key,metric:'gift',status:'api',scoreScope:'annual',checkedAt:new Date(now).toISOString(),rows:[{userId:'123',rank:13,points:1663816}]};
 const rows=[{id,userId:'123',name:'white'},...Array.from({length:60},(_,i)=>({id:'lv'+(200000+i),userId:String(i+1000),rank:i+1,nicoGiftDetails:{status:'observed',checkedAt:now,recent10mCount:1,recent10mPoints:100-i,recent:[]}}))];
 const d=giftNews180({niconico:rows,officialCampaigns142:[official]},now);
-assert.equal(d.rows.find(r=>r.id===id).eventRanks[0].rank,13);assert.equal(d.rows.find(r=>r.id===id).status,'stale');assert.equal(d.observed,60);assert.equal(d.rankings.length,50);assert.equal(d.rankings[49].giftRank,50);assert.equal(d.complete,false);
+assert.equal(d.rows.some(r=>r.id===id),false);assert.equal(d.observed,60);assert.equal(d.rankings.length,50);assert.equal(d.rankings[49].giftRank,50);assert.equal(d.complete,false);
 assert.equal(giftNews180({niconico:[{id,userId:'999'}],officialCampaigns142:[official]},now).rows.length,0);
 const missing=giftNews180({niconico:[{id:'lv999999',nicoGiftDetails:{status:'observed',recent10mCount:1,recent10mPoints:999}}]},now);
 assert.equal(missing.observed,0);assert.equal(missing.rankings.length,0);
 const stale=giftNews180({niconico:rows,niconicoStale:true},now);assert.equal(stale.observed,0);assert.equal(stale.rankings.length,0);
-console.log('Official event rank without gift history, exact ID, 50 ranks and partial coverage passed');
+console.log('Ended official event ranks are removed from gift news; 50-rank partial coverage passed');
