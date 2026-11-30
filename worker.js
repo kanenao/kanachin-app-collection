@@ -2125,7 +2125,8 @@ function homePageResponse(request){
 function rankingPageResponse(request){
  const headers={"content-type":"text/html; charset=utf-8","cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-ranking-page-revision":SITE_REVISION,"x-site-revision":SITE_REVISION};
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
- const u=new URL(request.url),shared=u.pathname==="/api/ranking-page"&&u.searchParams.get("view")!=="standby";
+ // Serve one renderer for the public ranking, including the home-data-first mode.
+ const u=new URL(request.url),shared=u.pathname==="/api/ranking-page"&&u.searchParams.get("view")==="home";
  if(shared)headers["content-security-policy"]="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' https://kane-nao.tail7d733c.ts.net; base-uri 'none'; form-action 'none'";
  return new Response(request.method==="HEAD"?null:withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),{status:200,headers});
 }
