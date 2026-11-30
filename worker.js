@@ -2717,7 +2717,7 @@ async function enhancedHomeRanking(request,ctx,env){
  return deliver(result);
 }
 
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));jobs.push(ns.get(ns.idFromName('nico-gift-archive-v291')).fetch(new Request('https://internal/gift-archive-warm',{method:'POST'})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
@@ -2730,6 +2730,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
+ if(url.pathname==='/api/nico-gift-archive'&&request.method==='GET'){try{const ns=ctx.exports.RankingLiveHub,query=new URLSearchParams();const cursor=url.searchParams.get('cursor');if(cursor)query.set('cursor',cursor);return await ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-read?'+query);}catch{return json({status:'unavailable',entries:[]},503,'no-store');}}
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
  if(url.pathname==="/api/home-ranking-status")return request.method==="GET"?json(await homeRankingStatus(request)):json({status:"error"},405);
@@ -3016,6 +3017,10 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-ingest'&&request.method==='POST'){try{const d=await request.json();if(d?.status!=='ok')return new Response(null,{status:400});await saveGiftArchive291(this.ctx.storage,d);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-warm'&&request.method==='POST'){try{const raw=await fetchBounded(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'}},12*1024*1024);await saveGiftArchive291(this.ctx.storage,safeGiftNews180(JSON.parse(raw)));return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-read'&&request.method==='GET'){const cursor=internal.searchParams.get('cursor')||'';if(cursor&&(!/^gift291:\d{13}:(?:gift|official|linked):[a-zA-Z0-9_.!~*'()%|-]+$/.test(cursor)||cursor.length>500))return json({status:'error'},400,'no-store');const page=await this.ctx.storage.list({prefix:'gift291:',reverse:true,limit:101,...(cursor?{end:cursor}:{})}),rows=[...page];return json({status:'ok',entries:rows.slice(0,100).map(([k,v])=>v),nextCursor:rows.length>100?rows[99][0]:null},200,'no-store');}
+
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-data"&&request.method==="GET")return json(await hybridGiftState122(this),200,"no-store");
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-warm"&&request.method==="POST"){await hybridGiftState122(this,{warm:true});return new Response(null,{status:204});}
   if(internal.hostname==="internal"&&internal.pathname==="/home-gift-sync"&&request.method==="POST"){await syncHomeGiftSubscriptions(this);return new Response(null,{status:204});}
@@ -3140,12 +3145,31 @@ function safeGiftNews180(d,now=Date.now()){
  const revenueRankings=arr(d.revenueRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&num(r.points)!==null).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,checkedAt:num(r.checkedAt),since:num(r.since)}));const revenueNews=arr(d.revenueNews,100).filter(e=>validId(e?.id)&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program),totalPoints:num(e.totalPoints),revenueRank:positive(e.revenueRank)}));
  return {status:'ok',checkedAt:d.checkedAt,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,eventNews,revenueRankings,revenueNews,coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
 }
+function giftArchiveRecords291(d){
+ const records=new Map(),put=(kind,id,at,value)=>{if(!Number.isSafeInteger(at)||at<0||!id)return;const k='gift291:'+String(at).padStart(13,'0')+':'+kind+':'+encodeURIComponent(id);records.set(k,{kind,at,...value});};
+ const gifts=new Map();for(const e of [...(d.revenueNews||[]),...(d.events||[])])if(e?.key&&e.point>0)gifts.set(e.key,{...gifts.get(e.key),...e});
+ const standings=new Map();for(const s of d.eventNews?.latestStandings||d.eventNews?.standings||[]){if(!s.userId||s.metric==='advertising'||s.period==='ended'||s.stale)continue;const id=s.key+'|'+s.userId,old=standings.get(id);if(!old||s.at>old.at)standings.set(id,s);}
+ for(const e of gifts.values()){
+  put('gift',e.key,e.at,{gift:e});
+  for(const s of standings.values())if(s.userId===e.userId&&Math.abs(s.at-e.at)<=180000){const before=Number.isSafeInteger(s.priorAt)&&s.priorAt<e.at&&s.at>e.at&&Number.isSafeInteger(s.priorRank)&&Number.isSafeInteger(s.priorPoints);put('linked',s.key+'|'+e.key,e.at,{gift:e,event:{key:s.key,title:s.title,userId:s.userId,name:s.name,rank:s.rank,points:s.points,at:s.at,previousRank:before?s.priorRank:null,deltaPoints:before?s.points-s.priorPoints:null},pending:!before});}
+ }
+ for(const e of d.eventNews?.changes||[]){if(e.metric==='advertising'||!Number.isSafeInteger(e.previousRank)||e.previousRank<1||e.previousRank===e.rank&&!(e.deltaPoints>0))continue;put('official',e.key+'|'+e.userId+'|'+e.rank+'|'+e.points,e.at,{event:e});}
+ return records;
+}
+async function saveGiftArchive291(storage,d){
+ const records=giftArchiveRecords291(d);if(!records.size)return 0;let written=0;
+ for(const batch of Array.from({length:Math.ceil(records.size/64)},(_,i)=>[...records].slice(i*64,(i+1)*64))){
+  await storage.transaction(async txn=>{const old=await txn.get(batch.map(([k])=>k)),next={};for(const [k,v] of batch){const prev=old.get(k);if(!prev||prev.kind==='linked'&&prev.pending&&!v.pending)next[k]=v;}if(Object.keys(next).length)await txn.put(next);written+=Object.keys(next).length;});
+ }
+ return written;
+}
+async function giftArchiveHub291(ctx,d){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-ingest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});}
 async function cfGiftNews180(request,ctx){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
  const key=new Request(new URL('/__cache/nico-gift-news-r256',request.url)),backup=new Request(new URL('/__cache/nico-gift-news-last-good-r256',request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let result;
- try{const r=await fetch(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});if(!r.ok||!r.body||!/^application\/json\b/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('home response');}const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>12*1024*1024){await reader.cancel();throw Error('size');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}const data=safeGiftNews180(JSON.parse(raw));result=json(data,200,'public, max-age=10');try{await caches.default.put(backup,json(data,200,'public, max-age=300'));}catch{}}catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'gift-relay',e));try{const previous=await caches.default.match(backup);if(previous){const data=await previous.json(),age=Date.now()-data.checkedAt;if(data.status==='ok'&&Number.isFinite(age)&&age>=0&&age<=300000)result=json({...data,status:'stale'},200,'public, max-age=5');}}catch{}if(!result)result=json({status:'unavailable',events:[],rows:[]},200,'public, max-age=5');}
+ try{const r=await fetch(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});if(!r.ok||!r.body||!/^application\/json\b/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('home response');}const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>12*1024*1024){await reader.cancel();throw Error('size');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}const data=safeGiftNews180(JSON.parse(raw));if(ctx)ctx.waitUntil(giftArchiveHub291(ctx,data).catch(()=>{}));result=json(data,200,'public, max-age=10');try{await caches.default.put(backup,json(data,200,'public, max-age=300'));}catch{}}catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'gift-relay',e));try{const previous=await caches.default.match(backup);if(previous){const data=await previous.json(),age=Date.now()-data.checkedAt;if(data.status==='ok'&&Number.isFinite(age)&&age>=0&&age<=300000)result=json({...data,status:'stale'},200,'public, max-age=5');}}catch{}if(!result)result=json({status:'unavailable',events:[],rows:[]},200,'public, max-age=5');}
  try{await caches.default.put(key,result.clone());}catch{}return result;
 }
 
