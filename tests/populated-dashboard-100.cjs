@@ -44,8 +44,12 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:800});
    const geometry=await group.evaluate(e=>({height:e.clientHeight,width:e.clientWidth,scrollWidth:e.scrollWidth,scrollHeight:e.scrollHeight,rows:[...e.children].map(n=>({height:n.getBoundingClientRect().height,top:n.getBoundingClientRect().top,left:n.getBoundingClientRect().left})),columns:getComputedStyle(e).gridTemplateColumns.split(' ').length}));
-   assert.ok(geometry.height>=200,JSON.stringify(geometry));assert.ok(geometry.scrollWidth<=geometry.width+2,JSON.stringify(geometry));assert.ok(geometry.rows.every(r=>r.height>=50));
-   if(width===390)assert.equal(geometry.columns,1);
+   assert.ok(geometry.height>0,JSON.stringify(geometry));assert.ok(geometry.scrollWidth<=geometry.width+2,JSON.stringify(geometry));assert.ok(geometry.rows.every(r=>r.height>=50));
+   assert.equal(geometry.rows.length,8);
+   if(width===390){assert.equal(geometry.columns,1);assert.ok(geometry.height<=322,JSON.stringify(geometry));assert.ok(geometry.scrollHeight>geometry.height,JSON.stringify(geometry));}
+   else{assert.ok(geometry.columns>=2,JSON.stringify(geometry));assert.ok(geometry.height<200,JSON.stringify(geometry));assert.ok(geometry.scrollHeight<=geometry.height+2,JSON.stringify(geometry));}
+   const reachable=await group.evaluate(e=>{e.scrollTop=e.scrollHeight;const last=e.lastElementChild.getBoundingClientRect(),box=e.getBoundingClientRect();const visible=last.bottom<=box.bottom+2&&last.top>=box.top-2;e.scrollTop=0;return visible;});
+   assert.ok(reachable,'Last gift must be reachable at '+width+'px');
   }
   await page.setViewportSize({width:1440,height:800});
   await page.evaluate(()=>document.querySelector('[data-layout222=list]').click());
