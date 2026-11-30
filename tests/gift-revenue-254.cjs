@@ -10,3 +10,9 @@ assert.equal(giftIconResolver257([{itemId:'a',name:'同名',thumbnail:aIcon},{it
 const reopened=nicoLedgerOpen238(dir);nicoLedgerRow238(reopened,{...r,nicoGiftOfficialTotal:{...r.nicoGiftOfficialTotal,point:1400,checkedAt:later},nicoGiftDetails:{...r.nicoGiftDetails,checkedAt:later,recent:[{...r.nicoGiftDetails.recent[0],thumbnail:aIcon}]}},later);
 const fixed=giftRevenue254(reopened,later);assert.equal(fixed.revenueNews.length,1);assert.equal(fixed.revenueNews[0].thumbnail,aIcon);reopened.close();
 console.log('Verified catalog icon resolution, ambiguity rejection and existing receipt backfill');
+
+// Identical receipt keys merge metadata instead of losing the saved icon or cumulative total.
+const vm=require('node:vm'),ui=require('./details.cjs').giftRevenueUi262('function gnRevenueText254(e){}'),context={};vm.createContext(context);vm.runInContext(ui,context);
+const live={key:'same',id:'lv123456',point:200,at:now,status:'observed',thumbnail:null,eventRanks:[{rank:1}]},saved={...live,thumbnail:aIcon,totalPoints:1400,revenueRank:1};
+const merged=context.gnMergeRevenue262({events:[live],revenueNews:[saved]},now);assert.equal(merged.length,1);assert.equal(merged[0].thumbnail,aIcon);assert.equal(merged[0].totalPoints,1400);assert.equal(merged[0].eventRanks[0].rank,1);assert.equal(context.gnMergeRevenue262({revenueNews:[saved]},now)[0].status,'saved');assert.equal(context.gnMergeRevenue262({revenueNews:[saved]},now+600001,600000).length,0);
+console.log('Saved/live gift merge and ticker age boundary passed');
