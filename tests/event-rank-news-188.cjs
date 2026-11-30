@@ -28,3 +28,10 @@ if (Object.hasOwn(fullFeed,'latestStandings')) {
  const same=eventRankNews188({officialCampaigns142:[event(now+30000,5,100)]},[],now+30000,s);assert.equal(same.changes.length,0);assert.equal(same.latestStandings[0].priorRank,5);assert.equal(same.latestStandings[0].priorAt,now);assert.equal(same.latestStandings[0].priorPoints,100);
  console.log('Fast latest samples and unchanged official rank baseline passed');
 }
+
+if(Object.hasOwn(fullFeed,'latestStandings')){
+ const st={samples:new Map(),changes:[]};eventRankNews188({officialCampaigns142:[event(now,5,100)]},[],now,st);
+ eventRankNews188({officialCampaigns142:[event(now,5,100)]},[],now+240000,st);
+ const newer=eventRankNews188({officialCampaigns142:[event(now+300000,3,500)]},[],now+300000,st);
+ if(newer.standings[0].priorRank!==undefined){assert.equal(newer.changes[0].previousRank,5);assert.equal(newer.standings[0].priorRank,5);assert.equal(newer.standings[0].priorAt,now);}
+}
