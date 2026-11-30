@@ -1647,16 +1647,16 @@ function gnLinkedEvent274(d,now=Date.now(),history=gnLinkedEvent274.history||(gn
  if(d?.status==='ok')gnEventHistory275(members,now,history);
  const rows=[],seen=new Set();
  for(const gift of gnMergeRevenue262(d,now,600000)){
-  if(!/^[1-9]\d{0,14}$/.test(String(gift.userId||''))||!Number.isSafeInteger(gift.point)||gift.point<=0||gift.at>now||!['observed','saved'].includes(gift.status))continue;
+  if(!/^[1-9]\d{0,14}$/.test(String(gift.userId||''))||!Number.isSafeInteger(gift.point)||gift.point<=0||!Number.isFinite(gift.at)||gift.at<now-600000||gift.at>now||typeof gift.key!=='string'||!gift.key||!['observed','saved'].includes(gift.status))continue;
   for(const s of byUser.get(String(gift.userId))||[]){
    const id=s.key+'|'+gift.key;if(seen.has(id))continue;seen.add(id);
    const upper=(groups.get(s.key)||[]).find(v=>v.rank===s.rank-1&&v.at===s.at&&v.points>=s.points);
    const need=upper?upper.points-s.points+1:null;
-   const actual=(f.changes||[]).filter(v=>valid(v)&&v.key===s.key&&String(v.userId)===String(s.userId)&&v.at>=gift.at&&v.at<=s.at&&v.rank===s.rank&&v.points===s.points&&Number.isSafeInteger(v.previousRank)&&v.previousRank>0).sort((a,b)=>b.at-a.at)[0];
+   const actual=(Array.isArray(f.changes)?f.changes:[]).filter(v=>valid(v)&&v.key===s.key&&String(v.userId)===String(s.userId)&&v.at>=gift.at&&v.at<=s.at&&v.rank===s.rank&&v.points===s.points&&Number.isSafeInteger(v.previousRank)&&v.previousRank>0).sort((a,b)=>b.at-a.at)[0];
    const pending=s.at<=gift.at;
    const before=(history.get(s.key+'|'+s.userId)||[]).filter(v=>v.at<gift.at&&gift.at-v.at<=180000).at(-1);
-   const previous=before?.rank??actual?.previousRank;
-   const move=pending?'順位反映待ち':Number.isSafeInteger(previous)?(previous>s.rank?'▲ '+previous+'→'+s.rank+'位':previous<s.rank?'▼ '+previous+'→'+s.rank+'位':'→ KEEP（順位維持）'):'→ KEEP候補（変動未確認）';
+   const previous=before?.rank;
+   const move=pending?'順位反映待ち':Number.isSafeInteger(previous)?(previous>s.rank?'▲ '+previous+'→'+s.rank+'位':previous<s.rank?'▼ '+previous+'→'+s.rank+'位':'→ KEEP（順位維持）'):'順位変動未確認（比較データ不足）';
    let outlook=s.rank===1?'現在1位':need===null?'上位との差：取得待ち':'上位まで '+gnNum180(need)+' pt（逆転に必要な差）';
    if(pending&&need!==null)outlook+=' ／ '+(gift.point>=need?'加算対象なら逆転圏内':'全額加算でも差 '+gnNum180(need-gift.point)+' pt')+'（試算）';
    rows.push({...s,id,at:gift.at,officialAt:s.at,giftName:gift.name||'名称未取得',giftPoint:gift.point,move,outlook,pending,officialDelta:!pending&&before? s.points-before.points:null,receiptStatus:gift.status});
