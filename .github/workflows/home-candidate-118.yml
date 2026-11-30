@@ -21,6 +21,7 @@ on:
       - 'index.html'
       - 'tests/gift-lifetime-238.cjs'
       - 'tests/gift-revenue-254.cjs'
+      - 'tests/revenue-board-255.cjs'
       - 'rankings/index.html'
       - 'worker.js'
       - 'tests/home-runtime-monitor-235.cjs'
@@ -45,6 +46,7 @@ on:
       - 'index.html'
       - 'tests/gift-lifetime-238.cjs'
       - 'tests/gift-revenue-254.cjs'
+      - 'tests/revenue-board-255.cjs'
       - 'rankings/index.html'
       - 'worker.js'
       - 'tests/home-runtime-monitor-235.cjs'
@@ -124,7 +126,7 @@ jobs:
           npm install --prefix /tmp/ranking-browser093 --no-audit --no-fund playwright@1.56.1
           /tmp/ranking-browser093/node_modules/.bin/playwright install --with-deps chromium
           export NODE_PATH=/tmp/ranking-browser093/node_modules
-          for test in safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-229 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192 thumbnail-preview-browser-088 populated-dashboard-100 dashboard-design-222 readable-gift-dashboard-239 nico-gift-news-visible-236 streamer-revenue-242 revenue-contrast-243 official-event-race-244 official-event-simple-246 kohaku-separate-248 kohaku-board-249 event-color-251 event-group-252; do
+          for test in safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-229 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192 thumbnail-preview-browser-088 populated-dashboard-100 dashboard-design-222 readable-gift-dashboard-239 nico-gift-news-visible-236 streamer-revenue-242 revenue-contrast-243 official-event-race-244 official-event-simple-246 kohaku-separate-248 kohaku-board-249 event-color-251 event-group-252 revenue-board-255; do
             node "tests/$test.cjs"
           done
   validate-windows:

@@ -3,7 +3,8 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
 (async()=>{const html=fs.readFileSync('/tmp/safe-gift-home184.html','utf8'),browser=await chromium.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
  await page.route('**/*',r=>r.request().resourceType()==='image'?r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>'}):new URL(r.request().url()).pathname==='/dashboard'?r.fulfill({contentType:'text/html',body:html}):r.fulfill({contentType:'application/json',body:'{}'}));
- await page.goto('https://ranking.test/dashboard');
+ await page.addInitScript(()=>{window.setInterval=()=>0;}); // Synthetic fixture tests: isolate from background polling.
+ await page.goto('https://ranking.test/dashboard');await page.waitForLoadState('networkidle');
  await page.evaluate(()=>{const panel=document.getElementById('official-event-panel'),root=document.getElementById('event-catalog-142');panel.hidden=false;view='events';const rows=[{userId:'123',name:'配信者A',displayRank:1,points:1000},{userId:'456',name:'配信者B',displayRank:2,points:500}];window.raceRows246=rows;root.replaceChildren();eventRows158(root,rows,{key:'fixture-red'},'official',new Map());});
  const list=page.locator('.event-simple246');assert.equal(await list.count(),1);assert.equal(await list.locator('li').count(),2);assert.equal(await list.locator('.gn-user-icon245').count(),2);assert.equal(await list.locator('.rank-metrics,.rank-thumbbox,.event-row-tags-160').count(),0);assert.deepEqual(await list.locator('.rank-score-fill').evaluateAll(ns=>ns.map(n=>n.style.width)),['100%','50%']);assert.match(await list.textContent(),/1,000 pt/);
  for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:800});assert.ok(await list.evaluate(n=>n.scrollWidth<=n.clientWidth+2),String(width));}
