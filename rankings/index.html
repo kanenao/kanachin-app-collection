@@ -457,7 +457,8 @@ html:not([data-rank-layout222=list]) .rankings .rank-list>li[data-rank-id] .kick
 #official-event-panel .event-simple246 li[data-position="1"] .rank-score-fill{background:#ae791d!important}
 #official-event-panel .event-simple246 .gn-user-icon245{width:26px;height:26px;flex-basis:26px}
 @media(max-width:390px){#official-event-panel .event-simple246>li{grid-template-columns:38px minmax(0,1fr)!important;padding:5px 6px!important;gap:5px!important}#official-event-panel .event-simple246 .event-race-line246{gap:4px}#official-event-panel .event-simple246 .rank-overall dd{font-size:12px!important}}
-</style></head>
+</style><style>#nico-gift-details-168>.gn-aud-head249.gn-red181{background:#fbe4eb;color:#8b2545}#nico-gift-details-168>.gn-aud-head249.gn-white181{background:#e3effc;color:#164a84}#nico-gift-details-168>.gn-aud-list249{height:290px;max-height:290px}
+@media(min-width:1150px){#nico-gift-details-168>.gn-aud-head249.gn-white181{grid-area:9/1/10/4!important}#nico-gift-details-168>.gn-aud-head249.gn-red181{grid-area:9/4/10/7!important}#nico-gift-details-168>.gn-aud-list249.gn-white181{grid-area:10/1/11/4!important}#nico-gift-details-168>.gn-aud-list249.gn-red181{grid-area:10/4/11/7!important}#nico-gift-details-168>.gn-aud-stamp249.gn-white181{grid-area:11/1/12/4!important}#nico-gift-details-168>.gn-aud-stamp249.gn-red181{grid-area:11/4/12/7!important}#nico-gift-details-168:has(>.gn-aud-list249)>.gn-kohaku-heading227.gn-white181{grid-area:12/1/13/4!important}#nico-gift-details-168:has(>.gn-aud-list249)>.gn-kohaku-heading227.gn-red181{grid-area:12/4/13/7!important}#nico-gift-details-168:has(>.gn-aud-list249)>.gn-kohaku-list227.gn-white181{grid-area:13/1/14/4!important}#nico-gift-details-168:has(>.gn-aud-list249)>.gn-kohaku-list227.gn-red181{grid-area:13/4/14/7!important}#nico-gift-details-168:has(>.gn-aud-list249)>.gn-kohaku-stamp239.gn-white181{grid-area:14/1/15/4!important}#nico-gift-details-168:has(>.gn-aud-list249)>.gn-kohaku-stamp239.gn-red181{grid-area:14/4/15/7!important}}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page">
@@ -1486,7 +1487,20 @@ function gnEventNews188(root,d){
  if(!list.children.length)list.append(gn180('p','gn-muted180',current?'公式順位取得待ち':'順位変動なし・公式順位の比較待ち'));
  root.append(list);}
 }
+function gnAudition249(root,d){
+ const groups=d.eventNews?.audition;if(!Array.isArray(groups))return;
+ for(const team of ['白組','紅組']){
+ const g=groups.find(x=>x.team===team),rows=g?.rows||[],cls=team==='紅組'?' gn-red181':' gn-white181';
+ const label='紅白歌枠合戦2026 出演者ギフトオーディション・'+team;
+ const list=gnScroll185(gn180('div','gn-ranks180 gn-aud-list249'+cls),label);
+ root.append(gn180('h4','gn-aud-head249'+cls,label));
+ for(const r of rows){const line=gn180('div','gn-kohaku-row227');line.dataset.gnKey185=team+':'+r.userId;line.dataset.gnValue185=JSON.stringify(r);const a=gn180('a','',r.name);a.href='https://www.nicovideo.jp/user/'+encodeURIComponent(r.userId);a.target='_blank';a.rel='noopener noreferrer';line.append(gn180('strong','',r.rank+'位'),a,gn180('b','',gnNum180(r.points)+' pt'));list.append(line);}
+ if(!list.children.length)list.append(gn180('p','gn-muted180','公式オーディション順位取得待ち'));
+ root.append(list,gn180('p','gn-muted180 gn-aud-stamp249'+cls,(g?.checkedAt?new Date(g.checkedAt).toLocaleString('ja-JP')+' 確認 ／ ':'')+'年間加算含む・イベント順位とは別集計'+(g?.stale?' ／ 前回取得分':'')+(g?.status==='imported'?' ／ 手動取り込み':'')));
+ }
+}
 function gnKohakuBoard227(root,d){
+ gnAudition249(root,d);
  const groups=d.eventNews?.kohaku;if(!Array.isArray(groups)||!groups.length)return;
  for(const team of ['紅組','白組']){
   const g=groups.find(x=>x?.team===team),rows=Array.isArray(g?.rows)?g.rows:[],final=g?.status==='final'&&g.finalConfirmed===true;
