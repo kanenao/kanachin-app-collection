@@ -557,6 +557,18 @@ body:has(button:is([data-mode=kick],[data-rank-view=kick])[aria-pressed=true]) #
 .rankings #rank-emergency.rank-sticky267:not([hidden]){max-height:16vh;overflow:auto;overscroll-behavior:auto;background:#fff0e0;color:#862b18;margin-block:0;padding:5px 8px}
 .rankings #rank-emergency[hidden]{display:none!important}
 @media(max-width:759px){#gift-news-global180.rank-sticky267{max-height:14vh}.rankings .rank-view-controls.rank-sticky267 button,.rankings #rank-layout222.rank-sticky267 button{font-size:11px;padding:3px 5px}.rank-statusbar269{font-size:11px}.rankings>.heading.rank-sticky267{padding:4px 6px}}
+</style><style id="rank-nav-style270">
+/* Compact navigation and measured trend readability 270 */
+#rank-jump270{white-space:nowrap;flex:0 0 auto}
+.rankings #rank-layout222 button#rank-jump270{margin-left:auto;color:#16426f;background:#fff;border-color:#9bbde2}
+.rankings #rank-layout222 button#rank-jump270:focus-visible{outline:2px solid #1769bc;outline-offset:2px}
+.rankings .rank-list>li[data-rank-id]>.rank-position .rank-sparkline svg{box-sizing:border-box;min-height:25px;max-width:100%;border:1px solid #ccdbea;border-radius:4px;background:#f4f8fc}
+.rankings .rank-list .rank-spark-guide{stroke:#b9cce0;stroke-dasharray:2 2}
+.rankings .rank-list .rank-spark-path{stroke:var(--card-accent,#176ac5);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.rankings .rank-list .rank-spark-dot{fill:var(--card-accent,#176ac5)}
+.rankings .rank-list .rank-trend-label{font-variant-numeric:tabular-nums;color:#29476a}
+.rankings .rank-list .rank-trend-best{font-weight:700}
+@media(max-width:759px){.rankings #rank-layout222 button#rank-jump270{margin-left:0}.rankings .rank-list>li[data-rank-id]>.rank-position .rank-sparkline svg{min-height:21px}}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -1830,4 +1842,19 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  }
  const observer=new MutationObserver(paint);for(const node of [notice,root.querySelector('#rank-hybrid-label'),root.querySelector('#rank-health'),root.querySelector('#rank-emergency'),root.querySelector('#home-ranking-maintenance')])if(node)observer.observe(node,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});
  paint();
+})();</script><script id="rank-nav-script270">(function rankJump270(){
+ const root=document.querySelector('.rankings');if(!root)return;
+ const init=()=>{const controls=document.getElementById('rank-layout222');if(!controls||document.getElementById('rank-jump270'))return;
+ const button=document.createElement('button');button.type='button';button.id='rank-jump270';button.textContent='↑ 先頭';button.title='現在表示中のランキングの先頭へ移動';button.setAttribute('aria-label','現在表示中のランキングの先頭へ移動');
+ button.addEventListener('click',()=>{
+  const visible=n=>n.getClientRects().length>0&&getComputedStyle(n).visibility!=='hidden';
+  const rows=[...root.querySelectorAll('.rank-list > li[data-rank-id],.rank-list > li[data-position],#official-event-panel .event-list-144 > li')];
+  const row=rows.find(visible);
+  if(row){row.scrollIntoView({block:'start',behavior:'auto'});return;}
+  const panel=[...root.querySelectorAll('.rank-panel,#official-event-panel')].find(visible);
+  (panel||root).scrollIntoView({block:'start',behavior:'auto'});
+ });
+ controls.append(button);
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();</script></body></html>
