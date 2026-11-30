@@ -1303,8 +1303,8 @@ function enhancedThumbnail(row,type){
   img.addEventListener("load",()=>{state.loaded=true;img.style.opacity="1";msg.hidden=true;});
   img.addEventListener("error",()=>{if(++state.index<state.urls.length)img.src=state.urls[state.index];else{state.loaded=false;img.style.opacity="0";msg.hidden=false;}});
  }
- const slot=Math.floor(Date.now()/60000),target=enhancedChannelTarget121(row,type),direct=type==="nico"?enhancedNicoImages120(row):[],signature=[target.url,...direct].join("\n");
- if(state.slot!==slot||state.signature!==signature){state.slot=slot;state.signature=signature;state.urls=[...direct,"/api/home-ranking-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id)+"&slot="+slot,...(type==="nico"?["/api/live-thumbnail?service=nico&id="+encodeURIComponent(row.id)]:[]),...(target.only&&target.url?[target.url]:[])];state.index=0;
+ const slot=Math.floor(Date.now()/60000),target=enhancedChannelTarget121(row,type),direct=type==="nico"?enhancedNicoImages120(row):[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||kickExplicitImage(v)).filter(Boolean))].slice(0,8),signature=[target.url,...direct].join("\n");
+ if(state.slot!==slot||state.signature!==signature){state.slot=slot;state.signature=signature;state.urls=["/api/home-ranking-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id)+"&slot="+slot,...direct,"/api/live-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id),...(target.only&&target.url?[target.url]:[])];state.index=0;
  if(!state.loaded||!state.urls.includes(state.img.getAttribute("src")))state.img.src=state.urls[0];else state.index=state.urls.indexOf(state.img.getAttribute("src"));}
  return state.box;
 }
@@ -1491,7 +1491,7 @@ function gnAudition249(root,d){
  const groups=d.eventNews?.audition;if(!Array.isArray(groups))return;
  for(const team of ['白組','紅組']){
  const g=groups.find(x=>x.team===team),rows=g?.rows||[],cls=team==='紅組'?' gn-red181':' gn-white181';
- const label='紅白歌枠合戦2026 出演者ギフトオーディション・'+team;
+ const label='紅白歌枠合戦2026 出演者ギフトオーディション・'+team+(g?.finalConfirmed?'｜公式確定順位':Date.now()>=Date.parse('2026-11-30T00:00:00+09:00')?'｜終了・確定確認待ち':'');
  const list=gnScroll185(gn180('div','gn-ranks180 gn-aud-list249'+cls),label);
  root.append(gn180('h4','gn-aud-head249'+cls,label));
  for(const r of rows){const line=gn180('div','gn-kohaku-row227');line.dataset.gnKey185='audition:'+team+':'+r.userId;line.dataset.gnValue185=JSON.stringify(r);const a=gn180('a','',r.name);a.href='https://www.nicovideo.jp/user/'+encodeURIComponent(r.userId);a.target='_blank';a.rel='noopener noreferrer';line.append(gn180('strong','',r.rank+'位'),gnRaceIcon245(a,r.userId),gn180('b','',gnNum180(r.points)+' pt'));list.append(line);}
