@@ -511,6 +511,23 @@ html{scroll-padding-top:var(--rank-sticky-height267,0px)}
  .rankings .rank-view-controls.rank-sticky267 button,.rankings #rank-layout222.rank-sticky267 button{flex:0 0 auto;font-size:11px;padding:3px 6px}
 }
 @media(max-height:450px){.rankings>.heading.rank-sticky267 .rank-eyebrow{display:none}#gift-news-global180.rank-sticky267{max-height:16vh}}
+</style><style id="rank-news-style268">
+/* News controls and compact sticky header 268 */
+#gift-news-global180[hidden],#rank-news-pause268[hidden]{display:none!important}
+body:has(button:is([data-mode=kick],[data-rank-view=kick])[aria-pressed=true]) #rank-news-pause268{display:none!important}
+#rank-news-pause268{font:inherit;font-size:12px;line-height:1.35;border:1px solid #a5c9f3;border-radius:6px;background:#f2f7ff;color:#153b69;padding:5px 9px;cursor:pointer;white-space:nowrap}
+#rank-news-pause268[aria-pressed=true]{background:#fff0c9;color:#694200;border-color:#d9ad55}
+#rank-news-pause268:focus-visible{outline:2px solid #f2b646;outline-offset:2px}
+#gift-news-global180.rank-sticky267{overscroll-behavior:auto;max-height:20vh}
+@media(max-width:759px){
+ #gift-news-global180.rank-sticky267{max-height:16vh;padding:3px 5px;gap:3px;min-height:0}
+ #gift-news-global180 .gn-lane192{min-height:24px;padding:2px 4px;gap:4px}
+ #gift-news-global180 .gn-label180{font-size:10px;padding:2px 4px}
+ #rank-news-pause268{font-size:11px;padding:3px 5px}
+ .rankings>.heading.rank-sticky267 .rank-actions{gap:4px;align-items:center}
+ .rankings>.heading.rank-sticky267 .rank-actions button{padding:3px 6px;font-size:11px}
+}
+@media(max-height:450px){#gift-news-global180.rank-sticky267{max-height:13vh}}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -1442,7 +1459,7 @@ var eventNewsCursor192=0,eventNewsLast192='';function gnEventColor251(e){const t
 }
 var gnQueue264=gnNewsQueue264();
 function gnTicker180(reset=false){
- const root=document.getElementById('gift-news-global180');if(!root)return;
+ const root=document.getElementById('gift-news-global180');if(!root)return;if(document.documentElement.dataset.newsPaused268==='1'&&root.querySelector('.gn-lane192'))return;
  if(root.contains(document.activeElement)&&root.querySelector('.gn-lane192'))return;if(!root.getClientRects().length)return;const list=gnMergeRevenue262(giftNewsState180,Date.now(),600000),queued=giftNewsState180?.status==='ok'?gnQueue264.next():null,e=queued?(list.find(x=>x.key===queued.key)||queued):list[giftNewsCursor180%Math.max(1,list.length)];giftNewsFlashKey180=queued?.key||'';
  const fresh=e&&e.status==='observed'&&Date.now()-e.at<=60000&&Date.now()>=e.at;
  if(root.contains(document.activeElement)&&root.querySelector('.gn-lane192'))return;const giftLane=gn180('div','gn-lane192');root.replaceChildren(giftLane);giftLane.append(gn180('strong','gn-label180',queued?'新着ギフト・収益速報':'ギフト・収益速報'));
@@ -1753,4 +1770,12 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-pressed']});
  const ticker=document.getElementById('gift-news-global180');if(ticker)resize?.observe(ticker);
  window.addEventListener('resize',schedule,{passive:true});schedule();
+})();</script><script id="rank-news-script268">(function rankNews268(){
+ const root=document.getElementById('gift-news-global180'),heading=document.querySelector('.rankings > .heading');
+ if(!root||!heading||document.getElementById('rank-news-pause268'))return;
+ const button=document.createElement('button');button.type='button';button.id='rank-news-pause268';button.title='速報の表示だけを停止します。データ取得とランキング更新は継続します。';
+ const doc=document.documentElement;
+ const paint=()=>{const paused=doc.dataset.newsPaused268==='1';button.setAttribute('aria-pressed',String(paused));button.setAttribute('aria-label',paused?'ニュース速報の表示を再開':'ニュース速報の表示を一時停止');button.textContent=paused?'▶ 速報再開':'Ⅱ 速報停止';};
+ button.addEventListener('click',()=>{if(doc.dataset.newsPaused268==='1'){delete doc.dataset.newsPaused268;paint();if(typeof gnTicker180==='function')gnTicker180();}else{doc.dataset.newsPaused268='1';paint();}});
+ (heading.querySelector('.rank-actions')||heading).append(button);paint();
 })();</script></body></html>
