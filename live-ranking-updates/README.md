@@ -14,11 +14,11 @@
 3. 生成された v0.4.8.json をこのディレクトリに新規登録し、GitHubで内容とSHA-256を照合。既存公開済みのバンドルは変更しない。
 4. 最後に生成された manifest.json を反映する。テスト失敗時やバンドル未公開時はmanifestを変更しない。
 
-schema: 1、channel: stable、version: X.Y.Z、bundle: vX.Y.Z.json、sha256: 64桁小文字16進数。バンドルには server.cjs、dashboard.html、details.cjs、thumbnails.cjs、image-relay.cjs、live-stats.cjs と既存6種のテストのみ。データ、秘密情報、起動スクリプトを含めない。2MiB上限。
+schema: 1、channel: stable、version: X.Y.Z、bundle: vX.Y.Z.json、sha256: 64桁小文字16進数。バンドルには server.cjs、dashboard.html、details.cjs、thumbnails.cjs、image-relay.cjs、live-stats.cjs と既存6種のテストのみ。データ、秘密情報、起動スクリプトを含めない。1ファイル512KiB以下、合計2MiB上限。
 
 更新は固定GitHub HTTPS配布元を信頼し、ハッシュ・構文・模擬テストを照合して別ディレクトリへ展開。起動確認に失敗すると直前版へ戻す。実環境の全機能を保証する仕組みではなく、署名による独立した真正性確認は未実装。更新エンジンの変更は別途導入が必要。公開元アカウントの保護を重視する。
 
-現在のmanifestはv0.5.117です。
+現在のmanifestはv0.5.120です。
 
 ## v0.4.8（安定版自動更新対象）
 
@@ -56,6 +56,14 @@ schema: 1、channel: stable、version: X.Y.Z、bundle: vX.Y.Z.json、sha256: 64�
 
 ## v0.5.119（未公開候補）
 
-- 更新エンジンの1ファイル上限（512 KiB）を超過したため、安定版manifestには登録しない。
-- Windows向け更新テストとギフト累計の回帰テストが通過するまで公開しない。
-- 旧版の保存データを変更せず、次候補では更新処理の分割・容量制限・回帰テストを先に修正する。
+- 更新エンジンの1ファイル上限（512 KiB）を超過し、旧パッチとの適用順序にも問題があったため公開しない。安定版manifestには登録していない。
+- 旧版の保存データを変更せず、次候補v0.5.120で更新処理を分割・修正した。
+
+
+## v0.5.120（安定版）
+
+- Kick公式WebhookのKICKsギフト・ギフトサブスクを配信者単位の累計台帳と日別集計に保存。受信明細の24時間整理後も累計・今日／週／月の集計値を保持し、再起動後も復元する。未受信を0として扱わない。
+- 更新パッケージの512KiB/ファイル制限に合わせ、サーバー更新パッチをdetails.cjsへ分割。Kick Webhookの既存パッチと衝突していた適用アンカーを修正。
+- サーバー版の公式イベント速報は順位変動を優先し、順位が変わらないポイントのみの更新を抑制。Web版の公式増減表示は維持。
+- 旧版v0.4.7からの差分適用、Windows更新テスト、Linux回帰テスト、ブラウザー表示・スクロールテスト、サーバー起動・health・dashboard・compact API検査に成功。
+- 安定版manifest: v0.5.120.json。実ユーザーのWindowsサーバーへの適用完了は、次回の自動更新・再起動後のhealth確認で判定する。
