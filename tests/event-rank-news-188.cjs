@@ -11,3 +11,12 @@ assert.equal(eventRankNews188({officialCampaigns142:[event(now+120000,3,500,{met
 const end=Date.parse('2026-11-30T00:00:00+09:00');assert.equal(eventRankNews188({officialCampaigns142:[event(end,1,600)]},[],end,state).standings.length,0);
 const unknown=eventRankNews188({officialCampaigns142:[event(now,5,100,{key:'202611-giftevent-demae31',scoreScope:'event'})]},[],now,{samples:new Map(),changes:[]});assert.equal(unknown.standings[0].period,'unknown');assert.equal(unknown.standings[0].scope,'event');
 console.log('Official event feed: current standings, actual changes, duplicate suppression, scope, end and missing dates passed');
+
+// Full snapshot retains every received rank even when a newer fast page is shorter.
+const many=Array.from({length:60},(_,i)=>({userId:String(1000+i),name:'配信者'+i,rank:i+1,points:6000-i}));
+const whole=event(now,1,1,{rows:many});const fast=event(now+1000,1,1,{rows:many.slice(0,25)});
+const fullFeed=eventRankNews188({officialCampaigns142:[whole]},[fast],now+1000);
+assert.equal(fullFeed.standings.length,60);assert.equal(fullFeed.standings.at(-1).rank,60);assert.ok(fullFeed.standings.every(r=>r.at===now));
+const two=eventRankNews188({officialCampaigns142:[whole,{...whole,key:'202611-giftevent-demae31',scoreScope:'event'}]},[],now);
+assert.equal(two.standings.length,120);
+console.log('All received official standings retained across events and fast partial samples');
