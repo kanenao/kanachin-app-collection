@@ -736,6 +736,12 @@ html[data-rank-layout222=simple] .rankings .rank-panel[data-platform] .rank-list
 .rankings .rank-event-reference288 #home-nico-gift-events{padding:6px!important;margin:4px 0!important;overflow-wrap:anywhere}
 @media(max-width:1000px){.rankings .rank-columns288{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.rankings .rank-top-three288{grid-template-columns:minmax(0,1fr)}}
+</style><style id="rank-stock-style288">
+html .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]>.rank-position>.rank-stock288{display:block;width:100%;min-width:0;height:auto!important;max-height:none!important;flex-basis:100%!important;max-width:none!important}
+html .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]>.rank-position>.rank-stock288>svg.rank-candles288{display:block!important;width:100%!important;height:auto!important;aspect-ratio:132/46;min-height:0!important;max-height:none!important;background:#fff!important;border:1px solid #dbe4ee!important;border-radius:4px}
+html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]>.rank-position>.rank-stock288>svg.rank-candles288{min-height:26px!important}
+html[data-rank-layout222=simple] .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]:not([data-simple-open287="1"])>.rank-position>.rank-stock288{display:none!important}
+@media(min-width:760px){html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-list:not(.event-simple246)>li[data-rank-id]{grid-template-columns:116px minmax(0,1fr)!important}}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -875,7 +881,44 @@ function compactTrend273(box,kind,points){
  }
  box.append(svg);return box;
 }
-function makeRankGraph(type,row){const box=makeRankGraphLegacy273(type,row),data=row.home?enhancedGraph(type,row):sharedGraphPaths(type,row)||rankGraphPaths(rankingHistory.get(type),row.id);return compactTrend273(box,type,data.points||[]);}
+function rankCandles288(points){
+ const out=[];let prev=null;
+ for(const p of points){
+  if(!Number.isFinite(p.at)||!Number.isInteger(p.rank)||p.rank<1||prev&&p.at<=prev.at)continue;
+  const minute=Math.floor(p.at/60000)*60000,connected=!!prev&&p.comparable===true&&p.at-prev.at<=240000;
+  let b=out[out.length-1];
+  if(!b||b.minute!==minute||!connected){b={minute,firstAt:p.at,lastAt:p.at,open:p.rank,close:p.rank,best:p.rank,worst:p.rank,count:1,connected};out.push(b);}
+  else{b.lastAt=p.at;b.close=p.rank;b.best=Math.min(b.best,p.rank);b.worst=Math.max(b.worst,p.rank);b.count++;}
+  prev=p;
+ }
+ return out;
+}
+function makeRankGraph(type,row){
+ const chart=element("span","rank-sparkline rank-stock288"),data=row.home?enhancedGraph(type,row):sharedGraphPaths(type,row)||rankGraphPaths(rankingHistory.get(type),row.id);
+ const last=Math.max(...(data.points||[]).filter(p=>Number.isFinite(p.at)).map(p=>p.at)),start=last-600000;
+ const candles=rankCandles288((data.points||[]).filter(p=>p.at>=start&&p.at<=last));
+ if(!candles.length){chart.append(element("span","rank-trend-label","順位推移・実測待ち"));chart.title="順位推移の実測データ待ち";return chart;}
+ const best=Math.min(...candles.map(b=>b.best)),worst=Math.max(...candles.map(b=>b.worst)),lo=Math.max(1,best-1),hi=Math.max(lo+2,worst+1),current=candles[candles.length-1].close;
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),y=r=>4+(r-lo)/(hi-lo)*30,x=at=>4+(at-start)/600000*104;
+ svg.setAttribute("class","rank-candles288");svg.setAttribute("viewBox","0 0 132 46");svg.setAttribute("role","img");svg.setAttribute("aria-label","直近10分の順位ローソク足、上ほど上位。最高"+best+"位、最新"+current+"位");
+ const add=(tag,attrs,label)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(label){const t=document.createElementNS(ns,"title");t.textContent=label;node.append(t);}svg.append(node);return node;};
+ const time=at=>new Date(at).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit"});
+ for(const rank of [...new Set([lo,Math.round((lo+hi)/2),hi])]){add("line",{x1:3,x2:111,y1:y(rank),y2:y(rank),stroke:"#dbe4ee","stroke-width":.6});add("text",{x:114,y:y(rank)+2,fill:"#475569","font-size":6}).textContent=rank+"位";}
+ for(let i=0;i<candles.length;i++){
+  const b=candles[i],move=b.count<2?"unknown":b.close<b.open?"up":b.close>b.open?"down":"keep",color=move==="up"?"#16834b":move==="down"?"#d03c48":"#778595",cx=x((b.firstAt+b.lastAt)/2);
+  const label=time(b.minute)+" ／ 始 "+b.open+"位・終 "+b.close+"位・最高 "+b.best+"位・最低 "+b.worst+"位（"+b.count+"回実測）";
+  if(b.count===1){add("circle",{cx,cy:y(b.close),r:1.7,fill:color,"data-candle288":"single"},label);continue;}
+  const left=i?cx-x((candles[i-1].firstAt+candles[i-1].lastAt)/2):10,right=i+1<candles.length?x((candles[i+1].firstAt+candles[i+1].lastAt)/2)-cx:10,width=Math.max(.6,Math.min(6,left*.65,right*.65));
+  add("line",{x1:cx,x2:cx,y1:y(b.best),y2:y(b.worst),stroke:color,"stroke-width":1},label);
+  add("rect",{x:cx-width/2,y:(y(b.open)+y(b.close))/2-Math.max(1,Math.abs(y(b.open)-y(b.close)))/2,width,height:Math.max(1,Math.abs(y(b.open)-y(b.close))),fill:color,"data-candle288":move},label);
+ }
+ add("text",{x:4,y:44,fill:"#475569","font-size":6}).textContent=time(start);
+ add("text",{x:108,y:44,fill:"#475569","font-size":6,"text-anchor":"end"}).textContent=time(last);
+ chart.append(svg);
+ const count=candles.reduce((n,b)=>n+b.count,0);
+ chart.title="直近10分（1分足）／最新 "+current+"位・最高 "+best+"位／"+count+"回実測。単独観測は点、欠損は空白。";
+ const summary=element("span","rank-trend-label");summary.append(element("span","rank-trend-count",count+"回実測"),element("span","rank-trend-best","最高"+best+"位"));chart.append(summary);return chart;
+}
 function makeRankGraphLegacy273(type,row){
  const chart=element("span","rank-sparkline"),data=row.home?enhancedGraph(type,row):sharedGraphPaths(type,row)||rankGraphPaths(rankingHistory.get(type),row.id);
  if(data.count===0){chart.append(element("span","rank-trend-label","実測待ち"));chart.title="順位推移の実測データ待ち（0回）";return chart;}
