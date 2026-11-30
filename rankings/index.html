@@ -528,6 +528,35 @@ body:has(button:is([data-mode=kick],[data-rank-view=kick])[aria-pressed=true]) #
  .rankings>.heading.rank-sticky267 .rank-actions button{padding:3px 6px;font-size:11px}
 }
 @media(max-height:450px){#gift-news-global180.rank-sticky267{max-height:13vh}}
+</style><style id="rank-compact-style269">
+/* Compact top dashboard 269 */
+.rankings>.heading.rank-sticky267{padding:5px 10px;min-height:42px;border-radius:7px;background:#12345b}
+.rankings>.heading.rank-sticky267 .rank-eyebrow{display:none}
+.rankings>.heading.rank-sticky267 :is(h1,h2){font-size:clamp(16px,2vw,20px)}
+.rankings>.heading .rank-actions{gap:4px;align-items:center}
+.rankings>.heading .rank-actions button{padding:3px 7px;min-height:27px;font-size:11px}
+.rankings>.heading .rank-auto-countdown{font-size:11px}
+#gift-news-global180.rank-sticky267{padding:4px 8px;gap:3px 7px;min-height:0;max-height:16vh;display:flex;flex-wrap:wrap}
+#gift-news-global180 .gn-lane192{flex:1 1 290px;min-height:23px;padding:2px 4px;gap:4px}
+#gift-news-global180 .gn-final227{flex:1 1 290px}
+#gift-news-global180 .gn-label180{font-size:11px;padding:2px 4px}
+#gift-news-global180 .gn-ticker-content180{font-size:11px;line-height:1.35;gap:4px;white-space:nowrap;overflow-x:auto}
+.rankings .rank-view-controls.rank-sticky267,.rankings #rank-layout222.rank-sticky267{padding:4px 6px;gap:4px;min-height:0}
+.rankings .rank-view-controls.rank-sticky267 button,.rankings #rank-layout222.rank-sticky267 button{padding:4px 7px;min-height:28px;font-size:12px}
+.rankings #rank-layout222 small,.rankings .rank-view-hint{display:none}
+.rankings #rank-layout222{justify-content:flex-start}
+.rank-statusbar269{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f2f7fc;color:#25486e;min-width:0;padding:3px 8px;font-size:12px;line-height:1.4;border-bottom:1px solid #c7d9ec}
+.rank-statusbar269 #notice{margin:0;color:inherit;font-size:inherit;overflow-wrap:anywhere}
+.rank-statusbar269 [data-state=ok]{color:#166a39;font-weight:700}
+.rank-statusbar269 [data-state=warn]{color:#955011;font-weight:700}
+.rank-statusbar269 .rank-source269{flex-shrink:0;font-size:11px}
+.rank-details269{border:1px solid #ccd9e8;border-radius:6px;margin:4px 0 8px;background:#f7faff;color:#243d5d;font-size:12px}
+.rank-details269>summary{padding:5px 8px;cursor:pointer;font-weight:700}
+.rank-details269>div{padding:0 8px 7px;overflow-wrap:anywhere}
+.rank-details269 .hint,.rank-details269 .rank-legend,.rank-details269 #jobs{margin:4px 0;font-size:12px}
+.rankings #rank-emergency.rank-sticky267:not([hidden]){max-height:16vh;overflow:auto;overscroll-behavior:auto;background:#fff0e0;color:#862b18;margin-block:0;padding:5px 8px}
+.rankings #rank-emergency[hidden]{display:none!important}
+@media(max-width:759px){#gift-news-global180.rank-sticky267{max-height:14vh}.rankings .rank-view-controls.rank-sticky267 button,.rankings #rank-layout222.rank-sticky267 button{font-size:11px;padding:3px 5px}.rank-statusbar269{font-size:11px}.rankings>.heading.rank-sticky267{padding:4px 6px}}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -1753,7 +1782,7 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
   queued=false;const next=new Set();let top=0,z=1250;
   const mode=root.querySelector('button[data-mode],button[data-rank-view]');
   const group=mode?.closest('.rank-view-controls,[role="group"],.mode-tabs,.rank-tabs')||mode?.parentElement;
-  const main=ordered([document.querySelector('body>header'),document.getElementById('gift-news-global180'),root.querySelector(':scope > .heading'),root.querySelector('.rank-view-controls')||group,document.getElementById('rank-layout222')]);
+  const main=ordered([document.querySelector('body>header'),document.getElementById('gift-news-global180'),root.querySelector(':scope > .heading'),root.querySelector('#rank-statusbar269'),root.querySelector('#rank-emergency:not([hidden])'),root.querySelector('.rank-view-controls')||group,document.getElementById('rank-layout222')]);
   for(const el of main)top=apply(el,top,z--,next);
   let extra=0;
   for(const panel of root.querySelectorAll('.rank-panel,#official-event-panel')){
@@ -1778,4 +1807,27 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  const paint=()=>{const paused=doc.dataset.newsPaused268==='1';button.setAttribute('aria-pressed',String(paused));button.setAttribute('aria-label',paused?'ニュース速報の表示を再開':'ニュース速報の表示を一時停止');button.textContent=paused?'▶ 速報再開':'Ⅱ 速報停止';};
  button.addEventListener('click',()=>{if(doc.dataset.newsPaused268==='1'){delete doc.dataset.newsPaused268;paint();if(typeof gnTicker180==='function')gnTicker180();}else{doc.dataset.newsPaused268='1';paint();}});
  (heading.querySelector('.rank-actions')||heading).append(button);paint();
+})();</script><script id="rank-compact-script269">(function rankCompact269(){
+ const root=document.querySelector('.rankings'),heading=root?.querySelector(':scope > .heading');if(!heading||document.getElementById('rank-details269'))return;
+ const home=!!root.querySelector('#jobs'),status=document.createElement('div');status.id='rank-statusbar269';status.className='rank-statusbar269';
+ const notice=root.querySelector('#notice'),label=document.createElement('span'),source=document.createElement('span');source.className='rank-source269';
+ status.append(notice||label,source);heading.after(status);
+ const details=document.createElement('details');details.id='rank-details269';details.className='rank-details269';
+ const summary=document.createElement('summary');summary.textContent='集計方法・サーバー取得詳細';const body=document.createElement('div');details.append(summary,body);
+ const views=root.querySelector('.rank-view-controls');
+ if(views)views.after(details);else status.after(details);
+ const nodes=[...root.querySelectorAll(':scope > .hint,:scope > .rank-explanation,:scope > .rank-legend,:scope > #jobs,:scope > #rank-hybrid-mode')];
+ for(const node of nodes){if(node===notice||node.id==='rank-health')continue;body.append(node);}
+ const refresh=root.querySelector('#rank-refresh');if(refresh){refresh.textContent='↻ 更新';refresh.setAttribute('aria-label','ランキングを手動更新');}
+ function paint(){
+  if(home&&notice){const v=notice.textContent.trim();notice.dataset.state=/正常/.test(v)&&!/異常|失敗|遅延|待ち/.test(v)?'ok':'warn';source.textContent='自宅サーバー';return;}
+  const mode=root.querySelector('#rank-hybrid-label')?.textContent?.trim()||'取得状態確認中';
+  const health=root.querySelector('#rank-health'),emergency=root.querySelector('#rank-emergency'),maintenance=root.querySelector('#home-ranking-maintenance');
+  const warning=!!(emergency&&!emergency.hidden||maintenance&&!maintenance.hidden||health&&!health.hidden);
+  const message=warning?'取得状態：確認・注意あり':mode;
+  if(label.textContent!==message)label.textContent=message;label.dataset.state=warning?'warn':'';
+  const s=/強化|自宅/.test(mode)&&!/停止|通常/.test(mode)?'自宅サーバー連携':'Cloudflare';if(source.textContent!==s)source.textContent=s;
+ }
+ const observer=new MutationObserver(paint);for(const node of [notice,root.querySelector('#rank-hybrid-label'),root.querySelector('#rank-health'),root.querySelector('#rank-emergency'),root.querySelector('#home-ranking-maintenance')])if(node)observer.observe(node,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+ paint();
 })();</script></body></html>
