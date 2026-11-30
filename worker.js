@@ -3021,7 +3021,7 @@ export class RankingLiveHub extends DurableObject{
   const internal=new URL(request.url);
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-ingest'&&request.method==='POST'){try{const d=await request.json();if(d?.status!=='ok')return new Response(null,{status:400});await saveGiftArchive291(this.ctx.storage,d);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-warm'&&request.method==='POST'){try{const raw=await fetchBounded(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'}},12*1024*1024);await saveGiftArchive291(this.ctx.storage,safeGiftNews180(JSON.parse(raw)));return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
-  if(internal.hostname==='internal'&&internal.pathname==='/kick-revenue-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month','all'].includes(period))return json({status:'error'},400,'no-store');let stale=false;try{await kickRevenueCollect295(this);}catch{stale=true;}const data=await this.ctx.storage.list({prefix:'kick-revenue295:',limit:1001}),rows=[...data.values()];return json({...kickRevenueRows295(rows.slice(0,1000),period),stale,truncated:rows.length>1000},200,'no-store');}
+  if(internal.hostname==='internal'&&internal.pathname==='/kick-revenue-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month','all'].includes(period))return json({status:'error'},400,'no-store');let stale=false;try{await kickRevenueCollect295(this);}catch{stale=true;}const data=await this.ctx.storage.list({prefix:'kick-revenue295:',limit:1001}),rows=[...data.values()];return json({...kickRevenueRows295(rows.slice(0,1000),period),news:await kickNews296(this.ctx.storage),stale,truncated:rows.length>1000},200,'no-store');}
   if(internal.hostname==='internal'&&internal.pathname==='/kick-revenue-warm'&&request.method==='POST'){try{await kickRevenueCollect295(this);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-period-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month'].includes(period))return json({status:'error'},400,'no-store');const now=Date.now(),bucket=giftPeriods293(now)[period];this.giftPeriodCache293 ||= new Map();const old=this.giftPeriodCache293.get(period);if(old&&old.start===bucket&&now-old.end<60000)return json(old,200,'no-store');const result=await giftPeriodQuery293(this.ctx.storage,period,now);this.giftPeriodCache293.set(period,result);return json(result,200,'no-store');}
   if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-read'&&request.method==='GET'){const cursor=internal.searchParams.get('cursor')||'';if(cursor&&(!/^gift291:\d{13}:(?:gift|official|linked):[a-zA-Z0-9_.!~*'()%|-]+$/.test(cursor)||cursor.length>500))return json({status:'error'},400,'no-store');const page=await this.ctx.storage.list({prefix:'gift291:',reverse:true,limit:101,...(cursor?{end:cursor}:{})}),rows=[...page];return json({status:'ok',entries:rows.slice(0,100).map(([k,v])=>v),nextCursor:rows.length>100?rows[99][0]:null},200,'no-store');}
@@ -3198,7 +3198,7 @@ function kickRevenueSnapshot295(frame,now=Date.now()){
  return frame.entries.flatMap(r=>{const ledger=r.kickGiftLifetime,rev=r.kickRevenueEstimate,id=String(r.id||'');if(!/^[a-z0-9_-]{1,40}$/.test(id)||!ledger||(!ledger.kicks&&!ledger.subscriptions))return [];
  const owner=Number.isSafeInteger(r.kickOfficialId)&&r.kickOfficialId>0?'id:'+r.kickOfficialId:'slug:'+id;
  const rate=rev?.rate,rateDate=rev?.rateDate,day=Date.parse(rateDate+'T00:00:00Z'),fx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&day<=now&&now-day<=7*86400000?{rate,rateDate}:null;
- return [{owner,id,name:r.name||id,ledger,at:now,fx}];});
+ return [{owner,id,name:r.name||id,ledger,at,fx}];});
 }
 function kickRevenueRows295(saved,period,now=Date.now()){
  const buckets=giftPeriods293(now),field={day:'today',week:'week',month:'month',all:'total'}[period];if(!field)return null;
@@ -3211,13 +3211,40 @@ function kickRevenueRows295(saved,period,now=Date.now()){
  rows.sort((a,b)=>(b.jpy??-1)-(a.jpy??-1)||a.owner.localeCompare(b.owner));
  return {status:'ok',period,start:period==='all'?null:buckets[period],end:now,rate:fx?.rate??null,rateDate:fx?.rateDate??null,complete:false,ownerCount:rows.length,rows:rows.slice(0,100).map((r,i)=>({...r,rank:r.jpy===null?null:i+1}))};
 }
+function kickLedgerChanges296(before,after){
+ if(!before||before.owner!==after.owner||after.at<=before.at)return [];
+ const out=[];
+ for(const kind of ['kicks','subscriptions']){
+  const a=before.ledger?.[kind],b=after.ledger?.[kind];
+  if(!a||!b||!Number.isSafeInteger(a.since)||a.since!==b.since||!Number.isSafeInteger(a.checkedAt)||!Number.isSafeInteger(b.checkedAt)||b.checkedAt<=a.checkedAt||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(b.total)||b.total<=a.total)continue;
+  out.push({owner:after.owner,id:after.id,name:after.name,kind,delta:b.total-a.total,total:b.total,from:a.checkedAt,at:b.checkedAt,observedAt:after.at});
+ }
+ return out;
+}
+function mergeKickLedger296(before,after){
+ if(!before||before.owner!==after.owner)return after;
+ if(after.at<before.at)return before;
+ const ledger={...after.ledger};for(const kind of ['kicks','subscriptions']){
+  const a=before.ledger?.[kind],b=after.ledger?.[kind];
+  // Do not erase known totals on missing or older observations. Period counters must belong to the same calendar bucket.
+  if((!b||b.checkedAt<a?.checkedAt)&&a){const old={...a};for(const [period,field] of [['day','today'],['week','week'],['month','month']])if(giftPeriods293(before.at)[period]!==giftPeriods293(after.at)[period])old[field]=null;ledger[kind]=old;}
+ }
+ return {...after,ledger,fx:after.fx||before.fx||null};
+}
+async function saveKickRevenue296(storage,rows){
+ for(const row of rows){const key='kick-revenue295:'+row.owner;await storage.transaction(async txn=>{
+  const old=await txn.get(key);if(old&&row.at<=old.at)return;
+  const next=mergeKickLedger296(old,row),updates={[key]:next};
+  for(const e of kickLedgerChanges296(old,row)){const id='kick-news296:'+String(e.at).padStart(13,'0')+':'+encodeURIComponent(e.owner)+':'+e.kind+':'+e.total;updates[id]=e;}
+  await txn.put(updates);
+ });}
+}
+async function kickNews296(storage){const saved=await storage.list({prefix:'kick-news296:',reverse:true,limit:100});return [...saved.values()];}
 async function kickRevenueCollect295(hub,now=Date.now()){
  if(hub.kickRevenueLast295&&now-hub.kickRevenueLast295<60000)return hub.kickRevenueLast295;
  const raw=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/rankings/compact',{headers:{accept:'application/json'}},2097152)),frame=enhancedHomeFrames(raw,now)?.frames?.kick;
  if(!frame||frame.stale)throw Error('Kick home snapshot unavailable');
- const rows=kickRevenueSnapshot295(frame,now),updates={};for(const r of rows)updates['kick-revenue295:'+r.owner]=r;
- // Store last observed cumulative counters, not sums of successive snapshots.
- if(Object.keys(updates).length)await hub.ctx.storage.put(updates);
+ const rows=kickRevenueSnapshot295(frame,now);await saveKickRevenue296(hub.ctx.storage,rows);
  hub.kickRevenueLast295=now;return now;
 }
 async function giftArchiveHub291(ctx,d){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-ingest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});}
