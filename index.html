@@ -438,7 +438,7 @@ function gnKohakuBoard227(root,d){
  for(const team of ['紅組','白組']){
   const g=groups.find(x=>x?.team===team),rows=Array.isArray(g?.rows)?g.rows:[],final=g?.status==='final'&&g.finalConfirmed===true;
   const label=team+'｜'+(final?'確定順位':rows.length?'公式暫定順位':'公式発表待ち');
-  root.append(gn180('h4','gn-kohaku-heading227 '+(team==='紅組'?'gn-red181':'gn-white181'),'紅白歌枠合戦2026・'+label));
+  root.append(gn180('h4','gn-kohaku-heading227 '+(team==='紅組'?'gn-red181':'gn-white181'),'紅白歌枠合戦2026 イベントランキング・'+label));
   const list=gnScroll185(gn180('div','gn-ranks180 gn-kohaku-list227 '+(team==='紅組'?'gn-red181':'gn-white181')),label);
   const stamp=g?.checkedAt?new Date(g.checkedAt).toLocaleString('ja-JP')+' 確認':'';
   for(const r of rows){if(!/^[1-9]\d{0,14}$/.test(String(r.userId||''))||!Number.isSafeInteger(r.rank)||r.rank<1)continue;
@@ -453,7 +453,7 @@ function gnKohakuBoard227(root,d){
 function gnKohakuTicker227(){
  const groups=giftNewsState180?.eventNews?.kohaku;if(!Array.isArray(groups)||!groups.length)return null;
  const rows=groups.filter(g=>g?.status==='final'&&g.finalConfirmed===true).flatMap(g=>(g.rows||[]).filter(r=>Number.isSafeInteger(r.rank)&&r.rank>0&&r.rank<=15&&/^[1-9]\d{0,14}$/.test(String(r.userId||''))).map(r=>({...r,team:g.team,at:g.checkedAt})));
- const lane=gn180('div','gn-lane192 gn-final227');lane.setAttribute('aria-label','紅白歌枠合戦2026 確定順位速報');lane.append(gn180('strong','gn-label180 gn-final-label227','紅白・確定順位速報'));
+ const lane=gn180('div','gn-lane192 gn-final227');lane.setAttribute('aria-label','紅白歌枠合戦2026 イベントランキング確定順位速報');lane.append(gn180('strong','gn-label180 gn-final-label227','紅白イベント・確定順位速報'));
  const body=gn180('div','gn-ticker-content180'),r=rows[eventNewsCursor192%Math.max(1,rows.length)];
  if(r){const a=gn180('a','',r.name);a.href='https://www.nicovideo.jp/user/'+r.userId;a.target='_blank';a.rel='noopener noreferrer';body.append(gn180('strong','',r.team+' '+r.rank+'位（確定）'),a,gn180('strong','gn-point180',gnNum180(r.points)+' pt'));}
  else body.append(gn180('span','','公式確定結果の発表待ち'));
