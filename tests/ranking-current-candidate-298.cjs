@@ -5,6 +5,16 @@ function extract(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+1);assert.ok(i>
 const liveSource=extract('function gnLiveEventAllowed298(','function gnEventTickerLinked274(');
 const allowed=new Function(liveSource+';return gnLiveEventAllowed298;')();
 const now=Date.parse('2026-12-01T06:00:00+09:00');
+const safe=new Function('validGiftImage184',worker.slice(worker.indexOf('function safeGiftNews180('),worker.indexOf('function giftArchiveRecords291('))+';return safeGiftNews180;')(()=>null);
+const event=(key,extra={})=>({key,id:key,title:key,userId:'123',name:'fixture',rank:3,points:100,at:now-1000,period:'active',previousRank:4,priorRank:4,priorPoints:50,priorAt:now-2000,...extra});
+const events=[event('202612-giftevent-new'),event('202612-giftevent-ended'),event('202611-kohaku-aka'),event('202612-nicoadevent-test'),event('202612-giftevent-ad',{metric:'advertising'})];
+const input={status:'ok',checkedAt:now,events:[],rows:[],eventNews:{events:[{key:'202612-giftevent-new',period:'active'},{key:'202612-giftevent-ended',period:'ended'}],standings:events,latestStandings:events,changes:events}};
+const result=safe(input,now);
+assert.deepEqual(result.eventNews.standings.map(e=>e.key),['202612-giftevent-new']);
+assert.deepEqual(result.eventNews.changes.map(e=>e.key),['202612-giftevent-new']);
+assert.equal(result.eventNews.latestStandings[0].priorRank,4);
+assert.equal(result.eventNews.events.find(e=>e.key==='202612-giftevent-ended').period,'ended');
+
 assert.equal(allowed({key:'202611-kohaku-aka',period:'active'},{},now),false);
 assert.equal(allowed({key:'new',period:'active'},{events:[{key:'new',period:'ended'}]},now),false);
 assert.equal(allowed({key:'new',period:'active'},{events:[{key:'new',endsAt:now}]},now),false);
