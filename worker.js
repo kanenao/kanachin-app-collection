@@ -1837,24 +1837,40 @@ function homeKickThumbnailRows261(data,id,now=Date.now()){
  if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>45000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
  return frame.entries.some(r=>r?.id===id)?frame.entries:[];
 }
-async function liveThumbnail(request){
+// On a cold edge, use the bounded shared home snapshot reader and its short cache.
+async function kickThumbHomeRows290(request,id,ctx,env){
+ if(!ctx||!env)return [];
+ try{
+  const origin=new URL(request.url).origin;
+  const response=await enhancedHomeRanking(new Request(origin+"/api/home-ranking-data"),ctx,env);
+  return response.ok?homeKickThumbnailRows261(await response.json(),id):[];
+ }catch{return [];}
+}
+function kickThumbIdentity290(row){
+ const id=kickStreamIdentity289(row?.kickStreamId),start=Date.parse(row?.startedAt);
+ return id||Number.isFinite(start)?(id||"unknown")+"-"+(Number.isFinite(start)?start:"unknown"):"";
+}
+async function liveThumbnail(request,ctx,env){
  const url=new URL(request.url),type=url.searchParams.get("service"),id=url.searchParams.get("id")||"";
  if(request.method!=="GET")return new Response(null,{status:405});
  if(!(type==="nico"?/^lv\d{5,15}$/.test(id):type==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return new Response(null,{status:400});
  const preview=type==="nico"&&url.searchParams.get("preview")==="1";
- const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r51")+"/"+type+"/"+id+(preview?"/preview":""));
+ let key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r52")+"/"+type+"/"+id+(preview?"/preview":""));
  const sourceKey=new Request(url.origin+"/__cache/nico-preview-source-r59/"+id);
- try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
+ if(type==="nico")try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let rows=[];
  // Prefer validated home ranking membership, then normal ranking cache. No user-supplied upstream URLs.
  if(type==="kick")try{const cached=await caches.default.match(new Request(new URL("/__cache/home-ranking-data-r232",url.origin)));if(cached)rows=homeKickThumbnailRows261(await cached.json(),id);}catch{}
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
+ if(!rows.length&&type==="kick")rows=await kickThumbHomeRows290(request,id,ctx,env);
  if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
+ const streamKey=type==="kick"?kickThumbIdentity290(known):"";
+ if(type==="kick"&&streamKey){key=new Request(key.url+"/"+encodeURIComponent(streamKey));try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}}
  if(preview){
   // Only use a previously successful public image URL; never repeat expensive program detail lookups.
   let source="";
@@ -1887,9 +1903,9 @@ async function liveThumbnail(request){
   }
   if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
- if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age=25"}});
+ if(!result)result=new Response(null,{status:404,headers:{"cache-control":type==="kick"?"public, max-age=10":"public, max-age=25"}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
- try{await caches.default.put(key,result.clone());}catch{}
+ if(type==="nico"||streamKey)try{await caches.default.put(key,result.clone());}catch{}
  return result;
 }
 
@@ -2133,7 +2149,7 @@ function isRankingPagePath(path){
 }
 const sharedDashboardShell127="<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>LIVE配信ランキング | かなちんの作成アプリ集</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f7fb;color:#182338;font-family:system-ui,sans-serif}#screen{position:fixed;inset:0}iframe{position:absolute;inset:0;border:0;width:100%;height:100%;background:#f4f7fb}iframe[hidden],#status[hidden]{display:none}#status{position:relative;z-index:2;padding:16px;background:#fff;border-bottom:1px solid #ccd5e2;line-height:1.7}#status a{color:#245fa9}#status p{margin:0 0 6px}#status.standby{position:fixed;right:12px;bottom:12px;border:1px solid #ccd5e2;border-radius:8px;max-width:calc(100% - 56px);font-size:12px;box-shadow:0 2px 10px #0002}</style></head><body><main id=\"screen\"></main><div id=\"status\" role=\"status\"><p id=\"message\">自宅サーバーのランキング画面に接続中…</p><a href=\"https://kane-nao.tail7d733c.ts.net/dashboard\" target=\"_blank\" rel=\"noopener noreferrer\">自宅版を直接開く</a> ／ <a href=\"/api/ranking-page?view=standby\">予備版を開く</a></div><noscript><a href=\"/api/ranking-page?view=standby\">ランキングを開く</a></noscript><script>\n(()=>{const HOME=\"https://kane-nao.tail7d733c.ts.net\",screen=document.getElementById(\"screen\"),status=document.getElementById(\"status\"),message=document.getElementById(\"message\");let home=null,backup=null,ready=false,lastSeen=0,deadline=0,nextProbe=0,busy=false;\nfunction standby(reason){ready=false;if(home){home.remove();home=null;}if(!backup){backup=document.createElement(\"iframe\");backup.title=\"予備ランキング\";backup.src=\"/api/ranking-page?view=standby\";screen.append(backup);}backup.hidden=false;status.hidden=false;status.className=\"standby\";message.textContent=reason+\" ／ 自動復旧確認中\";nextProbe=Date.now()+60000;}\nfunction openHome(){if(home)return;home=document.createElement(\"iframe\");home.title=\"自宅サーバー共通ランキング\";home.setAttribute(\"sandbox\",\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation\");home.referrerPolicy=\"no-referrer\";home.src=HOME+\"/dashboard?embed=1\";home.style.visibility=\"hidden\";screen.append(home);deadline=Date.now()+18000;lastSeen=0;}\nwindow.addEventListener(\"message\",e=>{if(e.origin!==HOME||!home||e.source!==home.contentWindow||e.data?.type!==\"kanachin-ranking-ready\")return;lastSeen=Date.now();if(!ready){ready=true;home.style.visibility=\"visible\";if(backup){backup.remove();backup=null;}status.hidden=true;status.className=\"\";}});\nasync function check(){if(document.hidden||busy)return;const now=Date.now();if(home&&((!ready&&now>=deadline)||(ready&&now-lastSeen>35000))){standby(\"自宅画面との接続待ち\");return;}if(home||now<nextProbe)return;busy=true;try{const r=await fetch(\"/api/home-ranking-status\",{cache:\"no-store\",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.status===\"online\")openHome();else nextProbe=Date.now()+30000;}catch{nextProbe=Date.now()+30000;}finally{busy=false;}}\nopenHome();setInterval(check,2000);document.addEventListener(\"visibilitychange\",()=>{if(!document.hidden){if(home&&ready)lastSeen=Date.now();void check();}});\n})();\n</script></body></html>";
 // Single source of truth for all public site revision labels. Update this once per release.
-const SITE_REVISION="2026.12.02-r177";
+const SITE_REVISION="2026.12.02-r178";
 function withSiteRevision(html){return html.replaceAll("__SITE_REVISION__",SITE_REVISION);}
 function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
@@ -2747,7 +2763,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
- if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
+ if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request,ctx,env);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
