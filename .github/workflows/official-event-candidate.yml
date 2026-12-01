@@ -40,6 +40,21 @@ jobs:
             assert.equal(r.status,0,f+' failed');
           }
           u.testFiles(dir);
+          const env={...process.env,RANKING_OFFLINE_TEST:'1',RANKING_DATA_DIR:'/tmp/event-ci-ad-tests'};
+          const adTest=`
+          const a=require('node:assert/strict'),{eventRankNews188}=require('./server.cjs');
+          const now=Date.parse('2026-12-01T12:00:00+09:00');
+          const key='202611-nicoadevent-christmasbanner',giftKey='202611-giftevent-ccvtuber';
+          const state={samples:new Map(),changes:[]};
+          const event=(key,metric,at,rank,points)=>({key,metric,status:'api',scoreScope:'event',checkedAt:new Date(at).toISOString(),rows:[{userId:'123',name:'fixture',rank,points}]});
+          const run=(at,rows)=>eventRankNews188({officialCampaigns142:rows},[],at,state,'advertising');
+          a.equal(run(now,[event(key,'advertising',now,3,100),event(giftKey,'gift',now,1,999)]).changes.length,0);
+          const next=run(now+60000,[event(key,'advertising',now+60000,2,150),event(giftKey,'gift',now+60000,1,9999)]);
+          a.equal(next.changes.length,1);a.equal(next.changes[0].key,key);a.equal(next.changes[0].metric,'advertising');a.equal(next.changes[0].deltaPoints,50);a.equal(next.changes[0].previousRank,3);
+          const gift=eventRankNews188({officialCampaigns142:[event(key,'advertising',now,3,100)]},[],now);a.equal(gift.standings.length,0);
+          console.log('Independent advertising news regression passed');
+          `;
+          const ad=spawnSync(process.execPath,['-e',adTest],{cwd:dir,env,stdio:'inherit',timeout:30000});assert.equal(ad.status,0,'advertising feed test');
           console.log('Original updater tests passed for generated candidate');
           NODE
       - name: Verify offline server routes and script syntax
@@ -54,7 +69,7 @@ jobs:
             for(let i=0;i<40;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,250));}}
             assert.equal(health?.mode,'hybrid-v0.5.133');
             const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();
-            assert(html.includes('official-event-panel'));
+            assert(html.includes('official-event-panel'));assert(html.includes('gnAdvertisingNews289'));
             for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
             const events=await(await fetch('http://127.0.0.1:31991/api/nico-gift-events')).json();assert(Array.isArray(events.events));
             const ranking=await(await fetch('http://127.0.0.1:31991/api/rankings/compact')).json();assert.equal(ranking.mode,'hybrid-v0.5.133');
