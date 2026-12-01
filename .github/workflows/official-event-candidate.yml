@@ -96,6 +96,16 @@ jobs:
            const a=gift.getBoundingClientRect(),b=ad.getBoundingClientRect();
            if(innerWidth>760?(b.left<a.right-2||Math.abs(b.top-a.top)>2):(b.top<a.bottom-2))throw Error('responsive placement '+innerWidth+' '+JSON.stringify([a.toJSON(),b.toJSON()]));
            const lane=gnAdvertisingTicker290(d);if(!lane.textContent.includes('ニコニ広告速報'))throw Error('ticker');
+           const giftKey='202611-giftevent-ccvtuber',giftEntry={...entry,key:giftKey,title:'VTuber配信チャレンジ',metric:'gift',id:'gift-fixture',at:now-1000,scope:'event',period:'active'};
+           const both={status:'ok',events:[],revenueNews:[],eventNews:{events:[{key:giftKey,period:'active',metric:'gift'}],changes:[giftEntry],standings:[],advertising:d.eventNews.advertising}};
+           const common=document.createElement('div');gnCommonEventNews291(common,both);
+           const news=common.querySelector('.gn-event-news188:not(.gn-current247)');
+           if(news?.previousElementSibling?.textContent!=='公式イベント｜順位変動速報')throw Error('common heading');
+           if(news.querySelectorAll('.gn-event-gift291').length!==1||news.querySelectorAll('.gn-event-ad291').length!==1)throw Error('common feed type separation');
+           if(news.firstElementChild.querySelector('.gn-event-ad291')===null)throw Error('common feed timestamp order');
+           const savedState=giftNewsState180,savedCursor=eventNewsCursor192;
+           try{giftNewsState180=both;eventNewsCursor192=2;const unified=gnCommonEventTicker291();if(!unified.textContent.includes('公式イベント｜順位変動速報'))throw Error('common ticker heading');if(!unified.querySelector('.gn-event-ad291'))throw Error('common ticker advertising');}finally{giftNewsState180=savedState;eventNewsCursor192=savedCursor;}
+
            document.body.dataset.adLayout='passed';
           }catch(e){document.body.dataset.adLayout='failed';document.body.append(document.createTextNode(String(e)));}
           </script>`;
