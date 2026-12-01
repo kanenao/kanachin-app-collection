@@ -24,6 +24,8 @@ jobs:
           node development/official-event-rankings.test.cjs
           node development/official-event-catalog-bridge.test.cjs
           node development/build-official-event-candidate.cjs live-ranking-updates/v0.5.133-candidate.json /tmp/official-event-candidate.json
+          cmp /tmp/official-event-candidate.json live-ranking-updates/v0.5.133.json
+          sha256sum live-ranking-updates/v0.5.133.json
       - name: Verify original base and stage integration candidate
         run: |
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/event-base.zip
