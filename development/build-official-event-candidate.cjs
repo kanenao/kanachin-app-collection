@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {parseOfficialEventList,mergeOfficialEventList}=require('./official-event-discovery.cjs');
 const {mergeCatalog288,eligibleKeys288,mayLink288}=require('./official-event-catalog-bridge.cjs');
+const {patchAdvertising289,helper:adHelper}=require('./official-advertising-news.cjs');
 function patchSource288(src,helperCode){
  const pairs=[
  ["function eventCatalog142(){","function eventCatalogBase288(){"],
@@ -39,6 +40,6 @@ async function refreshDiscovery288(){
  finally{refreshDiscovery288.busy=false;}
 }
 const helperCode=[parseOfficialEventList,mergeOfficialEventList,mergeCatalog288,eligibleKeys288,mayLink288,getDiscovery288,discoveryFile288,eventCatalog142,refreshDiscovery288].map(x=>x.toString()).join('\n');
-function build(bundle){if(bundle?.version!=='0.5.133'||typeof bundle.files?.['server.cjs']!=='string')throw Error('requires v0.5.133 candidate');const marker='module._compile(source0,__filename);',src=bundle.files['server.cjs'];if(src.split(marker).length!==2)throw Error('bundle compile anchor');const test=bundle.files['test.cjs'],old='a.equal(g.events.length,5);',updated="a.equal(g.events.length,6);a.equal(g.events.find(x=>x.key==='202611-nicoadevent-christmasbanner').metric,'advertising');";if(typeof test!=='string'||test.split(old).length!==2)throw Error('catalog regression test anchor');return {...bundle,files:{...bundle.files,'test.cjs':test.replace(old,()=>updated),'server.cjs':src.replace(marker,()=> 'source0=('+patchSource288.toString()+')(source0,'+JSON.stringify(helperCode)+');\n'+marker)}};}
+function build(bundle){if(bundle?.version!=='0.5.133'||typeof bundle.files?.['server.cjs']!=='string')throw Error('requires v0.5.133 candidate');const marker='module._compile(source0,__filename);',src=bundle.files['server.cjs'];if(src.split(marker).length!==2)throw Error('bundle compile anchor');const test=bundle.files['test.cjs'],old='a.equal(g.events.length,5);',updated="a.equal(g.events.length,6);a.equal(g.events.find(x=>x.key==='202611-nicoadevent-christmasbanner').metric,'advertising');";if(typeof test!=='string'||test.split(old).length!==2)throw Error('catalog regression test anchor');return {...bundle,files:{...bundle.files,'test.cjs':test.replace(old,()=>updated),'server.cjs':src.replace(marker,()=> 'source0=('+patchSource288.toString()+')(source0,'+JSON.stringify(helperCode)+');\nsource0=('+patchAdvertising289.toString()+')(source0,'+JSON.stringify(adHelper)+');\n'+marker)}};}
 module.exports={patchSource288,build};
 if(require.main===module){const input=process.argv[2],output=process.argv[3];if(!input||!output||path.resolve(input)===path.resolve(output))throw Error('provide distinct candidate input/output');const b=build(JSON.parse(fs.readFileSync(input,'utf8')));fs.writeFileSync(output,JSON.stringify(b),{flag:'wx'});}
