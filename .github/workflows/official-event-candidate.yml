@@ -106,6 +106,16 @@ jobs:
            const savedState=giftNewsState180,savedCursor=eventNewsCursor192;
            try{giftNewsState180=both;eventNewsCursor192=2;const unified=gnCommonEventTicker291();if(!unified.textContent.includes('公式イベント｜順位変動速報'))throw Error('common ticker heading');if(!unified.querySelector('.gn-event-ad291'))throw Error('common ticker advertising');}finally{giftNewsState180=savedState;eventNewsCursor192=savedCursor;}
 
+           const rk='202611-nicoadevent-osechi',ended='202611-nicoadevent-ended';
+           const rankFeed={...both,eventNews:{...both.eventNews,advertising:{events:[{key,title:'クリスマスバナー',period:'active'},{key:rk,title:'ニコニ広告重箱祭',period:'active'},{key:ended,period:'ended'}],standings:[{...entry,rank:2,points:150},{...entry,rank:1,userId:'456',name:'first',points:300},{...entry,key:rk,rank:1},{...entry,key:ended},{...entry,key:giftKey,metric:'gift'}]}}};
+           const rankNext=document.createElement('div');rankNext.innerHTML='<h3>fixture</h3><p>note</p><h4 class="gn-event-heading188 gn-current247">開催中の公式ギフトランキング</h4><div class="gn-event-news188 gn-current247">gift</div>';
+           gnAdvertisingRankings292(rankNext,rankFeed);gnCompact272(root,rankNext);
+           const gr=root.querySelector('[data-gn-section272="events"]'),ar=root.querySelector('[data-gn-section272="advertising-rank"]');
+           if(!gr||!ar||gr.nextElementSibling!==ar)throw Error('ranking adjacency');
+           if(ar.querySelectorAll('.gn-ad-rank-group292').length!==2||ar.querySelectorAll('.gn-ad-rank-row292').length!==3)throw Error('ranking event isolation');
+           if(!ar.querySelector('.gn-ad-rank-row292').textContent.startsWith('1位'))throw Error('official rank order');
+           const ga=gr.getBoundingClientRect(),ab=ar.getBoundingClientRect();
+           if(innerWidth>760?(ab.left<ga.right-2||Math.abs(ab.top-ga.top)>2):(ab.top<ga.bottom-2))throw Error('ranking responsive placement');
            document.body.dataset.adLayout='passed';
           }catch(e){document.body.dataset.adLayout='failed';document.body.append(document.createTextNode(String(e)));}
           </script>`;
