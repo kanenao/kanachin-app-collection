@@ -6,12 +6,14 @@ on:
       - 'live-ranking-updates/v0.5.134-candidate.json'
       - 'live-ranking-updates/v0.5.134.json'
       - 'tests/home-kick-recovery-289.cjs'
+      - 'tests/rank-compact-269.cjs'
       - '.github/workflows/home-candidate-134.yml'
   pull_request:
     paths:
       - 'live-ranking-updates/v0.5.134-candidate.json'
       - 'live-ranking-updates/v0.5.134.json'
       - 'tests/home-kick-recovery-289.cjs'
+      - 'tests/rank-compact-269.cjs'
       - '.github/workflows/home-candidate-134.yml'
   workflow_dispatch:
 permissions:
