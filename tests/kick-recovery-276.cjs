@@ -23,3 +23,11 @@ while(s.probe)s.probe.events.error();assert.equal(s.loaded,true);assert.equal(s.
 fake.kickThumbnail({id:'abc',home:true,kickStreamId:'11'});assert.equal(s.loaded,false);assert.equal(s.img.hidden,true);
 fake.kickThumbPrune(new Set());assert.equal(fake.kickThumbStates.size,0);
 console.log('Kick name and thumbnail fallback regression passed');
+
+const helpers=new Function(w.slice(w.indexOf('function kickJapaneseDisplay197('),w.indexOf('function kickPage(payload)'))+';return {kickStreamIdentity289,kickStreamMatches289}')();
+assert.equal(helpers.kickStreamIdentity289(12345678),'12345678');
+assert.equal(helpers.kickStreamIdentity289(Number.MAX_SAFE_INTEGER+1),'');
+assert.equal(helpers.kickStreamIdentity289('ABCDEF12-1234-1234-1234-123456789ABC'),'abcdef12-1234-1234-1234-123456789abc');
+assert.equal(helpers.kickStreamMatches289('123','124'),false);
+assert.equal(helpers.kickStreamMatches289('123','abcdef12-1234-1234-1234-123456789abc'),true);
+console.log('Kick numeric and UUID stream identity passed');

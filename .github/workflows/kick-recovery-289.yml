@@ -1,0 +1,27 @@
+name: Kick recovery focused regression
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'rankings/index.html'
+      - 'tests/kick-recovery-276.cjs'
+      - 'tests/home-ranking-parity-r126.cjs'
+      - '.github/workflows/kick-recovery-289.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-kick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --input-type=module --check < worker.js
+      - run: node tests/kick-recovery-276.cjs
+      - run: node tests/kick-japanese-cf-197.cjs
+      - run: node tests/home-ranking-parity-r126.cjs
+      - run: node tests/kick-kpp-evidence-cf-198.cjs
+      - run: node tests/kick-verified-cf-195.cjs
+      - run: node tests/kick-yen-parity-194.cjs
