@@ -14,6 +14,28 @@ assert.deepEqual(result.eventNews.standings.map(e=>e.key),['202612-giftevent-new
 assert.deepEqual(result.eventNews.changes.map(e=>e.key),['202612-giftevent-new']);
 assert.equal(result.eventNews.latestStandings[0].priorRank,4);
 assert.equal(result.eventNews.events.find(e=>e.key==='202612-giftevent-ended').period,'ended');
+{
+ const part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i);return s.slice(i,j);};
+ const api=new Function(part(worker,'function giftPeriods293(','function giftPeriodRows293(')+part(worker,'function kickPeriodCounter302(','function kickLedgerChanges296(')+';return kickRevenueRows295;')();
+ const at=Date.parse('2026-12-01T00:02:00+09:00'),old=at-240000;
+ const ledger=(total,checkedAt)=>({total,today:total,week:total,month:total,since:checkedAt-86400000,checkedAt});
+ const rows=[{owner:'id:1',id:'abc',at,fx:{rate:150,rateDate:'2026-11-30'},ledger:{kicks:ledger(100,at),subscriptions:ledger(20,old)}}];
+ assert.equal(api(rows,'day',at).rows[0].subscriptions,null);
+ assert.equal(api(rows,'day',at).rows[0].partial,true);
+ assert.equal(api(rows,'month',at).rows[0].subscriptions,null);
+ assert.equal(api(rows,'week',at).rows[0].subscriptions,20);
+ assert.equal(api(rows,'all',at).rows[0].stale,true);
+ const store=new Map(),fn=new Function('localStorage',part(html,'function kickComparable302(','function kickRankChart296(')+';return {kickRevenueMoves295,kickRankTrend296};')({getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)});
+ const snapshot=(t,ranks)=>({period:'day',start:at-120000,end:t,rate:150,rows:ranks.map((rank,i)=>({owner:'id:'+i,rank,kicks:100,subscriptions:2,kicksAt:t,subscriptionsAt:t,at:t,partial:false,stale:false}))});
+ const first=snapshot(at,[2,1]),second=snapshot(at+60000,[1,2]);
+ fn.kickRevenueMoves295(first);fn.kickRankTrend296(first);
+ assert.equal(fn.kickRevenueMoves295(second).get('id:0'),2);fn.kickRankTrend296(second);
+ const repeated={...second,end:second.end+30000};
+ assert.equal(fn.kickRevenueMoves295(repeated).get('id:0'),2);
+ assert.equal(fn.kickRankTrend296(repeated).length,2);
+ assert.equal(fn.kickRevenueMoves295({...second,rows:[{...second.rows[0],partial:true},second.rows[1]]}).size,0);
+}
+
 
 assert.equal(allowed({key:'202611-kohaku-aka',period:'active'},{},now),false);
 assert.equal(allowed({key:'new',period:'active'},{events:[{key:'new',period:'ended'}]},now),false);
