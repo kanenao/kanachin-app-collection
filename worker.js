@@ -1837,7 +1837,7 @@ function homeKickThumbnailRows261(data,id,now=Date.now()){
  if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>90000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
  return frame.entries.some(r=>r?.id===id)?frame.entries:[];
 }
-async function liveThumbnail(request){
+async function liveThumbnail(request,ctx,env){
  const url=new URL(request.url),type=url.searchParams.get("service"),id=url.searchParams.get("id")||"";
  if(request.method!=="GET")return new Response(null,{status:405});
  if(!(type==="nico"?/^lv\d{5,15}$/.test(id):type==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return new Response(null,{status:400});
@@ -1853,7 +1853,7 @@ async function liveThumbnail(request){
  }
  if(!rows.length&&type==="kick"){
   // Membership cache is local to the edge; recover from the fixed home snapshot once before giving up.
-  try{const fresh=await enhancedHomeRanking(new Request(url.origin+'/api/home-ranking-data'));if(fresh.ok)rows=homeKickThumbnailRows261(await fresh.json(),id);}catch{}
+  try{const fresh=await enhancedHomeRanking(new Request(url.origin+'/api/home-ranking-data'),ctx,env);if(fresh.ok)rows=homeKickThumbnailRows261(await fresh.json(),id);}catch{}
   if(!rows.length)return new Response(null,{status:404,headers:{"cache-control":"public, max-age=5"}});
  }
  // Cache API is local to an edge location. A valid public Nico watch ID may
@@ -2747,7 +2747,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/kick-avatar")return kickAvatarResponse300(request);
- if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
+ if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request,ctx,env);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
