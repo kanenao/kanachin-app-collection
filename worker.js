@@ -1741,6 +1741,23 @@ async function kickReferenceImages(origin,id){
   return rows[id]||[];
  }catch{return [];}
 }
+function kickAvatarUrl300(value){
+ if(typeof value!=='string'||value.length>2048)return '';
+ try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||!['files.kick.com','images.kick.com','kick.com'].includes(u.hostname)||!/(?:profile[_-]?(?:image|picture|photo)|avatar|user[_-]?icon)/i.test(u.pathname)||/thumbnail|banner|category/i.test(u.pathname))return '';return u.href;}catch{return '';}
+}
+function kickAvatarFromChannel300(payload,id){
+ const root=payload?.data&&!Array.isArray(payload.data)?payload.data:payload;
+ if(typeof root?.slug!=='string'||root.slug.toLowerCase()!==id)return '';
+ return [root.user?.profile_pic,root.user?.profile_picture,root.user?.profile_picture_url,root.user?.profile_image,root.profile_picture,root.profile_pic,root.profile_image].map(kickAvatarUrl300).find(Boolean)||'';
+}
+async function kickAvatarResponse300(request){
+ const u=new URL(request.url),id=u.searchParams.get('id')||'';if(request.method!=='GET')return new Response(null,{status:405});if(!/^[a-z0-9_-]{1,40}$/.test(id))return new Response(null,{status:400});
+ const key=new Request(u.origin+'/__cache/kick-avatar300/'+id);try{const old=await caches.default.match(key);if(old)return old;}catch{}
+ let image=null;
+ try{const raw=JSON.parse(await fetchBounded('https://kick.com/api/v2/channels/'+encodeURIComponent(id),{headers:{accept:'application/json'}},1048576)),src=kickAvatarFromChannel300(raw,id);if(src){const response=await fetch(src,{redirect:'manual',signal:AbortSignal.timeout(5000),headers:{accept:'image/webp,image/png,image/jpeg'}});image=await readHomeImage(response,1048576);}}catch{}
+ const result=image?new Response(image.bytes,{headers:{'content-type':image.type,'cache-control':'public, max-age=3600','x-content-type-options':'nosniff'}}):new Response(null,{status:404,headers:{'cache-control':'public, max-age=300'}});
+ try{await caches.default.put(key,result.clone());}catch{}return result;
+}
 async function kickEndpointImages(id,known,suffix){
  try{
   const payload=JSON.parse(await fetchBounded("https://kick.com/api/v2/channels/"+encodeURIComponent(id)+suffix,{headers:{accept:"application/json"}},1024*1024));
@@ -1834,7 +1851,11 @@ async function liveThumbnail(request){
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
- if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
+ if(!rows.length&&type==="kick"){
+  // Membership cache is local to the edge; recover from the fixed home snapshot once before giving up.
+  try{const fresh=await enhancedHomeRanking(new Request(url.origin+'/api/home-ranking-data'));if(fresh.ok)rows=homeKickThumbnailRows261(await fresh.json(),id);}catch{}
+  if(!rows.length)return new Response(null,{status:404,headers:{"cache-control":"public, max-age=5"}});
+ }
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
@@ -1859,7 +1880,7 @@ async function liveThumbnail(request){
   const direct=await oldNicoWatchImages(id);
   result=await tryImages(direct.slice(0,3),true);
   if(!result&&rows.length){try{const saved=await caches.default.match(sourceKey);if(saved)result=await tryImages([(await saved.json())?.url],true);}catch{}}
- }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true);
+ }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true||known.home===true);
  if(!result&&type==="nico"&&rows.length)result=await tryImages(initial.slice(0,2));
  if(!result&&type==="kick")result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
  if(!result&&type==="kick")result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
@@ -1868,7 +1889,7 @@ async function liveThumbnail(request){
    result=await tryImages((await kickEndpointImages(id,known,suffix)).slice(0,2),true);
    if(result)break;
   }
-  if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
+  if(!result)result=await tryImages(rankImages,type==="kick"&&(known.thumbnailVerified===true||known.home===true));
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
  if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age="+(type==="kick"?5:25)}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
@@ -2725,6 +2746,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
+ if(url.pathname==="/api/kick-avatar")return kickAvatarResponse300(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
