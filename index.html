@@ -201,7 +201,7 @@ html:not([data-rank-layout222=list]) .rankings .rank-list:not(.event-simple246){
 .rankings .rank-list>li[data-rank-id] .rank-metrics .kick-metric-group217 h4{color:var(--clear-ink,#163b65)!important;font-size:12px;margin:3px 0 5px}
 .rankings .rank-list>li[data-rank-id] .rank-thumbbox{overflow:hidden}
 @media(max-width:600px){html:not([data-rank-layout222=list]) .rankings .rank-list:not(.event-simple246){grid-template-columns:minmax(0,1fr)!important}.rankings .rank-list>li[data-rank-id] .rank-title{font-size:13px!important}.rankings .rank-list>li[data-rank-id] .rank-metrics dd{font-size:14px!important}.rankings .rank-list>li[data-rank-id] .rank-metrics .rank-overall dd{font-size:21px!important}}
-</style></head>
+</style><style id="gn-ad-adjacent290">#nico-gift-details-168 .gn-ad-heading290{color:#174b85!important}#nico-gift-details-168 .gn-ad-list290{height:142px!important;max-height:142px!important;overflow:auto;scrollbar-gutter:stable} .gn-adrow289{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:5px 3px;border-bottom:1px solid #d9e5f1;color:#173b61;font-size:12px;min-width:0;overflow-wrap:anywhere}.gn-adrow289 strong{color:#174b85}.gn-adrow289 .gn-adup290{color:#14633b}.gn-adrow289 .gn-addown290{color:#9b263a}#gift-news-global180:has(>.gn-ad-ticker290){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}#gift-news-global180:has(>.gn-ad-ticker290)>*{grid-column:1/-1;min-width:0}#gift-news-global180:has(>.gn-ad-ticker290)>.gn-lane192:first-child,#gift-news-global180>.gn-ad-ticker290{grid-column:auto;min-width:0;overflow:hidden}#gift-news-global180>.gn-ad-ticker290 .gn-label180{background:#2469af!important;color:white!important}#gift-news-global180>.gn-ad-ticker290 .gn-adrow289{border:0;padding:0;flex-wrap:nowrap;white-space:nowrap} @media(max-width:760px){#gift-news-global180:has(>.gn-ad-ticker290){grid-template-columns:minmax(0,1fr)!important}} @media(max-width:760px){#nico-gift-details-168.gn-compact-board272{grid-template-columns:minmax(0,1fr)!important}}.gn-event-type291{display:inline-block;padding:1px 5px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap}.gn-event-type291.gn-event-gift291{background:#e6f4e9;color:#17643a}.gn-event-type291.gn-event-ad291{background:#e4efff;color:#174b85}.gn-event-lane192 .gn-adrow289{border:0;flex-wrap:nowrap;white-space:nowrap}#nico-gift-details-168 .gn-ad-rank-heading292{color:#174b85!important}#nico-gift-details-168 .gn-ad-rank-board292{display:flex;flex-direction:column;gap:6px;min-width:0}#nico-gift-details-168 .gn-ad-rank-group292{border:1px solid #c4d7eb;border-radius:6px;padding:5px;min-width:0;background:#f4f8ff;color:#173b61}#nico-gift-details-168 .gn-ad-rank-group292 h5{margin:0;font-size:12px;color:#174b85;overflow-wrap:anywhere}#nico-gift-details-168 .gn-ad-rank-list292{height:132px;max-height:132px;overflow:auto;scrollbar-gutter:stable}#nico-gift-details-168 .gn-ad-rank-row292{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:4px;padding:4px 2px;border-bottom:1px solid #d9e5f1;font-size:12px;min-width:0}#nico-gift-details-168 .gn-ad-rank-row292 a{overflow-wrap:anywhere;color:#174b85!important}#nico-gift-details-168 .gn-ad-rank-row292 strong{color:#174b85;white-space:nowrap}#nico-gift-details-168 [data-gn-section272=events] .gn-current247.gn-event-news188{grid-template-columns:minmax(0,1fr)!important}#nico-gift-details-168 .gn-ad-rank-row292 a{display:flex;align-items:center;gap:4px;min-width:0}#nico-gift-details-168 .gn-ad-icon293{width:20px;height:20px;object-fit:cover;border-radius:50%;flex:0 0 20px}#nico-gift-details-168 .gn-ad-rank-move293{grid-column:2/-1;font-size:10px!important}#nico-gift-details-168 .gn-ad-rank-move293.gn-adup290{color:#14633b!important}#nico-gift-details-168 .gn-ad-rank-move293.gn-addown290{color:#9b263a!important}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap">
@@ -359,6 +359,46 @@ var eventNewsCursor192=0,eventNewsLast192='';function gnEventColor251(e){const t
  }};
 }
 var gnQueue264=gnNewsQueue264();
+function gnAdvertisingRows290(d,now=Date.now()){
+ const feed=d?.eventNews?.advertising,keys=new Set((Array.isArray(feed?.events)?feed.events:[]).filter(e=>e?.period!=='ended').map(e=>e.key)),seen=new Set(),rows=[];
+ for(const e of [...(Array.isArray(feed?.changes)?feed.changes:[]),...(Array.isArray(feed?.history)?feed.history:[])]){
+  if(!keys.has(e?.key)||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isSafeInteger(e.previousRank)||e.previousRank<1||!Number.isSafeInteger(e.points)||e.points<0||!Number.isSafeInteger(e.deltaPoints)||!Number.isFinite(e.at)||now-e.at>86400000||e.at>now)continue;
+  const id=JSON.stringify([e.key,e.userId,e.at,e.rank,e.points]);if(seen.has(id))continue;seen.add(id);rows.push(e);
+ }
+ return rows.sort((a,b)=>b.at-a.at).slice(0,30);
+}
+function gnAdvertisingLine290(doc,e,d){
+ const row=doc.createElement('div');row.className='gn-adrow289';row.dataset.gnKey185=JSON.stringify([e.key,e.userId,e.at,e.rank,e.points]);row.dataset.gnValue185=JSON.stringify([e,d?.status]);
+ const add=(tag,txt)=>{const n=doc.createElement(tag);n.textContent=txt;row.append(n);return n;};
+ const move=e.previousRank>e.rank?'▲ UP':e.previousRank<e.rank?'▼ DOWN':'→ KEEP';
+ const b=add('b',move+' '+e.previousRank+'→'+e.rank+'位');b.className=e.previousRank>e.rank?'gn-adup290':e.previousRank<e.rank?'gn-addown290':'';
+ const name=add('span',String(e.title||'広告イベント')+' ｜ '+String(e.name||'参加者'));
+ if(/^[1-9]\d{0,14}$/.test(String(e.userId||''))){const a=doc.createElement('a');a.href='https://www.nicovideo.jp/user/'+e.userId;a.target='_blank';a.rel='noopener noreferrer';a.textContent=name.textContent;name.replaceChildren(a);}
+ add('strong',e.points.toLocaleString('ja-JP')+' pt（'+(e.deltaPoints>0?'+':'')+e.deltaPoints.toLocaleString('ja-JP')+' pt）');
+ add('small',new Date(e.at).toLocaleTimeString('ja-JP')+' 確認'+(d?.status!=='ok'||e.stale||Date.now()-e.at>180000?'・保存値':''));
+ return row;
+}
+function gnAdvertisingTicker290(d){
+ const lane=gn180('div','gn-lane192 gn-ad-ticker290');lane.append(gn180('strong','gn-label180','ニコニ広告速報'));
+ const body=gn180('div','gn-ticker-content180'),rows=gnAdvertisingRows290(d),e=rows[Math.floor(Date.now()/5000)%Math.max(1,rows.length)];
+ if(e)body.append(gnAdvertisingLine290(lane.ownerDocument,e,d));else body.append(gn180('span','','公式イベントの更新待ち'));
+ lane.append(body);return lane;
+}
+function gnEventType291(doc,metric){
+ const b=doc.createElement('span');b.className='gn-event-type291 '+(metric==='advertising'?'gn-event-ad291':'gn-event-gift291');b.textContent=metric==='advertising'?'ニコニ広告':'ギフト';return b;
+}
+function gnCommonEventTicker291(){
+ const d=giftNewsState180,ads=gnAdvertisingRows290(d),cursor=eventNewsCursor192,lane=gnEventTicker192();
+ lane.setAttribute('aria-label','公式イベント｜順位変動速報（ギフト・ニコニ広告）');
+ const label=lane.querySelector('.gn-event-label192')||lane.querySelector('.gn-label180');if(label)label.textContent='公式イベント｜順位変動速報';
+ const body=lane.querySelector('.gn-ticker-content180');if(!body)return lane;
+ const giftRow=body.querySelector('a')||body.querySelector('.gn-linked-ticker274');
+ if(ads.length&&(!giftRow||cursor%3===2)){
+  const e=ads[Math.floor(cursor/3)%ads.length],row=gnAdvertisingLine290(lane.ownerDocument,e,d);
+  row.prepend(gnEventType291(lane.ownerDocument,'advertising'));body.replaceChildren(row);
+ }else if(giftRow){body.prepend(gnEventType291(lane.ownerDocument,'gift'));}
+ return lane;
+}
 function gnTicker180(reset=false){
  const root=document.getElementById('gift-news-global180');if(!root)return;
  if(root.contains(document.activeElement)&&root.querySelector('.gn-lane192'))return;if(!root.getClientRects().length)return;const list=gnMergeRevenue262(giftNewsState180,Date.now(),600000),queued=giftNewsState180?.status==='ok'?gnQueue264.next():null,e=queued?(list.find(x=>x.key===queued.key)||queued):list[giftNewsCursor180%Math.max(1,list.length)];giftNewsFlashKey180=queued?.key||'';
@@ -368,7 +408,7 @@ function gnTicker180(reset=false){
  if(!e)content.append(gn180('span','','新着ギフト取得待ち'));
  else{const link=gn180('a','',e.program);link.href=e.userId?'https://www.nicovideo.jp/user/'+e.userId:'https://live.nicovideo.jp/watch/'+e.id;link.target='_blank';link.rel='noopener noreferrer';content.append(gn180('span','gn-time180',gnTime180(e.at)),link,gnGiftImage184(e),gn180('strong','gn-point180',e.name+' +'+gnNum180(e.point)+' pt'),gnRevenueText254(e));for(const ev of e.eventRanks||[])content.append(gnEventNode181(ev));if(e.status!=='observed')content.append(gn180('span','',e.status==='saved'?'保存分':'更新待ち'));}
  giftLane.append(content);if((queued||reset&&fresh)&&giftNewsState180?.status==='ok')content.classList.add('gn-flash180');
- const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnEventTicker192());const finalLane227=gnKohakuTicker227();if(finalLane227)root.append(finalLane227);gnErrorExport191(root);
+ const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnAdvertisingTicker290(giftNewsState180));root.append(gnCommonEventTicker291());const finalLane227=gnKohakuTicker227();if(finalLane227)root.append(finalLane227);gnErrorExport191(root);
 }
 
 function gnScroll185(node,label){
