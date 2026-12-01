@@ -6,6 +6,7 @@ on:
       - 'rankings/index.html'
       - 'tests/kick-recovery-276.cjs'
       - 'tests/kick-thumb-edge-290.cjs'
+      - 'tests/kick-s3-294.cjs'
       - 'tests/home-ranking-parity-r126.cjs'
       - '.github/workflows/kick-recovery-289.yml'
   workflow_dispatch:
@@ -22,6 +23,7 @@ jobs:
       - run: node --input-type=module --check < worker.js
       - run: node tests/kick-recovery-276.cjs
       - run: node tests/kick-thumb-edge-290.cjs
+      - run: node tests/kick-s3-294.cjs
       - run: node tests/kick-japanese-cf-197.cjs
       - run: node tests/home-ranking-parity-r126.cjs
       - run: node tests/kick-kpp-evidence-cf-198.cjs

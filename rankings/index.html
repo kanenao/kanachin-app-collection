@@ -969,7 +969,7 @@ function durationLabel(r,now=Date.now()){const start=Date.parse(r.startedAt);if(
 function tickDurations(now=Date.now()){if(document.hidden)return;for(const dd of document.querySelectorAll(".rank-duration[data-started-at]")){const text=durationLabel({startedAt:dd.dataset.startedAt},now);if(dd.textContent!==text)dd.textContent=text;}}
 function kickExplicitImage(raw){
  if(typeof raw!=="string"||raw.length>2048)return "";
- try{const u=new URL(raw.trim().replaceAll("&amp;","&"));if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash||/profile|avatar|usericon|channel-icon|category|banner|\/icons?\//i.test(u.pathname))return "";return u.hostname==="kick.com"||u.hostname.endsWith(".kick.com")?u.href:"";}catch{return "";}
+ try{const u=new URL(raw.trim().replaceAll("&amp;","&"));if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash||/profile|avatar|usericon|channel-icon|category|banner|\/icons?\//i.test(u.pathname))return "";return u.hostname==="kick.com"||u.hostname.endsWith(".kick.com")||u.hostname==="kick-prod-videos-30-day.s3.us-west-2.amazonaws.com"&&kickFramePath(u.hostname,u.pathname)?u.href:"";}catch{return "";}
 }
 function kickFramePath(host,path){
  return (host==="images.kick.com"&&/^\/video_thumbnails\/[a-z0-9_-]+\/[a-z0-9_-]+\/[^/]+\.(?:webp|jpe?g|png)$/i.test(path))||
