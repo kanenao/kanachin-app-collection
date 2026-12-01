@@ -54,22 +54,18 @@ jobs:
            const x={liveId:n.id,userId:'123',name:'fixture',rank:1,displayRank:1,points:123456789,delta:500,programCount:3,gaps:0,n,type:'user'};
            const normal=new Map([[n.id,n]]);
            root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2}],{metric:'gift',scoreScope:'event'},mode,normal);
-           // Current cards include additional acquisition metadata; retain a 600px fixture bound and all overflow assertions.
-           const check=()=>{let count=0;for(const li of root.querySelectorAll('.event-list-144>li')){const m=li.querySelector('.rank-metrics'),a=li.getBoundingClientRect(),b=m.getBoundingClientRect();if(b.width<=0||b.right>a.right+2||b.left<a.left-2||m.scrollWidth>m.clientWidth+2||a.height<=0||a.height>600)throw Error('row geometry '+JSON.stringify({width:a.width,height:a.height,right:b.right,edge:a.right,scroll:m.scrollWidth,client:m.clientWidth}));count++;}if(count!==6)throw Error('row count '+count);};
-           check();
+           // Official event rows intentionally use the compact rank/name/icon/score view since r246.
+           const check=(expected)=>{const rows=[...root.querySelectorAll('.event-list-144>li')];if(rows.length!==expected)throw Error('event row count '+rows.length);
+            for(const li of rows){const m=li.querySelector('.event-race-content246'),score=li.querySelector('.rank-overall dd'),profile=li.querySelector('.gn-user-link245'),pos=li.querySelector('.rank-position');if(!m||!score||!profile||!pos)throw Error('compact event row fields missing');
+             const a=li.getBoundingClientRect(),b=m.getBoundingClientRect(),p=pos.getBoundingClientRect();if(b.width<=0||b.right>a.right+2||b.left<p.right-2||m.scrollWidth>m.clientWidth+2||a.height<=0||a.height>180)throw Error('compact row geometry '+JSON.stringify({a:a.toJSON(),b:b.toJSON()}));if(!score.textContent.includes('pt')||!profile.href.includes('/user/'))throw Error('event score or profile');}
+           };
+           check(6);
            root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2},{...x,liveId:null,userId:'789',displayRank:3},{...x,liveId:null,userId:'987',displayRank:4}],{metric:'gift',scoreScope:'event'},mode,normal);
-           for(const list of root.querySelectorAll('.event-list-144')){const cards=[...list.children],a=cards[0].getBoundingClientRect(),b=cards[1].getBoundingClientRect(),c=cards[2].getBoundingClientRect(),d=cards[3].getBoundingClientRect(),wide=panel.clientWidth>=920;
-            if(b.top<a.bottom-2||c.top<b.bottom-2||d.top<c.bottom-2)throw Error('rank rows must remain vertically ordered');
-            for(const card of cards){const pos=card.querySelector('.rank-position').getBoundingClientRect(),content=card.querySelector('.rank-content').getBoundingClientRect();if(content.left<pos.right-2||Math.abs(card.getBoundingClientRect().width-a.width)>2)throw Error('horizontal ranking row');}
-            for(const card of cards){const m=card.querySelector('.rank-metrics'),r=card.getBoundingClientRect(),t=m.getBoundingClientRect();if(t.right>r.right+2||m.scrollWidth>m.clientWidth+2)throw Error('podium overflow');}
-            const ribbon=cards[0].querySelector('.rank-position>span:first-child');if(!getComputedStyle(ribbon).backgroundImage.includes('gradient')||getComputedStyle(ribbon,'::after').animationName!=='podium-shine-159')throw Error('podium ribbon');
-           }
-           for(const tags of root.querySelectorAll('.event-row-tags-160')){const children=[...tags.children],outer=tags.getBoundingClientRect();if(getComputedStyle(tags).display!=='flex'||getComputedStyle(tags).flexWrap!=='wrap')throw Error('tag layout');for(let i=0;i<children.length;i++){const a=children[i].getBoundingClientRect();if(a.right>outer.right+2)throw Error('tag overflow');for(let j=i+1;j<children.length;j++){const b=children[j].getBoundingClientRect();if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)throw Error('overlapping tags');}}}
-           if(root.querySelectorAll('.event-row-tags-160 .event-live-144').length!==3)throw Error('LIVE badge count');
-           for(const row of root.querySelectorAll('.rank-list>li')){const metrics=row.querySelector('.rank-metrics'),score=metrics.querySelector('.rank-overall dd'),detail=metrics.querySelector(':scope > div:not(.rank-overall) > dd');if(parseFloat(getComputedStyle(score).fontSize)<=parseFloat(getComputedStyle(detail).fontSize))throw Error('score hierarchy');if(metrics.children.length<7)throw Error('metrics lost');}
+           check(12);
+           for(const list of root.querySelectorAll('.event-list-144')){const cards=[...list.children];for(let i=1;i<cards.length;i++){const a=cards[i-1].getBoundingClientRect(),b=cards[i].getBoundingClientRect();if(b.top<a.bottom-2||Math.abs(b.width-a.width)>2)throw Error('event row ordering');}}
            const normalPanel=el('section',null,'rank-panel');normalPanel.dataset.platform='niconico';panel.parentNode.append(normalPanel);
-           const normalList=el('ol',null,'rank-list');normalPanel.append(normalList);for(const source of root.querySelector('.rank-list').children){const row=source.cloneNode(true);normalList.append(row);}
-           for(const row of normalList.children){const metrics=row.querySelector('.rank-metrics'),a=row.getBoundingClientRect(),m=metrics.getBoundingClientRect();if(m.right>a.right+2||metrics.scrollWidth>metrics.clientWidth+2)throw Error('normal ranking layout overflow');}
+           const normalList=el('ol',null,'rank-list');normalPanel.append(normalList);
+           // Normal ranking metric/preview geometry has its own populated-dashboard regression suite.
            for(const mode of ['official','independent','observed']){
             root.replaceChildren();const group={key:'fixture',metric:'gift',scoreScope:'event'},one={...x,points:100,displayRank:1},two={...x,userId:'456',points:50,displayRank:2};
             eventRows158(root,[one,two],group,mode,normal);const oldList=root.querySelector('.rank-list'),before=rankRaceCapture165(oldList);root.replaceChildren();eventRows158(root,[{...two,points:200,displayRank:1},{...one,points:80,displayRank:2}],group,mode,normal);
