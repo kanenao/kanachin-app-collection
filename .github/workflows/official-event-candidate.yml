@@ -54,7 +54,17 @@ jobs:
           const next=run(now+60000,[event(key,'advertising',now+60000,2,150),event(giftKey,'gift',now+60000,1,9999)]);
           a.equal(next.changes.length,1);a.equal(next.changes[0].key,key);a.equal(next.changes[0].metric,'advertising');a.equal(next.changes[0].deltaPoints,50);a.equal(next.changes[0].previousRank,3);
           const gift=eventRankNews188({officialCampaigns142:[event(key,'advertising',now,3,100)]},[],now);a.equal(gift.standings.length,0);
-          console.log('Independent advertising news regression passed');
+          const retain=require('./server.cjs').retainAdvertising294;
+          const meta={key,metric:'advertising',title:'広告',listStatus:'open',listFresh:true,listed:true};
+          const raw={source:'official-api',checkedAt:new Date(now-900000).toISOString(),totalCount:2,rows:[{userId:'123',name:'A',rank:1,points:500},{userId:'456',name:'B',rank:2,points:100}]};
+          const saved=new Map([[key,raw]]),empty={events:[],standings:[],changes:[]};
+          const held=retain(empty,[meta],saved,[],now);a.equal(held.rankingStandings.length,2);a(held.rankingStandings.every(e=>e.stale&&e.retained));a.equal(held.events.length,0);a.equal(held.changes.length,0);
+          a.equal(retain(empty,[{...meta,listStatus:'ended'}],saved,[],now).rankingStandings.length,0);
+          a.equal(retain(empty,[meta],saved,[{key,end:now-1}],now).rankingStandings.length,0);
+          a.equal(retain(empty,[meta],saved,[],now+86400000).rankingStandings.length,0);
+          a.equal(retain(empty,[meta],new Map([[key,{...raw,rows:raw.rows.slice(0,1)}]]),[],now).rankingStandings.length,0);
+          a.equal(retain(empty,[{...meta,listFresh:false}],saved,[],now).rankingEvents[0].period,'unknown');
+          console.log('Independent advertising news and last-good standings regression passed');
           `;
           const ad=spawnSync(process.execPath,['-e',adTest],{cwd:dir,env,stdio:'inherit',timeout:30000});assert.equal(ad.status,0,'advertising feed test');
           console.log('Original updater tests passed for generated candidate');
