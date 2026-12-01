@@ -1863,7 +1863,7 @@ function gnRevenueMoves290(d){
  gnRevenueMoves290.state=state;return new Map(state.rows.map(r=>[r.owner,r]));
 }
 function gnMoveLabel290(previous,rank){
- return !Number.isSafeInteger(previous)||previous<1?{label:'比較待ち',cls:'waiting'}:previous>rank?{label:'▲ UP '+(previous-rank),cls:'up'}:previous<rank?{label:'▼ DOWN '+(rank-previous),cls:'down'}:{label:'→ KEEP',cls:'keep'};
+ return !Number.isSafeInteger(rank)||rank<1||!Number.isSafeInteger(previous)||previous<1?{label:'比較待ち',cls:'waiting'}:previous>rank?{label:'▲ UP '+(previous-rank),cls:'up'}:previous<rank?{label:'▼ DOWN '+(rank-previous),cls:'down'}:{label:'→ KEEP',cls:'keep'};
 }
 function gnLinkedEvent274(d,now=Date.now(),history=gnLinkedEvent274.history||(gnLinkedEvent274.history=new Map())){
  const f=d?.eventNews||{},standings=Array.isArray(f.latestStandings)?f.latestStandings:Array.isArray(f.standings)?f.standings:[],catalog=Array.isArray(f.events)?new Map(f.events.filter(e=>e&&typeof e.key==='string').map(e=>[e.key,e])):null;
@@ -2200,18 +2200,32 @@ function gnMergeRevenue262(d,now=Date.now(),windowMs=86400000){
 }
 function gnRevenueText254(e){const q=(giftNewsState180?.revenueNews||[]).find(x=>x.key===e.key)||e,r=(giftNewsState180?.revenueRankings||[]).find(x=>e.userId&&x.owner==='user:'+e.userId);const total=Number.isSafeInteger(r?.points)?r.points:Number.isSafeInteger(e.totalPoints)?e.totalPoints:q.totalPoints,rank=r?.rank||e.revenueRank||q.revenueRank;return gn180('span','gn-rank180','推定 +'+gnNum180(Math.round(e.point*.4))+'円 ／ '+(Number.isSafeInteger(total)?'累計 '+gnNum180(total)+' pt・約'+gnNum180(Math.round(total*.4))+'円'+(rank?'・収益'+rank+'位':''):'保存累計取得待ち')+'（仮40%）');}var giftPeriodMode293='all',giftPeriodBusy293=false,giftPeriodNext293=0,giftPeriodGeneration293=0;
 var giftService295='nico',kickGiftBusy295=false,kickGiftNext295=0,kickGiftGeneration295=0;
+function kickComparable302(d){
+ return !d.stale&&!d.truncated&&Number.isFinite(d.rate)&&Number.isFinite(d.end)&&Array.isArray(d.rows)&&d.rows.length>0&&d.rows.every(r=>!r.stale&&!r.partial&&Number.isSafeInteger(r.rank)&&r.rank>0&&Number.isFinite(r.at));
+}
+function kickRankSnapshot302(d){
+ const rows=d.rows.map(r=>[r.owner,r.rank,r.kicks,r.subscriptions,r.kicksAt,r.subscriptionsAt]).sort((a,b)=>a[0].localeCompare(b[0]));
+ return JSON.stringify(rows);
+}
 function kickRevenueMoves295(d){
- if(d.stale||d.truncated||!Number.isFinite(d.rate))return new Map();
- const key='kick-gift-rank295:'+d.period;let prev=null;try{prev=JSON.parse(localStorage.getItem(key)||'null');}catch{}
- const same=prev&&prev.start===d.start&&prev.end<=d.end&&Array.isArray(prev.rows);
- const old=new Map(same?prev.rows.map(r=>[r.owner,r]):[]),rows=d.rows.filter(r=>Number.isSafeInteger(r.rank)&&!r.stale).map(r=>({owner:r.owner,rank:r.rank,previousRank:same?(prev.end===d.end?old.get(r.owner)?.previousRank:old.get(r.owner)?.rank)??null:null}));
- try{localStorage.setItem(key,JSON.stringify({start:d.start,end:d.end,rows}));}catch{}return new Map(rows.map(r=>[r.owner,r.previousRank]));
+ if(!kickComparable302(d))return new Map();
+ const key='kick-gift-rank302:'+d.period;let prev=null;try{prev=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+ const same=prev&&prev.start===d.start&&Array.isArray(prev.rows),at=Math.max(...d.rows.map(r=>r.at)),signature=kickRankSnapshot302(d);
+ if(same&&at<prev.at)return new Map();
+ const old=new Map(same?prev.rows.map(r=>[r.owner,r]):[]);
+ const repeated=same&&prev.signature===signature;
+ const rows=d.rows.map(r=>({owner:r.owner,rank:r.rank,previousRank:same?(repeated?old.get(r.owner)?.previousRank:old.get(r.owner)?.rank)??null:null}));
+ if(!repeated)try{localStorage.setItem(key,JSON.stringify({start:d.start,at,signature,rows}));}catch{}
+ return new Map(rows.map(r=>[r.owner,r.previousRank]));
 }
 function kickRankTrend296(d){
- const key='kick-rank-trend296:'+d.period;let old=null;try{old=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+ const key='kick-rank-trend302:'+d.period;let old=null;try{old=JSON.parse(localStorage.getItem(key)||'null');}catch{}
  const valid=old&&old.start===d.start&&Array.isArray(old.samples),samples=valid?old.samples.filter(s=>Number.isFinite(s.at)&&s.at>=d.end-1800000&&s.at<=d.end):[];
- if(!d.stale&&!d.truncated&&Number.isFinite(d.rate)&&Number.isFinite(d.end)&&(!samples.length||d.end>samples.at(-1).at)){
-  const ranks=Object.fromEntries(d.rows.filter(r=>!r.stale&&Number.isSafeInteger(r.rank)).map(r=>[r.owner,r.rank]));samples.push({at:d.end,ranks});while(samples.length>61)samples.shift();try{localStorage.setItem(key,JSON.stringify({start:d.start,samples}));}catch{}
+ if(kickComparable302(d)){
+  const at=Math.min(d.end,Math.max(...d.rows.map(r=>r.at))),signature=kickRankSnapshot302(d);
+  if((!samples.length||at>samples.at(-1).at)&&(!valid||old.signature!==signature)){
+   const ranks=Object.fromEntries(d.rows.map(r=>[r.owner,r.rank]));samples.push({at,ranks});while(samples.length>61)samples.shift();try{localStorage.setItem(key,JSON.stringify({start:d.start,signature,samples}));}catch{}
+  }
  }
  return samples;
 }
@@ -2236,8 +2250,8 @@ function renderKickRevenue295(d){
  const root=document.getElementById('kick-revenue-result295');if(!root||gnReading299(root))return;const moves=kickRevenueMoves295(d),trend=kickRankTrend296(d),table=gn180('div','kick-revenue-table295'),head=gn180('div','kick-revenue-row295 kick-revenue-head295');
  for(const label of ['順位・変動','配信者','KICKs','ギフトサブスク','推定収益','保存開始'])head.append(gn180('span','',label));table.append(head);
  const fmt=(n,unit)=>Number.isSafeInteger(n)?gnNum180(n)+unit:'未取得';
- for(const r of d.rows){if(!/^[a-z0-9_-]{1,40}$/.test(r.id||''))continue;const row=gn180('div','kick-revenue-row295'),pos=gn180('div',''),a=gn180('a','',r.name||r.id);a.href='https://kick.com/'+encodeURIComponent(r.id);a.target='_blank';a.rel='noopener noreferrer';const m=gnMoveLabel290(moves.get(r.owner),r.rank);pos.append(gn180('strong','',r.rank?r.rank+'位':'順位未確定'),gn180('span','gn-status282 '+m.cls,d.stale||r.stale?'更新待ち':m.label),kickRankChart296(trend,r.owner));row.append(pos,kickAvatar300(a,r.id),gn180('strong','',fmt(r.kicks,' KICKs')),gn180('strong','',fmt(r.subscriptions,'件')),gn180('strong','gift-revenue-yen291',Number.isSafeInteger(r.jpy)?'約'+gnNum180(r.jpy)+'円'+(r.partial?'（一部）':''):'為替取得待ち'),gn180('small','gn-muted180',Number.isFinite(r.since)?new Date(r.since).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得'));table.append(row);}
- const note=gn180('p','gn-muted180',(d.start?'集計期間 '+giftPeriodTime293(d.start)+' ～ ':'保存開始から ／ ')+giftPeriodTime293(d.end)+' ／ 監視対象の保存分・全件保証なし'+(d.stale?' ／ 前回取得分': '')+(d.truncated?' ／ 一部集計':''));
+ for(const r of d.rows){if(!/^[a-z0-9_-]{1,40}$/.test(r.id||''))continue;const row=gn180('div','kick-revenue-row295'),pos=gn180('div',''),a=gn180('a','',r.name||r.id);a.href='https://kick.com/'+encodeURIComponent(r.id);a.target='_blank';a.rel='noopener noreferrer';const m=gnMoveLabel290(moves.get(r.owner),r.rank);pos.append(gn180('strong','',r.rank?r.rank+'位':'順位未確定'),gn180('span','gn-status282 '+m.cls,d.stale||r.stale?'更新待ち':r.partial?'一部集計':m.label),kickRankChart296(trend,r.owner));row.append(pos,kickAvatar300(a,r.id),gn180('strong','',fmt(r.kicks,' KICKs')),gn180('strong','',fmt(r.subscriptions,'件')),gn180('strong','gift-revenue-yen291',Number.isSafeInteger(r.jpy)?'約'+gnNum180(r.jpy)+'円'+(r.partial?'（一部）':''):'為替取得待ち'),gn180('small','gn-muted180',Number.isFinite(r.since)?new Date(r.since).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得'));table.append(row);}
+ const note=gn180('p','gn-muted180',(d.start?'集計期間 '+giftPeriodTime293(d.start)+' ～ ':'保存開始から ／ ')+giftPeriodTime293(d.end)+' ／ 監視対象の保存分・全件保証なし'+(d.stale?' ／ 前回取得分': '')+(d.truncated?' ／ 一部集計':'')+(!kickComparable302(d)?' ／ 順位変動は比較待ち（未取得・前回取得分を含む場合）':''));
  const fx=gn180('p','gn-muted180',Number.isFinite(d.rate)?'参考為替 '+d.rateDate+'：1 USD = '+d.rate+'円 ／ KICKs × 0.0095 USD、ギフトサブ × 4.75 USD（参考試算）':'参考為替未取得・円順位未確定');
  note.dataset.kickRevenuePart299='note';fx.dataset.kickRevenuePart299='fx';const result=d.rows.length?table:gn180('p','','保存済みギフトの取得待ち（受信なしとは限りません）');result.dataset.kickRevenuePart299='result';
  const fresh=kickNewsPanel296(d),prior=root.querySelector('.kick-news296');root.querySelector('.gift-period-stale293')?.remove();
