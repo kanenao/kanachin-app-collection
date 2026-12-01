@@ -3228,13 +3228,21 @@ function kickRevenueSnapshot295(frame,now=Date.now()){
  const rate=rev?.rate,rateDate=rev?.rateDate,day=Date.parse(rateDate+'T00:00:00Z'),fx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&day<=now&&now-day<=7*86400000?{rate,rateDate}:null;
  return [{owner,id,name:r.name||id,ledger,at,fx}];});
 }
+function kickPeriodCounter302(ledger,period,now){
+ const field={day:'today',week:'week',month:'month',all:'total'}[period],at=ledger?.checkedAt;
+ if(!field||!Number.isSafeInteger(at)||at<=0||at>now+30000)return null;
+ if(period!=='all'&&giftPeriods293(Math.min(at,now))[period]!==giftPeriods293(now)[period])return null;
+ const value=ledger[field];return Number.isSafeInteger(value)&&value>=0?{value,at}:null;
+}
 function kickRevenueRows295(saved,period,now=Date.now()){
  const buckets=giftPeriods293(now),field={day:'today',week:'week',month:'month',all:'total'}[period];if(!field)return null;
- const fx=saved.filter(r=>r.fx&&Date.parse(r.fx.rateDate+'T00:00:00Z')<=now&&now-Date.parse(r.fx.rateDate+'T00:00:00Z')<=7*86400000).sort((a,b)=>b.fx.rateDate.localeCompare(a.fx.rateDate)||b.at-a.at)[0]?.fx||null;
- const rows=[];for(const r of saved){if(period!=='all'&&giftPeriods293(r.at)[period]!==buckets[period])continue;
- const n=v=>Number.isSafeInteger(v)&&v>=0?v:null,k=n(r.ledger?.kicks?.[field]),s=n(r.ledger?.subscriptions?.[field]);if(!(k>0||s>0))continue;
- const raw=fx?((k??0)*.0095+(s??0)*4.75)*fx.rate:null,jpy=raw===null?null:n(Math.round(raw)),starts=[r.ledger?.kicks?.since,r.ledger?.subscriptions?.since].filter(Number.isSafeInteger);
- rows.push({owner:r.owner,id:r.id,name:r.name,kicks:k,subscriptions:s,jpy,partial:k===null||s===null,since:starts.length?Math.min(...starts):null,at:r.at,stale:now-r.at>180000});
+ const fx=saved.filter(r=>r.fx&&Number.isFinite(r.fx.rate)&&r.fx.rate>=10&&r.fx.rate<=1000&&Date.parse(r.fx.rateDate+'T00:00:00Z')<=now&&now-Date.parse(r.fx.rateDate+'T00:00:00Z')<=7*86400000).sort((a,b)=>b.fx.rateDate.localeCompare(a.fx.rateDate)||b.at-a.at)[0]?.fx||null;
+ const rows=[];for(const r of saved){
+ const k=kickPeriodCounter302(r.ledger?.kicks,period,now),s=kickPeriodCounter302(r.ledger?.subscriptions,period,now);
+ if(!((k?.value??0)>0||(s?.value??0)>0))continue;
+ const raw=fx?((k?.value??0)*.0095+(s?.value??0)*4.75)*fx.rate:null,jpy=raw===null||!Number.isSafeInteger(Math.round(raw))?null:Math.round(raw),starts=[r.ledger?.kicks?.since,r.ledger?.subscriptions?.since].filter(Number.isSafeInteger);
+ const at=Math.max(k?.at??0,s?.at??0),oldest=Math.min(k?.at??Infinity,s?.at??Infinity);
+ rows.push({owner:r.owner,id:r.id,name:r.name,kicks:k?.value??null,subscriptions:s?.value??null,kicksAt:k?.at??null,subscriptionsAt:s?.at??null,jpy,partial:k===null||s===null,since:starts.length?Math.min(...starts):null,at,stale:now-oldest>180000});
  }
  rows.sort((a,b)=>(b.jpy??-1)-(a.jpy??-1)||a.owner.localeCompare(b.owner));
  return {status:'ok',period,start:period==='all'?null:buckets[period],end:now,rate:fx?.rate??null,rateDate:fx?.rateDate??null,complete:false,ownerCount:rows.length,rows:rows.slice(0,100).map((r,i)=>({...r,rank:r.jpy===null?null:i+1}))};
@@ -3255,7 +3263,7 @@ function mergeKickLedger296(before,after){
  const ledger={...after.ledger};for(const kind of ['kicks','subscriptions']){
   const a=before.ledger?.[kind],b=after.ledger?.[kind];
   // Do not erase known totals on missing or older observations. Period counters must belong to the same calendar bucket.
-  if((!b||b.checkedAt<a?.checkedAt)&&a){const old={...a};for(const [period,field] of [['day','today'],['week','week'],['month','month']])if(giftPeriods293(before.at)[period]!==giftPeriods293(after.at)[period])old[field]=null;ledger[kind]=old;}
+  if((!b||b.checkedAt<=a?.checkedAt)&&a){const old={...a};for(const [period,field] of [['day','today'],['week','week'],['month','month']])if(giftPeriods293(a.checkedAt)[period]!==giftPeriods293(after.at)[period])old[field]=null;ledger[kind]=old;}
  }
  return {...after,ledger,fx:after.fx||before.fx||null};
 }
