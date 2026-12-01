@@ -1,0 +1,166 @@
+name: Official event candidate validation
+on:
+  pull_request:
+    paths:
+      - 'development/**'
+      - 'worker.js'
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'tests/official-advertising-relay-295.cjs'
+      - 'tests/gift-recovery-189.cjs'
+      - 'live-ranking-updates/v0.5.133-candidate.json'
+      - '.github/workflows/official-event-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      RANKING_OFFLINE_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Event discovery, rankings and bridge tests
+        run: |
+          node development/official-event-discovery.test.cjs
+          node tests/official-advertising-relay-295.cjs
+          node tests/gift-recovery-189.cjs
+          node development/official-event-rankings.test.cjs
+          node development/official-event-catalog-bridge.test.cjs
+          node development/build-official-event-candidate.cjs live-ranking-updates/v0.5.133-candidate.json /tmp/official-event-candidate.json
+          cmp /tmp/official-event-candidate.json live-ranking-updates/v0.5.133.json
+          sha256sum live-ranking-updates/v0.5.133.json
+      - name: Verify original base and stage integration candidate
+        run: |
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/event-base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/event-base.zip' | sha256sum -c
+          unzip -q /tmp/event-base.zip -d /tmp
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
+          const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('/tmp/official-event-candidate.json'),v=JSON.parse(raw).version,m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const dir=path.join(root,'.updates','stage-event-ci');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          for(const f of u.TESTS){
+            const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/event-ci-test-data'},stdio:'inherit',timeout:30000});
+            assert.equal(r.status,0,f+' failed');
+          }
+          u.testFiles(dir);
+          const env={...process.env,RANKING_OFFLINE_TEST:'1',RANKING_DATA_DIR:'/tmp/event-ci-ad-tests'};
+          const adTest=`
+          const a=require('node:assert/strict'),{eventRankNews188}=require('./server.cjs');
+          const now=Date.parse('2026-12-01T12:00:00+09:00');
+          const key='202611-nicoadevent-christmasbanner',giftKey='202611-giftevent-ccvtuber';
+          const state={samples:new Map(),changes:[]};
+          const event=(key,metric,at,rank,points)=>({key,metric,status:'api',scoreScope:'event',checkedAt:new Date(at).toISOString(),rows:[{userId:'123',name:'fixture',rank,points}]});
+          const run=(at,rows)=>eventRankNews188({officialCampaigns142:rows},[],at,state,'advertising');
+          a.equal(run(now,[event(key,'advertising',now,3,100),event(giftKey,'gift',now,1,999)]).changes.length,0);
+          const next=run(now+60000,[event(key,'advertising',now+60000,2,150),event(giftKey,'gift',now+60000,1,9999)]);
+          a.equal(next.changes.length,1);a.equal(next.changes[0].key,key);a.equal(next.changes[0].metric,'advertising');a.equal(next.changes[0].deltaPoints,50);a.equal(next.changes[0].previousRank,3);
+          const gift=eventRankNews188({officialCampaigns142:[event(key,'advertising',now,3,100)]},[],now);a.equal(gift.standings.length,0);
+          const retain=require('./server.cjs').retainAdvertising294;
+          const meta={key,metric:'advertising',title:'広告',listStatus:'open',listFresh:true,listed:true};
+          const raw={source:'official-api',checkedAt:new Date(now-900000).toISOString(),totalCount:2,rows:[{userId:'123',name:'A',rank:1,points:500},{userId:'456',name:'B',rank:2,points:100}]};
+          const saved=new Map([[key,raw]]),empty={events:[],standings:[],changes:[]};
+          const held=retain(empty,[meta],saved,[],now);a.equal(held.rankingStandings.length,2);a(held.rankingStandings.every(e=>e.stale&&e.retained));a.equal(held.events.length,0);a.equal(held.changes.length,0);
+          a.equal(retain(empty,[{...meta,listStatus:'ended'}],saved,[],now).rankingStandings.length,0);
+          a.equal(retain(empty,[meta],saved,[{key,end:now-1}],now).rankingStandings.length,0);
+          a.equal(retain(empty,[meta],saved,[],now+86400000).rankingStandings.length,0);
+          a.equal(retain(empty,[meta],new Map([[key,{...raw,rows:raw.rows.slice(0,1)}]]),[],now).rankingStandings.length,0);
+          a.equal(retain(empty,[{...meta,listFresh:false}],saved,[],now).rankingEvents[0].period,'unknown');
+          const freshRaw={...raw,checkedAt:new Date(now-1000).toISOString()},freshSaved=new Map([[key,freshRaw]]);
+          const live=freshRaw.rows.map(e=>({...e,key,at:now-1000,stale:false}));
+          const recovery=standings=>retain({...empty,events:[{key}],standings},[meta],freshSaved,[],now);
+          a.equal(recovery([{...live[0],at:now-2000}]).rankingStandings.length,2);
+          a(recovery([{...live[0],at:now}]).rankingStandings.every(e=>e.retained));
+          a(recovery(live).rankingStandings.every(e=>!e.retained&&!e.stale));
+          a.equal(recovery([...live,{...live[0],userId:'789',at:now-2000}]).rankingStandings.length,2);
+          a(recovery([live[0],{...live[1],userId:'789'}]).rankingStandings.every(e=>e.retained));
+          a.equal(recovery(live).changes.length,0);
+          console.log('Independent advertising news, last-good standings and complete recovery regression passed');
+          `;
+          const ad=spawnSync(process.execPath,['-e',adTest],{cwd:dir,env,stdio:'inherit',timeout:30000});assert.equal(ad.status,0,'advertising feed test');
+          console.log('Original updater tests passed for generated candidate');
+          NODE
+      - name: Verify offline server routes and script syntax
+        run: |
+          node - <<'NODE'
+          const assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+          const dir='/tmp/live-ranking-server-v0.4.7/.updates/stage-event-ci';
+          (async()=>{
+           const p=spawn(process.execPath,[dir+'/server.cjs'],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/event-ci-health'},stdio:'inherit'});
+           try{
+            let health;
+            for(let i=0;i<40;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,250));}}
+            assert.equal(health?.mode,'hybrid-v0.5.133');
+            const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();
+            assert(html.includes('official-event-panel'));assert(html.includes('gnAdvertisingNews289'));assert(html.includes('gn-ad-adjacent290'));require('node:fs').writeFileSync('/tmp/official-ad-dashboard.html',html);
+            for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+            const events=await(await fetch('http://127.0.0.1:31991/api/nico-gift-events')).json();assert(Array.isArray(events.events));
+            const ranking=await(await fetch('http://127.0.0.1:31991/api/rankings/compact')).json();assert.equal(ranking.mode,'hybrid-v0.5.133');
+            console.log('Offline health, dashboard and ranking endpoints passed');
+           }finally{p.kill();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - name: Validate adjacent gift and advertising panels
+        run: |
+          node - <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
+          const pages=['/tmp/official-ad-dashboard.html','rankings/index.html'];
+          const fixture=`<script>
+          try{
+           const now=Date.now(),key='202611-nicoadevent-christmasbanner',entry={key,title:'クリスマスバナー',userId:'123',name:'fixture',at:now,rank:1,previousRank:2,points:200,deltaPoints:100};
+           const d={status:'ok',eventNews:{advertising:{events:[{key}],changes:[entry],history:[entry]}}};
+           const root=document.getElementById('nico-gift-details-168');root.hidden=false;for(let p=root.parentElement;p;p=p.parentElement){p.hidden=false;p.style.display='block';}
+           const next=document.createElement('div');next.innerHTML='<h3>fixture</h3><p>note</p><h4 class="gn-feed-heading239">gift</h4><div class="gn-list180">gift row</div>';
+           gnAdvertisingNews289(next,d);gnCompact272(root,next);
+           const gift=root.querySelector('[data-gn-section272="feed"]'),ad=root.querySelector('[data-gn-section272="advertising"]');if(!gift||!ad||gift.nextElementSibling!==ad)throw Error('adjacency');
+           if(ad.querySelectorAll('.gn-adrow289').length!==1)throw Error('duplicate advertising row');
+           const a=gift.getBoundingClientRect(),b=ad.getBoundingClientRect();
+           if(innerWidth>760?(b.left<a.right-2||Math.abs(b.top-a.top)>2):(b.top<a.bottom-2))throw Error('responsive placement '+innerWidth+' '+JSON.stringify([a.toJSON(),b.toJSON()]));
+           const lane=gnAdvertisingTicker290(d);if(!lane.textContent.includes('ニコニ広告速報'))throw Error('ticker');
+           const giftKey='202611-giftevent-ccvtuber',giftEntry={...entry,key:giftKey,title:'VTuber配信チャレンジ',metric:'gift',id:'gift-fixture',at:now-1000,scope:'event',period:'active'};
+           const both={status:'ok',events:[],revenueNews:[],eventNews:{events:[{key:giftKey,period:'active',metric:'gift'}],changes:[giftEntry],standings:[],advertising:d.eventNews.advertising}};
+           const common=document.createElement('div');gnCommonEventNews291(common,both);
+           const news=common.querySelector('.gn-event-news188:not(.gn-current247)');
+           if(news?.previousElementSibling?.textContent!=='公式イベント｜順位変動速報')throw Error('common heading');
+           if(news.querySelectorAll('.gn-event-gift291').length!==1||news.querySelectorAll('.gn-event-ad291').length!==1)throw Error('common feed type separation');
+           if(news.firstElementChild.querySelector('.gn-event-ad291')===null)throw Error('common feed timestamp order');
+           const savedState=giftNewsState180,savedCursor=eventNewsCursor192;
+           try{giftNewsState180=both;eventNewsCursor192=2;const unified=gnCommonEventTicker291();if(!unified.textContent.includes('公式イベント｜順位変動速報'))throw Error('common ticker heading');if(!unified.querySelector('.gn-event-ad291'))throw Error('common ticker advertising');}finally{giftNewsState180=savedState;eventNewsCursor192=savedCursor;}
+
+           const rk='202611-nicoadevent-osechi',ended='202611-nicoadevent-ended';
+           const rankFeed={...both,eventNews:{...both.eventNews,advertising:{events:[{key,title:'クリスマスバナー',period:'active'},{key:rk,title:'ニコニ広告重箱祭',period:'active'},{key:ended,period:'ended'}],standings:[{...entry,rank:2,points:150},{...entry,rank:1,userId:'456',name:'first',points:300,priorRank:2,priorPoints:200,priorAt:now-60000},{...entry,key:rk,rank:1},{...entry,key:ended},{...entry,key:giftKey,metric:'gift'}]}}};
+           const rankNext=document.createElement('div');rankNext.innerHTML='<h3>fixture</h3><p>note</p><h4 class="gn-event-heading188 gn-current247">開催中の公式ギフトランキング</h4><div class="gn-event-news188 gn-current247">gift</div>';
+           gnAdvertisingRankings292(rankNext,rankFeed);gnCompact272(root,rankNext);
+           const gr=root.querySelector('[data-gn-section272="events"]'),ar=root.querySelector('[data-gn-section272="advertising-rank"]');
+           if(!gr||!ar||gr.nextElementSibling!==ar)throw Error('ranking adjacency');
+           if(ar.querySelectorAll('.gn-ad-rank-group292').length!==2||ar.querySelectorAll('.gn-ad-rank-row292').length!==3)throw Error('ranking event isolation');
+           if(!ar.querySelector('.gn-ad-rank-row292').textContent.startsWith('1位'))throw Error('official rank order');
+           if(!ar.querySelector('.gn-ad-rank-row292 .gn-ad-rank-move293').textContent.includes('UP 1')||!ar.querySelector('.gn-ad-rank-row292 .gn-ad-rank-move293').textContent.includes('+100 pt'))throw Error('rank movement');
+           if(ar.querySelectorAll('.gn-ad-icon293').length!==3)throw Error('user icon coverage');
+           if(!ar.textContent.includes('比較待ち'))throw Error('missing comparison must not imply KEEP');
+           const ga=gr.getBoundingClientRect(),ab=ar.getBoundingClientRect();
+           if(innerWidth>760?(ab.left<ga.right-2||Math.abs(ab.top-ga.top)>2):(ab.top<ga.bottom-2))throw Error('ranking responsive placement');
+           const many=Array.from({length:20},(_,i)=>({...entry,userId:String(1000+i),rank:i+1,points:2000-i*10}));
+           const render=rows=>{const n=document.createElement('div');n.innerHTML='<h3>fixture</h3><p>note</p><h4 class="gn-event-heading188 gn-current247">開催中の公式ギフトランキング</h4><div class="gn-event-news188 gn-current247">gift</div>';gnAdvertisingRankings292(n,{status:'ok',eventNews:{advertising:{events:[{key,period:'active'}],standings:rows}}});gnCompact272(root,n);};
+           render(many);
+           const scroll=root.querySelector('.gn-ad-rank-list292');scroll.scrollTop=180;
+           const anchor=[...scroll.children].find(n=>n.getBoundingClientRect().bottom>scroll.getBoundingClientRect().top);
+           const offset=anchor.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+           if(scroll.scrollTop<100)throw Error('fixture scroll');
+           render(many.map((e,i)=>i===0?{...e,points:9999}:e));
+           const same=root.querySelector('.gn-ad-rank-list292');
+           if(same!==scroll||!same.contains(anchor)||Math.abs(anchor.getBoundingClientRect().top-same.getBoundingClientRect().top-offset)>2)throw Error('advertising scroll reset');
+           render([{...entry,userId:'999',rank:1,points:99999},...many.map(e=>({...e,rank:e.rank+1}))]);
+           const moved=[...scroll.children].find(n=>n.dataset.gnKey185===anchor.dataset.gnKey185);
+           if(!moved||Math.abs(moved.getBoundingClientRect().top-scroll.getBoundingClientRect().top-offset)>2)throw Error('advertising scroll anchor moved');
+           document.body.dataset.adLayout='passed';
+          }catch(e){document.body.dataset.adLayout='failed';document.body.append(document.createTextNode(String(e)));}
+          </script>`;
+          for(const file of pages){const html=fs.readFileSync(file,'utf8');const p='/tmp/official-ad-layout.html';fs.writeFileSync(p,html.replace('</body>',fixture+'</body>'));
+          for(const width of [1440,390]){const r=spawnSync('google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--window-size='+width+',900','--dump-dom','file://'+p],{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024});assert.equal(r.status,0,r.stderr);assert(r.stdout.includes('data-ad-layout="passed"'),width+'px '+r.stdout.slice(-1200));console.log(file+' advertising layout '+width+'px passed');}}
+          NODE

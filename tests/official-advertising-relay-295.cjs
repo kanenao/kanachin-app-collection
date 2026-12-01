@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const worker=fs.readFileSync('worker.js','utf8'),i=worker.indexOf('function safeGiftNews180('),j=worker.indexOf('\nasync function cfGiftNews180(',i);
+assert(i>=0&&j>i);
+const safe=vm.runInNewContext(worker.slice(i,j)+'\nsafeGiftNews180',{validGiftImage184:x=>x});
+const now=Date.now(),key='202611-nicoadevent-osechi',ended='202611-nicoadevent-ended',e={key,userId:'123',rank:1,points:500,at:now-1000,previousRank:2,deltaPoints:100,priorRank:2,priorPoints:400,priorAt:now-61000};
+const data={status:'ok',checkedAt:now,events:[],rows:[],eventNews:{advertising:{events:[{key,period:'active'},{key:'bad'},{key:ended,period:'ended'}],standings:[e,{...e,metric:'gift'},{...e,key:'bad'}],rankingEvents:[{key,period:'active'}],rankingStandings:[{...e,at:now-900000,retained:true},{...e,userId:'456',at:now-86400001}],changes:[e,e,{...e,key:ended}],history:[{...e,at:now-3600000}]}}};
+const out=safe(data,now),ad=out.eventNews.advertising;
+assert.equal(ad.events.length,1);assert.equal(ad.standings.length,1);assert.equal(ad.standings[0].priorRank,2);assert.equal(ad.rankingStandings.length,1);assert.equal(ad.rankingStandings[0].stale,true);assert.equal(ad.rankingStandings[0].retained,true);assert.equal(ad.changes.length,1);assert.equal(ad.history.length,1);assert.equal(out.eventNews.changes.length,0);assert.equal(out.events.length,0);
+assert.equal(safe({...data,eventNews:{}},now).eventNews.advertising,undefined);
+console.log('Cloudflare advertising relay: catalog, metric isolation, deduplication, stale/expiry and previous rank passed');
