@@ -1,0 +1,16 @@
+'use strict';
+const a=require('node:assert/strict'),{kickStreamIdentity289,kickDisplayName238,kickDashboard258}=require('./server.cjs'),{kickDetail}=require('./thumbnails.cjs');
+a.equal(kickStreamIdentity289(12345678),'12345678');
+a.equal(kickStreamIdentity289(Number.MAX_SAFE_INTEGER+1),'');
+a.equal(kickStreamIdentity289('invalid'),'');
+a.equal(kickDisplayName238(null,'pokekamen',null,{},'pokekamen'),'ポケカメン');
+a.equal(kickDisplayName238('99999999','pokekamen',null,{},'pokekamen'),'pokekamen');
+a.equal(kickDisplayName238(null,'raw','本人の日本語名',{},'pokekamen'),'本人の日本語名');
+const row={id:'fixture',startedAt:'2026-11-29T00:00:00Z',kickStreamId:'12345678'},image='https://images.kick.com/video_thumbnails/fixture/abc/thumbnail.webp';
+const data={slug:'fixture',livestream:{id:12345678,is_live:true,thumbnail:{url:image}}};
+a.ok(kickDetail(data,row).includes(image));
+a.deepEqual(kickDetail({...data,livestream:{...data.livestream,id:12345679,started_at:row.startedAt}},row),[]);
+const html=kickDashboard258("else if(urls.length||r.thumbnailFallback){box.append(img);next()}else box.textContent='画像取得待ち';");
+a.ok(html.includes('setTimeout(next289'));a.ok(html.includes('api/live-thumbnail'));
+new Function('kind','box','img','r','urls','current','if(false){}'+html);
+console.log('Home Kick ID, alias, thumbnail identity and timeout checks passed');
