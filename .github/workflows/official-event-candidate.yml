@@ -64,7 +64,16 @@ jobs:
           a.equal(retain(empty,[meta],saved,[],now+86400000).rankingStandings.length,0);
           a.equal(retain(empty,[meta],new Map([[key,{...raw,rows:raw.rows.slice(0,1)}]]),[],now).rankingStandings.length,0);
           a.equal(retain(empty,[{...meta,listFresh:false}],saved,[],now).rankingEvents[0].period,'unknown');
-          console.log('Independent advertising news and last-good standings regression passed');
+          const freshRaw={...raw,checkedAt:new Date(now-1000).toISOString()},freshSaved=new Map([[key,freshRaw]]);
+          const live=freshRaw.rows.map(e=>({...e,key,at:now-1000,stale:false}));
+          const recovery=standings=>retain({...empty,events:[{key}],standings},[meta],freshSaved,[],now);
+          a.equal(recovery([{...live[0],at:now-2000}]).rankingStandings.length,2);
+          a(recovery([{...live[0],at:now}]).rankingStandings.every(e=>e.retained));
+          a(recovery(live).rankingStandings.every(e=>!e.retained&&!e.stale));
+          a.equal(recovery([...live,{...live[0],userId:'789',at:now-2000}]).rankingStandings.length,2);
+          a(recovery([live[0],{...live[1],userId:'789'}]).rankingStandings.every(e=>e.retained));
+          a.equal(recovery(live).changes.length,0);
+          console.log('Independent advertising news, last-good standings and complete recovery regression passed');
           `;
           const ad=spawnSync(process.execPath,['-e',adTest],{cwd:dir,env,stdio:'inherit',timeout:30000});assert.equal(ad.status,0,'advertising feed test');
           console.log('Original updater tests passed for generated candidate');
