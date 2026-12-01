@@ -4,6 +4,8 @@ on:
     paths:
       - 'development/**'
       - 'worker.js'
+      - 'index.html'
+      - 'rankings/index.html'
       - 'tests/official-advertising-relay-295.cjs'
       - 'tests/gift-recovery-189.cjs'
       - 'live-ranking-updates/v0.5.133-candidate.json'
@@ -107,7 +109,7 @@ jobs:
         run: |
           node - <<'NODE'
           const fs=require('node:fs'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
-          const html=fs.readFileSync('/tmp/official-ad-dashboard.html','utf8');
+          const pages=['/tmp/official-ad-dashboard.html','rankings/index.html'];
           const fixture=`<script>
           try{
            const now=Date.now(),key='202611-nicoadevent-christmasbanner',entry={key,title:'クリスマスバナー',userId:'123',name:'fixture',at:now,rank:1,previousRank:2,points:200,deltaPoints:100};
@@ -146,6 +148,6 @@ jobs:
            document.body.dataset.adLayout='passed';
           }catch(e){document.body.dataset.adLayout='failed';document.body.append(document.createTextNode(String(e)));}
           </script>`;
-          const p='/tmp/official-ad-layout.html';fs.writeFileSync(p,html.replace('</body>',fixture+'</body>'));
-          for(const width of [1440,390]){const r=spawnSync('google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--window-size='+width+',900','--dump-dom','file://'+p],{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024});assert.equal(r.status,0,r.stderr);assert(r.stdout.includes('data-ad-layout="passed"'),width+'px '+r.stdout.slice(-1200));console.log('Advertising layout '+width+'px passed');}
+          for(const file of pages){const html=fs.readFileSync(file,'utf8');const p='/tmp/official-ad-layout.html';fs.writeFileSync(p,html.replace('</body>',fixture+'</body>'));
+          for(const width of [1440,390]){const r=spawnSync('google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--window-size='+width+',900','--dump-dom','file://'+p],{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024});assert.equal(r.status,0,r.stderr);assert(r.stdout.includes('data-ad-layout="passed"'),width+'px '+r.stdout.slice(-1200));console.log(file+' advertising layout '+width+'px passed');}}
           NODE
