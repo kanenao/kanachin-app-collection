@@ -2702,9 +2702,17 @@ async function hybridGiftState122(hub,{warm=false,read=readHomeGift122,clock=Dat
  return cloudGiftFallback122(await hub.ctx.storage.get("nico-gift-state"),clock());
 }
 
+function registeredAdvertisingEvents303(events=[]){
+ const definitions=[['202611-nicoadevent-christmasbanner','クリスマスバナー（広告）'],['202611-nicoadevent-osechi','ニコニ広告重箱祭（おせち）']];
+ return definitions.map(([key,title])=>{
+  const url='https://koken.nicovideo.jp/campaign/event/'+key;
+  const observed=(Array.isArray(events)?events:[]).find(e=>e?.category==='ad-campaign'&&typeof e.url==='string'&&e.url.split('?')[0]===url);
+  return {key,title,url,category:'ad-campaign',metric:'advertising',status:'link-only',period:'unknown',rows:[],sourceConfirmed:!!observed};
+ });
+}
 async function cfGiftEvents121(request,ctx){
  if(request.method!=="GET")return json({status:"error"},405);
- try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");}catch{return json({status:"unavailable",events:[],source:"Cloudflare"},200,"no-store");}
+ try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!r.ok)throw Error("event relay");const data=await r.json();return json({...data,registeredAdvertisingEvents:registeredAdvertisingEvents303(data.events)},200,"no-store");}catch{return json({status:"unavailable",events:[],source:"Cloudflare",registeredAdvertisingEvents:registeredAdvertisingEvents303()},200,"no-store");}
 }
 
 async function enhancedHomeRanking(request,ctx,env){
