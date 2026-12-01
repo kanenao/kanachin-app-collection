@@ -11,4 +11,9 @@ a.equal(next.changes.length,2);a.equal(next.changes.find(e=>e.key===key).metric,
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'event-292-'));try{const archive=eventArchive287(next,now+1000,dir);a.equal(archive.history.find(e=>e.key===key).metric,'advertising');a.equal(archive.history.find(e=>e.key===gift).metric,'gift');}finally{fs.rmSync(dir,{recursive:true,force:true});}
 a.equal(run([event(key,'gift',now+2000,1,999)],now+2000).standings.length,0);
 a.equal(run([event(key,'advertising',now+3000,1,200,{end:now+3000})],now+3000).standings.length,0);
-console.log('Shared advertising and gift event standings, fast update, KEEP, archive, metric separation and end guard passed');
+const gap={samples:new Map(),changes:[]};const runGap=(rows,at)=>eventRankNews188({officialCampaigns142:rows},[],at,gap);
+runGap([event(key,'advertising',now,4,100)],now);
+a.equal(runGap([],now+1000).standings.length,0);a.equal(gap.samples.size,1);
+const restored=runGap([event(key,'advertising',now+2000,3,200)],now+2000);a.equal(restored.changes[0].previousRank,4);a.equal(restored.changes[0].deltaPoints,100);
+const ended=runGap([event(key,'advertising',now+3000,3,200,{end:now+3000})],now+3000);a.ok(ended.endedKeys.includes(key));a.equal(gap.samples.size,0);
+console.log('Shared advertising and gift event standings, fast update, KEEP, archive, metric separation, short outage recovery and end guard passed');
