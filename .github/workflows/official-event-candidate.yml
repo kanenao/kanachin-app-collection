@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'development/**'
+      - 'worker.js'
+      - 'tests/official-advertising-relay-295.cjs'
+      - 'tests/gift-recovery-189.cjs'
       - 'live-ranking-updates/v0.5.133-candidate.json'
       - '.github/workflows/official-event-candidate.yml'
 permissions:
@@ -21,6 +24,8 @@ jobs:
       - name: Event discovery, rankings and bridge tests
         run: |
           node development/official-event-discovery.test.cjs
+          node tests/official-advertising-relay-295.cjs
+          node tests/gift-recovery-189.cjs
           node development/official-event-rankings.test.cjs
           node development/official-event-catalog-bridge.test.cjs
           node development/build-official-event-candidate.cjs live-ranking-updates/v0.5.133-candidate.json /tmp/official-event-candidate.json
