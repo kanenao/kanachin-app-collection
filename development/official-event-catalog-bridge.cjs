@@ -4,6 +4,7 @@ function mergeCatalog288(base,discovery,now){
  if(!map.has('202611-nicoadevent-christmasbanner'))map.set('202611-nicoadevent-christmasbanner',{key:'202611-nicoadevent-christmasbanner',title:'クリスマスバナー掲載オーディション',metric:'advertising',scoreScope:'event',url:'https://koken.nicovideo.jp/campaign/event/202611-nicoadevent-christmasbanner'});
  if(!discovery||!Array.isArray(discovery.events))return [...map.values()];
  const fresh=Number.isFinite(discovery.checkedAt)&&now>=discovery.checkedAt&&now-discovery.checkedAt<=900000;
+ for(const [key,e] of map)map.set(key,{...e,listStatus:'unlisted',listed:false,listFresh:fresh});
  for(const e of discovery.events){
   if(!e.key||!['gift','advertising'].includes(e.metric)||!/^\d{6}-(?:nicoadevent-[a-z0-9_-]+|giftevent-[a-z0-9_-]+|kohaku-(?:aka|shiro))$/.test(e.key))continue;
   const old=map.get(e.key);
