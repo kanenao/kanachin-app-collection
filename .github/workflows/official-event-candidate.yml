@@ -145,6 +145,19 @@ jobs:
            if(!ar.textContent.includes('比較待ち'))throw Error('missing comparison must not imply KEEP');
            const ga=gr.getBoundingClientRect(),ab=ar.getBoundingClientRect();
            if(innerWidth>760?(ab.left<ga.right-2||Math.abs(ab.top-ga.top)>2):(ab.top<ga.bottom-2))throw Error('ranking responsive placement');
+           const many=Array.from({length:20},(_,i)=>({...entry,userId:String(1000+i),rank:i+1,points:2000-i*10}));
+           const render=rows=>{const n=document.createElement('div');n.innerHTML='<h3>fixture</h3><p>note</p><h4 class="gn-event-heading188 gn-current247">開催中の公式ギフトランキング</h4><div class="gn-event-news188 gn-current247">gift</div>';gnAdvertisingRankings292(n,{status:'ok',eventNews:{advertising:{events:[{key,period:'active'}],standings:rows}}});gnCompact272(root,n);};
+           render(many);
+           const scroll=root.querySelector('.gn-ad-rank-list292');scroll.scrollTop=180;
+           const anchor=[...scroll.children].find(n=>n.getBoundingClientRect().bottom>scroll.getBoundingClientRect().top);
+           const offset=anchor.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+           if(scroll.scrollTop<100)throw Error('fixture scroll');
+           render(many.map((e,i)=>i===0?{...e,points:9999}:e));
+           const same=root.querySelector('.gn-ad-rank-list292');
+           if(same!==scroll||!same.contains(anchor)||Math.abs(anchor.getBoundingClientRect().top-same.getBoundingClientRect().top-offset)>2)throw Error('advertising scroll reset');
+           render([{...entry,userId:'999',rank:1,points:99999},...many.map(e=>({...e,rank:e.rank+1}))]);
+           const moved=[...scroll.children].find(n=>n.dataset.gnKey185===anchor.dataset.gnKey185);
+           if(!moved||Math.abs(moved.getBoundingClientRect().top-scroll.getBoundingClientRect().top-offset)>2)throw Error('advertising scroll anchor moved');
            document.body.dataset.adLayout='passed';
           }catch(e){document.body.dataset.adLayout='failed';document.body.append(document.createTextNode(String(e)));}
           </script>`;
