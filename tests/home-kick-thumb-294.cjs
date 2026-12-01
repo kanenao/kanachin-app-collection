@@ -1,0 +1,11 @@
+'use strict';
+const a=require('node:assert/strict'),{thumb,createEnricher,kickDetail}=require('./thumbnails.cjs'),{kickDashboard294}=require('./details.cjs');
+const s3='https://kick-prod-videos-30-day.s3.us-west-2.amazonaws.com/thumbnails/livestream/one/two/video_thumbnail/frame.webp';
+a.equal(thumb('kick',s3),s3);a.equal(thumb('kick',s3.replace('/video_thumbnail/','/avatar/')),'');a.equal(thumb('kick',s3.replace('kick-prod-videos-30-day','unrelated-bucket')),'');
+const now=Date.now(),row={id:'fixture',startedAt:new Date(now-60000).toISOString(),kickStreamId:'12345',thumbnail:'https://images.kick.com/video_thumbnails/fixture/dead/thumbnail.webp'};
+const data={slug:'fixture',livestream:{id:12345,is_live:true,thumbnail:{url:s3}}};a.deepEqual(kickDetail(data,row),[s3]);
+(async()=>{let calls=0;const e=createEnricher(async()=>{calls++;return JSON.stringify(data)});await e.run('kick',[row],now);a.equal(calls,1);a.deepEqual(e.get('kick',row,now),[s3]);a.deepEqual(e.get('kick',{...row,kickStreamId:'12346'},now),[]);await e.run('kick',[row],now+1000);a.equal(calls,1);console.log('Kick expired candidate renewal, stream separation and official S3 image path passed');})().catch(e=>{console.error(e);process.exitCode=1});
+const html=kickDashboard294('<script>const metricKeys={};function imageFor(kind,r){return null;}</script>');a.ok(html.includes("if(kind==='kick')return kickImage294(r)"));const source=html.match(/<script>([^]*?)<\/script>/)[1];new Function(source);
+let timers=[],probes=[];function Img(){probes.push(this)}const el=()=>({children:[],append(...x){this.children.push(...x)}});let nowMs=100000;const f=new Function('Image','el','setTimeout','clearTimeout','Date','imageNodes',source+';return imageFor;')(Img,el,fn=>{timers.push(fn);return timers.length},()=>{},{now:()=>nowMs},new Map());
+const entry=f('kick',{id:'fixture',kickStreamId:'1'});a.ok(probes[0].src.startsWith('/api/thumbnail'));probes[0].onerror();a.ok(probes[1].src.includes('/api/live-thumbnail'));probes[1].onload();a.equal(entry.box.children[0].hidden,false);nowMs+=61000;f('kick',{id:'fixture',kickStreamId:'1'});probes[2].onerror();probes[3].onerror();a.equal(entry.box.children[0].hidden,false);a.notEqual(f('kick',{id:'fixture',kickStreamId:'2'}).box,entry.box);
+console.log('Kick empty candidate retry, last good display and new stream isolation passed');
