@@ -31,3 +31,11 @@ assert.equal(helpers.kickStreamIdentity289('ABCDEF12-1234-1234-1234-123456789ABC
 assert.equal(helpers.kickStreamMatches289('123','124'),false);
 assert.equal(helpers.kickStreamMatches289('123','abcdef12-1234-1234-1234-123456789abc'),true);
 console.log('Kick numeric and UUID stream identity passed');
+
+const refresh=new Function(w.slice(w.indexOf('function kickJapaneseDisplay197('),w.indexOf('function kickPage(payload)'))+';return {kickRefreshName291,kickSafeJapanese291}')();
+assert.equal(refresh.kickRefreshName291({id:'pokekamen',name:'本人の活動名',kickOriginalName:'pokekamen',kickOfficialDisplayName291:'本人の活動名',kickOfficialId:58262995},58262995),'本人の活動名');
+assert.equal(refresh.kickRefreshName291({id:'pokekamen',name:'ポケカメン',kickOriginalName:'pokekamen'},99999999),'pokekamen');
+assert.equal(refresh.kickRefreshName291({id:'pokekamen',name:'pokekamen',kickOriginalName:'pokekamen'},58262995),'ポケカメン');
+assert.equal(refresh.kickSafeJapanese291('不正\u202e名'),'');
+assert.equal(refresh.kickSafeJapanese291('  日本語名  '),'日本語名');
+console.log('Kick official Japanese display name retention and conflicting ID checks passed');

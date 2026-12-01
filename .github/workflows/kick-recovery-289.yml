@@ -27,3 +27,4 @@ jobs:
       - run: node tests/kick-kpp-evidence-cf-198.cjs
       - run: node tests/kick-verified-cf-195.cjs
       - run: node tests/kick-yen-parity-194.cjs
+      - run: node tests/nico-event-channel-r133.cjs
