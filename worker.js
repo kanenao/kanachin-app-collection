@@ -2116,7 +2116,7 @@ function isRankingPagePath(path){
 }
 const sharedDashboardShell127="<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>LIVE配信ランキング | かなちんの作成アプリ集</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f7fb;color:#182338;font-family:system-ui,sans-serif}#screen{position:fixed;inset:0}iframe{position:absolute;inset:0;border:0;width:100%;height:100%;background:#f4f7fb}iframe[hidden],#status[hidden]{display:none}#status{position:relative;z-index:2;padding:16px;background:#fff;border-bottom:1px solid #ccd5e2;line-height:1.7}#status a{color:#245fa9}#status p{margin:0 0 6px}#status.standby{position:fixed;right:12px;bottom:12px;border:1px solid #ccd5e2;border-radius:8px;max-width:calc(100% - 56px);font-size:12px;box-shadow:0 2px 10px #0002}</style></head><body><main id=\"screen\"></main><div id=\"status\" role=\"status\"><p id=\"message\">自宅サーバーのランキング画面に接続中…</p><a href=\"https://kane-nao.tail7d733c.ts.net/dashboard\" target=\"_blank\" rel=\"noopener noreferrer\">自宅版を直接開く</a> ／ <a href=\"/api/ranking-page?view=standby\">予備版を開く</a></div><noscript><a href=\"/api/ranking-page?view=standby\">ランキングを開く</a></noscript><script>\n(()=>{const HOME=\"https://kane-nao.tail7d733c.ts.net\",screen=document.getElementById(\"screen\"),status=document.getElementById(\"status\"),message=document.getElementById(\"message\");let home=null,backup=null,ready=false,lastSeen=0,deadline=0,nextProbe=0,busy=false;\nfunction standby(reason){ready=false;if(home){home.remove();home=null;}if(!backup){backup=document.createElement(\"iframe\");backup.title=\"予備ランキング\";backup.src=\"/api/ranking-page?view=standby\";screen.append(backup);}backup.hidden=false;status.hidden=false;status.className=\"standby\";message.textContent=reason+\" ／ 自動復旧確認中\";nextProbe=Date.now()+60000;}\nfunction openHome(){if(home)return;home=document.createElement(\"iframe\");home.title=\"自宅サーバー共通ランキング\";home.setAttribute(\"sandbox\",\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation\");home.referrerPolicy=\"no-referrer\";home.src=HOME+\"/dashboard?embed=1\";home.style.visibility=\"hidden\";screen.append(home);deadline=Date.now()+18000;lastSeen=0;}\nwindow.addEventListener(\"message\",e=>{if(e.origin!==HOME||!home||e.source!==home.contentWindow||e.data?.type!==\"kanachin-ranking-ready\")return;lastSeen=Date.now();if(!ready){ready=true;home.style.visibility=\"visible\";if(backup){backup.remove();backup=null;}status.hidden=true;status.className=\"\";}});\nasync function check(){if(document.hidden||busy)return;const now=Date.now();if(home&&((!ready&&now>=deadline)||(ready&&now-lastSeen>35000))){standby(\"自宅画面との接続待ち\");return;}if(home||now<nextProbe)return;busy=true;try{const r=await fetch(\"/api/home-ranking-status\",{cache:\"no-store\",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.status===\"online\")openHome();else nextProbe=Date.now()+30000;}catch{nextProbe=Date.now()+30000;}finally{busy=false;}}\nopenHome();setInterval(check,2000);document.addEventListener(\"visibilitychange\",()=>{if(!document.hidden){if(home&&ready)lastSeen=Date.now();void check();}});\n})();\n</script></body></html>";
 // Single source of truth for all public site revision labels. Update this once per release.
-const SITE_REVISION="2026.12.01-r175";
+const SITE_REVISION="2026.12.03-r176";
 function withSiteRevision(html){return html.replaceAll("__SITE_REVISION__",SITE_REVISION);}
 function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
@@ -2731,6 +2731,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
+ if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
  if(url.pathname==="/api/home-ranking-status")return request.method==="GET"?json(await homeRankingStatus(request)):json({status:"error"},405);
  if(url.pathname==="/home-ranking")return request.method==="GET"||request.method==="HEAD"?new Response(null,{status:302,headers:{location:"/api/ranking-page","cache-control":"no-store"}}):json({status:"error"},405);
@@ -3169,4 +3170,35 @@ function nextErrorLog191(old,entry,now=Date.now()){
  const last=rows.findLast(x=>x.area===entry.area&&x.code===entry.code);
  if(last&&now-last.at<300000)return {rows,changed:false};
  rows.push({at:now,area:entry.area,code:entry.code,revision:SITE_REVISION,source:'cloudflare'});return {rows:rows.slice(-200),changed:true};
+}
+
+
+function safeKickGiftRelay146(raw,news,now=Date.now()){
+ const key=news?'events':'rows',empty={schema:1,status:'unavailable',complete:false,[key]:[]};
+ if(raw?.schema!==1||!['ok','saved','unavailable'].includes(raw.status)||!Array.isArray(raw[key])||raw[key].length>50||raw.status==='unavailable')return empty;
+ const count=n=>Number.isSafeInteger(n)&&n>=0?n:null,rank=n=>Number.isSafeInteger(n)&&n>=1&&n<=50?n:null,stamp=n=>Number.isSafeInteger(n)&&n>0&&n<=now+30000?n:null,slug=v=>typeof v==='string'&&/^[a-z0-9_-]{1,40}$/.test(v)?v:null,bid=v=>typeof v==='string'&&/^[1-9]\d{0,14}$/.test(v)?v:null;
+ const out=[],seen=new Set();
+ for(const x of raw[key]){
+  if(!x||typeof x!=='object')continue;
+  if(news){
+   const id=typeof x.id==='string'&&/^[a-f0-9]{32}$/.test(x.id)?x.id:null,channelId=bid(x.channelId),at=stamp(x.at),amount=count(x.amount);
+   if(!id||seen.has(id)||!channelId||!at||at>now||now-at>86400000||!amount||!['kicks','giftSubs'].includes(x.kind))continue;
+   const rankKnown=x.rankKnown===true,receivedRankKnown=x.receivedRankKnown===true,move=['UP','DOWN','KEEP','NEW','OUT','UNKNOWN'].includes(x.move)&&rankKnown&&receivedRankKnown?x.move:'UNKNOWN';
+   seen.add(id);out.push({id,channelId,slug:slug(x.slug),at,amount,kind:x.kind,yen:count(x.yen),rankKnown,currentRank:rankKnown?rank(x.currentRank):null,receivedRankKnown,beforeRank:receivedRankKnown?rank(x.beforeRank):null,receivedRank:receivedRankKnown?rank(x.receivedRank):null,move,delta:move==='UNKNOWN'?null:count(x.delta)});
+  }else{
+   const id=bid(x.id),r=rank(x.rank),since=stamp(x.since),lastAt=stamp(x.lastAt),kicks=count(x.kicks),subscriptions=count(x.subscriptions);
+   if(!id||seen.has(id)||!r||!since||!lastAt||since>lastAt||!(kicks>0||subscriptions>0))continue;
+   seen.add(id);out.push({id,rank:r,slug:slug(x.slug),kicks,subscriptions,yen:count(x.yen),since,lastAt});
+  }
+ }
+ const rateDate=typeof raw.rateDate==='string'&&/^\d{4}-\d\d-\d\d$/.test(raw.rateDate)?raw.rateDate:null;
+ return {schema:1,status:raw.status,complete:false,source:'自宅サーバー・Kick公式Webhook保存分',rateDate,[key]:out};
+}
+async function cfKickGiftRelay146(request){
+ if(request.method!=='GET')return json({status:'error'},405);
+ const news=new URL(request.url).pathname==='/api/kick-gift-news',path=news?'/api/kick-gift-news':'/api/kick-gift-ranking',key=new Request(new URL('/__cache/kick-gift-relay146/'+(news?'news':'ranking'),request.url));
+ try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
+ let data={schema:1,status:'unavailable',complete:false,[news?'events':'rows']:[]};
+ try{data=safeKickGiftRelay146(JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},131072)),news);}catch{}
+ const result=json(data,200,'public, max-age=5');try{await caches.default.put(key,result.clone());}catch{}return result;
 }
