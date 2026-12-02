@@ -1,0 +1,34 @@
+name: Site update history validation
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - '.assetsignore'
+      - 'live-ranking-updates/manifest.json'
+      - 'tests/site-history-manifest.cjs'
+      - '.github/workflows/site-history.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - '.assetsignore'
+      - 'live-ranking-updates/manifest.json'
+      - 'tests/site-history-manifest.cjs'
+      - '.github/workflows/site-history.yml'
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/site-history-manifest.cjs
+      - name: Check asset allowlist
+        run: |
+          git -c core.excludesFile=.assetsignore check-ignore --no-index -q live-ranking-updates/v0.5.134.json
+          git -c core.excludesFile=.assetsignore check-ignore --no-index -q live-ranking-updates/validation/v0.4.7.zip.b64
+          if git -c core.excludesFile=.assetsignore check-ignore --no-index -q live-ranking-updates/manifest.json; then exit 1; fi

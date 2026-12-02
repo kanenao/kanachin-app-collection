@@ -201,9 +201,23 @@ html:not([data-rank-layout222=list]) .rankings .rank-list:not(.event-simple246){
 .rankings .rank-list>li[data-rank-id] .rank-metrics .kick-metric-group217 h4{color:var(--clear-ink,#163b65)!important;font-size:12px;margin:3px 0 5px}
 .rankings .rank-list>li[data-rank-id] .rank-thumbbox{overflow:hidden}
 @media(max-width:600px){html:not([data-rank-layout222=list]) .rankings .rank-list:not(.event-simple246){grid-template-columns:minmax(0,1fr)!important}.rankings .rank-list>li[data-rank-id] .rank-title{font-size:13px!important}.rankings .rank-list>li[data-rank-id] .rank-metrics dd{font-size:14px!important}.rankings .rank-list>li[data-rank-id] .rank-metrics .rank-overall dd{font-size:21px!important}}
+</style><style id="site-update-history-style">
+.site-history{margin:24px 0;padding:18px;background:#fff;border:1px solid var(--line);border-radius:14px;scroll-margin-top:16px}
+.site-history h2{font-size:20px}.site-history h3{font-size:14px;margin:0;color:var(--ink)}
+.site-history .history-versions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.site-history .history-versions>div{min-width:0;padding:9px 12px;background:#f5f8fc;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.site-history dt{font-size:12px;color:var(--muted)}.site-history dd{font-weight:750;margin:2px 0 0}
+.site-history .history-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.site-history .history-list>li{display:grid;grid-template-columns:minmax(0,155px) minmax(0,1fr);gap:7px 12px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+.site-history .history-meta{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px;align-content:start;align-items:center}
+.site-history .history-state{border-radius:4px;padding:2px 6px;background:#e8f0fc;color:#18457a;font-weight:700}
+.site-history [data-history-state="candidate"] .history-state{background:#fff0d6;color:#70470d}
+.site-history p{font-size:13px;margin:4px 0;color:var(--muted);overflow-wrap:anywhere}
+.site-history a{font-size:12px}.site-history summary{cursor:pointer;color:var(--accent);font-weight:700;padding:8px 0;font-size:13px}
+@media(max-width:600px){.site-history{padding:14px}.site-history .history-versions{grid-template-columns:1fr}.site-history .history-list>li{grid-template-columns:minmax(0,1fr);gap:4px}}
 </style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
-<header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
+<header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page">LIVE配信ランキング</a><a href="/#update-history">更新履歴</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap">
 <section class="hero"><small>LIVE STREAM TOOLS</small><h1>配信を、もっと便利に。</h1><p>ニコニコ生放送・Kickの録画、コメント保存、配信支援アプリをまとめて紹介。</p><a href="#apps">アプリを探す</a></section>
 <section aria-labelledby="apps"><div class="heading"><h2 id="apps">アプリ一覧</h2><span id="count">3件</span></div><p class="hint">GitHubの公開リリースから正規版・β版の公開日時（日本時間）と主な更新内容を表示します。ダウンロードは各公式リリースページから。ダウンロード回数は表示中の各バージョンの配布ファイル別集計（実人数ではありません）。</p>
@@ -217,6 +231,20 @@ html:not([data-rank-layout222=list]) .rankings .rank-list:not(.event-simple246){
 </div><p id="empty" hidden>該当するアプリがありません。</p></section>
 
 <section class="ranking-gateway" id="rankings" aria-labelledby="ranking-gateway-title"><div><span class="rank-eyebrow">LIVE / 通常・強化 自動切替</span><h2 id="ranking-gateway-title">LIVE配信ランキング</h2><p>ニコニコ生放送とKickの総合勢いランキング。自宅サーバー稼働時は最大100・50番組の強化モード、停止時は従来のCloudflare通常モードへ自動切替します。</p></div><a class="ranking-entry" href="/api/ranking-page">ランキングを見る <span aria-hidden="true">→</span></a><aside id="home-ranking-maintenance" hidden role="status" aria-live="polite" style="flex-basis:100%;margin:10px 0;padding:12px 15px;background:#fff5df;border:1px solid #d8aa61;border-left:4px solid #ad711a;border-radius:8px;color:#70480e"><strong id="home-ranking-maintenance-title">メンテナンス中</strong><div id="home-ranking-maintenance-text">自宅サーバー版は一時停止中です。従来のCloudflare版ランキングをご利用ください。</div><small id="home-ranking-maintenance-time"></small></aside><p id="rank-backup-note" hidden role="status" aria-live="polite" style="flex-basis:100%;margin:8px 0;font-size:12px;color:#53657a"></p><aside id="rank-emergency" class="rank-emergency" role="alert" aria-live="assertive" hidden><strong class="rank-emergency-title">緊急お知らせ｜ランキング取得状況</strong><ul class="rank-emergency-list"></ul></aside></section>
+<section class="site-history" id="update-history" aria-labelledby="update-history-title">
+<div class="heading"><h2 id="update-history-title">更新履歴・開発情報</h2></div>
+<p class="hint">ホームページとLIVE配信ランキングの変更履歴です。アプリの正規版・β版の更新情報とは別に掲載します。</p>
+<dl class="history-versions"><div><dt>このページの更新番号</dt><dd>__SITE_REVISION__</dd></div><div><dt>自宅版 安定版manifest</dt><dd id="history-stable-version">v0.5.134</dd><p id="history-manifest-status" role="status">2026/12/02確認時点・最新情報確認中</p></div></dl>
+<h3>開発記録・候補版の状況</h3>
+<ul class="history-list">
+<li data-history-state="candidate"><div class="history-meta"><time datetime="2026-12-02">2026/12/02</time><span class="history-state">内部試作</span></div><div><h3>Kick｜視聴者・レイド分析</h3><p>観測区間の平均同接・最大同接・延べ視聴時間・観測充足率、確認済みレイドの到着・離脱推定を試作。専用CI成功。公式同接・順位は変更せず、公開画面と実配信収集には未接続。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/149">開発状況・検証結果（#149）</a></div></li>
+<li data-history-state="candidate" data-home-version="0.5.136"><div class="history-meta"><time datetime="2026-12-02">2026/12/02</time><span class="history-state">開発候補（記録時）</span></div><div><h3>自宅版 v0.5.136｜Kick番組サムネイル復旧</h3><p>公式画像候補の再取得、取得先切替、直前の成功画像の保持、配信枠の識別を強化。タイムアウトと古い画像の混在防止を検証。2026/12/02時点でWindows・Linuxの候補CIと共通CI成功。実配信での表示は未確認。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/147">開発状況・検証結果（#147）</a></div></li>
+<li data-history-state="candidate" data-home-version="0.5.135"><div class="history-meta"><time datetime="2026-12-02">2026/12/02</time><span class="history-state">開発候補（記録時）</span></div><div><h3>自宅版 v0.5.135｜ニコニ広告・ギフト速報</h3><p>広告速報を追加し、公式イベント順位変動速報でギフトと広告を区別。順位変動・ポイント増加の候補CIは2026/12/02成功。共通CIを再検証中。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/146">開発状況・検証結果（#146）</a></div></li>
+<li data-history-state="candidate"><div class="history-meta"><time datetime="2026-12-01">2026/12/01</time><span class="history-state">開発候補</span></div><div><h3>Cloudflare版｜Kick日本語名・サムネイル改善</h3><p>確認済み活動名の補完と画像候補切替を改善。関連CIの一部に未解決の失敗あり。本番反映未確認。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/144">開発状況・検証結果（#144）</a></div></li>
+</ul>
+<details><summary>安定版・過去の更新を表示</summary><ul class="history-list"><li data-history-state="stable"><div class="history-meta"><time datetime="2026-12-02">2026/12/02 確認</time><span class="history-state">安定版manifest</span></div><div><h3>自宅版 v0.5.134</h3><p>Kickの配信枠識別、画像取得先の切替、日本語活動名の補完を含む安定版配布情報。端末への適用状況は別途確認が必要です。</p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/live-ranking-updates/manifest.json">安定版manifest</a></div></li></ul></details>
+<p>記録日：<time datetime="2026-12-02">2026年12月2日（日本時間）</time>。候補の記録日は公開日ではありません。変更内容と検証状況は記録時点の情報です。安定版manifestと同じバージョンのみ配布対象として表示します。最新の開発状況は各PRから確認できます。<a href="https://github.com/kanenao/kanachin-app-collection/commits/main/">過去の変更履歴（GitHub）</a></p>
+</section>
 <section class="roadmap" id="roadmap"><h2>今後の開発予定</h2><ul><li>配信ランキングの取得精度・更新速度向上</li><li>掲示板</li><li>不具合報告・機能要望フォーム</li></ul></section>
 </main>
 <footer><div class="wrap">かなちんの作成アプリ集 ・ 更新番号 __SITE_REVISION__ ・ <a href="https://github.com/kanenao">GitHub</a> ・ <a href="https://x.com/KANE_NAO">X</a></div></footer>
@@ -605,5 +633,14 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  const observer=new MutationObserver(records=>{for(const r of records){if(r.target.nodeType===1){const li=r.target.closest('.rank-list>li[data-rank-id]');if(li)enqueue(li);}for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches('.rank-list>li[data-rank-id]'))enqueue(n);else n.querySelectorAll('.rank-list>li[data-rank-id]').forEach(enqueue);}}});observer.observe(root,{subtree:true,childList:true});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script><script id="site-history-manifest">
+(function(){
+"use strict";
+const version=document.getElementById("history-stable-version"),status=document.getElementById("history-manifest-status");
+if(!version||!status)return;
+function validManifest(m){return !!m&&m.schema===1&&m.channel==="stable"&&typeof m.version==="string"&&/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(m.version)&&m.bundle==="v"+m.version+".json"&&typeof m.sha256==="string"&&/^[a-f0-9]{64}$/i.test(m.sha256);}
+function renderManifest(m){if(!validManifest(m))throw Error("invalid manifest");version.textContent="v"+m.version;status.textContent="配布manifest取得済み・端末適用は未確認";for(const row of document.querySelectorAll("#update-history [data-home-version]")){const same=row.dataset.homeVersion===m.version;row.dataset.historyState=same?"stable":"candidate";row.querySelector(".history-state").textContent=same?"現在の安定版manifest":"開発候補（記録時）";}}
+(async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);try{const response=await fetch("/live-ranking-updates/manifest.json",{cache:"no-store",signal:controller.signal,headers:{Accept:"application/json"}});if(!response.ok)throw Error("manifest HTTP "+response.status);renderManifest(await response.json());}catch{status.textContent="最新情報取得不可・2026/12/02の確認値";}finally{clearTimeout(timer);}})();
 })();
 </script></body></html>
