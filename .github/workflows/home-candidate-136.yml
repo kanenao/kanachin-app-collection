@@ -122,6 +122,8 @@ jobs:
           u.testFiles(dir);
           fs.copyFileSync('tests/gift-lifetime-238.cjs',path.join(dir,'gift-lifetime-238.cjs'));
           const ledger=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'gift-lifetime-238.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(ledger.status,0,'gift lifetime Windows');
+          fs.copyFileSync('tests/home-kick-thumb-294.cjs',path.join(dir,'home-kick-thumb-294.cjs'));
+          const thumbs=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'home-kick-thumb-294.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(thumbs.status,0,'Kick thumbnail recovery Windows');
           (async()=>{
             const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993'},stdio:'inherit'});
             try{
