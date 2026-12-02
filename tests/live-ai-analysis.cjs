@@ -1,0 +1,22 @@
+'use strict';
+const a=require('node:assert/strict'),{evidence,validateDraft,analyze,rankDrafts,newspaperDraft}=require('../tools/live-ai-analysis.cjs');
+const t=1800000000000,input={platform:'kick',id:'fixture',title:'テスト番組',observedAt:t,startedAt:t-60000,stale:false,metrics:{viewers:100,viewerDelta:20,commentDelta:12}},e=evidence(input,t);
+const raw={summary:'タイトルと取得数値に基づく分析です。',reason:'コメントと視聴者の変動',scores:{content:null,comments:12,interaction:null,viewers:10,change:null,support:null},references:['title','commentDelta','viewerDelta']};
+const d=validateDraft(raw,e,'test',t);a.equal(d.points,22);a.equal(d.maxPoints,35);a.equal(d.scope,'metadata-only');a.equal(d.publication,'review-required');
+a.equal(validateDraft({...raw,scores:{...raw.scores,content:25}},e,'test',t),null);
+a.equal(validateDraft({...raw,scores:{...raw.scores,comments:21}},e,'test',t),null);
+a.equal(validateDraft({...raw,references:['invented']},e,'test',t),null);
+a.equal(evidence({...input,stale:true},t),null);a.equal(evidence(input,t+300001),null);
+a.equal(evidence({...input,contentExcerpt:'not opted in'},t).excerpt,null);
+a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['comments','viewers'],now:t})[0].aiRank,1);
+a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['viewers'],now:t}).length,0);
+a.equal(rankDrafts([d],{platform:'nico',model:'test',coverage:['comments','viewers'],now:t}).length,0);
+a.equal(newspaperDraft(d,t).publication,'review-required');a.equal(newspaperDraft(d,t+300001),null);
+(async()=>{
+ const fetcher=async(url,opts)=>{a.equal(url,'http://127.0.0.1:11434/api/chat');a.equal(opts.redirect,'error');const p=JSON.parse(opts.body);a.equal(p.stream,false);a.equal(p.model,'test');a.equal(p.messages[0].role,'system');return new Response(JSON.stringify({done:true,message:{role:'assistant',content:JSON.stringify(raw)}}),{headers:{'content-type':'application/json'}});};
+ a.equal((await analyze(input,{enabled:false,fetcher:()=>{throw Error('must not call');}})).status,'disabled');
+ a.equal((await analyze(input,{enabled:true,model:'test',clock:()=>t,fetcher})).status,'draft');
+ a.equal((await analyze(input,{enabled:true,model:'test',clock:()=>t,fetcher:async()=>new Response('bad',{status:503})})).status,'unavailable');
+ a.equal((await analyze(input,{enabled:true,model:'test',clock:()=>t,fetcher:async()=>new Response('x'.repeat(70000),{headers:{'content-type':'application/json'}})})).status,'invalid');
+ console.log('AI draft analysis: evidence, missing metrics, comparable scores, private news, mocked local AI and failure handling passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,42 @@
+name: Live AI draft analysis validation
+on:
+  pull_request:
+    paths:
+      - 'tools/live-ai-local-runner.cjs'
+      - 'tests/live-ai-local-runner.cjs'
+      - 'tools/live-ai-analysis.cjs'
+      - 'tests/live-ai-analysis.cjs'
+      - 'tools/live-ai-queue.cjs'
+      - 'tools/live-ai-home-evidence.cjs'
+      - 'tests/live-ai-queue.cjs'
+      - '.github/workflows/live-ai-analysis.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/live-ai-local-runner.cjs'
+      - 'tests/live-ai-local-runner.cjs'
+      - 'tools/live-ai-analysis.cjs'
+      - 'tests/live-ai-analysis.cjs'
+      - 'tools/live-ai-queue.cjs'
+      - 'tools/live-ai-home-evidence.cjs'
+      - 'tests/live-ai-queue.cjs'
+      - '.github/workflows/live-ai-analysis.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/live-ai-analysis.cjs
+      - run: node tests/live-ai-queue.cjs
+
+      - run: node tests/live-ai-local-runner.cjs
