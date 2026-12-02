@@ -472,7 +472,10 @@ function kickLocalizedName276(id,original,slug){
  if(name!==raw||/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(raw))return name;
  const confirmed={pokekamen:"58262995",teamtemaki:"59161152",abzou:"86860872",yokoyamamidori:"56511144"};
  if(/^[1-9]\d{0,14}$/.test(String(id??"")))return name;
- return Object.hasOwn(confirmed,slug)?kickJapaneseDisplay197(confirmed[slug],raw):raw;
+ if(Object.hasOwn(confirmed,slug))return kickJapaneseDisplay197(confirmed[slug],raw);
+ // KickTrends JP (2026-12-02): reference labels only, never identity or membership evidence.
+ const reference={fujisawanana:"藤沢なな",ryota0101:"りょーたっちょ",sokun:"そーくん",kurosawa2525:"黒澤",hottaminami:"堀田みなみ",tjajianking2222:"TJ'ティージェー'"};
+ return raw.toLowerCase()===slug&&Object.hasOwn(reference,slug)?reference[slug]:raw;
 }
 function kickSafeJapanese291(v){
  return typeof v==="string"&&v.trim()&&v.length<=100&&/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(v)&&!/[<>&\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v)?v.trim():"";
