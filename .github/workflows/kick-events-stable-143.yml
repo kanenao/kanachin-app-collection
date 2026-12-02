@@ -1,0 +1,92 @@
+name: Stable-based Kick events candidate
+on:
+  push:
+    branches: [main, fix/kick-events-stable-143]
+    paths:
+      - 'live-ranking-updates/v0.5.143-events-stable-candidate.json'
+      - 'tests/kick-events-stable-143.cjs'
+      - '.github/workflows/kick-events-stable-143.yml'
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'worker.js'
+  pull_request:
+    paths:
+      - 'live-ranking-updates/v0.5.143-events-stable-candidate.json'
+      - 'tests/kick-events-stable-143.cjs'
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'worker.js'
+      - '.github/workflows/kick-events-stable-143.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/update-manifest-guard.cjs
+      - name: Extract verified base
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base.zip'
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+          node tests/kick-events-stable-143.cjs (Join-Path $env:RUNNER_TEMP 'live-ranking-server-v0.4.7')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - run: node --input-type=module --check < worker.js
+        shell: bash
+
+  publish-verified:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Publish exact verified candidate atomically
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          candidate=live-ranking-updates/v0.5.143-events-stable-candidate.json
+          for file in "$candidate" tests/kick-events-stable-143.cjs .github/workflows/kick-events-stable-143.yml index.html rankings/index.html worker.js; do
+            test "$(git rev-parse HEAD:"$file")" = "$(git rev-parse origin/main:"$file")"
+          done
+          git checkout --detach origin/main
+          node - <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const dir='live-ranking-updates/',p=dir+'manifest.json';
+          const old=JSON.parse(fs.readFileSync(p,'utf8'));
+          const raw=fs.readFileSync(dir+'v0.5.143-events-stable-candidate.json');
+          const bundle=JSON.parse(raw);
+          const sha256=crypto.createHash('sha256').update(raw).digest('hex');
+          if(old.version==='0.5.143'){assert.equal(old.sha256,sha256,'another candidate already published');process.exit(0);}
+          assert.equal(old.version,'0.5.142','refusing downgrade or concurrent release');
+          assert.equal(old.sha256,'de6af8399af20ecc299d4457cbcb75503699898b48c267a963b0e8fe4f846301','base changed');
+          assert.equal(bundle.version,'0.5.143');
+          assert.equal(Object.keys(bundle.files).length,12);
+          fs.writeFileSync(dir+'v0.5.143.json',raw);
+          fs.writeFileSync(p,JSON.stringify({schema:1,channel:'stable',version:bundle.version,bundle:'v0.5.143.json',sha256},null,2)+'\n');
+          NODE
+          node tests/update-manifest-guard.cjs
+          if git diff --quiet -- live-ranking-updates/manifest.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add live-ranking-updates/manifest.json live-ranking-updates/v0.5.143.json
+          git commit -m 'Publish verified Kick official events v0.5.143'
+          git push origin HEAD:refs/heads/main
