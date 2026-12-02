@@ -1,0 +1,19 @@
+name: Kick HAR sidebar validation
+on:
+  pull_request:
+    paths:
+      - worker.js
+      - tests/kick-har-sidebar.cjs
+      - .github/workflows/kick-har-sidebar.yml
+  push:
+    branches: [fix/kick-har-sidebar]
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --input-type=module --check < worker.js
+      - run: node tests/kick-har-sidebar.cjs
