@@ -28,3 +28,24 @@ await api.run([row]);assert.equal(calls,2);
 t+=180001;fail=false;await api.run([row]);assert.equal(calls,3);assert.deepEqual(api.images(row),[url]);
 console.log('Kick sidebar: identity, image allowlist, hidden viewers, single-flight and retry checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+;(async()=>{
+ const {createHomeKickEvents142,kickEventDashboard142,kickEventSource142}=require('./details.cjs');
+ const t=Date.parse('2026-12-02T16:00:00Z'),start=new Date(t-60000).toISOString();
+ let now=t,calls=0,fail=false;
+ const html='<html><head><link rel="canonical" href="https://kick.com/events/browse/live"></head><body><article class="group/live-event"><span data-testid="live-status-dot"></span><a href="/events/fixture">Test event</a><a href="/events/fixture?no-embedded-player=1&amp;c=guest" aria-label="guest">guest</a></article></body></html>';
+ const ev=createHomeKickEvents142(async u=>{assert.equal(u,'https://kick.com/events/browse/live');calls++;if(fail)throw Error('HTTP 429');return html;},()=>now);
+ const current={source:'Kick公式API',at:new Date(t).toISOString()},row={id:'guest',viewers:99,startedAt:start};
+ await ev.run();await ev.run();assert.equal(calls,1);
+ let rows=[{...row},{id:'other',viewers:10,startedAt:start}];ev.attach(rows,current,t,false);
+ assert.equal(rows[0].kickLiveEvents[0].url,'https://kick.com/events/fixture');assert.equal(rows[0].viewers,99);assert.equal(rows[1].kickLiveEvents,undefined);
+ ev.attach(rows,current,t,true);assert.equal(rows[0].kickLiveEvents,undefined);
+ ev.attach(rows,{...current,source:'reference'},t,false);assert.equal(rows[0].kickLiveEvents,undefined);
+ ev.attach(rows,current,t+120001,false);assert.equal(rows[0].kickLiveEvents,undefined);
+ now+=60001;fail=true;await ev.run();await ev.run();assert.equal(calls,2);assert.equal(ev.status().stage,'unavailable');ev.attach(rows,current,now,false);assert.equal(rows[0].kickLiveEvents,undefined);
+ const mock="function eventDashboard(html){return require('./details.cjs').adDashboard300(html);} schedule('kick-live-refresh',()=>5000,5000);const scored=scoreRows(kind,scoringRows,now,current,stale);";
+ const patched=kickEventSource142(mock);assert.ok(patched.includes("schedule('kick-official-events'"));assert.ok(patched.includes('homeKickEventAttach142(scored.rows'));new Function(patched);
+ const page='<html><head></head><body><script>const metricKeys=[];function paint(kind,r,body){giftLifetimeCard238(kind,r,body);}</script></body></html>';
+ const out=kickEventDashboard142(page);assert.ok(out.includes('kickEventCard142(kind,r,body);'));assert.ok(out.includes('公式掲載イベント'));for(const s of out.matchAll(/<script[^>]*>([^]*?)<\/script>/gi))new Function(s[1]);
+ console.log('Home official events: source, fresh association, expiry, failure, scheduler and card syntax passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
