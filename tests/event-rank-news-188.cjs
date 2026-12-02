@@ -16,10 +16,12 @@ console.log('Official event feed: current standings, actual changes, duplicate s
 const many=Array.from({length:60},(_,i)=>({userId:String(1000+i),name:'配信者'+i,rank:i+1,points:6000-i}));
 const whole=event(now,1,1,{rows:many});const fast=event(now+1000,1,1,{rows:many.slice(0,25)});
 const fullFeed=eventRankNews188({officialCampaigns142:[whole]},[fast],now+1000);
-assert.equal(fullFeed.standings.length,60);assert.equal(fullFeed.standings.at(-1).rank,60);assert.ok(fullFeed.standings.every(r=>r.at===now));
+const legacy=process.env.EVENT_RANK_LEGACY_081==='1';
+if(legacy){assert.equal(Object.hasOwn(fullFeed,'latestStandings'),false);assert.equal(fullFeed.standings.length,5);assert.equal(fullFeed.standings.at(-1).rank,5);assert.ok(fullFeed.standings.every(r=>r.at===now+1000));}
+else{assert.equal(Object.hasOwn(fullFeed,'latestStandings'),true);assert.equal(fullFeed.standings.length,60);assert.equal(fullFeed.standings.at(-1).rank,60);assert.ok(fullFeed.standings.every(r=>r.at===now));}
 const two=eventRankNews188({officialCampaigns142:[whole,{...whole,key:'202611-giftevent-demae31',scoreScope:'event'}]},[],now);
-assert.equal(two.standings.length,120);
-console.log('All received official standings retained across events and fast partial samples');
+assert.equal(two.standings.length,legacy?10:120);
+console.log(legacy?'Historical v0.5.81 top-five contract passed':'All received official standings retained across events and fast partial samples');
 
 // Latest samples supplement, never replace, the widest official standings.
 if (Object.hasOwn(fullFeed,'latestStandings')) {
