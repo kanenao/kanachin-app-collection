@@ -1,0 +1,9 @@
+'use strict';
+// Run with Node.js against the original v0.4.7 installation folder. Stop the supervisor first.
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const args=process.argv.slice(2),dry=args.includes('--dry-run'),root=path.resolve(args.find(x=>x!=='--dry-run')||process.cwd());
+const file=path.join(root,'supervisor.cjs'),backup=file+'.before-fast-update',temp=file+'.fast-update.tmp.cjs';
+const changes=[['setTimeout(check,15*60*1000)','setTimeout(check,60*1000)'],['checks every 15 minutes','checks every 60 seconds'],['updateTimer=setTimeout(check,30000)','updateTimer=setTimeout(check,10000)']];
+function patch(source){if(changes.every(([a,b])=>!source.includes(a)&&source.split(b).length===2))return source;for(const [a,b] of changes){if(source.split(a).length!==2)throw Error('Unsupported supervisor; no files modified: '+a);source=source.replace(a,b);}return source;}
+function main(){if(!fs.existsSync(path.join(root,'updater.cjs'))||!fs.existsSync(path.join(root,'server.cjs')))throw Error('Select original LIVE Ranking Server folder');const old=fs.readFileSync(file,'utf8'),next=patch(old);if(old===next){console.log('Already configured: initial 10 seconds, every 60 seconds');return;}if(dry){console.log('Compatible supervisor: initial 10 seconds, every 60 seconds (no changes)');return;}if(fs.existsSync(backup))throw Error('Backup exists; inspect it before reapplying');fs.writeFileSync(temp,next,{flag:'wx'});try{const r=spawnSync(process.execPath,['--check',temp],{stdio:'inherit'});if(r.status!==0)throw Error('Syntax check failed');fs.copyFileSync(file,backup,fs.constants.COPYFILE_EXCL);fs.renameSync(temp,file);console.log('Updated. Restart with start.cmd. Backup: '+backup);}finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}}
+if(require.main===module){try{main();}catch(e){console.error(e.message);process.exitCode=1;}}module.exports={patch};
