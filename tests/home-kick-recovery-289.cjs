@@ -14,3 +14,10 @@ const html=kickDashboard258("else if(urls.length||r.thumbnailFallback){box.appen
 a.ok(html.includes('setTimeout(next289'));a.ok(html.includes('api/live-thumbnail'));
 new Function('kind','box','img','r','urls','current','if(false){}'+html);
 console.log('Home Kick ID, alias, thumbnail identity and timeout checks passed');
+
+a.equal(kickDisplayName238(null,'fujisawanana',null,{},'fujisawanana'),'藤沢なな');
+a.equal(kickDisplayName238(null,'tjajianking2222',null,{},'tjajianking2222'),"TJ'ティージェー'");
+a.equal(kickDisplayName238('99999999','sokun',null,{},'sokun'),'sokun');
+a.equal(kickDisplayName238(null,'different',null,{},'sokun'),'different');
+a.equal(kickDisplayName238(null,'sokun','本人の活動名',{},'sokun'),'本人の活動名');
+console.log('KickTrends reference-only alias checks passed');
