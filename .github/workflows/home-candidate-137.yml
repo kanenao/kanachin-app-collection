@@ -164,10 +164,13 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin main
-          if [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
-            echo 'main changed during validation; refusing stale publication'
+          tested_blob="$(git rev-parse HEAD:live-ranking-updates/v0.5.137-candidate.json)"
+          main_blob="$(git rev-parse origin/main:live-ranking-updates/v0.5.137-candidate.json)"
+          if [ "$tested_blob" != "$main_blob" ]; then
+            echo 'candidate changed during validation; refusing stale publication'
             exit 1
           fi
+          git checkout --detach origin/main
           node - <<'NODE'
           const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
           const d='live-ranking-updates/',p=d+'manifest.json';
