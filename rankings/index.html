@@ -1316,6 +1316,12 @@ function renderRanking(panel,data,stale=false){
  status.hidden=!stale&&data.status==="ok"&&data.entries.length>0;
  status.textContent=stale?(data.fromSnapshot?"サーバー保存分・次回取得待ち":"最新取得に失敗・前回取得分"):data.status==="ok"?"対象番組なし":data.message||"取得できません";
  if(data.progress&&!stale&&type==="kick")panel.querySelector(".rank-mode").textContent+=" ／ 追加統計を順次反映中";
+ if(type==="kick"&&data.kickLiveEventStatus){
+  const e=data.kickLiveEventStatus,at=Number(e.checkedAt);
+  const fresh=!stale&&e.stage==="observed"&&Number.isFinite(at)&&at<=Date.now()&&Date.now()-at<120000;
+  const mode=panel.querySelector(".rank-mode");
+  mode.textContent+=fresh?" ／ 公式イベント確認 "+(Number.isSafeInteger(e.events)?e.events:0)+"件":" ／ 公式イベント取得待ち";
+ }
  if(data.status!=="ok"){if(type==="nico")nicoThumbPrune(new Set());else kickThumbPrune(new Set());list.replaceChildren();return;}
  const mode=panel.querySelector(".rank-sort").value,previousMode=panel.dataset.sortMode;panel.dataset.sortMode=mode;
  const at=Date.parse(data.fetchedAt);panel.querySelector(".rank-updated").textContent=Number.isFinite(at)?"一覧 "+new Date(at).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"})+(stale?"（前回）":""):"取得時刻 —";
