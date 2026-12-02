@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'rankings/index.html'
+      - 'worker.js'
       - 'tools/kick-event-catalog.cjs'
       - 'tests/kick-event-catalog.cjs'
       - '.github/workflows/kick-event-catalog.yml'
@@ -10,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'rankings/index.html'
+      - 'worker.js'
       - 'tools/kick-event-catalog.cjs'
       - 'tests/kick-event-catalog.cjs'
       - '.github/workflows/kick-event-catalog.yml'
