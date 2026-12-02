@@ -234,15 +234,15 @@ html:not([data-rank-layout222=list]) .rankings .rank-list:not(.event-simple246){
 <section class="site-history" id="update-history" aria-labelledby="update-history-title">
 <div class="heading"><h2 id="update-history-title">更新履歴・開発情報</h2></div>
 <p class="hint">ホームページとLIVE配信ランキングの変更履歴です。アプリの正規版・β版の更新情報とは別に掲載します。</p>
-<dl class="history-versions"><div><dt>このページの更新番号</dt><dd>__SITE_REVISION__</dd></div><div><dt>自宅版 安定版manifest（2026年12月2日確認）</dt><dd>v0.5.134</dd></div></dl>
-<h3>開発候補・未公開の変更</h3>
+<dl class="history-versions"><div><dt>このページの更新番号</dt><dd>__SITE_REVISION__</dd></div><div><dt>自宅版 安定版manifest</dt><dd id="history-stable-version">v0.5.134</dd><p id="history-manifest-status" role="status">2026/12/02確認時点・最新情報確認中</p></div></dl>
+<h3>開発記録・候補版の状況</h3>
 <ul class="history-list">
-<li data-history-state="candidate"><div class="history-meta"><time datetime="2026-12-02">2026/12/02</time><span class="history-state">開発候補</span></div><div><h3>自宅版 v0.5.136｜Kick番組サムネイル復旧</h3><p>公式画像候補の再取得、取得先切替、直前の成功画像の保持、配信枠の識別を強化。タイムアウトと古い画像の混在防止を検証。候補CIの成功実績あり。最新CIと実配信での表示は未確認。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/147">開発状況・検証結果（#147）</a></div></li>
-<li data-history-state="candidate"><div class="history-meta"><time datetime="2026-12-02">2026/12/02</time><span class="history-state">開発候補</span></div><div><h3>自宅版 v0.5.135｜ニコニ広告・ギフト速報</h3><p>広告速報を追加し、公式イベント順位変動速報でギフトと広告を区別。順位変動・ポイント増加の検証を進めています。一部CIに未解決の失敗あり。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/146">開発状況・検証結果（#146）</a></div></li>
+<li data-history-state="candidate" data-home-version="0.5.136"><div class="history-meta"><time datetime="2026-12-02">2026/12/02</time><span class="history-state">開発候補（記録時）</span></div><div><h3>自宅版 v0.5.136｜Kick番組サムネイル復旧</h3><p>公式画像候補の再取得、取得先切替、直前の成功画像の保持、配信枠の識別を強化。タイムアウトと古い画像の混在防止を検証。2026/12/02時点で候補CI成功。共通CI・実配信の表示は未確認。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/147">開発状況・検証結果（#147）</a></div></li>
+<li data-history-state="candidate" data-home-version="0.5.135"><div class="history-meta"><time datetime="2026-12-02">2026/12/02</time><span class="history-state">開発候補（記録時）</span></div><div><h3>自宅版 v0.5.135｜ニコニ広告・ギフト速報</h3><p>広告速報を追加し、公式イベント順位変動速報でギフトと広告を区別。順位変動・ポイント増加の検証を進めています。一部CIに未解決の失敗あり。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/146">開発状況・検証結果（#146）</a></div></li>
 <li data-history-state="candidate"><div class="history-meta"><time datetime="2026-12-01">2026/12/01</time><span class="history-state">開発候補</span></div><div><h3>Cloudflare版｜Kick日本語名・サムネイル改善</h3><p>確認済み活動名の補完と画像候補切替を改善。関連CIの一部に未解決の失敗あり。本番反映未確認。</p><a href="https://github.com/kanenao/kanachin-app-collection/pull/144">開発状況・検証結果（#144）</a></div></li>
 </ul>
 <details><summary>安定版・過去の更新を表示</summary><ul class="history-list"><li data-history-state="stable"><div class="history-meta"><time datetime="2026-12-02">2026/12/02 確認</time><span class="history-state">安定版manifest</span></div><div><h3>自宅版 v0.5.134</h3><p>Kickの配信枠識別、画像取得先の切替、日本語活動名の補完を含む安定版配布情報。端末への適用状況は別途確認が必要です。</p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/live-ranking-updates/manifest.json">安定版manifest</a></div></li></ul></details>
-<p>記録日：<time datetime="2026-12-02">2026年12月2日（日本時間）</time>。候補の記録日は公開日ではありません。最新の開発状況は各PRから確認できます。<a href="https://github.com/kanenao/kanachin-app-collection/commits/main/">過去の変更履歴（GitHub）</a></p>
+<p>記録日：<time datetime="2026-12-02">2026年12月2日（日本時間）</time>。候補の記録日は公開日ではありません。変更内容と検証状況は記録時点の情報です。安定版manifestと同じバージョンのみ配布対象として表示します。最新の開発状況は各PRから確認できます。<a href="https://github.com/kanenao/kanachin-app-collection/commits/main/">過去の変更履歴（GitHub）</a></p>
 </section>
 <section class="roadmap" id="roadmap"><h2>今後の開発予定</h2><ul><li>配信ランキングの取得精度・更新速度向上</li><li>掲示板</li><li>不具合報告・機能要望フォーム</li></ul></section>
 </main>
@@ -632,5 +632,14 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  const observer=new MutationObserver(records=>{for(const r of records){if(r.target.nodeType===1){const li=r.target.closest('.rank-list>li[data-rank-id]');if(li)enqueue(li);}for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches('.rank-list>li[data-rank-id]'))enqueue(n);else n.querySelectorAll('.rank-list>li[data-rank-id]').forEach(enqueue);}}});observer.observe(root,{subtree:true,childList:true});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script><script id="site-history-manifest">
+(function(){
+"use strict";
+const version=document.getElementById("history-stable-version"),status=document.getElementById("history-manifest-status");
+if(!version||!status)return;
+function validManifest(m){return !!m&&m.schema===1&&m.channel==="stable"&&typeof m.version==="string"&&/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(m.version)&&m.bundle==="v"+m.version+".json"&&typeof m.sha256==="string"&&/^[a-f0-9]{64}$/i.test(m.sha256);}
+function renderManifest(m){if(!validManifest(m))throw Error("invalid manifest");version.textContent="v"+m.version;status.textContent="配布manifest取得済み・端末適用は未確認";for(const row of document.querySelectorAll("#update-history [data-home-version]")){const same=row.dataset.homeVersion===m.version;row.dataset.historyState=same?"stable":"candidate";row.querySelector(".history-state").textContent=same?"現在の安定版manifest":"開発候補（記録時）";}}
+(async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);try{const response=await fetch("/live-ranking-updates/manifest.json",{cache:"no-store",signal:controller.signal,headers:{Accept:"application/json"}});if(!response.ok)throw Error("manifest HTTP "+response.status);renderManifest(await response.json());}catch{status.textContent="最新情報取得不可・2026/12/02の確認値";}finally{clearTimeout(timer);}})();
 })();
 </script></body></html>
