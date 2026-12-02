@@ -463,7 +463,7 @@ function gnEventNews188(root,d){
  const gh=giftRoot.querySelector('.gn-event-heading188.gn-current247'),gl=giftRoot.querySelector('.gn-current247.gn-event-news188'),ah=adRoot.querySelector('.gn-event-heading188.gn-current247'),al=adRoot.querySelector('.gn-current247.gn-event-news188');
  if(!gh||!gl||!ah||!al){root.append(...giftRoot.children);return;}
  gh.textContent='開催中の公式ギフトイベントランキング（取得分）';gh.classList.add('gn-gift-heading299');gl.classList.add('gn-gift-current299');gl.setAttribute('aria-label','公式ギフトイベントランキング');
- ah.textContent='開催中のニコニ広告イベントランキング（取得分）';ah.classList.remove('gn-current247');ah.classList.add('gn-ad-heading299');al.classList.remove('gn-current247');al.classList.add('gn-ad-current299');al.setAttribute('aria-label','ニコニ広告イベントランキング');
+ ah.textContent='開催中のニコニ広告イベントランキング（取得分）';ah.classList.remove('gn-current247');ah.classList.add('gn-ad-heading299');al.classList.remove('gn-current247','gn-event-news188');al.classList.add('gn-ad-current299');al.setAttribute('aria-label','ニコニ広告イベントランキング');
  if(!advertising.some(e=>e&&e.userId&&Number.isInteger(e.rank)&&e.rank>0&&e.period!=='ended')){
   const p=al.querySelector('.gn-muted180');if(p)p.textContent='ニコニ広告イベント公式順位取得待ち';
  }
