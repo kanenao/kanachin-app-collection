@@ -6,6 +6,8 @@ on:
       - 'tests/kick-viewer-observation.cjs'
       - 'tools/kick-raid-observation.cjs'
       - 'tests/kick-raid-observation.cjs'
+      - 'tools/kick-viewer-summary.cjs'
+      - 'tests/kick-viewer-summary.cjs'
       - '.github/workflows/kick-viewer-observation.yml'
   push:
     branches: [main]
@@ -14,6 +16,8 @@ on:
       - 'tests/kick-viewer-observation.cjs'
       - 'tools/kick-raid-observation.cjs'
       - 'tests/kick-raid-observation.cjs'
+      - 'tools/kick-viewer-summary.cjs'
+      - 'tests/kick-viewer-summary.cjs'
       - '.github/workflows/kick-viewer-observation.yml'
 permissions:
   contents: read
@@ -28,3 +32,4 @@ jobs:
           node-version: '22.16.0'
       - run: node tests/kick-viewer-observation.cjs
       - run: node tests/kick-raid-observation.cjs
+      - run: node tests/kick-viewer-summary.cjs
