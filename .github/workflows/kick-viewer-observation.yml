@@ -10,6 +10,8 @@ on:
       - 'tests/kick-viewer-summary.cjs'
       - 'tools/kick-viewer-store.cjs'
       - 'tests/kick-viewer-store.cjs'
+      - 'tools/kick-viewer-persistence.cjs'
+      - 'tests/kick-viewer-persistence.cjs'
       - '.github/workflows/kick-viewer-observation.yml'
   push:
     branches: [main]
@@ -22,12 +24,18 @@ on:
       - 'tests/kick-viewer-summary.cjs'
       - 'tools/kick-viewer-store.cjs'
       - 'tests/kick-viewer-store.cjs'
+      - 'tools/kick-viewer-persistence.cjs'
+      - 'tests/kick-viewer-persistence.cjs'
       - '.github/workflows/kick-viewer-observation.yml'
 permissions:
   contents: read
 jobs:
   observation:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -38,3 +46,4 @@ jobs:
       - run: node tests/kick-raid-observation.cjs
       - run: node tests/kick-viewer-summary.cjs
       - run: node tests/kick-viewer-store.cjs
+      - run: node tests/kick-viewer-persistence.cjs
