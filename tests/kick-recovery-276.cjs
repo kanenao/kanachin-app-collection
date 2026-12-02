@@ -39,3 +39,10 @@ assert.equal(refresh.kickRefreshName291({id:'pokekamen',name:'pokekamen',kickOri
 assert.equal(refresh.kickSafeJapanese291('不正\u202e名'),'');
 assert.equal(refresh.kickSafeJapanese291('  日本語名  '),'日本語名');
 console.log('Kick official Japanese display name retention and conflicting ID checks passed');
+
+assert.equal(names(null,'fujisawanana','fujisawanana'),'藤沢なな');
+assert.equal(names(null,'tjajianking2222','tjajianking2222'),"TJ'ティージェー'");
+assert.equal(names('99999999','sokun','sokun'),'sokun');
+assert.equal(names(null,'different','sokun'),'different');
+assert.equal(names(null,'本人の活動名','sokun'),'本人の活動名');
+console.log('KickTrends reference-only aliases preserve official and unknown IDs');
