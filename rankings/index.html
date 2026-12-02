@@ -1750,7 +1750,7 @@ function gnCompact272(root,next){
   if(n.matches('.gn-feed-heading239')){current=box('feed',true);frag.append(current);}
   else if(n.matches('.gn-rank-heading239')){current=box('revenue');frag.append(current);}
   else if(n.matches('.gn-types-heading239')){current=box('types');frag.append(current);}
-  else if(n.matches('.gn-event-heading188')){current=box(n.classList.contains('gn-current247')?'events':'changes',true);frag.append(current);}
+  else if(n.matches('.gn-event-heading188')){current=box(n.classList.contains('gn-ad-heading299')?'ad-events':n.classList.contains('gn-current247')?'events':'changes',!n.matches('.gn-ad-heading299,.gn-gift-heading299'));frag.append(current);}
   else if(n.matches('.gn-aud-head249,.gn-kohaku-heading227')){
    if(!results){results=make('details','gn-kohaku272','kohaku');const title=document.createElement('summary');title.textContent='紅白歌枠合戦2026｜結果一覧';grid=make('div','gn-kohaku-grid272','kohaku-grid');results.append(title,grid);frag.append(results);}
    const key=(n.matches('.gn-aud-head249')?'annual':'event')+(n.classList.contains('gn-red181')?'-red':'-white');current=box(key);grid.append(current);
@@ -1859,7 +1859,7 @@ function gnEventNews188(root,d){
  const gh=giftRoot.querySelector('.gn-event-heading188.gn-current247'),gl=giftRoot.querySelector('.gn-current247.gn-event-news188'),ah=adRoot.querySelector('.gn-event-heading188.gn-current247'),al=adRoot.querySelector('.gn-current247.gn-event-news188');
  if(!gh||!gl||!ah||!al){root.append(...giftRoot.children);return;}
  gh.textContent='開催中の公式ギフトイベントランキング（取得分）';gh.classList.add('gn-gift-heading299');gl.classList.add('gn-gift-current299');gl.setAttribute('aria-label','公式ギフトイベントランキング');
- ah.textContent='開催中のニコニ広告イベントランキング（取得分）';ah.classList.remove('gn-current247');ah.classList.add('gn-ad-heading299');al.classList.remove('gn-current247');al.classList.add('gn-ad-current299');al.setAttribute('aria-label','ニコニ広告イベントランキング');
+ ah.textContent='開催中のニコニ広告イベントランキング（取得分）';ah.classList.remove('gn-current247');ah.classList.add('gn-ad-heading299');al.classList.remove('gn-current247','gn-event-news188');al.classList.add('gn-ad-current299');al.setAttribute('aria-label','ニコニ広告イベントランキング');
  if(!advertising.some(e=>e&&e.userId&&Number.isInteger(e.rank)&&e.rank>0&&e.period!=='ended')){
   const p=al.querySelector('.gn-muted180');if(p)p.textContent='ニコニ広告イベント公式順位取得待ち';
  }
