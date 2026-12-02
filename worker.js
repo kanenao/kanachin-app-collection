@@ -1,5 +1,6 @@
 import rankingPageHtml from "./rankings/index.html";
 import homePageHtml from "./index.html";
+import kickEventCatalog from "./tools/kick-event-catalog.cjs";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 // Public ranking adapter; Nico parser ported from the existing Nico recorder.
 const LIMIT=200;
@@ -1130,7 +1131,7 @@ async function kickRanking(env){
  const access=await kickToken(env);let cursor=null,complete=false,excluded=0;const seen=new Set(),rows=[];
  for(let page=0;page<3;page++){const url=new URL("https://api.kick.com/public/v2/livestreams");url.searchParams.set("limit","1000");url.searchParams.set("language_code","ja");if(cursor)url.searchParams.set("cursor",cursor);
  const result=kickPage(JSON.parse(await fetchBounded(url,{headers:{authorization:"Bearer "+access,accept:"application/json"}})));rows.push(...result.entries);excluded+=result.excluded;cursor=result.cursor;if(!cursor){complete=result.complete;break;}if(seen.has(cursor))break;seen.add(cursor);}
- return {source:"Kick公式API",sourceUrl:"https://kick.com/",complete:complete&&excluded===0,metric:"日本語配信・同時視聴者数順",fetchedAt:new Date().toISOString(),entries:rankKick(rows)};
+ return kickEventCatalog.attachLiveEventLinks({source:"Kick公式API",sourceUrl:"https://kick.com/",complete:complete&&excluded===0,metric:"日本語配信・同時視聴者数順",fetchedAt:new Date().toISOString(),entries:rankKick(rows)},env.KICK_LIVE_EVENT_SNAPSHOT);
 }
 function kickChatTime(value){
  if(typeof value!=="string")return NaN;
