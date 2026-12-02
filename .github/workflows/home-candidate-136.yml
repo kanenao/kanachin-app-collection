@@ -123,7 +123,9 @@ jobs:
           fs.copyFileSync('tests/gift-lifetime-238.cjs',path.join(dir,'gift-lifetime-238.cjs'));
           const ledger=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'gift-lifetime-238.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(ledger.status,0,'gift lifetime Windows');
           fs.copyFileSync('tests/home-kick-thumb-294.cjs',path.join(dir,'home-kick-thumb-294.cjs'));
+          fs.copyFileSync('tests/home-kick-recovery-289.cjs',path.join(dir,'home-kick-recovery-289.cjs'));
           const thumbs=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'home-kick-thumb-294.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(thumbs.status,0,'Kick thumbnail recovery Windows');
+          const events=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'home-kick-recovery-289.cjs')],{cwd:dir,env:{...process.env,RANKING_OFFLINE_TEST:'1'},stdio:'inherit',timeout:30000});assert.equal(events.status,0,'Kick identity and live event association Windows');
           (async()=>{
             const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993'},stdio:'inherit'});
             try{
