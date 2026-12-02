@@ -1,0 +1,224 @@
+name: Home v0.5.142 candidate validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'live-ranking-updates/v0.5.142-candidate.json'
+      - 'live-ranking-updates/v0.5.142.json'
+      - 'tests/nico-ad-rank-300.cjs'
+      - 'tests/event-group-252.cjs'
+      - 'tests/event-rank-browser-188.cjs'
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'tests/nico-ad-news-293.cjs'
+      - 'tests/event-ad-gift-292.cjs'
+      - 'tests/home-kick-recovery-289.cjs'
+      - 'tests/rank-compact-269.cjs'
+      - '.github/workflows/home-candidate-142.yml'
+      - 'live-ranking-updates/fast-update-setup.cjs'
+      - 'tests/nico-card-cumulative-305.cjs'
+      - 'tests/home-kick-sidebar-142.cjs'
+  pull_request:
+    paths:
+      - 'live-ranking-updates/v0.5.142-candidate.json'
+      - 'live-ranking-updates/v0.5.142.json'
+      - 'tests/nico-ad-rank-300.cjs'
+      - 'tests/event-group-252.cjs'
+      - 'tests/event-rank-browser-188.cjs'
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'tests/nico-ad-news-293.cjs'
+      - 'tests/event-ad-gift-292.cjs'
+      - 'tests/home-kick-recovery-289.cjs'
+      - 'tests/rank-compact-269.cjs'
+      - '.github/workflows/home-candidate-142.yml'
+      - 'live-ranking-updates/fast-update-setup.cjs'
+      - 'tests/nico-card-cumulative-305.cjs'
+      - 'tests/home-kick-sidebar-142.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      RANKING_OFFLINE_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify stable update manifest and size limits
+        run: node tests/update-manifest-guard.cjs
+      - name: Verify original base archive
+        run: |
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base-093.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base-093.zip' | sha256sum -c
+          unzip -q /tmp/base-093.zip -d /tmp
+      - name: Validate supervisor speed setup on original base
+        run: |
+          cp -r /tmp/live-ranking-server-v0.4.7 /tmp/supervisor-fast-test
+          node live-ranking-updates/fast-update-setup.cjs --dry-run /tmp/supervisor-fast-test
+          node live-ranking-updates/fast-update-setup.cjs /tmp/supervisor-fast-test
+          node live-ranking-updates/fast-update-setup.cjs /tmp/supervisor-fast-test
+          test -f /tmp/supervisor-fast-test/supervisor.cjs.before-fast-update
+          grep -F 'setTimeout(check,60*1000)' /tmp/supervisor-fast-test/supervisor.cjs
+      - name: Run original updater and candidate regression tests
+        run: |
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync,spawn}=require('node:child_process');
+          const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
+          const raw=require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.142-candidate.json'],{maxBuffer:4*1024*1024}),v=JSON.parse(raw).version;
+          assert.equal(v,'0.5.142');
+          const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const published=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json','utf8'));if(published.version===v){assert.deepEqual(published,m);assert.ok(raw.equals(require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.142.json'],{maxBuffer:4*1024*1024})),'stable bundle must match tested candidate');}
+          const dir=path.join(root,'.updates','stage-candidate-120');
+          fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          const extra=['home-kick-sidebar-142','nico-ad-rank-300','nico-ad-news-293','event-ad-gift-292','home-kick-recovery-289','kick-thumbnail-recovery-261','gift-revenue-254','gift-lifetime-238','kick-realtime-readable-093','nico-realtime-counters-092','nico-fast-estimates-090','nico-adaptive-momentum-089','thumbnail-refresh-088','nico-live-estimates-083','kick-kpp-evidence-198','kick-japanese-197','nico-gift-fast-196','kick-verified-195','kick-kpp-roster-194','kick-kpp-193','ranking-home-errors-191','event-rank-news-188','gift-official-083','nico-gift-news-teams-181','nico-event-active-169','nico-gift-details-168','nico-gift-history-171','nico-gift-event-retention-172','nico-gift-backfill-173','nico-megaphone-gifts-221','kohaku-news-227','nico-official-gift-history-176'];
+          for(const f of extra)fs.copyFileSync('tests/'+f+'.cjs',path.join(dir,f+'.cjs'));
+          const failures=[];
+          for(const f of [...new Set([...u.TESTS,...extra.map(f=>f+'.cjs')])]){
+            const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:fs.mkdtempSync('/tmp/ranking-093-data-')},stdio:'inherit',timeout:30000});
+            if(r.status!==0)failures.push({file:f,status:r.status,error:r.error?.message});
+          }
+          assert.deepEqual(failures,[],'candidate regression failures');u.testFiles(dir);
+          (async()=>{
+            const runtimeDir=fs.mkdtempSync('/tmp/ranking-093-health-');const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994',RANKING_DATA_DIR:runtimeDir},stdio:'inherit'});
+            try{
+              let health;for(let i=0;i<50;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,200));}}
+              assert.equal(health?.mode,'hybrid-v'+v);
+              const sr=await fetch('http://127.0.0.1:31993/health?summary=1');assert.equal(sr.status,200);
+              const body=await sr.text(),slim=JSON.parse(body);assert.equal(slim.summarySchema,1);assert.equal(slim.mode,'hybrid-v'+v);assert.equal(slim.server,'LIVE Ranking Server');assert.ok(Buffer.byteLength(body)<4096);
+              assert.equal(typeof slim.niconico,'number');assert.equal(typeof slim.kick,'number');for(const k of ['officialCampaigns142','nicoGiftEvents','jobs','errors','legacySnapshot','secret'])assert.equal(slim[k],undefined,k);
+              assert.equal(health.summarySchema,undefined,'legacy health unchanged');
+
+              const runtime=JSON.parse(fs.readFileSync(path.join(runtimeDir,'ranking-runtime-v1.json'),'utf8'));assert.equal(runtime.version,v);assert.ok(runtime.rssBytes>0);assert.ok(runtime.heapUsedBytes>0);assert.ok(runtime.cpuPercentOneCore===null||runtime.cpuPercentOneCore>=0);assert.equal(health.cpuPercentOneCore,undefined); const monitor=await fetch('http://127.0.0.1:31994/api/status');assert.equal(monitor.status,200);const mon=await monitor.json();assert.equal(mon.version,v);assert.ok(Array.isArray(mon.jobs));assert.ok(mon.hostMemoryTotalBytes>0);const rawStatus=(headers,pathname='/api/status',method='GET')=>new Promise((resolve,reject)=>{const q=require('node:http').request({hostname:'127.0.0.1',port:31994,path:pathname,method,headers},r=>{r.resume();resolve(r.statusCode);});q.on('error',reject);q.end();});assert.equal(await rawStatus({'sec-fetch-site':'cross-site'}),403,'cross-site');assert.equal(await rawStatus({host:'example.test'},'/'),403,'foreign host');assert.equal(await rawStatus({origin:'https://example.test'}),403,'foreign origin');assert.equal(await rawStatus({'x-forwarded-for':'192.0.2.1'}),403,'proxy');assert.equal(await rawStatus({},'/api/status','POST'),405,'read only');assert.equal(await rawStatus({}),200,'local');assert.match(await(await fetch('http://127.0.0.1:31994/')).text(),/ローカル監視/);const admin='http://127.0.0.1:31993/admin/runtime',key=fs.readFileSync(path.join(runtimeDir,'ranking-monitor-key.txt'),'utf8').trim();assert.match(key,/^[a-f0-9]{64}$/);const page=await fetch(admin);assert.equal(page.status,200);const adminHtml141=await page.text();assert.match(adminHtml141,/管理キー/);assert.ok(!adminHtml141.includes(key));const anon=await fetch(admin+'/status');assert.equal(anon.status,401);assert.equal(anon.headers.get('access-control-allow-origin'),null);assert.equal((await fetch(admin+'/status',{headers:{Authorization:'Bearer '+'0'.repeat(64)}})).status,401);const good=await fetch(admin+'/status',{headers:{Authorization:'Bearer '+key}});assert.equal(good.status,200);assert.equal((await good.json()).version,v);assert.equal((await fetch(admin+'/status?key='+key)).status,404);
+              const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.ok(html.includes('id=rank-light281'),'light ranking style missing');
+              for(const x of ['アクティブ（10分）','アクティブ（独自推定）','同時視聴者（推定）','ギフト収益（試算）','KPP調査候補','Date.now()+duration','setTimeout(failed,8000)','gift-news-global180','Vertical cards','Math.hypot(dx,dy)','rankingDesign222','nicoInventory223','calm motion 224','Always visible Kick revenue 225','Expanded gift inventory 226','Kohaku team standings and final result news 227','Unified gift disclosure 228','Always visible gift event standings 229'])assert.ok(html.includes(x),x);
+              fs.writeFileSync('/tmp/safe-gift-home184.html',html);
+              for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
+              const news=await(await fetch('http://127.0.0.1:31993/api/nico-gift-news')).json();assert.equal(news.complete,false);assert.ok(Array.isArray(news.events));
+              const ranks=await(await fetch('http://127.0.0.1:31993/api/rankings/compact')).json();assert.equal(ranks.mode,'hybrid-v'+v);
+              for(const [endpoint,key] of [['kick-gift-ranking','rows'],['kick-gift-news','events']]){const response=await fetch('http://127.0.0.1:31993/api/'+endpoint);assert.equal(response.status,200);const data=await response.json();assert.equal(data.schema,1);assert.ok(Array.isArray(data[key]));assert.equal(data.status,'unavailable','offline receipt data is not fabricated');}
+              for(const marker of ['Kick｜ギフト・収益ランキング','NEWS｜Kick ギフト速報','kick-news-rank145','受信時','kick-official-events']){if(marker==='kick-official-events')continue;assert.ok(html.includes(marker),marker);}
+              console.log('Candidate server boot and dashboard checks passed; SHA256='+m.sha256);
+            }finally{p.kill();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - name: Browser regressions for ranking layout and scrolling
+        run: |
+          npm install --prefix /tmp/ranking-browser093 --no-audit --no-fund playwright@1.56.1
+          /tmp/ranking-browser093/node_modules/.bin/playwright install --with-deps chromium
+          export NODE_PATH=/tmp/ranking-browser093/node_modules
+          failures=""
+          for test in nico-card-cumulative-305 safe-gift-browser-184 gift-scroll-185 gift-official-browser-186 nico-compact-229 event-rank-browser-188 gift-recovery-browser-189 gift-tab-190 ranking-browser-errors-191 event-ticker-192 thumbnail-preview-browser-088 populated-dashboard-100 dashboard-design-222 readable-gift-dashboard-239 nico-gift-news-visible-236 streamer-revenue-242 revenue-contrast-243 official-event-race-244 official-event-simple-246 kohaku-separate-248 kohaku-board-249 event-color-251 event-group-252 revenue-board-255 rank-clear-260 rank-sticky-267 rank-news-268 rank-compact-269 rank-nav-270 rank-control-271 gift-compact-272 compact-list-273 linked-event-274; do
+            if ! node "tests/$test.cjs"; then failures="$failures $test"; fi
+          done
+          if [ -n "$failures" ]; then echo "Browser regression failures:$failures"; exit 1; fi
+  validate-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      RANKING_OFFLINE_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify and extract original Windows-compatible base
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base-093.zip'
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+      - name: Validate candidate updater and local Windows server
+        shell: pwsh
+        run: |
+          @'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+          const root=path.join(process.env.RUNNER_TEMP,'live-ranking-server-v0.4.7'),u=require(path.join(root,'updater.cjs'));
+          const raw=require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.142-candidate.json'],{maxBuffer:4*1024*1024}),v=JSON.parse(raw).version;
+          assert.equal(v,'0.5.142');
+          const m={schema:1,channel:'stable',version:v,bundle:'v'+v+'.json',sha256:u.sha(raw)};
+          const published=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json','utf8'));if(published.version===v){assert.deepEqual(published,m);assert.ok(raw.equals(require('node:child_process').execFileSync('git',['show','HEAD:live-ranking-updates/v0.5.142.json'],{maxBuffer:4*1024*1024})),'stable bundle must match tested candidate');}
+          const dir=path.join(root,'.updates','stage-windows-133');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          process.env.RANKING_DATA_DIR=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'rank-data-'));
+          u.testFiles(dir);
+          fs.copyFileSync('tests/home-kick-sidebar-142.cjs',path.join(dir,'home-kick-sidebar-142.cjs'));
+          const sidebarTest=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'home-kick-sidebar-142.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(sidebarTest.status,0,'Kick sidebar Windows');
+          fs.copyFileSync('tests/gift-lifetime-238.cjs',path.join(dir,'gift-lifetime-238.cjs'));
+          fs.copyFileSync('tests/nico-ad-rank-300.cjs',path.join(dir,'nico-ad-rank-300.cjs'));
+          const adLedger=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'nico-ad-rank-300.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(adLedger.status,0,'ad lifetime Windows');
+          const ledger=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'gift-lifetime-238.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(ledger.status,0,'gift lifetime Windows');
+          (async()=>{
+            const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
+            try{
+              let health;for(let i=0;i<60;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,250));}}
+              assert.equal(health?.mode,'hybrid-v'+v);
+              const sr=await fetch('http://127.0.0.1:31993/health?summary=1');assert.equal(sr.status,200);
+              const body=await sr.text(),slim=JSON.parse(body);assert.equal(slim.summarySchema,1);assert.equal(slim.mode,'hybrid-v'+v);assert.equal(slim.server,'LIVE Ranking Server');assert.ok(Buffer.byteLength(body)<4096);
+              assert.equal(typeof slim.niconico,'number');assert.equal(typeof slim.kick,'number');for(const k of ['officialCampaigns142','nicoGiftEvents','jobs','errors','legacySnapshot','secret'])assert.equal(slim[k],undefined,k);
+              assert.equal(health.summarySchema,undefined,'legacy health unchanged');
+
+              const runtime=JSON.parse(fs.readFileSync(path.join(process.env.RANKING_DATA_DIR,'ranking-runtime-v1.json'),'utf8'));assert.equal(runtime.version,v);assert.ok(runtime.rssBytes>0);assert.ok(runtime.heapUsedBytes>0);assert.ok(runtime.cpuPercentOneCore===null||runtime.cpuPercentOneCore>=0);assert.equal(health.cpuPercentOneCore,undefined); const monitor=await fetch('http://127.0.0.1:31994/api/status');assert.equal(monitor.status,200);const mon=await monitor.json();assert.equal(mon.version,v);assert.ok(Array.isArray(mon.jobs));assert.ok(mon.hostMemoryTotalBytes>0);const rawStatus=(headers,pathname='/api/status',method='GET')=>new Promise((resolve,reject)=>{const q=require('node:http').request({hostname:'127.0.0.1',port:31994,path:pathname,method,headers},r=>{r.resume();resolve(r.statusCode);});q.on('error',reject);q.end();});assert.equal(await rawStatus({'sec-fetch-site':'cross-site'}),403,'cross-site');assert.equal(await rawStatus({host:'example.test'},'/'),403,'foreign host');assert.equal(await rawStatus({origin:'https://example.test'}),403,'foreign origin');assert.equal(await rawStatus({'x-forwarded-for':'192.0.2.1'}),403,'proxy');assert.equal(await rawStatus({},'/api/status','POST'),405,'read only');assert.equal(await rawStatus({}),200,'local');assert.match(await(await fetch('http://127.0.0.1:31994/')).text(),/ローカル監視/);const admin='http://127.0.0.1:31993/admin/runtime',key=fs.readFileSync(path.join(process.env.RANKING_DATA_DIR,'ranking-monitor-key.txt'),'utf8').trim();assert.match(key,/^[a-f0-9]{64}$/);const page=await fetch(admin);assert.equal(page.status,200);const adminHtml141=await page.text();assert.match(adminHtml141,/管理キー/);assert.ok(!adminHtml141.includes(key));const anon=await fetch(admin+'/status');assert.equal(anon.status,401);assert.equal(anon.headers.get('access-control-allow-origin'),null);assert.equal((await fetch(admin+'/status',{headers:{Authorization:'Bearer '+'0'.repeat(64)}})).status,401);const good=await fetch(admin+'/status',{headers:{Authorization:'Bearer '+key}});assert.equal(good.status,200);assert.equal((await good.json()).version,v);assert.equal((await fetch(admin+'/status?key='+key)).status,404);
+              const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.ok(html.includes('Date.now()+duration'));
+              const ranks=await(await fetch('http://127.0.0.1:31993/api/rankings/compact')).json();assert.equal(ranks.mode,'hybrid-v'+v);
+              for(const [endpoint,key] of [['kick-gift-ranking','rows'],['kick-gift-news','events']]){const response=await fetch('http://127.0.0.1:31993/api/'+endpoint);assert.equal(response.status,200);const data=await response.json();assert.equal(data.schema,1);assert.ok(Array.isArray(data[key]));assert.equal(data.status,'unavailable','offline receipt data is not fabricated');}
+              for(const marker of ['Kick｜ギフト・収益ランキング','NEWS｜Kick ギフト速報','kick-news-rank145','受信時','kick-official-events']){if(marker==='kick-official-events')continue;assert.ok(html.includes(marker),marker);}
+              console.log('Windows candidate validation and offline server boot passed; SHA256='+m.sha256);
+            }finally{p.kill();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          '@ | node -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  publish-verified-142:
+    name: Publish verified v0.5.142 stable bundle
+    needs: [validate-candidate, validate-windows]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Atomically promote the exact tested bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          tested_blob="$(git rev-parse HEAD:live-ranking-updates/v0.5.142-candidate.json)"
+          main_blob="$(git rev-parse origin/main:live-ranking-updates/v0.5.142-candidate.json)"
+          if [ "$tested_blob" != "$main_blob" ]; then
+            echo 'candidate changed during validation; refusing stale publication'
+            exit 1
+          fi
+          git checkout --detach origin/main
+          node - <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const d='live-ranking-updates/',p=d+'manifest.json';
+          const old=JSON.parse(fs.readFileSync(p,'utf8'));
+          if(old.version==='0.5.142'){console.log('Already published');process.exit(0);}
+          assert.equal(old.version,'0.5.141','refusing downgrade or unreviewed version transition');
+          const raw=fs.readFileSync(d+'v0.5.142-candidate.json');
+          const bundle=JSON.parse(raw);
+          assert.equal(bundle.version,'0.5.142');
+          assert.equal(Object.keys(bundle.files).length,12);
+          const m={schema:1,channel:'stable',version:bundle.version,bundle:'v0.5.142.json',sha256:crypto.createHash('sha256').update(raw).digest('hex')};
+          fs.writeFileSync(d+m.bundle,raw);
+          fs.writeFileSync(p,JSON.stringify(m,null,2)+'\n');
+          NODE
+          node tests/update-manifest-guard.cjs
+          if git diff --quiet -- live-ranking-updates/manifest.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add live-ranking-updates/manifest.json live-ranking-updates/v0.5.142.json
+          git commit -m 'Publish verified home ranking v0.5.142 (Kick gift ranking and news)'
+          git push origin HEAD:refs/heads/main
