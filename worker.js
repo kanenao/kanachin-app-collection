@@ -1741,6 +1741,23 @@ async function kickReferenceImages(origin,id){
   return rows[id]||[];
  }catch{return [];}
 }
+function kickAvatarUrl300(value){
+ if(typeof value!=='string'||value.length>2048)return '';
+ try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||!['files.kick.com','images.kick.com','kick.com'].includes(u.hostname)||!/(?:profile[_-]?(?:image|picture|photo)|avatar|user[_-]?icon)/i.test(u.pathname)||/thumbnail|banner|category/i.test(u.pathname))return '';return u.href;}catch{return '';}
+}
+function kickAvatarFromChannel300(payload,id){
+ const root=payload?.data&&!Array.isArray(payload.data)?payload.data:payload;
+ if(typeof root?.slug!=='string'||root.slug.toLowerCase()!==id)return '';
+ return [root.user?.profile_pic,root.user?.profile_picture,root.user?.profile_picture_url,root.user?.profile_image,root.profile_picture,root.profile_pic,root.profile_image].map(kickAvatarUrl300).find(Boolean)||'';
+}
+async function kickAvatarResponse300(request){
+ const u=new URL(request.url),id=u.searchParams.get('id')||'';if(request.method!=='GET')return new Response(null,{status:405});if(!/^[a-z0-9_-]{1,40}$/.test(id))return new Response(null,{status:400});
+ const key=new Request(u.origin+'/__cache/kick-avatar300/'+id);try{const old=await caches.default.match(key);if(old)return old;}catch{}
+ let image=null;
+ try{const raw=JSON.parse(await fetchBounded('https://kick.com/api/v2/channels/'+encodeURIComponent(id),{headers:{accept:'application/json'}},1048576)),src=kickAvatarFromChannel300(raw,id);if(src){const response=await fetch(src,{redirect:'manual',signal:AbortSignal.timeout(5000),headers:{accept:'image/webp,image/png,image/jpeg'}});image=await readHomeImage(response,1048576);}}catch{}
+ const result=image?new Response(image.bytes,{headers:{'content-type':image.type,'cache-control':'public, max-age=3600','x-content-type-options':'nosniff'}}):new Response(null,{status:404,headers:{'cache-control':'public, max-age=300'}});
+ try{await caches.default.put(key,result.clone());}catch{}return result;
+}
 async function kickEndpointImages(id,known,suffix){
  try{
   const payload=JSON.parse(await fetchBounded("https://kick.com/api/v2/channels/"+encodeURIComponent(id)+suffix,{headers:{accept:"application/json"}},1024*1024));
@@ -1817,24 +1834,28 @@ async function thumbnailResponse(raw,type,preview=false,verified=false){
 }
 function homeKickThumbnailRows261(data,id,now=Date.now()){
  const age=now-data?.checkedAt,frame=data?.frames?.kick,at=Date.parse(frame?.fetchedAt);
- if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>15000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
+ if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>90000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
  return frame.entries.some(r=>r?.id===id)?frame.entries:[];
 }
-async function liveThumbnail(request){
+async function liveThumbnail(request,ctx,env){
  const url=new URL(request.url),type=url.searchParams.get("service"),id=url.searchParams.get("id")||"";
  if(request.method!=="GET")return new Response(null,{status:405});
  if(!(type==="nico"?/^lv\d{5,15}$/.test(id):type==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return new Response(null,{status:400});
  const preview=type==="nico"&&url.searchParams.get("preview")==="1";
- const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r51")+"/"+type+"/"+id+(preview?"/preview":""));
+ const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r289")+"/"+type+"/"+id+(preview?"/preview":""));
  const sourceKey=new Request(url.origin+"/__cache/nico-preview-source-r59/"+id);
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let rows=[];
  // Prefer validated home ranking membership, then normal ranking cache. No user-supplied upstream URLs.
- if(type==="kick")try{const cached=await caches.default.match(new Request(new URL("/__cache/home-ranking-data-r232",url.origin)));if(cached)rows=homeKickThumbnailRows261(await cached.json(),id);}catch{}
+ if(type==="kick")try{const cached=await caches.default.match(new Request(new URL("/__cache/home-kick-thumbnail-members289",url.origin)));if(cached)rows=homeKickThumbnailRows261(await cached.json(),id);if(!rows.length){const fresh=await caches.default.match(new Request(new URL("/__cache/home-ranking-data-r232",url.origin)));if(fresh)rows=homeKickThumbnailRows261(await fresh.json(),id);}}catch{}
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
- if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
+ if(!rows.length&&type==="kick"){
+  // Membership cache is local to the edge; recover from the fixed home snapshot once before giving up.
+  try{const fresh=await enhancedHomeRanking(new Request(url.origin+'/api/home-ranking-data'),ctx,env);if(fresh.ok)rows=homeKickThumbnailRows261(await fresh.json(),id);}catch{}
+  if(!rows.length)return new Response(null,{status:404,headers:{"cache-control":"public, max-age=5"}});
+ }
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
@@ -1859,7 +1880,7 @@ async function liveThumbnail(request){
   const direct=await oldNicoWatchImages(id);
   result=await tryImages(direct.slice(0,3),true);
   if(!result&&rows.length){try{const saved=await caches.default.match(sourceKey);if(saved)result=await tryImages([(await saved.json())?.url],true);}catch{}}
- }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true);
+ }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true||known.home===true);
  if(!result&&type==="nico"&&rows.length)result=await tryImages(initial.slice(0,2));
  if(!result&&type==="kick")result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
  if(!result&&type==="kick")result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
@@ -1868,9 +1889,9 @@ async function liveThumbnail(request){
    result=await tryImages((await kickEndpointImages(id,known,suffix)).slice(0,2),true);
    if(result)break;
   }
-  if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
+  if(!result)result=await tryImages(rankImages,type==="kick"&&(known.thumbnailVerified===true||known.home===true));
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
- if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age=25"}});
+ if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age="+(type==="kick"?5:25)}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
@@ -2125,7 +2146,8 @@ function homePageResponse(request){
 function rankingPageResponse(request){
  const headers={"content-type":"text/html; charset=utf-8","cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-ranking-page-revision":SITE_REVISION,"x-site-revision":SITE_REVISION};
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
- const u=new URL(request.url),shared=u.pathname==="/api/ranking-page"&&u.searchParams.get("view")!=="standby";
+ // Serve one renderer for the public ranking, including the home-data-first mode.
+ const u=new URL(request.url),shared=u.pathname==="/api/ranking-page"&&u.searchParams.get("view")==="home";
  if(shared)headers["content-security-policy"]="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' https://kane-nao.tail7d733c.ts.net; base-uri 'none'; form-action 'none'";
  return new Response(request.method==="HEAD"?null:withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),{status:200,headers});
 }
@@ -2218,7 +2240,7 @@ function enhancedHomeFrames(d,now=Date.now()){
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
    if(type==="kick"){
-    row.kickOriginalName=text(r.kickOriginalName,100);
+    row.kickOriginalName=text(r.kickOriginalName,100);row.kickOfficialId=num(r.kickBroadcasterId??r.kickOfficialId);
     row.kickVerified=typeof r.kickVerified==="boolean"&&Number.isFinite(r.kickVerifiedAt)&&r.kickVerifiedAt<=now+60000&&now-r.kickVerifiedAt<=86400000?r.kickVerified:null;row.kickVerifiedAt=row.kickVerified===null?null:r.kickVerifiedAt;const rev=r.kickRevenueEstimate;if(d.kickStale===false&&rev?.windowHours===24){const rate=rev.rate,day=Date.parse(rev.rateDate+'T00:00:00Z'),validFx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&/^\d{4}-\d{2}-\d{2}$/.test(rev.rateDate||'')&&Number.isFinite(day)&&day<=now&&now-day<=7*86400000;if(validFx){const subJpy=num(rev.subJpy),kicksJpy=num(rev.kicksJpy),sum=(subJpy??0)+(kicksJpy??0);row.kickRevenueEstimate={windowHours:24,subJpy,kicksJpy,totalJpy:(subJpy!==null||kicksJpy!==null)&&Number.isSafeInteger(sum)?sum:null,partial:rev.partial===true||subJpy===null||kicksJpy===null,rate,rateDate:rev.rateDate};}}const kpp=r.kickKppEstimate;if(kpp&&["estimated","waiting","unconfirmed"].includes(kpp.status)){const amount=num(kpp.jpy),seconds=num(kpp.observedSeconds),checked=kpp.participationCheckedAt,valid=["confirmed","verified-only","legacy-review","identity-review","expired","revoked","reference","unconfirmed"],p=valid.includes(kpp.participation)?kpp.participation:"unconfirmed",confirmed=p==="confirmed"&&Number.isFinite(checked)&&checked<=now&&now-checked<=30*86400000;row.kickKppEstimate={status:confirmed?(kpp.status==="estimated"&&amount!==null&&seconds>0?"estimated":"waiting"):"unconfirmed",jpy:confirmed&&kpp.status==="estimated"&&seconds>0?amount:null,observedSeconds:confirmed?seconds??0:0,participation:p==="confirmed"&&!confirmed?"expired":p,participationCheckedAt:Number.isFinite(checked)&&checked<=now?checked:null};}row.kicksGiftSubscriptionVerified=r.kicksGiftSubscriptionVerified===true;row.kicksGiftRecordCount=num(r.kicksGiftRecordCount);row.giftSubSubscriptionVerified=r.giftSubSubscriptionVerified===true;row.chatSubscriptionVerified=r.chatSubscriptionVerified===true;row.webhookChatStage=text(r.webhookChatStage,160);row.webhookChatSampledAt=text(r.webhookChatSampledAt,50);
     const webhookAge=now-Date.parse(row.webhookChatSampledAt);// The home server already chooses the active measurement. Preserve it.
     row.viewerChange=Number.isSafeInteger(r.viewerDelta)?r.viewerDelta:null;
@@ -2680,9 +2702,17 @@ async function hybridGiftState122(hub,{warm=false,read=readHomeGift122,clock=Dat
  return cloudGiftFallback122(await hub.ctx.storage.get("nico-gift-state"),clock());
 }
 
+function registeredAdvertisingEvents303(events=[]){
+ const definitions=[['202611-nicoadevent-christmasbanner','クリスマスバナー（広告）'],['202611-nicoadevent-osechi','ニコニ広告重箱祭（おせち）']];
+ return definitions.map(([key,title])=>{
+  const url='https://koken.nicovideo.jp/campaign/event/'+key;
+  const observed=(Array.isArray(events)?events:[]).find(e=>e?.category==='ad-campaign'&&typeof e.url==='string'&&e.url.split('?')[0]===url);
+  return {key,title,url,category:'ad-campaign',metric:'advertising',status:'link-only',period:'unknown',rows:[],sourceConfirmed:!!observed};
+ });
+}
 async function cfGiftEvents121(request,ctx){
  if(request.method!=="GET")return json({status:"error"},405);
- try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");}catch{return json({status:"unavailable",events:[],source:"Cloudflare"},200,"no-store");}
+ try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!r.ok)throw Error("event relay");const data=await r.json();return json({...data,registeredAdvertisingEvents:registeredAdvertisingEvents303(data.events)},200,"no-store");}catch{return json({status:"unavailable",events:[],source:"Cloudflare",registeredAdvertisingEvents:registeredAdvertisingEvents303()},200,"no-store");}
 }
 
 async function enhancedHomeRanking(request,ctx,env){
@@ -2713,23 +2743,27 @@ async function enhancedHomeRanking(request,ctx,env){
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
 
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
- try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
+ try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));if(result.status==="ok"&&result.frames?.kick?.status==="ok"&&result.frames.kick.stale!==true){const k=new Request(new URL("/__cache/home-kick-thumbnail-members289",request.url));await caches.default.put(k,json({status:"ok",checkedAt:result.checkedAt,frames:{kick:result.frames.kick}},200,"public, max-age=90"));}}catch{}
  return deliver(result);
 }
 
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));jobs.push(ns.get(ns.idFromName('nico-gift-archive-v291')).fetch(new Request('https://internal/gift-archive-warm',{method:'POST'})));jobs.push(ns.get(ns.idFromName('kick-gift-revenue-v295')).fetch(new Request('https://internal/kick-revenue-warm',{method:'POST'})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
- if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
+ if(url.pathname==="/api/kick-avatar")return kickAvatarResponse300(request);
+ if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request,ctx,env);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
+ if(url.pathname==='/api/kick-gift-revenue-rankings'&&request.method==='GET'){const period=url.searchParams.get('period');if(!['day','week','month','all'].includes(period))return json({status:'error'},400,'no-store');try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName('kick-gift-revenue-v295')).fetch('https://internal/kick-revenue-ranks?period='+period);}catch{return json({status:'unavailable',rows:[]},503,'no-store');}}
+ if(url.pathname==='/api/nico-gift-period-rankings'&&request.method==='GET'){const period=url.searchParams.get('period');if(!['day','week','month'].includes(period))return json({status:'error'},400,'no-store');try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-period-ranks?period='+period);}catch{return json({status:'unavailable',rows:[]},503,'no-store');}}
+ if(url.pathname==='/api/nico-gift-archive'&&request.method==='GET'){try{const ns=ctx.exports.RankingLiveHub,query=new URLSearchParams();const cursor=url.searchParams.get('cursor');if(cursor)query.set('cursor',cursor);return await ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-read?'+query);}catch{return json({status:'unavailable',entries:[]},503,'no-store');}}
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
  if(url.pathname==="/api/home-ranking-status")return request.method==="GET"?json(await homeRankingStatus(request)):json({status:"error"},405);
@@ -3016,6 +3050,13 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-ingest'&&request.method==='POST'){try{const d=await request.json();if(d?.status!=='ok')return new Response(null,{status:400});await saveGiftArchive291(this.ctx.storage,d);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-warm'&&request.method==='POST'){try{const raw=await fetchBounded(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'}},12*1024*1024);await saveGiftArchive291(this.ctx.storage,safeGiftNews180(JSON.parse(raw)));return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+  if(internal.hostname==='internal'&&internal.pathname==='/kick-revenue-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month','all'].includes(period))return json({status:'error'},400,'no-store');let stale=false;try{await kickRevenueCollect295(this);}catch{stale=true;}const data=await this.ctx.storage.list({prefix:'kick-revenue295:',limit:1001}),rows=[...data.values()];return json({...kickRevenueRows295(rows.slice(0,1000),period),news:await kickNews296(this.ctx.storage),stale,truncated:rows.length>1000},200,'no-store');}
+  if(internal.hostname==='internal'&&internal.pathname==='/kick-revenue-warm'&&request.method==='POST'){try{await kickRevenueCollect295(this);return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-period-ranks'&&request.method==='GET'){const period=internal.searchParams.get('period');if(!['day','week','month'].includes(period))return json({status:'error'},400,'no-store');const now=Date.now(),bucket=giftPeriods293(now)[period];this.giftPeriodCache293 ||= new Map();const old=this.giftPeriodCache293.get(period);if(old&&old.start===bucket&&now-old.end<60000)return json(old,200,'no-store');const result=await giftPeriodQuery293(this.ctx.storage,period,now);this.giftPeriodCache293.set(period,result);return json(result,200,'no-store');}
+  if(internal.hostname==='internal'&&internal.pathname==='/gift-archive-read'&&request.method==='GET'){const cursor=internal.searchParams.get('cursor')||'';if(cursor&&(!/^gift291:\d{13}:(?:gift|official|linked):[a-zA-Z0-9_.!~*'()%|-]+$/.test(cursor)||cursor.length>500))return json({status:'error'},400,'no-store');const page=await this.ctx.storage.list({prefix:'gift291:',reverse:true,limit:101,...(cursor?{end:cursor}:{})}),rows=[...page];return json({status:'ok',entries:rows.slice(0,100).map(([k,v])=>v),nextCursor:rows.length>100?rows[99][0]:null},200,'no-store');}
+
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-data"&&request.method==="GET")return json(await hybridGiftState122(this),200,"no-store");
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-warm"&&request.method==="POST"){await hybridGiftState122(this,{warm:true});return new Response(null,{status:204});}
   if(internal.hostname==="internal"&&internal.pathname==="/home-gift-sync"&&request.method==="POST"){await syncHomeGiftSubscriptions(this);return new Response(null,{status:204});}
@@ -3125,7 +3166,12 @@ function validGiftImage184(value){if(typeof value!=='string'||value.length>1024)
 function safeGiftNews180(d,now=Date.now()){
  const num=v=>Number.isSafeInteger(v)&&v>=0?v:null,positive=v=>num(v)>0?v:null,txt=(v,n=120)=>typeof v==='string'?v.slice(0,n):'',arr=(v,n)=>Array.isArray(v)?v.slice(0,n):[],validId=v=>/^lv\d{5,15}$/.test(v||''),uid=v=>/^[1-9]\d{0,14}$/.test(String(v||''))?String(v):null;
  if(d?.status!=='ok'||!Number.isFinite(d.checkedAt)||d.checkedAt>now+30000||now-d.checkedAt>60000||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('invalid gift news');
- const ranks=v=>arr(v,6).filter(e=>e?.source==='official-api'&&!/^kohaku-event-/.test(e.key||'')&&!(now>=Date.parse('2026-11-30T00:00:00+09:00')&&/^202611-kohaku-(?:aka|shiro)$/.test(e.key||''))&&positive(e.rank)&&num(e.points)!==null&&Number.isFinite(Date.parse(e.checkedAt))&&Date.parse(e.checkedAt)<=now+30000&&(/^(?:202611-kohaku-(?:aka|shiro))$/.test(e.key)||e.scope==='event')).map(e=>{const team=e.key==='202611-kohaku-aka'?'紅組':e.key==='202611-kohaku-shiro'?'白組':null;return {key:txt(e.key,100),title:team||txt(e.title),team,scope:team?'audition-total':'event',source:'official-api',rank:e.rank,points:e.points,checkedAt:e.checkedAt,stale:e.stale===true||now-Date.parse(e.checkedAt)>180000};});
+ const eventKey301=k=>typeof k==='string'&&/^20\d{4}-(?:giftevent-[a-z0-9_-]{1,80}|kohaku-(?:aka|shiro))$/.test(k);
+ const ended301=e=>e?.period==='ended'||e?.finalConfirmed===true||(Number.isFinite(e?.end)&&e.end<=now)||(Number.isFinite(e?.endsAt)&&e.endsAt<=now)||(now>=Date.parse('2026-11-30T00:00:00+09:00')&&/^202611-kohaku-(?:aka|shiro)$/.test(e?.key||''));
+ const catalog301=arr(d.eventNews?.events,100).filter(e=>e&&eventKey301(e.key)&&e.metric!=='advertising').map(e=>({key:e.key,title:txt(e.title,100),metric:'gift',period:ended301(e)?'ended':e.period==='active'?'active':'unknown',end:Number.isFinite(e.end)?e.end:null}));
+ const catalogMap301=new Map(catalog301.map(e=>[e.key,e]));
+ const live301=e=>eventKey301(e?.key)&&!ended301(e)&&catalogMap301.get(e.key)?.period!=='ended'&&e.metric!=='advertising';
+ const ranks=v=>arr(v,6).filter(e=>e?.source==='official-api'&&live301(e)&&positive(e.rank)&&num(e.points)!==null&&Number.isFinite(Date.parse(e.checkedAt))&&Date.parse(e.checkedAt)<=now+30000&&(/^(?:202611-kohaku-(?:aka|shiro))$/.test(e.key)||e.scope==='event')).map(e=>{const team=e.key==='202611-kohaku-aka'?'紅組':e.key==='202611-kohaku-shiro'?'白組':null;return {key:txt(e.key,100),title:team||txt(e.title),team,scope:team?'audition-total':'event',source:'official-api',rank:e.rank,points:e.points,checkedAt:e.checkedAt,stale:e.stale===true||now-Date.parse(e.checkedAt)>180000};});
  const gift=e=>e&&/^[a-f0-9]{24}$/.test(e.key||'')&&num(e.point)!==null&&Number.isFinite(e.at)&&e.at<=now+30000&&e.at>=now-86400000?{key:e.key,name:txt(e.name)||'名称未取得',point:e.point,at:e.at,thumbnail:validGiftImage184(e.thumbnail)}:null;
  const common=r=>({id:r.id,userId:uid(r.userId),rank:positive(r.rank),previousRank:positive(r.previousRank),giftRank:positive(r.giftRank),status:r.status==='observed'?'observed':'stale',eventRanks:ranks(r.eventRanks)});
  const rows=arr(d.rows,300).filter(r=>validId(r?.id)).map(r=>({...common(r),name:txt(r.name),recent:arr(r.recent,12).map(gift).filter(Boolean)}));
@@ -3133,19 +3179,125 @@ function safeGiftNews180(d,now=Date.now()){
  const rankings=arr(d.rankings,50).filter(r=>validId(r?.id)&&positive(r.giftRank)&&num(r.points)!==null).map(r=>({id:r.id,name:txt(r.name),rank:positive(r.rank),giftRank:r.giftRank,points:r.points}));
  const types={};for(const k of ['byPoints','byCount','byRecent','byMax','megaphones'])types[k]=arr(d.types?.[k],30).map(x=>({name:txt(x?.name)||'名称未取得',points:num(x?.points),count:num(x?.count),recent10mPoints:num(x?.recent10mPoints),maxPoint:num(x?.maxPoint),thumbnail:validGiftImage184(x?.thumbnail)}));
 
- const eventLine=e=>{if(!e||e.period==='ended'||now>=Date.parse('2026-11-30T00:00:00+09:00')&&/^202611-kohaku-(?:aka|shiro)$/.test(e.key||'')||!/^202611-(?:kohaku-(?:aka|shiro)|giftevent-(?:demae31|ccvtuber))$/.test(e.key||'')||!uid(e.userId)||!positive(e.rank)||num(e.points)===null||!Number.isFinite(e.at)||e.at>now||now-e.at>600000)return null;const team=e.key.endsWith('-aka')?'紅組':e.key.endsWith('-shiro')?'白組':null;return {id:txt(e.id,150),key:e.key,title:txt(e.title,100),team,scope:team?'audition-total':'event',period:e.period==='active'?'active':'unknown',userId:uid(e.userId),name:txt(e.name,100),rank:e.rank,points:e.points,at:e.at,previousRank:positive(e.previousRank),deltaPoints:Number.isSafeInteger(e.deltaPoints)?e.deltaPoints:null,stale:e.stale===true||now-e.at>180000};};
+ const eventLine=e=>{if(!e||!live301(e)||!uid(e.userId)||!positive(e.rank)||num(e.points)===null||!Number.isFinite(e.at)||e.at>now||now-e.at>600000)return null;const team=e.key.endsWith('-aka')?'紅組':e.key.endsWith('-shiro')?'白組':null;return {id:txt(e.id,150),key:e.key,title:txt(e.title,100),team,scope:team?'audition-total':'event',period:e.period==='active'?'active':'unknown',userId:uid(e.userId),name:txt(e.name,100),rank:e.rank,points:e.points,at:e.at,previousRank:positive(e.previousRank),priorRank:positive(e.priorRank),priorPoints:num(e.priorPoints),priorAt:Number.isFinite(e.priorAt)&&e.priorAt<e.at&&e.priorAt>=e.at-600000?e.priorAt:null,metric:e.metric==='advertising'?'advertising':'gift',deltaPoints:Number.isSafeInteger(e.deltaPoints)?e.deltaPoints:null,stale:e.stale===true||now-e.at>180000};};
  const kohaku=arr(d.eventNews?.kohaku,2).filter(g=>['kohaku-event-red','kohaku-event-white'].includes(g?.key)&&g.source==='https://live.nicovideo.jp/watch/lv351700250').map(g=>{const at=Date.parse(g.checkedAt||''),rows=Number.isFinite(at)&&at<=now?arr(g.rows,1000).filter((r,i)=>r?.rank===i+1&&uid(r.userId)&&num(r.points)!==null&&txt(r.name)).map(r=>({rank:r.rank,userId:uid(r.userId),name:txt(r.name,100),points:r.points})):[];const final=g.status==='final'&&g.finalConfirmed===true&&at>=Date.parse('2026-11-30T00:00:00+09:00')&&rows.length>=15&&rows.length===g.rows.length&&new Set(rows.map(r=>r.userId)).size===rows.length;return {key:g.key,team:g.key.endsWith('-red')?'紅組':'白組',status:final?'final':rows.length?'provisional':'pending',finalConfirmed:final,checkedAt:rows.length?g.checkedAt:null,source:g.source,rows};});
  const audition=arr(d.eventNews?.audition,2).filter(g=>['202611-kohaku-aka','202611-kohaku-shiro'].includes(g?.key)).map(g=>({key:g.key,team:g.key.endsWith('-aka')?'紅組':'白組',status:['api','imported'].includes(g.status)?g.status:'pending',checkedAt:Number.isFinite(Date.parse(g.checkedAt))&&Date.parse(g.checkedAt)<=now?g.checkedAt:null,stale:g.stale===true,finalConfirmed:g.finalConfirmed===true&&g.status==='api'&&Date.parse(g.checkedAt)>=Date.parse('2026-11-30T00:00:00+09:00')&&Date.parse(g.checkedAt)<=now,rows:Number.isFinite(Date.parse(g.checkedAt))&&Date.parse(g.checkedAt)<=now?arr(g.rows,3000).filter(r=>positive(r?.rank)&&uid(r.userId)&&num(r.points)!==null&&txt(r.name)).map(r=>({rank:r.rank,userId:uid(r.userId),name:txt(r.name,100),points:r.points})):[]}));
- const eventNews={audition,standings:arr(d.eventNews?.standings,12000).map(eventLine).filter(Boolean),changes:arr(d.eventNews?.changes,50).map(eventLine).filter(Boolean),kohaku,complete:false};
- const revenueRankings=arr(d.revenueRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&num(r.points)!==null).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,checkedAt:num(r.checkedAt)}));const revenueNews=arr(d.revenueNews,100).filter(e=>validId(e?.id)&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program),totalPoints:num(e.totalPoints),revenueRank:positive(e.revenueRank)}));
+ const eventNews={audition,...(Array.isArray(d.eventNews?.events)?{events:catalog301}:{}),standings:arr(d.eventNews?.standings,12000).map(eventLine).filter(Boolean),changes:arr(d.eventNews?.changes,50).map(eventLine).filter(Boolean),latestStandings:arr(d.eventNews?.latestStandings??d.eventNews?.standings,12000).map(eventLine).filter(Boolean),kohaku,complete:false};
+ const revenueRankings=arr(d.revenueRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&num(r.points)!==null).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,checkedAt:num(r.checkedAt),since:num(r.since)}));const revenueNews=arr(d.revenueNews,100).filter(e=>validId(e?.id)&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program),totalPoints:num(e.totalPoints),revenueRank:positive(e.revenueRank)}));
  return {status:'ok',checkedAt:d.checkedAt,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,eventNews,revenueRankings,revenueNews,coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
 }
+function giftArchiveRecords291(d){
+ const records=new Map(),put=(kind,id,at,value)=>{if(!Number.isSafeInteger(at)||at<0||!id)return;const k='gift291:'+String(at).padStart(13,'0')+':'+kind+':'+encodeURIComponent(id);records.set(k,{kind,at,...value});};
+ const gifts=new Map();for(const e of [...(d.revenueNews||[]),...(d.events||[])])if(e?.key&&e.point>0)gifts.set(e.key,{...gifts.get(e.key),...e});
+ const standings=new Map();for(const s of d.eventNews?.latestStandings||d.eventNews?.standings||[]){if(!s.userId||s.metric==='advertising'||s.period==='ended'||s.stale)continue;const id=s.key+'|'+s.userId,old=standings.get(id);if(!old||s.at>old.at)standings.set(id,s);}
+ for(const e of gifts.values()){
+  put('gift',e.key,e.at,{gift:e});
+  for(const s of standings.values())if(s.userId===e.userId&&Math.abs(s.at-e.at)<=180000){const before=Number.isSafeInteger(s.priorAt)&&s.priorAt<e.at&&s.at>e.at&&Number.isSafeInteger(s.priorRank)&&Number.isSafeInteger(s.priorPoints);put('linked',s.key+'|'+e.key,e.at,{gift:e,event:{key:s.key,title:s.title,userId:s.userId,name:s.name,rank:s.rank,points:s.points,at:s.at,previousRank:before?s.priorRank:null,deltaPoints:before?s.points-s.priorPoints:null},pending:!before});}
+ }
+ for(const e of d.eventNews?.changes||[]){if(e.metric==='advertising'||!Number.isSafeInteger(e.previousRank)||e.previousRank<1||e.previousRank===e.rank&&!(e.deltaPoints>0))continue;put('official',e.key+'|'+e.userId+'|'+e.rank+'|'+e.points,e.at,{event:e});}
+ return records;
+}
+async function saveGiftArchive291(storage,d){
+ const records=giftArchiveRecords291(d);if(!records.size)return 0;let written=0;
+ for(const batch of Array.from({length:Math.ceil(records.size/64)},(_,i)=>[...records].slice(i*64,(i+1)*64))){
+  await storage.transaction(async txn=>{const old=await txn.get(batch.map(([k])=>k)),next={};for(const [k,v] of batch){const prev=old.get(k);if(!prev||prev.kind==='linked'&&prev.pending&&!v.pending)next[k]=v;}if(Object.keys(next).length)await txn.put(next);written+=Object.keys(next).length;});
+ }
+ return written;
+}
+function giftPeriods293(at){
+ const shifted=new Date(at+32400000),day=Date.UTC(shifted.getUTCFullYear(),shifted.getUTCMonth(),shifted.getUTCDate())-32400000;
+ return {day,week:day-((shifted.getUTCDay()+6)%7)*86400000,month:Date.UTC(shifted.getUTCFullYear(),shifted.getUTCMonth(),1)-32400000};
+}
+function giftPeriodRows293(records,period,now=Date.now()){
+ const start=giftPeriods293(now)[period],owners=new Map();let count=0,unknown=0,total=0,first=null,last=null;
+ if(!Number.isFinite(start))return null;
+ for(const record of records){const g=record?.gift;if(record?.kind!=='gift'||!g||!Number.isSafeInteger(record.at)||record.at<start||record.at>now||!Number.isSafeInteger(g.point)||g.point<=0)continue;
+  first=first===null?record.at:Math.min(first,record.at);last=last===null?record.at:Math.max(last,record.at);count++;total+=g.point;
+  if(!/^[1-9]\d{0,14}$/.test(String(g.userId||''))){unknown++;continue;}
+  const owner='user:'+g.userId;let row=owners.get(owner);if(!row){row={owner,name:g.program||owner,points:0,count:0,since:record.at,latestAt:record.at};owners.set(owner,row);}
+  row.points+=g.point;row.count++;row.since=Math.min(row.since,record.at);if(record.at>=row.latestAt){row.latestAt=record.at;row.name=g.program||row.name;}
+ }
+ const rows=[...owners.values()].sort((a,b)=>b.points-a.points||a.owner.localeCompare(b.owner)).map((r,i)=>({...r,rank:i+1}));
+ return {start,end:now,first,last,count,unknown,total,ownerCount:rows.length,rows:rows.slice(0,100)};
+}
+async function giftPeriodQuery293(storage,period,now=Date.now()){
+ const start=giftPeriods293(now)[period];if(!Number.isFinite(start))return null;
+ const prefix='gift291:',from=prefix+String(start).padStart(13,'0')+':',end=prefix+String(now+1).padStart(13,'0')+':';
+ const records=[];let cursor=null,truncated=false;
+ // Bounded read, only requested calendar period; report partial results explicitly.
+ for(let i=0;i<20;i++){const batch=await storage.list({prefix,start:cursor||from,end,limit:501});const rows=[...batch].filter(([k])=>k!==cursor);for(const [,v] of rows)records.push(v);if(batch.size<501)break;cursor=rows.at(-1)?.[0];if(!cursor)break;if(i===19)truncated=true;}
+ return {...giftPeriodRows293(records,period,now),status:'ok',period,truncated,complete:false,source:'archive-observed'};
+}
+function kickRevenueSnapshot295(frame,now=Date.now()){
+ if(frame?.status!=='ok'||frame.stale===true||!Array.isArray(frame.entries))return [];
+ const at=Date.parse(frame.fetchedAt);if(!Number.isFinite(at)||at>now+30000||now-at>180000)return [];
+ return frame.entries.flatMap(r=>{const ledger=r.kickGiftLifetime,rev=r.kickRevenueEstimate,id=String(r.id||'');if(!/^[a-z0-9_-]{1,40}$/.test(id)||!ledger||(!ledger.kicks&&!ledger.subscriptions))return [];
+ const owner=Number.isSafeInteger(r.kickOfficialId)&&r.kickOfficialId>0?'id:'+r.kickOfficialId:'slug:'+id;
+ const rate=rev?.rate,rateDate=rev?.rateDate,day=Date.parse(rateDate+'T00:00:00Z'),fx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&day<=now&&now-day<=7*86400000?{rate,rateDate}:null;
+ return [{owner,id,name:r.name||id,ledger,at,fx}];});
+}
+function kickPeriodCounter302(ledger,period,now){
+ const field={day:'today',week:'week',month:'month',all:'total'}[period],at=ledger?.checkedAt;
+ if(!field||!Number.isSafeInteger(at)||at<=0||at>now+30000)return null;
+ if(period!=='all'&&giftPeriods293(Math.min(at,now))[period]!==giftPeriods293(now)[period])return null;
+ const value=ledger[field];return Number.isSafeInteger(value)&&value>=0?{value,at}:null;
+}
+function kickRevenueRows295(saved,period,now=Date.now()){
+ const buckets=giftPeriods293(now),field={day:'today',week:'week',month:'month',all:'total'}[period];if(!field)return null;
+ const fx=saved.filter(r=>r.fx&&Number.isFinite(r.fx.rate)&&r.fx.rate>=10&&r.fx.rate<=1000&&Date.parse(r.fx.rateDate+'T00:00:00Z')<=now&&now-Date.parse(r.fx.rateDate+'T00:00:00Z')<=7*86400000).sort((a,b)=>b.fx.rateDate.localeCompare(a.fx.rateDate)||b.at-a.at)[0]?.fx||null;
+ const rows=[];for(const r of saved){
+ const k=kickPeriodCounter302(r.ledger?.kicks,period,now),s=kickPeriodCounter302(r.ledger?.subscriptions,period,now);
+ if(!((k?.value??0)>0||(s?.value??0)>0))continue;
+ const raw=fx?((k?.value??0)*.0095+(s?.value??0)*4.75)*fx.rate:null,jpy=raw===null||!Number.isSafeInteger(Math.round(raw))?null:Math.round(raw),starts=[r.ledger?.kicks?.since,r.ledger?.subscriptions?.since].filter(Number.isSafeInteger);
+ const at=Math.max(k?.at??0,s?.at??0),oldest=Math.min(k?.at??Infinity,s?.at??Infinity);
+ rows.push({owner:r.owner,id:r.id,name:r.name,kicks:k?.value??null,subscriptions:s?.value??null,kicksAt:k?.at??null,subscriptionsAt:s?.at??null,jpy,partial:k===null||s===null,since:starts.length?Math.min(...starts):null,at,stale:now-oldest>180000});
+ }
+ rows.sort((a,b)=>(b.jpy??-1)-(a.jpy??-1)||a.owner.localeCompare(b.owner));
+ return {status:'ok',period,start:period==='all'?null:buckets[period],end:now,rate:fx?.rate??null,rateDate:fx?.rateDate??null,complete:false,ownerCount:rows.length,rows:rows.slice(0,100).map((r,i)=>({...r,rank:r.jpy===null?null:i+1}))};
+}
+function kickLedgerChanges296(before,after){
+ if(!before||before.owner!==after.owner||after.at<=before.at)return [];
+ const out=[];
+ for(const kind of ['kicks','subscriptions']){
+  const a=before.ledger?.[kind],b=after.ledger?.[kind];
+  if(!a||!b||!Number.isSafeInteger(a.since)||a.since!==b.since||!Number.isSafeInteger(a.checkedAt)||!Number.isSafeInteger(b.checkedAt)||b.checkedAt<=a.checkedAt||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(b.total)||b.total<=a.total)continue;
+  out.push({owner:after.owner,id:after.id,name:after.name,kind,delta:b.total-a.total,total:b.total,from:a.checkedAt,at:b.checkedAt,observedAt:after.at});
+ }
+ return out;
+}
+function mergeKickLedger296(before,after){
+ if(!before||before.owner!==after.owner)return after;
+ if(after.at<before.at)return before;
+ const ledger={...after.ledger};for(const kind of ['kicks','subscriptions']){
+  const a=before.ledger?.[kind],b=after.ledger?.[kind];
+  // Do not erase known totals on missing or older observations. Period counters must belong to the same calendar bucket.
+  if((!b||b.checkedAt<=a?.checkedAt)&&a){const old={...a};for(const [period,field] of [['day','today'],['week','week'],['month','month']])if(giftPeriods293(a.checkedAt)[period]!==giftPeriods293(after.at)[period])old[field]=null;ledger[kind]=old;}
+ }
+ return {...after,ledger,fx:after.fx||before.fx||null};
+}
+async function saveKickRevenue296(storage,rows){
+ for(const row of rows){const key='kick-revenue295:'+row.owner;await storage.transaction(async txn=>{
+  const old=await txn.get(key);if(old&&row.at<=old.at)return;
+  const next=mergeKickLedger296(old,row),updates={[key]:next};
+  for(const e of kickLedgerChanges296(old,row)){const id='kick-news296:'+String(e.at).padStart(13,'0')+':'+encodeURIComponent(e.owner)+':'+e.kind+':'+e.total;updates[id]=e;}
+  await txn.put(updates);
+ });}
+}
+async function kickNews296(storage){const saved=await storage.list({prefix:'kick-news296:',reverse:true,limit:100});return [...saved.values()];}
+async function kickRevenueCollect295(hub,now=Date.now()){
+ if(hub.kickRevenueLast295&&now-hub.kickRevenueLast295<60000)return hub.kickRevenueLast295;
+ const raw=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/rankings/compact',{headers:{accept:'application/json'}},2097152)),frame=enhancedHomeFrames(raw,now)?.frames?.kick;
+ if(!frame||frame.stale)throw Error('Kick home snapshot unavailable');
+ const rows=kickRevenueSnapshot295(frame,now);await saveKickRevenue296(hub.ctx.storage,rows);
+ hub.kickRevenueLast295=now;return now;
+}
+async function giftArchiveHub291(ctx,d){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('nico-gift-archive-v291')).fetch('https://internal/gift-archive-ingest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});}
 async function cfGiftNews180(request,ctx){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
  const key=new Request(new URL('/__cache/nico-gift-news-r256',request.url)),backup=new Request(new URL('/__cache/nico-gift-news-last-good-r256',request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let result;
- try{const r=await fetch(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});if(!r.ok||!r.body||!/^application\/json\b/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('home response');}const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>12*1024*1024){await reader.cancel();throw Error('size');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}const data=safeGiftNews180(JSON.parse(raw));result=json(data,200,'public, max-age=10');try{await caches.default.put(backup,json(data,200,'public, max-age=300'));}catch{}}catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'gift-relay',e));try{const previous=await caches.default.match(backup);if(previous){const data=await previous.json(),age=Date.now()-data.checkedAt;if(data.status==='ok'&&Number.isFinite(age)&&age>=0&&age<=300000)result=json({...data,status:'stale'},200,'public, max-age=5');}}catch{}if(!result)result=json({status:'unavailable',events:[],rows:[]},200,'public, max-age=5');}
+ try{const r=await fetch(HOME_RANKING_ORIGIN+'/api/nico-gift-news',{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});if(!r.ok||!r.body||!/^application\/json\b/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('home response');}const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>12*1024*1024){await reader.cancel();throw Error('size');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}const data=safeGiftNews180(JSON.parse(raw));if(ctx)ctx.waitUntil(giftArchiveHub291(ctx,data).catch(()=>{}));result=json(data,200,'public, max-age=10');try{await caches.default.put(backup,json(data,200,'public, max-age=300'));}catch{}}catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'gift-relay',e));try{const previous=await caches.default.match(backup);if(previous){const data=await previous.json(),age=Date.now()-data.checkedAt;if(data.status==='ok'&&Number.isFinite(age)&&age>=0&&age<=300000)result=json({...data,status:'stale'},200,'public, max-age=5');}}catch{}if(!result)result=json({status:'unavailable',events:[],rows:[]},200,'public, max-age=5');}
  try{await caches.default.put(key,result.clone());}catch{}return result;
 }
 
