@@ -49,3 +49,19 @@ console.log('KickTrends reference-only alias checks passed');
  a.equal(homeKickEvent296.attach(rows,{...current,source:'reference'},t,false,raw)[0].kickLiveEvents,undefined);
  console.log('Home LIVE event association preserves viewers and rejects missing, stale or unverified evidence');
 }
+
+;{
+ const {kickCircleCatalog297,kickCircleParse297,kickCircleReference297}=require('./server.cjs');
+ a.equal(kickCircleCatalog297().length,7);
+ const html='<html><h1>ジョリーズ</h1><p>メンバー2人の勢い</p><a href="/streamer/alpha">活動名 (alpha)</a><a href="/streamer/beta">Beta (beta)</a><h2>メンバーのクリップ動画</h2><a href="/streamer/other">Other (other)</a></html>';
+ const rows=kickCircleParse297(html,'johrrys');
+ a.deepEqual(rows,[{slug:'alpha',name:'活動名'},{slug:'beta',name:'Beta'}]);
+ for(const bad of [html.replace('2人','3人'),html.replace('(alpha)','(renamed)'),html.replace('ジョリーズ','別サークル'),html.replace('</html>',''),html.replace('/streamer/alpha','https://example.org/streamer/alpha')])a.equal(kickCircleParse297(bad,'johrrys'),null);
+ const state={circles:new Map([['johrrys',{at:1000,rows}],['baccarat',{at:1000,rows}]])};
+ a.equal(kickCircleReference297('alpha',1001,state).length,2);
+ a.equal(kickCircleReference297('alpha',1001,state)[0].source,'KickTrends JP（参考）');
+ a.equal(kickCircleReference297('alpha',999,state).length,0);
+ a.equal(kickCircleReference297('alpha',1000+49*3600000,state).length,0);
+ a.equal(kickCircleReference297('other',1001,state).length,0);
+ console.log('Kick circle references: independent group, exact identity, completeness and expiry passed');
+}
