@@ -88,10 +88,31 @@ console.log('Kick sidebar: identity, image allowlist, hidden viewers, single-fli
  const repeated={id:'gift-a',bid:1,kind:'kicks.gifted',at:now-1000,amount:1000,slug:'example'};
  assert.equal(kickGiftNewsModel144([repeated,repeated],fx,now).events.length,1);
  assert.equal(kickGiftNewsModel144([{...repeated,amount:-1}],fx,now).events.length,0);
- const mock="function f(){return {sync,handle,apply,health,processEvent,giftFor,giftRank143,close(){}};}function request(){if(p==='/api/kick-gift-ranking')return 1;}function eventDashboard(html){return require('./details.cjs').kickGiftRankDashboard143(html);}";
+ const mock="function f(){kickLifetimeInit238(db);function cleanup(){lastCleanup=now;}if(type!==chat)recordGift(bid,type,at,amount);return {sync,handle,apply,health,processEvent,giftFor,giftRank143,close(){}};}function request(){if(p==='/api/kick-gift-ranking')return 1;}function eventDashboard(html){return require('./details.cjs').kickGiftRankDashboard143(html);}";
  const patched=kickGiftNewsSource144(mock);new Function(patched);assert.ok(patched.includes('homeKick.giftNews144(kickFx162)'));
  const html=kickGiftNewsDashboard144('<html><head></head><body><script>const metricKeys=[];</script></body></html>');
  for(const m of html.matchAll(/<script[^>]*>([^]*?)<\/script>/gi))new Function(m[1]);
  for(const x of ['NEWS｜Kick ギフト速報','/api/kick-gift-news','setInterval(poll,5000)','一時停止','kick-gift-rank143','history.scrollTop=pos'])assert.ok(html.includes(x));
  db.close();console.log('Kick gift news: deduplicated SQLite receipts, FX, filtering, privacy and ticker syntax passed');
+})();
+
+;(()=>{
+ const {DatabaseSync}=require('node:sqlite'),{kickNewsRankInit145,kickNewsRankLookup145,kickNewsRankRecord145,kickNewsRankMove145,kickNewsRankDecorate145,kickGiftRankNames143,kickGiftNewsRows144}=require('./details.cjs');
+ const db=new DatabaseSync(':memory:'),now=Date.parse('2026-12-03T00:00:00Z'),t=now-1000;
+ db.exec('CREATE TABLE gift_lifetime(bid INTEGER NOT NULL,kind TEXT NOT NULL,total INTEGER NOT NULL,first_at INTEGER NOT NULL,last_at INTEGER NOT NULL,PRIMARY KEY(bid,kind)); CREATE TABLE receipts(id TEXT PRIMARY KEY,bid INTEGER,kind TEXT,at INTEGER,amount INTEGER,sender TEXT)');
+ kickNewsRankInit145(db);kickNewsRankInit145(db);kickGiftRankNames143(db,new Map([['first',{bid:1}],['second',{bid:2}]]));
+ const add=db.prepare('INSERT INTO gift_lifetime VALUES(?,?,?,?,?)');
+ add.run(1,'kicks.gifted',1000,t,t);add.run(2,'kicks.gifted',500,t,t);
+ const before=kickNewsRankLookup145(db,2,now);assert.equal(before,2);
+ db.prepare('UPDATE gift_lifetime SET total=1500 WHERE bid=2').run();
+ const after=kickNewsRankLookup145(db,2,now);assert.equal(after,1);
+ kickNewsRankRecord145(db,'gift-a',before,after,t);kickNewsRankRecord145(db,'gift-a',1,2,t);
+ db.prepare('INSERT INTO receipts VALUES(?,?,?,?,?,?)').run('gift-a',2,'kicks.gifted',t,1000,'');
+ let news=kickGiftNewsRows144(db,null,now).events[0];assert.equal(news.currentRank,1);assert.equal(news.move,'UP');assert.equal(news.delta,1);assert.equal(news.receivedRank,1);
+ add.run(3,'kicks.gifted',2000,t,t);add.run(4,'kicks.gifted',3000,t,t);
+ news=kickGiftNewsRows144(db,null,now).events[0];assert.equal(news.currentRank,3);assert.equal(news.move,'DOWN');assert.equal(news.receivedMove,'UP');
+ assert.deepEqual(kickNewsRankMove145(2,2),{move:'KEEP',delta:0});
+ assert.equal(kickNewsRankMove145(null,2).move,'NEW');assert.equal(kickNewsRankMove145(2,null).move,'DOWN');assert.equal(kickNewsRankMove145(null,null).move,'OUT');assert.equal(kickNewsRankMove145(null,2,false).move,'UNKNOWN');
+ const old=kickNewsRankDecorate145([{id:'old',channelId:'2'}],[{id:'2',rank:3}],new Map())[0];assert.equal(old.currentRank,3);assert.equal(old.move,'UNKNOWN');
+ db.close();console.log('Kick gift news ranks: transaction baseline, current rank, UP/DOWN/KEEP/NEW, old records and duplicate receipt checks passed');
 })();
