@@ -6,6 +6,10 @@ on:
       - 'live-ranking-updates/v0.5.137-candidate.json'
       - 'live-ranking-updates/v0.5.137.json'
       - 'tests/nico-ad-rank-300.cjs'
+      - 'tests/event-group-252.cjs'
+      - 'tests/event-rank-browser-188.cjs'
+      - 'index.html'
+      - 'rankings/index.html'
       - 'tests/nico-ad-news-293.cjs'
       - 'tests/event-ad-gift-292.cjs'
       - 'tests/home-kick-recovery-289.cjs'
@@ -16,6 +20,10 @@ on:
       - 'live-ranking-updates/v0.5.137-candidate.json'
       - 'live-ranking-updates/v0.5.137.json'
       - 'tests/nico-ad-rank-300.cjs'
+      - 'tests/event-group-252.cjs'
+      - 'tests/event-rank-browser-188.cjs'
+      - 'index.html'
+      - 'rankings/index.html'
       - 'tests/nico-ad-news-293.cjs'
       - 'tests/event-ad-gift-292.cjs'
       - 'tests/home-kick-recovery-289.cjs'
@@ -125,6 +133,8 @@ jobs:
           process.env.RANKING_DATA_DIR=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'rank-data-'));
           u.testFiles(dir);
           fs.copyFileSync('tests/gift-lifetime-238.cjs',path.join(dir,'gift-lifetime-238.cjs'));
+          fs.copyFileSync('tests/nico-ad-rank-300.cjs',path.join(dir,'nico-ad-rank-300.cjs'));
+          const adLedger=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'nico-ad-rank-300.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(adLedger.status,0,'ad lifetime Windows');
           const ledger=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'gift-lifetime-238.cjs')],{cwd:dir,stdio:'inherit',timeout:30000});assert.equal(ledger.status,0,'gift lifetime Windows');
           (async()=>{
             const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993'},stdio:'inherit'});
