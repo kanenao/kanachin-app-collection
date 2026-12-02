@@ -1,0 +1,31 @@
+name: Kick official event catalog validation
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'worker.js'
+      - 'tools/kick-event-catalog.cjs'
+      - 'tests/kick-event-catalog.cjs'
+      - '.github/workflows/kick-event-catalog.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'rankings/index.html'
+      - 'worker.js'
+      - 'tools/kick-event-catalog.cjs'
+      - 'tests/kick-event-catalog.cjs'
+      - '.github/workflows/kick-event-catalog.yml'
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/kick-event-catalog.cjs

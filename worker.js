@@ -1,5 +1,6 @@
 import rankingPageHtml from "./rankings/index.html";
 import homePageHtml from "./index.html";
+import kickEventCatalog from "./tools/kick-event-catalog.cjs";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 // Public ranking adapter; Nico parser ported from the existing Nico recorder.
 const LIMIT=200;
@@ -1125,12 +1126,15 @@ async function nicoRanking(origin){
  const entries=rows.map(r=>({...r,thumbnail:r.providerKind==="channel"?(r.programThumbnails?.[0]||""):r.thumbnailUrl||r.thumbnail||"",momentum:null}));
  return {source:result.source,sourceUrl:"https://live.nicovideo.jp/ranking",directNico:true,complete:false,fallback:result.partial,metric:"公式公開データ・独自総合勢い（取得済み候補）",sourceDiagnostics:result.diagnostics,fetchedAt:new Date().toISOString(),entries};
 }
+const kickLiveListingCollector=kickEventCatalog.createLiveListingCollector(url=>fetchBounded(url,{headers:{accept:"text/html"}},6*1024*1024));
 async function kickRanking(env){
  if(!env.KICK_CLIENT_ID||!env.KICK_CLIENT_SECRET)return publicKickRanking("Kick公式API認証未設定");
- const access=await kickToken(env);let cursor=null,complete=false,excluded=0;const seen=new Set(),rows=[];
+ const access=await kickToken(env);const liveEventObservation=kickLiveListingCollector.read();let cursor=null,complete=false,excluded=0;const seen=new Set(),rows=[];
  for(let page=0;page<3;page++){const url=new URL("https://api.kick.com/public/v2/livestreams");url.searchParams.set("limit","1000");url.searchParams.set("language_code","ja");if(cursor)url.searchParams.set("cursor",cursor);
  const result=kickPage(JSON.parse(await fetchBounded(url,{headers:{authorization:"Bearer "+access,accept:"application/json"}})));rows.push(...result.entries);excluded+=result.excluded;cursor=result.cursor;if(!cursor){complete=result.complete;break;}if(seen.has(cursor))break;seen.add(cursor);}
- return {source:"Kick公式API",sourceUrl:"https://kick.com/",complete:complete&&excluded===0,metric:"日本語配信・同時視聴者数順",fetchedAt:new Date().toISOString(),entries:rankKick(rows)};
+ const frame={source:"Kick公式API",sourceUrl:"https://kick.com/",complete:complete&&excluded===0,metric:"日本語配信・同時視聴者数順",fetchedAt:new Date().toISOString(),entries:rankKick(rows)};
+ const observed=await liveEventObservation;
+ return {...kickEventCatalog.attachLiveEventLinks(frame,observed||env.KICK_LIVE_EVENT_SNAPSHOT),kickLiveEventStatus:kickLiveListingCollector.status()};
 }
 function kickChatTime(value){
  if(typeof value!=="string")return NaN;

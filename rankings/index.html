@@ -1298,6 +1298,12 @@ function revenueCard242(type,r,stale=false){
  return box;
 }
 
+function kickLiveEventBadges(row,now=Date.now()){
+ const result=[];for(const event of Array.isArray(row?.kickLiveEvents)?row.kickLiveEvents.slice(0,5):[]){
+  if(!event||typeof event.title!=="string"||!event.title.trim()||event.title.length>250||!/^https:\/\/kick\.com\/events\/[a-z0-9_-]{1,180}$/i.test(event.url||"")||!Number.isFinite(event.checkedAt)||!Number.isFinite(event.expiresAt)||event.checkedAt>now||event.expiresAt<=now||event.expiresAt-event.checkedAt>120000||!["organizer","participant"].includes(event.role))continue;
+  const link=element("a","kick-live-event-tag","公式イベント｜"+event.title);link.href=event.url;link.target="_blank";link.rel="noopener noreferrer";link.title=event.role==="organizer"?"主催・イベント配信確認済み":"参加・イベント配信確認済み";link.style.cssText="display:inline-block;max-width:100%;overflow-wrap:anywhere;margin:3px 0;padding:3px 6px;border:1px solid #b7dcbf;border-radius:5px;background:#edf9ee;color:#16582b;font-size:11px;font-weight:700";link.dataset.expiresAt=String(event.expiresAt);result.push(link);
+ }return result;
+}
 function renderRanking(panel,data,stale=false){
  queueMicrotask(()=>{if(typeof gnPublicRows180==='function')gnPublicRows180();});
  if(enhancedMode!==!!data.home)return;
@@ -1310,6 +1316,12 @@ function renderRanking(panel,data,stale=false){
  status.hidden=!stale&&data.status==="ok"&&data.entries.length>0;
  status.textContent=stale?(data.fromSnapshot?"サーバー保存分・次回取得待ち":"最新取得に失敗・前回取得分"):data.status==="ok"?"対象番組なし":data.message||"取得できません";
  if(data.progress&&!stale&&type==="kick")panel.querySelector(".rank-mode").textContent+=" ／ 追加統計を順次反映中";
+ if(type==="kick"&&data.kickLiveEventStatus){
+  const e=data.kickLiveEventStatus,at=Number(e.checkedAt);
+  const fresh=!stale&&e.stage==="observed"&&Number.isFinite(at)&&at<=Date.now()&&Date.now()-at<120000;
+  const mode=panel.querySelector(".rank-mode");
+  mode.textContent+=fresh?" ／ 公式イベント確認 "+(Number.isSafeInteger(e.events)?e.events:0)+"件":" ／ 公式イベント取得待ち";
+ }
  if(data.status!=="ok"){if(type==="nico")nicoThumbPrune(new Set());else kickThumbPrune(new Set());list.replaceChildren();return;}
  const mode=panel.querySelector(".rank-sort").value,previousMode=panel.dataset.sortMode;panel.dataset.sortMode=mode;
  const at=Date.parse(data.fetchedAt);panel.querySelector(".rank-updated").textContent=Number.isFinite(at)?"一覧 "+new Date(at).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"})+(stale?"（前回）":""):"取得時刻 —";
@@ -1334,7 +1346,7 @@ function renderRanking(panel,data,stale=false){
    account.title="配信者ページを開く";account.target="_blank";account.rel="noopener noreferrer";
    account.append(profile);
    heading.append(account);
-  }else{const account=element("a","rank-kick-account");account.href="https://kick.com/"+encodeURIComponent(row.id);account.target="_blank";account.rel="noopener noreferrer";account.append(element("span","rank-channel",row.name||row.id));if(row.kickOriginalName&&row.kickOriginalName!==row.name){account.title="参考日本語活動名 / Kick ID: "+row.id;const original=element("small","kick-original-id-197"," @"+row.id);original.style.cssText="font-size:10px;opacity:.75;font-weight:400;overflow-wrap:anywhere";account.append(original);}if(row.kickVerified===true){const badge=element("span","kick-verified-195","✓");badge.title="Kick認証済み（KPP参加とは別）";badge.setAttribute("role","img");badge.setAttribute("aria-label","Kick認証済み");badge.style.cssText="display:inline-flex;align-items:center;justify-content:center;background:#53fc18;color:#102309;border-radius:50%;width:1.1em;height:1.1em;font-size:.9em;font-weight:900;margin-left:5px;vertical-align:middle;flex-shrink:0";account.append(badge);}heading.append(account);}
+  }else{const account=element("a","rank-kick-account");account.href="https://kick.com/"+encodeURIComponent(row.id);account.target="_blank";account.rel="noopener noreferrer";account.append(element("span","rank-channel",row.name||row.id));if(row.kickOriginalName&&row.kickOriginalName!==row.name){account.title="参考日本語活動名 / Kick ID: "+row.id;const original=element("small","kick-original-id-197"," @"+row.id);original.style.cssText="font-size:10px;opacity:.75;font-weight:400;overflow-wrap:anywhere";account.append(original);}if(row.kickVerified===true){const badge=element("span","kick-verified-195","✓");badge.title="Kick認証済み（KPP参加とは別）";badge.setAttribute("role","img");badge.setAttribute("aria-label","Kick認証済み");badge.style.cssText="display:inline-flex;align-items:center;justify-content:center;background:#53fc18;color:#102309;border-radius:50%;width:1.1em;height:1.1em;font-size:.9em;font-weight:900;margin-left:5px;vertical-align:middle;flex-shrink:0";account.append(badge);}heading.append(account);if(!stale&&!data.stale)for(const tag of kickLiveEventBadges(row))heading.append(tag);}
   const thumb=thumbnail(row,type),existing=existingRows.get(row.id);
   if(existing&&existing.querySelector(".rank-thumbbox")===thumb){top.append(heading);}else{top.append(thumb,heading);}
   const metrics=element("dl","rank-metrics");
