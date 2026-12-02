@@ -36,6 +36,9 @@ on:
       - 'tests/nico-card-cumulative-305.cjs'
       - 'tests/home-kick-sidebar-142.cjs'
   workflow_dispatch:
+concurrency:
+  group: home-candidate-142-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -200,6 +203,12 @@ jobs:
             echo 'candidate changed during validation; refusing stale publication'
             exit 1
           fi
+          for verified_path in tests/home-kick-sidebar-142.cjs .github/workflows/home-candidate-142.yml live-ranking-updates/validation/v0.4.7.zip.b64; do
+            if [ "$(git rev-parse "HEAD:$verified_path")" != "$(git rev-parse "origin/main:$verified_path")" ]; then
+              echo "Validation input changed: $verified_path; refusing stale publication"
+              exit 1
+            fi
+          done
           git checkout --detach origin/main
           node - <<'NODE'
           const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
