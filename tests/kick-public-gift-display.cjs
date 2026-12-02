@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('node:fs'),a=require('node:assert/strict');
+const w=fs.readFileSync('worker.js','utf8'),h=fs.readFileSync('rankings/index.html','utf8');
+const start=w.indexOf('function safeKickGiftRelay146('),end=w.indexOf('async function cfKickGiftRelay146(',start);
+const f=new Function(w.slice(start,end)+';return safeKickGiftRelay146')();
+const now=Date.parse('2026-12-03T00:00:00Z'),at=now-1000,base={schema:1,status:'ok',rateDate:'2026-12-02'},event={id:'a'.repeat(32),channelId:'12',slug:'example',at,amount:1000,kind:'kicks',yen:1425,currentRank:2,rankKnown:true,receivedRankKnown:true,beforeRank:3,receivedRank:2,move:'UP',delta:1,sender:'private'},row={id:'12',rank:2,slug:'example',kicks:1000,subscriptions:null,yen:1425,since:at,lastAt:at};
+const n=f({...base,events:[event,event,{...event,id:'b'.repeat(32),at:now-86400001}]},true,now);
+a.equal(n.events.length,1);a.equal(n.events[0].currentRank,2);a.equal(n.events[0].move,'UP');a.ok(!JSON.stringify(n).includes('private'));
+const r=f({...base,rows:[row,{...row,id:'13',slug:'../bad',rank:3}]},false,now);
+a.equal(r.rows.length,2);a.equal(r.rows[0].subscriptions,null);a.equal(r.rows[1].slug,null);
+a.deepEqual(f({...base,status:'unavailable',events:[event]},true,now).events,[]);
+a.equal(f({...base,events:[{...event,rankKnown:false}]},true,now).events[0].move,'UNKNOWN');
+a.equal(f({...base,rows:Array(51).fill(row)},false,now).status,'unavailable');
+for(const x of ['kick-gift-static146','Kick｜ギフト・収益ランキング','NEWS｜Kick ギフト速報','/api/kick-gift-news','/api/kick-gift-ranking','data-platform="kick"'])a.ok(h.includes(x),x);
+for(const m of h.matchAll(/<script(?:\s[^>]*)?>([^]*?)<\/script>/gi))new Function(m[1]);
+console.log('Kick public gift display and relay validation passed');
