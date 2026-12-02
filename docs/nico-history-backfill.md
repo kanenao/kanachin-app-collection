@@ -7,3 +7,6 @@
 管理者が利用条件を確認した後、自宅PCの RANKING_DATA_DIR を設定し、NICODB_IMPORT_AUTHORIZED=1 を明示して node tools/nico-history-backfill.cjs import FILE を実行する。node tools/nico-history-backfill.cjs report で公式保存分と補完分を別表示する統合ランキングJSONを生成する。公式DBは読み取り専用。保存開始日時の代わりに最古の既知観測/過去番組開始を含む範囲（since）を返すため、公開表示では集計対象開始の参考値とする。完全な過去全期間を保証しない。
  
 公開API・自動収集・転載の可否は未確認。無断の全件巡回は実装しない。実データ投入・本番API/画面への接続は未実施。広告ptは現金収益に換算しない。ニコデブ補完値からギフト受領者・ギフト種類・速報を推測しない。
+
+## 月間ランキングHTMLの照合
+保存した月間ページは `python tools/nicodb_monthly.py FILE` で配信者ID・年月・ギフトpt・広告pt・配信回数を抽出できる。1ページ最大100件。行ID monthly-streaming-* は番組IDではない。出力は monthly-reference-only として隔離し、公式集計と直接加算しない。配信者別の番組履歴を確認する対象の選定に使う。複数ページの取得・自動巡回は未実装。提供された2026年12月のHTML（100行）で抽出確認済み。実データはリポジトリに保存しない。
