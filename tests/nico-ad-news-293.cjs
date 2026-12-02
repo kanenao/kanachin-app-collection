@@ -16,6 +16,6 @@ a.equal(run([row(now+9000,1000,{id:'lv654321'})],now+9000).events.length,2);
 a.equal(run([],now+700000).events.length,0);
 const mock="let giftNewsCache180=null;function giftNewsResponse180(){return {eventNews:currentEventNews188(now),...require('./details.cjs').giftRevenue254(nicoLedger238,now)}}function eventDashboard(html){let out=eventDashboardPrior287(html);return out;}";
 const patched=adNewsSource293(mock);a.ok(patched.includes('adNews:adObserver293(snapshot,now)'));a.ok(patched.includes("...require('./details.cjs').giftRevenue254(nicoLedger238,now),adNews:"));new Function(patched);
-const html=adNewsDashboard293("<head></head><script>const metricKeys={};function gnEventTicker192(){}function f(){root.append(gnEventTicker192());}</script>");
-a.ok(html.includes('root.append(gnAdTicker293());root.append(gnEventTicker192())'));new Function(html.match(/<script>([^]*?)<\/script>/)[1]);
+const html=adNewsDashboard293("<head></head><script>const metricKeys={};function gnEventTicker192(){}function gnEventNews188(root,d){}function f(){root.append(gnEventTicker192());}</script>");
+a.ok(html.includes('root.append(gnAdTicker293());root.append(gnEventTicker192())'));a.ok(html.includes('function gnEventNewsBase299(root,d)'));a.ok(html.includes('gn-ad-current299'));a.ok(html.includes('gn-event-ad299'));new Function(html.match(/<script>([^]*?)<\/script>/)[1]);
 console.log('Ad cumulative observations, duplicate, correction, stale, source switch, stream isolation, expiration and UI integration passed');
