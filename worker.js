@@ -556,12 +556,8 @@ function diagnostic(error){const msg=String(error?.message||"");return /^HTTP \d
 const KICK_SIDEBAR_URL="https://web.kick.com/api/v1/recommendations/livestreams/sidebar?lang_code=ja";
 function kickSidebarImage(raw,channelId){
  if(typeof raw!=="string"||raw.length>300)return "";
- try{
-  const u=new URL(raw),m=/^\/api\/v1\/channels\/([1-9]\d{0,14})\/thumbnail\.jpeg$/.exec(u.pathname);
-  if(u.origin!=="https://web.kick.com"||u.username||u.password||u.hash||!m||channelId!=null&&m[1]!==String(channelId))return "";
-  if([...u.searchParams.keys()].length!==1||!["160","360","480","720","1080"].includes(u.searchParams.get("height")))return "";
-  return u.href;
- }catch{return "";}
+ const m=/^https:\/\/web\.kick\.com\/api\/v1\/channels\/([1-9]\d{0,14})\/thumbnail\.jpeg\?height=(160|360|480|720|1080)$/.exec(raw);
+ return m&&(channelId==null||m[1]===String(channelId))?raw:"";
 }
 function parseKickSidebar(payload){
  const items=payload?.data?.livestreams;
@@ -572,7 +568,7 @@ function parseKickSidebar(payload){
   if(!/^[a-z0-9_-]{1,40}$/.test(slug)||seen.has(slug)||!Number.isSafeInteger(cid)||cid<=0||!/^ja(?:-|$)/i.test(r?.language||"")||!startedAt||Date.parse(startedAt)>Date.now()+30000||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(streamId)||r?.show_view_count!==true||!Number.isSafeInteger(r.viewer_count)||r.viewer_count<0)continue;
   const images=kickFrameCandidates(r).map(v=>kickSidebarImage(v,cid)).filter(Boolean);
   // Prefer the observed 360px/160px variants, then the original image.
-  images.sort((a,b)=>Math.abs(Number(new URL(a).searchParams.get("height"))-360)-Math.abs(Number(new URL(b).searchParams.get("height"))-360));
+  images.sort((a,b)=>Math.abs(Number(a.split("=").at(-1))-360)-Math.abs(Number(b.split("=").at(-1))-360));
   seen.add(slug);rows.push({id:slug,kickChannelId:cid,kickStreamId:streamId,name:String(r.channel.username||slug).slice(0,100),kickOriginalName:String(r.channel.username||slug).slice(0,100),title:String(r.title||"タイトルなし").slice(0,250),viewers:r.viewer_count,startedAt,thumbnail:images[0]||"",thumbnailCandidates:[...new Set(images)],thumbnailVerified:images.length>0,url:"https://kick.com/"+slug});
  }
  return rows;
