@@ -5,7 +5,7 @@ const MAX_ROWS=150,MAX_AGE=300000,RETRY=60000;
 function createAnalysisQueue({enabled=false,model,run=analyze,clock=Date.now,minGapMs=15000,revisitMs=180000}={}){
  if(!Number.isSafeInteger(minGapMs)||minGapMs<5000||!Number.isSafeInteger(revisitMs)||revisitMs<60000)throw Error('invalid analysis budget');
  const active=new Map(),drafts=new Map(),attempts=new Map();
- let busy=false,lastStarted=null,turn='nico',generation=0,lastSnapshot=null,failures=0,retryAfter=0;
+ let busy=false,lastStarted=null,turn='nico',lastSnapshot=null,failures=0,retryAfter=0;
  const copy=x=>JSON.parse(JSON.stringify(x));
  function replace(inputs,observedAt,now=clock()){
   if(!Number.isSafeInteger(observedAt)||observedAt>now||now-observedAt>MAX_AGE||lastSnapshot!==null&&observedAt<lastSnapshot||!Array.isArray(inputs)||inputs.length>MAX_ROWS)return false;
@@ -22,7 +22,7 @@ function createAnalysisQueue({enabled=false,model,run=analyze,clock=Date.now,min
   active.clear();for(const [k,v] of next)active.set(k,v);
   for(const k of drafts.keys())if(!active.has(k))drafts.delete(k);
   for(const k of attempts.keys())if(!active.has(k))attempts.delete(k);
-  generation++;lastSnapshot=observedAt;return true;
+  lastSnapshot=observedAt;return true;
  }
  async function tick(){
   if(!enabled)return {status:'disabled'};
@@ -43,7 +43,7 @@ function createAnalysisQueue({enabled=false,model,run=analyze,clock=Date.now,min
   try{
    const result=await run(copy(v.input),{enabled:true,model,clock});
    const ended=clock(),current=active.get(key),d=result?.draft;
-   if(!current||current.observedAt<v.observedAt||ended-v.observedAt>MAX_AGE||ended<v.observedAt)return {status:'superseded'};
+   if(!current||attempts.get(key)!==attempt||current.observedAt<v.observedAt||ended-v.observedAt>MAX_AGE||ended<v.observedAt)return {status:'superseded'};
    if(result?.status!=='draft'||d?.key!==key||d.observedAt!==v.observedAt||d.model!==model||d.publication!=='review-required'){
     failures=Math.min(5,failures+1);retryAfter=ended+Math.min(300000,RETRY*2**(failures-1));return {status:'retry'};
    }
