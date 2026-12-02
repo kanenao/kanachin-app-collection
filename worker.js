@@ -2729,6 +2729,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
+ if(url.pathname==="/api/kick-events")return cfKickEvents143(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
@@ -3202,3 +3203,6 @@ async function cfKickGiftRelay146(request){
  try{data=safeKickGiftRelay146(JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},131072)),news);}catch{}
  const result=json(data,200,'public, max-age=5');try{await caches.default.put(key,result.clone());}catch{}return result;
 }
+
+function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({title:e.title,phase,url:e.url,host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,1):[]}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows};}return out;}
+async function cfKickEvents143(request){if(request.method!=='GET')return json({status:'error'},405,'no-store');const key=new Request(new URL('/__cache/kick-events143',request.url));try{const hit=await caches.default.match(key);if(hit)return json(safeKickEvents143(await hit.json()),200,'public, max-age=60');}catch{}let d=null;try{d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/kick-events',{headers:{accept:'application/json'}},262144));}catch{}const result=json(safeKickEvents143(d),200,'public, max-age=60');try{await caches.default.put(key,result.clone());}catch{}return result;}
