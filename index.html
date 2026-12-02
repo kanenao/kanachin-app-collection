@@ -495,10 +495,21 @@ function gnAdStatus300(al,f,advertising){
   const head=gn180('div','gn-group252');head.append(a);const inner=gnScroll185(gn180('div','gn-event-inner253'),title);inner.append(gn180('p','gn-muted180',status));card.append(head,inner);al.append(card);
  }
 }
+function gnAdMoves303(d){
+ const rows=Array.isArray(d.adRankings)?d.adRankings:[],valid=rows.filter(r=>r&&/^(user|ch):[1-9]\d{0,14}$/.test(r.owner||'')&&Number.isSafeInteger(r.rank)&&r.rank>0&&Number.isSafeInteger(r.points)&&r.points>0);
+ if(d.status!=='ok'||!valid.length||valid.length!==rows.length||new Set(valid.map(r=>r.owner)).size!==valid.length)return new Map();
+ const signature=JSON.stringify(valid.map(r=>[r.owner,r.rank,r.points,r.checkedAt]));
+ const prior=gnAdMoves303.last;
+ if(prior?.signature===signature)return prior.moves;
+ const ranks=new Map(valid.map(r=>[r.owner,r.rank])),moves=new Map();
+ for(const r of valid){const old=prior?.ranks.get(r.owner);moves.set(r.owner,old===undefined?['比較待ち','#64748b']:old>r.rank?['▲ UP '+(old-r.rank),'#b91c1c']:old<r.rank?['▼ DOWN '+(r.rank-old),'#1d4ed8']:['→ KEEP','#475569']);}
+ gnAdMoves303.last={signature,ranks,moves};return moves;
+}
 function gnAdRank300(root,d){
+ const moves=gnAdMoves303(d);
  root.append(gn180('h4','gn-ad-rank-heading300','累計ニコニ広告ランキング（保存累計）'));
  const list=gnScroll185(gn180('div','gn-ranks180 gn-ad-rank300'),'ニコニ広告ランキング');
- for(const r of Array.isArray(d.adRankings)?d.adRankings:[]){if(!/^(user|ch):[1-9]\d{0,14}$/.test(r.owner||'')||!Number.isSafeInteger(r.points)||r.points<1)continue;const row=gn180('div','gn-item180'),a=gn180('a','',r.name);a.href=(r.owner.startsWith('ch:')?'https://ch.nicovideo.jp/ch':'https://www.nicovideo.jp/user/')+r.owner.split(':')[1];a.target='_blank';a.rel='noopener noreferrer';row.dataset.gnKey185=r.owner;row.dataset.gnValue185=JSON.stringify(r);row.append(gn180('strong','',r.rank+'位'),a,gn180('strong','gn-point180',gnNum180(r.points)+' pt'),gn180('small','gn-muted180','保存開始 '+(Number.isFinite(r.since)?new Date(r.since).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得')+' ／ '+gnNum180(r.programs)+'番組'));list.append(row);}
+ for(const r of Array.isArray(d.adRankings)?d.adRankings:[]){if(!/^(user|ch):[1-9]\d{0,14}$/.test(r.owner||'')||!Number.isSafeInteger(r.points)||r.points<1)continue;const row=gn180('div','gn-item180'),a=gn180('a','',r.name);a.href=(r.owner.startsWith('ch:')?'https://ch.nicovideo.jp/ch':'https://www.nicovideo.jp/user/')+r.owner.split(':')[1];a.target='_blank';a.rel='noopener noreferrer';row.dataset.gnKey185=r.owner;const move=moves.get(r.owner)||[d.status==='stale'?'更新待ち':'比較待ち','#64748b'],label=gn180('small','gn-ad-move303',move[0]);label.style.color=move[1];label.style.fontWeight='700';label.style.whiteSpace='nowrap';row.dataset.gnValue185=JSON.stringify([r,move[0]]);row.append(gn180('strong','',r.rank+'位'),label,a,gn180('strong','gn-point180',gnNum180(r.points)+' pt'),gn180('small','gn-muted180','保存開始 '+(Number.isFinite(r.since)?new Date(r.since).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得')+' ／ '+gnNum180(r.programs)+'番組'));list.append(row);}
  if(!list.children.length)list.append(gn180('p','gn-muted180','広告ptの保存・集計待ち'));
  root.append(list);
 }
