@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'live-ranking-updates/v0.5.81-candidate.json'
+      - 'live-ranking-updates/manifest.json'
       - 'tests/nico-gift-news-teams-181.cjs'
       - 'tests/safe-gift-panel-184.cjs'
       - 'tests/safe-gift-browser-184.cjs'
@@ -78,9 +79,16 @@ jobs:
           fs.copyFileSync('tests/kick-kpp-193.cjs',path.join(dir,'kick-kpp-test.cjs'));
           fs.copyFileSync('tests/ranking-home-errors-191.cjs',path.join(dir,'ranking-errors-test.cjs'));
           for(const f of ['kick-japanese-test.cjs','nico-gift-fast-test.cjs','kick-verified-test.cjs','kick-kpp-roster-test.cjs','kick-kpp-test.cjs','ranking-errors-test.cjs','event-rank-news-test.cjs','gift-official-test.cjs','gift-news-test.cjs',...u.TESTS,'event-active-test.cjs','gift-details-test.cjs','gift-history-test.cjs','gift-retention-test.cjs','gift-backfill-test.cjs','megaphone-test.cjs','official-gift-history-test.cjs']){
-            const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data'},stdio:'inherit',timeout:30000});
+            const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/active-ci-data',EVENT_RANK_LEGACY_081:f==='event-rank-news-test.cjs'?'1':'0'},stdio:'inherit',timeout:30000});
             assert.equal(r.status,0,f);
           }
+          // Verify the current stable release with the full standings contract, not the old top-five fixture.
+          const stable=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json')),stableRaw=fs.readFileSync(path.join('live-ranking-updates',stable.bundle));assert.equal(u.sha(stableRaw),stable.sha256);
+          const stableDir=path.join(root,'.updates','stage-current-event-ci');fs.mkdirSync(stableDir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(stableRaw,u.manifest(stable))))fs.writeFileSync(path.join(stableDir,k),s);
+          fs.copyFileSync('tests/event-rank-news-188.cjs',path.join(stableDir,'event-rank-news-test.cjs'));
+          const currentEvent=spawnSync(process.execPath,[path.join(stableDir,'event-rank-news-test.cjs')],{cwd:stableDir,env:{...process.env,EVENT_RANK_LEGACY_081:'0',RANKING_DATA_DIR:'/tmp/current-event-ci-data'},stdio:'inherit',timeout:30000});
+          assert.equal(currentEvent.status,0,'current stable full standings');
           (async()=>{const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31993',RANKING_DATA_DIR:'/tmp/active-ci-health'},stdio:'inherit'});try{
             let health;for(let i=0;i<50;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}
             assert.equal(health?.mode,'hybrid-v'+v);
