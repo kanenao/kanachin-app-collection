@@ -1,0 +1,25 @@
+name: Kick viewer observation validation
+on:
+  pull_request:
+    paths:
+      - 'tools/kick-viewer-observation.cjs'
+      - 'tests/kick-viewer-observation.cjs'
+      - '.github/workflows/kick-viewer-observation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/kick-viewer-observation.cjs'
+      - 'tests/kick-viewer-observation.cjs'
+      - '.github/workflows/kick-viewer-observation.yml'
+permissions:
+  contents: read
+jobs:
+  observation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/kick-viewer-observation.cjs
