@@ -31,3 +31,23 @@ console.log('Kick event catalog: source, role, phase, stale, invalid input and n
  for(const m of h.matchAll(/<script(?:\s[^>]*)?>([^]*?)<\/script>/gi))new Function(m[1]);
  console.log('Live event channel evidence, freshness, restart, non-live organizer and badge checks passed');
 }
+
+;(async()=>{
+ const {createLiveListingCollector,extractLiveEventCards,LIVE_SOURCE}=require('../tools/kick-event-catalog.cjs');
+ const html='<html><head><link rel="canonical" href="https://kick.com/events/browse/live"></head><body><article class="group/live-event"><span data-testid="live-status-dot"></span><a href="/events/fixture">Test event</a><a href="/events/fixture?no-embedded-player=1&amp;c=guest" aria-label="guest">guest</a></article></body></html>';
+ let now=t,calls=0,mode='ok';
+ const collector=createLiveListingCollector(async url=>{
+  a.equal(url,LIVE_SOURCE);calls++;
+  if(mode==='fail')throw Error('HTTP 403');
+  return mode==='empty'?'<html><head><link rel="canonical" href="'+LIVE_SOURCE+'"></head><body></body></html>':html;
+ },()=>now);
+ const results=await Promise.all([collector.read(),collector.read()]);a.equal(calls,1);a.equal(results[0],results[1]);
+ a.equal(JSON.parse(results[0]).events[0].liveChannels[0],'guest');a.equal(collector.status().events,1);
+ await collector.read();a.equal(calls,1);
+ now+=60001;mode='fail';a.equal(await collector.read(),null);a.equal(collector.status().stage,'unavailable');a.equal(await collector.read(),null);a.equal(calls,2);
+ now+=180001;mode='empty';a.equal(await collector.read(),null);a.equal(calls,3);
+ now+=180001;mode='ok';a.ok(await collector.read());a.equal(calls,4);
+ a.equal(extractLiveEventCards(html.replace('kick.com/events/browse/live','example.org/events/browse/live')),null);
+ a.deepEqual(extractLiveEventCards(html.replace('aria-label="guest"','aria-label="other"')).events,[]);
+ console.log('Automatic official event collector: source, single-flight, cache, backoff, empty and channel identity checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
