@@ -88,7 +88,7 @@ console.log('Kick sidebar: identity, image allowlist, hidden viewers, single-fli
  const repeated={id:'gift-a',bid:1,kind:'kicks.gifted',at:now-1000,amount:1000,slug:'example'};
  assert.equal(kickGiftNewsModel144([repeated,repeated],fx,now).events.length,1);
  assert.equal(kickGiftNewsModel144([{...repeated,amount:-1}],fx,now).events.length,0);
- const mock="function f(){kickLifetimeInit238(db);function cleanup(){lastCleanup=now;}if(type!==chat)recordGift(bid,type,at,amount);return {sync,handle,apply,health,processEvent,giftFor,giftRank143,close(){}};}function request(){if(p==='/api/kick-gift-ranking')return 1;}function eventDashboard(html){return require('./details.cjs').kickGiftRankDashboard143(html);}";
+ const mock="function f(){kickLifetimeInit238(db);function cleanup(){lastCleanup=now;for(const [bid,v] of chatEvidence)if(now-v.last>1200000)chatEvidence.delete(bid);}if(type!==chat)recordGift(bid,type,at,amount);return {sync,handle,apply,health,processEvent,giftFor,giftRank143,close(){}};}function request(){if(p==='/api/kick-gift-ranking')return 1;}function eventDashboard(html){return require('./details.cjs').kickGiftRankDashboard143(html);}";
  const patched=kickGiftNewsSource144(mock);new Function(patched);assert.ok(patched.includes('homeKick.giftNews144(kickFx162)'));
  const html=kickGiftNewsDashboard144('<html><head></head><body><script>const metricKeys=[];</script></body></html>');
  for(const m of html.matchAll(/<script[^>]*>([^]*?)<\/script>/gi))new Function(m[1]);
