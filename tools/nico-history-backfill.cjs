@@ -36,11 +36,11 @@ function readOfficial(db,kind){
 }
 function combinedRankings(official,supplement,kind){
  if(!['gift','advertising'].includes(kind))throw Error('metric');
- const primary=readOfficial(official,kind),history=supplement.prepare('SELECT * FROM history ORDER BY id').all(),byId=new Map(),owners=new Map();
+ const primary=readOfficial(official,kind),other=readOfficial(official,kind==='gift'?'advertising':'gift'),otherOwners=new Map(other.map(r=>[r.id,r.owner])),history=supplement.prepare('SELECT * FROM history ORDER BY id').all(),byId=new Map(),owners=new Map();
  // Preserve observed official zero, and never add third-party points to an existing official program.
  // A conflicting owner also blocks external data for that program ID.
  for(const r of primary){byId.set(r.id,r);if(!/^lv\d{5,15}$/.test(r.id)||! /^(user|ch):[1-9]\d{0,14}$/.test(r.owner||'')||metric(r.points)===undefined||r.points===null)continue;add(r.owner,r.name,r.points,'official',r.last_at,r.first_at);}
- for(const r of history){if(byId.has(r.id)||r[kind]===null)continue;add(r.owner,r.name,r[kind],'nicodb',r.observed_at,r.started_at);}
+ for(const r of history){if(byId.has(r.id)||r[kind]===null||otherOwners.has(r.id)&&otherOwners.get(r.id)!==r.owner)continue;add(r.owner,r.name,r[kind],'nicodb',r.observed_at,r.started_at);}
  function add(owner,name,points,source,at,since){let x=owners.get(owner);if(!x){x={owner,name,points:0,officialPoints:0,supplementPoints:0,officialPrograms:0,supplementPrograms:0,since,checkedAt:at};owners.set(owner,x);}if(!Number.isSafeInteger(x.points+points))throw Error('points overflow');x.points+=points;x[source==='official'?'officialPoints':'supplementPoints']+=points;x[source==='official'?'officialPrograms':'supplementPrograms']++;x.since=Math.min(x.since,since);if(at>x.checkedAt){x.checkedAt=at;x.name=name;}}
  let rank=0,prev=null;return [...owners.values()].filter(r=>r.points>0).sort((a,b)=>b.points-a.points||a.owner.localeCompare(b.owner)).map((r,i)=>{if(r.points!==prev)rank=i+1;prev=r.points;return {...r,rank,programs:r.officialPrograms+r.supplementPrograms,complete:false};}).slice(0,100);
 }
