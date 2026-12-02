@@ -1,2 +1,5 @@
 *
 !/index.html
+!/live-ranking-updates/
+/live-ranking-updates/*
+!/live-ranking-updates/manifest.json
