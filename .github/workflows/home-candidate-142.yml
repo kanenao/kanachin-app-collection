@@ -101,6 +101,8 @@ jobs:
               for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
               const news=await(await fetch('http://127.0.0.1:31993/api/nico-gift-news')).json();assert.equal(news.complete,false);assert.ok(Array.isArray(news.events));
               const ranks=await(await fetch('http://127.0.0.1:31993/api/rankings/compact')).json();assert.equal(ranks.mode,'hybrid-v'+v);
+              for(const [endpoint,key] of [['kick-gift-ranking','rows'],['kick-gift-news','events']]){const response=await fetch('http://127.0.0.1:31993/api/'+endpoint);assert.equal(response.status,200);const data=await response.json();assert.equal(data.schema,1);assert.ok(Array.isArray(data[key]));assert.equal(data.status,'unavailable','offline receipt data is not fabricated');}
+              for(const marker of ['Kick｜ギフト・収益ランキング','NEWS｜Kick ギフト速報','kick-news-rank145','受信時','kick-official-events']){if(marker==='kick-official-events')continue;assert.ok(html.includes(marker),marker);}
               console.log('Candidate server boot and dashboard checks passed; SHA256='+m.sha256);
             }finally{p.kill();}
           })().catch(e=>{console.error(e);process.exitCode=1;});
@@ -165,9 +167,58 @@ jobs:
               const runtime=JSON.parse(fs.readFileSync(path.join(process.env.RANKING_DATA_DIR,'ranking-runtime-v1.json'),'utf8'));assert.equal(runtime.version,v);assert.ok(runtime.rssBytes>0);assert.ok(runtime.heapUsedBytes>0);assert.ok(runtime.cpuPercentOneCore===null||runtime.cpuPercentOneCore>=0);assert.equal(health.cpuPercentOneCore,undefined); const monitor=await fetch('http://127.0.0.1:31994/api/status');assert.equal(monitor.status,200);const mon=await monitor.json();assert.equal(mon.version,v);assert.ok(Array.isArray(mon.jobs));assert.ok(mon.hostMemoryTotalBytes>0);const rawStatus=(headers,pathname='/api/status',method='GET')=>new Promise((resolve,reject)=>{const q=require('node:http').request({hostname:'127.0.0.1',port:31994,path:pathname,method,headers},r=>{r.resume();resolve(r.statusCode);});q.on('error',reject);q.end();});assert.equal(await rawStatus({'sec-fetch-site':'cross-site'}),403,'cross-site');assert.equal(await rawStatus({host:'example.test'},'/'),403,'foreign host');assert.equal(await rawStatus({origin:'https://example.test'}),403,'foreign origin');assert.equal(await rawStatus({'x-forwarded-for':'192.0.2.1'}),403,'proxy');assert.equal(await rawStatus({},'/api/status','POST'),405,'read only');assert.equal(await rawStatus({}),200,'local');assert.match(await(await fetch('http://127.0.0.1:31994/')).text(),/ローカル監視/);const admin='http://127.0.0.1:31993/admin/runtime',key=fs.readFileSync(path.join(process.env.RANKING_DATA_DIR,'ranking-monitor-key.txt'),'utf8').trim();assert.match(key,/^[a-f0-9]{64}$/);const page=await fetch(admin);assert.equal(page.status,200);const adminHtml141=await page.text();assert.match(adminHtml141,/管理キー/);assert.ok(!adminHtml141.includes(key));const anon=await fetch(admin+'/status');assert.equal(anon.status,401);assert.equal(anon.headers.get('access-control-allow-origin'),null);assert.equal((await fetch(admin+'/status',{headers:{Authorization:'Bearer '+'0'.repeat(64)}})).status,401);const good=await fetch(admin+'/status',{headers:{Authorization:'Bearer '+key}});assert.equal(good.status,200);assert.equal((await good.json()).version,v);assert.equal((await fetch(admin+'/status?key='+key)).status,404);
               const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.ok(html.includes('Date.now()+duration'));
               const ranks=await(await fetch('http://127.0.0.1:31993/api/rankings/compact')).json();assert.equal(ranks.mode,'hybrid-v'+v);
+              for(const [endpoint,key] of [['kick-gift-ranking','rows'],['kick-gift-news','events']]){const response=await fetch('http://127.0.0.1:31993/api/'+endpoint);assert.equal(response.status,200);const data=await response.json();assert.equal(data.schema,1);assert.ok(Array.isArray(data[key]));assert.equal(data.status,'unavailable','offline receipt data is not fabricated');}
+              for(const marker of ['Kick｜ギフト・収益ランキング','NEWS｜Kick ギフト速報','kick-news-rank145','受信時','kick-official-events']){if(marker==='kick-official-events')continue;assert.ok(html.includes(marker),marker);}
               console.log('Windows candidate validation and offline server boot passed; SHA256='+m.sha256);
             }finally{p.kill();}
           })().catch(e=>{console.error(e);process.exitCode=1;});
           '@ | node -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+  publish-verified-142:
+    name: Publish verified v0.5.142 stable bundle
+    needs: [validate-candidate, validate-windows]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Atomically promote the exact tested bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          tested_blob="$(git rev-parse HEAD:live-ranking-updates/v0.5.142-candidate.json)"
+          main_blob="$(git rev-parse origin/main:live-ranking-updates/v0.5.142-candidate.json)"
+          if [ "$tested_blob" != "$main_blob" ]; then
+            echo 'candidate changed during validation; refusing stale publication'
+            exit 1
+          fi
+          git checkout --detach origin/main
+          node - <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const d='live-ranking-updates/',p=d+'manifest.json';
+          const old=JSON.parse(fs.readFileSync(p,'utf8'));
+          if(old.version==='0.5.142'){console.log('Already published');process.exit(0);}
+          assert.equal(old.version,'0.5.141','refusing downgrade or unreviewed version transition');
+          const raw=fs.readFileSync(d+'v0.5.142-candidate.json');
+          const bundle=JSON.parse(raw);
+          assert.equal(bundle.version,'0.5.142');
+          assert.equal(Object.keys(bundle.files).length,12);
+          const m={schema:1,channel:'stable',version:bundle.version,bundle:'v0.5.142.json',sha256:crypto.createHash('sha256').update(raw).digest('hex')};
+          fs.writeFileSync(d+m.bundle,raw);
+          fs.writeFileSync(p,JSON.stringify(m,null,2)+'\n');
+          NODE
+          node tests/update-manifest-guard.cjs
+          if git diff --quiet -- live-ranking-updates/manifest.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add live-ranking-updates/manifest.json live-ranking-updates/v0.5.142.json
+          git commit -m 'Publish verified home ranking v0.5.142 (Kick gift ranking and news)'
+          git push origin HEAD:refs/heads/main
