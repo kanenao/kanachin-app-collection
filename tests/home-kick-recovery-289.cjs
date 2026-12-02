@@ -65,3 +65,24 @@ console.log('KickTrends reference-only alias checks passed');
  a.equal(kickCircleReference297('other',1001,state).length,0);
  console.log('Kick circle references: independent group, exact identity, completeness and expiry passed');
 }
+
+;{
+ const fs=require('node:fs'),path=require('node:path'),{eventDashboard}=require('./server.cjs');
+ const dashboard=eventDashboard(fs.readFileSync(path.resolve(__dirname,'../..','dashboard.html'),'utf8'));
+ a.ok(dashboard.includes('opts=kickTeamOptions298(teams,rows)'));
+ a.ok(dashboard.includes('rows.filter(r=>kickTeamMatch298(r,kickTeam152))'));
+ a.ok(dashboard.includes("bar.append(el('span','チーム分類')"));
+ const start=dashboard.indexOf('const kickCircleCatalog298='),end=dashboard.indexOf('function kickProfile152(',start);
+ a.ok(start>=0&&end>start);
+ const fn=new Function(dashboard.slice(start,end)+';return {kickTeamMatch298,kickTeamOptions298,kickCircleMembership298};')();
+ const t=1800000000000,v={id:'johrrys',name:'ジョリーズ',url:'https://kicktrends.jp/circle/johrrys',checkedAt:t};
+ const row={kickTeams:['既存チーム'],kickCircleReference297:[v]},only={kickCircleReference297:[v]};
+ a.equal(fn.kickTeamMatch298(row,'既存チーム',t),true);
+ a.equal(fn.kickTeamMatch298(row,'circle:johrrys',t),true);
+ a.equal(fn.kickTeamMatch298(only,'unknown',t),false);
+ a.equal(fn.kickTeamMatch298(only,'unknown',t+49*3600000),true);
+ a.equal(fn.kickTeamMatch298({...row,kickCircleReference297:[{...v,name:'別名'}]},'circle:johrrys',t),false);
+ a.ok(fn.kickTeamOptions298([{name:'既存チーム'}],[row,only],t).some(x=>x[0]==='circle:johrrys'&&x[1].includes('LIVE 2')));
+ for(const m of dashboard.matchAll(/<script(?:\s[^>]*)?>([^]*?)<\/script>/gi))new Function(m[1]);
+ console.log('Kick team classification: generated dashboard, common selector, multiple memberships, freshness and counts');
+}
