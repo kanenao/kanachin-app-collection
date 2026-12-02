@@ -1,0 +1,20 @@
+name: Kick public gift display validation
+on:
+  push:
+    branches: [main]
+    paths: [worker.js, rankings/index.html, tests/kick-public-gift-display.cjs, .github/workflows/kick-public-gift-display.yml]
+  pull_request:
+    paths: [worker.js, rankings/index.html, tests/kick-public-gift-display.cjs, .github/workflows/kick-public-gift-display.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --input-type=module --check < worker.js
+      - run: node tests/kick-public-gift-display.cjs
