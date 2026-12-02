@@ -3,12 +3,16 @@ on:
   pull_request:
     paths:
       - 'tools/nico-history-backfill.cjs'
+      - 'tools/nicodb_monthly.py'
+      - 'tests/nicodb_monthly_test.py'
       - 'tests/nico-history-backfill.cjs'
       - '.github/workflows/nico-history-backfill.yml'
   push:
     branches: [main]
     paths:
       - 'tools/nico-history-backfill.cjs'
+      - 'tools/nicodb_monthly.py'
+      - 'tests/nicodb_monthly_test.py'
       - 'tests/nico-history-backfill.cjs'
       - '.github/workflows/nico-history-backfill.yml'
 permissions:
@@ -27,3 +31,8 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/nico-history-backfill.cjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/nicodb_monthly_test.py
