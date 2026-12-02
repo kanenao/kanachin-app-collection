@@ -4,12 +4,18 @@ on:
     paths:
       - 'tools/live-ai-analysis.cjs'
       - 'tests/live-ai-analysis.cjs'
+      - 'tools/live-ai-queue.cjs'
+      - 'tools/live-ai-home-evidence.cjs'
+      - 'tests/live-ai-queue.cjs'
       - '.github/workflows/live-ai-analysis.yml'
   push:
     branches: [main]
     paths:
       - 'tools/live-ai-analysis.cjs'
       - 'tests/live-ai-analysis.cjs'
+      - 'tools/live-ai-queue.cjs'
+      - 'tools/live-ai-home-evidence.cjs'
+      - 'tests/live-ai-queue.cjs'
       - '.github/workflows/live-ai-analysis.yml'
 permissions:
   contents: read
@@ -27,3 +33,4 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/live-ai-analysis.cjs
+      - run: node tests/live-ai-queue.cjs
