@@ -458,7 +458,6 @@ function kickImage(value){
  if(typeof value!=="string"||value.length>2048)return "";
  return /^https:\/\/(?:[a-z0-9-]+\.)*kick\.com\/[^\s<>\\]+$/i.test(value)?value:"";
 }
-function kickPage(payload){
 function kickJapaneseDisplay197(id,original){
  const names={"2455441":"しぐしぐ","9201758":"かつき","10773895":"ケントゥベータ","10790160":"よしおっくす","11500916":"マイゲロ","12926647":"はしもとくん","14460621":"白咲アイリス","17786654":"ぶっち","43343122":"のぶたろう","51582054":"みけねこ","53504259":"わおわお","54746928":"タガミです","54830978":"ガンク","56511144":"横山緑","56516047":"しわしわらくだ","56723710":"ハニー大木","56723834":"アトミックおじさん","56725150":"たくやん","56727504":"ゴロリ","56791489":"みなみの魔王","56803055":"ロバーツ","56803184":"ライトケア","56810108":"こふなばけんと","56819921":"ゴリライモ","56863246":"たにく","56866917":"ぞっくん","56962749":"ぜんか","57146018":"切れたナイフ","57235994":"ニコラ津山","57347704":"二宮金治郎","57435527":"ジンギスカン","57436928":"ずいえき","57441976":"まりにゃん","57442720":"加瀬ちゃん","57448890":"おったん","57456818":"踊る便所太郎","57502260":"のぶ料理長","57503516":"りりりたん","57503525":"アスカタン","57503599":"めぞたん","57597398":"ぴよこ","57667597":"やまおか","57768000":"ウェイパー高橋","57772149":"ドジョウ","57774259":"めじろう","57815996":"ドドンちゃん","57817123":"なべちゃんヌ","57830692":"しみっちゃん","57834089":"クルル","57844209":"野田草履","57855736":"ぽんちゃん","57855965":"タージマハル小林","57878709":"よっさん","57879073":"ごいんきょ","57879697":"こたっちぇ","57906245":"しゅうたそ","57961417":"三杯目ひかる","57974379":"うどんちゃんねる","58074376":"とろみ","58079783":"札幌","58085975":"イノシシ","58157738":"しんやっちょ","58194814":"おもち丸","58245683":"へらじょ","58256628":"かなた","58259129":"ひまわり","58262769":"あむな","58262995":"ポケカメン","58421339":"シェリコフ","58531254":"冨士島三百馬力","58565651":"関慎吾","58614702":"グレンかかく","58705865":"危ないサイトにはいくな","58905014":"ぱんだ院長","58912352":"こまち","58920292":"橘白夜","59011932":"あかね","59092485":"ゆつお","59161152":"テマキ","59176043":"せんちょさん","59183814":"ぽるぽん","59242190":"ユースケ","59368655":"ハライタ","59801563":"ホッシー","60593768":"りょうちゃん","60966004":"雪華綺晶","61212250":"カオス","62009783":"むらまこ","62371921":"鉄床らん","62449455":"ハムの人","62538840":"おさル","63668393":"ドカX","66794856":"勇者トロ","66896148":"伊藤福島","69275378":"グデグデ","71462030":"逢坂愛","75858781":"ヤミー","75921205":"こわい","77166688":"まろん","79369167":"ゼキシン","80242311":"私が噂のNo1四季","80422679":"ぺるしあ","80784156":"ネジコーチョー","80963700":"わいないな","83926653":"山岡🐱","84507101":"いけすか","85440142":"まがまり","86085137":"ほね太","86378561":"田中","86860872":"海老蔵🦐","89501494":"ゴングマン","89855749":"おしし","91105143":"みゅーつー","92411402":"瓜田純士","92621089":"なあぼう","94095800":"なおき兄さん","94918456":"みき","94928492":"冥界おいで","95573732":"れいこさま","95945187":"ねむこ","96844062":"ロンシン","97150534":"村田将一","97947033":"だいちゃん","97985413":"山本ゆりあ","98760356":"くる","99529252":"ユキちゃん","99785270":"わんたろう","102785657":"おてんばココやん","103171251":"えみし","103182915":"かるき","103318388":"AFちゃん","104554296":"夢川みかん","105815960":"柊木リファ","106468198":"ぶなまゆ","106745251":"太ももちゃん","107934030":"ホイミソ","108943807":"いずみ声かけ","113364932":"うみょん","113753734":"Uni君","116571152":"土岐しずか","118121280":"ビーナス","118767372":"爆音那智","119648434":"木村孔次朗","119712976":"シンジ","121075588":"ぴの","124813862":"ひろきっく","124829353":"あんのんくん","125545462":"イケちゃん","127407055":"水野蒼士","128495344":"みやちゃん","130128668":"まぐろ君","130720128":"亀川","131890019":"小岩井温汁せろり","133867124":"シバ"};
  const raw=typeof original==="string"?original.slice(0,100):"";
@@ -467,9 +466,42 @@ function kickJapaneseDisplay197(id,original){
  return /^[1-9]\d{0,14}$/.test(uid)&&Object.hasOwn(names,uid)?names[uid]:raw;
 }
 
+function kickLocalizedName276(id,original,slug){
+ const raw=typeof original==="string"&&original.trim()?original.trim().slice(0,100):String(slug||"");
+ const name=kickJapaneseDisplay197(id,raw);
+ if(name!==raw||/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(raw))return name;
+ const confirmed={pokekamen:"58262995",teamtemaki:"59161152",abzou:"86860872",yokoyamamidori:"56511144"};
+ if(/^[1-9]\d{0,14}$/.test(String(id??"")))return name;
+ if(Object.hasOwn(confirmed,slug))return kickJapaneseDisplay197(confirmed[slug],raw);
+ // KickTrends JP (2026-12-02): reference labels only, never identity or membership evidence.
+ const reference={fujisawanana:"藤沢なな",ryota0101:"りょーたっちょ",sokun:"そーくん",kurosawa2525:"黒澤",hottaminami:"堀田みなみ",tjajianking2222:"TJ'ティージェー'"};
+ return raw.toLowerCase()===slug&&Object.hasOwn(reference,slug)?reference[slug]:raw;
+}
+function kickSafeJapanese291(v){
+ return typeof v==="string"&&v.trim()&&v.length<=100&&/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(v)&&!/[<>&\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v)?v.trim():"";
+}
+function kickRefreshName291(row,officialId){
+ const official=kickSafeJapanese291(row.kickOfficialDisplayName291);
+ if(official)return official;
+ const original=kickSafeJapanese291(row.kickOriginalName);
+ if(original)return original;
+ const id=String(officialId??""),prior=String(row.kickOfficialId??"");
+ if(!/^[1-9]\d{0,14}$/.test(id))return row.name||kickLocalizedName276(null,row.kickOriginalName,row.id);
+ if(id===prior&&kickSafeJapanese291(row.name))return row.name;
+ return kickLocalizedName276(id,row.kickOriginalName||row.name,row.id);
+}
+function kickStreamIdentity289(v){
+ if(typeof v==="number"&&!Number.isSafeInteger(v))return "";
+ const id=String(v??"");return /^(?:[1-9]\d{0,19}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(id)?id.toLowerCase():"";
+}
+function kickStreamMatches289(a,b){
+ a=kickStreamIdentity289(a);b=kickStreamIdentity289(b);
+ return !a||!b||a.includes("-")!==b.includes("-")||a===b;
+}
+function kickPage(payload){
  if(!Array.isArray(payload?.data))throw Error("Kick応答形式が不正");
  const entries=[];let excluded=0;
- for(const r of payload.data){const slug=typeof (r?.channel?.slug??r?.slug)==="string"?(r.channel?.slug??r.slug).toLowerCase():"";const viewers=r?.viewer_count;if(!/^[a-z0-9_-]{1,40}$/.test(slug)||!Number.isSafeInteger(viewers)||viewers<0){excluded++;continue;}const language=typeof (r.language_code??r.language)==="string"?(r.language_code??r.language):"";if(!language){excluded++;continue;}if(!/^ja(?:-|$)/i.test(language))continue;entries.push({id:slug,kickVerified:typeof r.broadcaster_user?.is_verified==="boolean"?r.broadcaster_user.is_verified:null,kickOfficialId:officialGiftCount(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id),name:kickJapaneseDisplay197(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id,String(r.broadcaster_user?.username||slug)),kickOriginalName:String(r.broadcaster_user?.username||slug).slice(0,100),title:String(r.title||r.stream_title||"タイトルなし").slice(0,250),viewers,thumbnail:kickFrameCandidates(r).map(kickExplicitImage).find(Boolean)||"",thumbnailCandidates:kickFrameCandidates(r).map(kickExplicitImage).filter(Boolean),thumbnailVerified:true,startedAt:time(r.started_at??r.start_time??r.stream?.start_time),url:"https://kick.com/"+slug});}
+ for(const r of payload.data){const slug=typeof (r?.channel?.slug??r?.slug)==="string"?(r.channel?.slug??r.slug).toLowerCase():"";const viewers=r?.viewer_count;if(!/^[a-z0-9_-]{1,40}$/.test(slug)||!Number.isSafeInteger(viewers)||viewers<0){excluded++;continue;}const language=typeof (r.language_code??r.language)==="string"?(r.language_code??r.language):"";if(!language){excluded++;continue;}if(!/^ja(?:-|$)/i.test(language))continue;entries.push({id:slug,kickVerified:typeof r.broadcaster_user?.is_verified==="boolean"?r.broadcaster_user.is_verified:null,kickOfficialId:officialGiftCount(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id),name:kickLocalizedName276(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id,kickSafeJapanese291(r.broadcaster_user?.display_name)||String(r.broadcaster_user?.username||slug),slug),kickOfficialDisplayName291:kickSafeJapanese291(r.broadcaster_user?.display_name),kickStreamId:kickStreamIdentity289(r.id??r.livestream_id??r.stream?.id),kickOriginalName:String(r.broadcaster_user?.username||slug).slice(0,100),title:String(r.title||r.stream_title||"タイトルなし").slice(0,250),viewers,thumbnail:kickFrameCandidates(r).map(kickExplicitImage).find(Boolean)||"",thumbnailCandidates:kickFrameCandidates(r).map(kickExplicitImage).filter(Boolean),thumbnailVerified:true,startedAt:time(r.started_at??r.start_time??r.stream?.start_time),url:"https://kick.com/"+slug});}
  const cursor=payload.pagination?.next_cursor; if(cursor!=null&&(typeof cursor!=="string"||cursor.length>2048))throw Error("Kickページ情報が不正");
  return {entries,cursor:cursor||null,complete:cursor===null||cursor==="",excluded};
 }
@@ -547,7 +579,7 @@ function parseKickChikuwa(html){
 function parseKickPublic(html){
  return parseKickChikuwa(html).map(({images,...row})=>{
   const candidates=images.map(v=>kickProxyImage(v)||validatedThumb(v,"kick")).filter(Boolean);
-  return {...row,duration:kickDuration(row.duration),thumbnail:candidates[0]||"",thumbnailCandidates:candidates,thumbnailVerified:true};
+  return {...row,name:kickLocalizedName276(null,row.name,row.id),kickOriginalName:row.id,duration:kickDuration(row.duration),thumbnail:candidates[0]||"",thumbnailCandidates:candidates,thumbnailVerified:true};
  });
 }
 function diagnostic(error){const msg=String(error?.message||"");return /^HTTP \d{3}$/.test(msg)?msg:error?.name==="TimeoutError"||error?.name==="AbortError"?"タイムアウト":msg==="取得上限超過"?"応答サイズ上限":"通信・形式エラー";}
@@ -557,7 +589,7 @@ async function publicKickRanking(reason){
   fetchBounded(primaryUrl,{headers:{accept:"text/html"}}).then(html=>parseArchiveRanking(html,"kick")).catch(()=>[]),
   fetchBounded(detailUrl,{headers:{accept:"text/html"}}).then(parseKickPublic).catch(()=>[])
  ]);
- if(primary.length)return {source:"勢いランキング・Kick",sourceUrl:primaryUrl,complete:false,metric:"公開データ・参考同時視聴者数順",fetchedAt:new Date().toISOString(),entries:mergeKickDurations(rankKick(primary),detail),notice:reason};
+ if(primary.length)return {source:"勢いランキング・Kick",sourceUrl:primaryUrl,complete:false,metric:"公開データ・参考同時視聴者数順",fetchedAt:new Date().toISOString(),entries:mergeKickDurations(rankKick(primary),detail).map(r=>({...r,kickOriginalName:r.id,name:kickLocalizedName276(null,r.name,r.id)})),notice:reason};
  if(detail.length)return {source:"ちくわちゃん・Kick",sourceUrl:detailUrl,complete:false,metric:"参考掲載順・日本語判定未確認",fetchedAt:new Date().toISOString(),entries:detail.slice(0,10),notice:reason};
  return {status:"unconfigured",message:reason+"／公開ランキングからも取得できません。",entries:[]};
 }
@@ -1524,7 +1556,7 @@ async function enrichKickPublicMetrics(data,origin,env,onProgress=null){
     payload={data:response.data.map(x=>({slug:x.slug,broadcaster_user_id:officialGiftCount(x.broadcaster_user_id),stream:{is_live:x.stream?.is_live,start_time:x.stream?.start_time,thumbnail:kickFrameCandidates(x.stream).map(kickExplicitImage).filter(Boolean)[0]||""},active_gifted_subscribers_count:x.active_gifted_subscribers_count}))};
     try{await caches.default.put(key,json(payload,200,"public, max-age=30"));}catch{}
    }
-   for(const row of rows){const channel=payload.data?.find(x=>typeof x?.slug==="string"&&x.slug.toLowerCase()===row.id);row.kickOfficialId=officialGiftCount(channel?.broadcaster_user_id)??row.kickOfficialId;row.giftedSubscriptions=kickGiftedSubs(payload,row.id);row.giftedSubscriptionsStage=row.giftedSubscriptions!=null?"Kick公式API取得済み":channel?"公式APIに有効ギフト数なし":"公式APIに対象チャンネルなし";const stream=kickChannelLiveRow(payload,row.id);if(!stream)continue;const started=time(stream.start_time),known=time(row.startedAt);if(started&&known&&Math.abs(Date.parse(started)-Date.parse(known))>60000)continue;const images=kickFrameCandidates(stream).map(kickExplicitImage).filter(Boolean);if(images.length){row.thumbnail=images[0];row.thumbnailCandidates=images;row.thumbnailVerified=true;}if(!row.startedAt&&started)row.startedAt=started;}
+   for(const row of rows){const channel=payload.data?.find(x=>typeof x?.slug==="string"&&x.slug.toLowerCase()===row.id);const newId=officialGiftCount(channel?.broadcaster_user_id)??row.kickOfficialId;row.name=kickRefreshName291(row,newId);row.kickOfficialId=newId;row.giftedSubscriptions=kickGiftedSubs(payload,row.id);row.giftedSubscriptionsStage=row.giftedSubscriptions!=null?"Kick公式API取得済み":channel?"公式APIに有効ギフト数なし":"公式APIに対象チャンネルなし";const stream=kickChannelLiveRow(payload,row.id);if(!stream)continue;const started=time(stream.start_time),known=time(row.startedAt);if(started&&known&&Math.abs(Date.parse(started)-Date.parse(known))>60000)continue;const images=kickFrameCandidates(stream).map(kickExplicitImage).filter(Boolean);if(images.length){row.thumbnail=images[0];row.thumbnailCandidates=images;row.thumbnailVerified=true;}if(!row.startedAt&&started)row.startedAt=started;}
   }catch(e){for(const row of rows)row.giftedSubscriptionsStage="公式API: "+diagnostic(e);}
  }
  emit();
@@ -1598,13 +1630,13 @@ function imageCandidates(...items){
 }
 function kickExplicitImage(raw){
  if(typeof raw!=="string"||raw.length>2048)return "";
- try{const u=new URL(raw.trim().replaceAll("&amp;","&"));if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash||/profile|avatar|usericon|channel-icon|category|banner|\/icons?\//i.test(u.pathname))return "";return u.hostname==="kick.com"||u.hostname.endsWith(".kick.com")?u.href:"";}catch{return "";}
+ try{const u=new URL(raw.trim().replaceAll("&amp;","&"));if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash||/profile|avatar|usericon|channel-icon|category|banner|\/icons?\//i.test(u.pathname))return "";return u.hostname==="kick.com"||u.hostname.endsWith(".kick.com")||u.hostname==="kick-prod-videos-30-day.s3.us-west-2.amazonaws.com"&&kickFramePath(u.hostname,u.pathname)?u.href:"";}catch{return "";}
 }
 function kickProxyImage(raw){
  const value=kickExplicitImage(raw);
  if(!value)return "";
  const u=new URL(value);
- return ["images.kick.com","files.kick.com","stream.kick.com"].includes(u.hostname)&&(/\.(?:webp|jpe?g|png|gif|avif)$/i.test(u.pathname)||/\/(?:video_thumbnails|thumbnails|thumbnail)\//i.test(u.pathname))?value:"";
+ return kickFramePath(u.hostname,u.pathname)||["images.kick.com","files.kick.com","stream.kick.com"].includes(u.hostname)&&(/\.(?:webp|jpe?g|png|gif|avif)$/i.test(u.pathname)||/\/(?:video_thumbnails|thumbnails|thumbnail)\//i.test(u.pathname))?value:"";
 }
 function kickFramePath(host,path){
  return (host==="images.kick.com"&&/^\/video_thumbnails\/[a-z0-9_-]+\/[a-z0-9_-]+\/[^/]+\.(?:webp|jpe?g|png)$/i.test(path))||
@@ -1747,6 +1779,7 @@ async function kickEndpointImages(id,known,suffix){
   const live=kickLivePayload(payload,id,suffix==="/livestream");
   if(!live)return [];
   const started=time(live.start_time??live.started_at??live.created_at),expected=time(known?.startedAt);
+  if(!kickStreamMatches289(live.id??live.livestream_id,known?.kickStreamId))return [];
   if(started&&expected&&Math.abs(Date.parse(started)-Date.parse(expected))>60000)return [];
   return kickFrameCandidates(live).map(v=>kickProxyImage(v)||validatedThumb(v,"kick")).filter(Boolean);
  }catch{return [];}
@@ -1817,27 +1850,43 @@ async function thumbnailResponse(raw,type,preview=false,verified=false){
 }
 function homeKickThumbnailRows261(data,id,now=Date.now()){
  const age=now-data?.checkedAt,frame=data?.frames?.kick,at=Date.parse(frame?.fetchedAt);
- if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>15000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
+ if(data?.status!=="ok"||!Number.isFinite(age)||age<0||age>45000||frame?.status!=="ok"||frame?.stale===true||!Number.isFinite(at)||at>now+30000||now-at>180000||!Array.isArray(frame.entries))return [];
  return frame.entries.some(r=>r?.id===id)?frame.entries:[];
 }
-async function liveThumbnail(request){
+// On a cold edge, use the bounded shared home snapshot reader and its short cache.
+async function kickThumbHomeRows290(request,id,ctx,env){
+ if(!ctx||!env)return [];
+ try{
+  const origin=new URL(request.url).origin;
+  const response=await enhancedHomeRanking(new Request(origin+"/api/home-ranking-data"),ctx,env);
+  return response.ok?homeKickThumbnailRows261(await response.json(),id):[];
+ }catch{return [];}
+}
+function kickThumbIdentity290(row){
+ const id=kickStreamIdentity289(row?.kickStreamId),start=Date.parse(row?.startedAt);
+ return id||Number.isFinite(start)?(id||"unknown")+"-"+(Number.isFinite(start)?start:"unknown"):"";
+}
+async function liveThumbnail(request,ctx,env){
  const url=new URL(request.url),type=url.searchParams.get("service"),id=url.searchParams.get("id")||"";
  if(request.method!=="GET")return new Response(null,{status:405});
  if(!(type==="nico"?/^lv\d{5,15}$/.test(id):type==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return new Response(null,{status:400});
  const preview=type==="nico"&&url.searchParams.get("preview")==="1";
- const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r51")+"/"+type+"/"+id+(preview?"/preview":""));
+ let key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r52")+"/"+type+"/"+id+(preview?"/preview":""));
  const sourceKey=new Request(url.origin+"/__cache/nico-preview-source-r59/"+id);
- try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
+ if(type==="nico")try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let rows=[];
  // Prefer validated home ranking membership, then normal ranking cache. No user-supplied upstream URLs.
  if(type==="kick")try{const cached=await caches.default.match(new Request(new URL("/__cache/home-ranking-data-r232",url.origin)));if(cached)rows=homeKickThumbnailRows261(await cached.json(),id);}catch{}
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
+ if(!rows.length&&type==="kick")rows=await kickThumbHomeRows290(request,id,ctx,env);
  if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
+ const streamKey=type==="kick"?kickThumbIdentity290(known):"";
+ if(type==="kick"&&streamKey){key=new Request(key.url+"/"+encodeURIComponent(streamKey));try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}}
  if(preview){
   // Only use a previously successful public image URL; never repeat expensive program detail lookups.
   let source="";
@@ -1870,9 +1919,9 @@ async function liveThumbnail(request){
   }
   if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
- if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age=25"}});
+ if(!result)result=new Response(null,{status:404,headers:{"cache-control":type==="kick"?"public, max-age=10":"public, max-age=25"}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
- try{await caches.default.put(key,result.clone());}catch{}
+ if(type==="nico"||streamKey)try{await caches.default.put(key,result.clone());}catch{}
  return result;
 }
 
@@ -2116,7 +2165,7 @@ function isRankingPagePath(path){
 }
 const sharedDashboardShell127="<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>LIVE配信ランキング | かなちんの作成アプリ集</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f7fb;color:#182338;font-family:system-ui,sans-serif}#screen{position:fixed;inset:0}iframe{position:absolute;inset:0;border:0;width:100%;height:100%;background:#f4f7fb}iframe[hidden],#status[hidden]{display:none}#status{position:relative;z-index:2;padding:16px;background:#fff;border-bottom:1px solid #ccd5e2;line-height:1.7}#status a{color:#245fa9}#status p{margin:0 0 6px}#status.standby{position:fixed;right:12px;bottom:12px;border:1px solid #ccd5e2;border-radius:8px;max-width:calc(100% - 56px);font-size:12px;box-shadow:0 2px 10px #0002}</style></head><body><main id=\"screen\"></main><div id=\"status\" role=\"status\"><p id=\"message\">自宅サーバーのランキング画面に接続中…</p><a href=\"https://kane-nao.tail7d733c.ts.net/dashboard\" target=\"_blank\" rel=\"noopener noreferrer\">自宅版を直接開く</a> ／ <a href=\"/api/ranking-page?view=standby\">予備版を開く</a></div><noscript><a href=\"/api/ranking-page?view=standby\">ランキングを開く</a></noscript><script>\n(()=>{const HOME=\"https://kane-nao.tail7d733c.ts.net\",screen=document.getElementById(\"screen\"),status=document.getElementById(\"status\"),message=document.getElementById(\"message\");let home=null,backup=null,ready=false,lastSeen=0,deadline=0,nextProbe=0,busy=false;\nfunction standby(reason){ready=false;if(home){home.remove();home=null;}if(!backup){backup=document.createElement(\"iframe\");backup.title=\"予備ランキング\";backup.src=\"/api/ranking-page?view=standby\";screen.append(backup);}backup.hidden=false;status.hidden=false;status.className=\"standby\";message.textContent=reason+\" ／ 自動復旧確認中\";nextProbe=Date.now()+60000;}\nfunction openHome(){if(home)return;home=document.createElement(\"iframe\");home.title=\"自宅サーバー共通ランキング\";home.setAttribute(\"sandbox\",\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation\");home.referrerPolicy=\"no-referrer\";home.src=HOME+\"/dashboard?embed=1\";home.style.visibility=\"hidden\";screen.append(home);deadline=Date.now()+18000;lastSeen=0;}\nwindow.addEventListener(\"message\",e=>{if(e.origin!==HOME||!home||e.source!==home.contentWindow||e.data?.type!==\"kanachin-ranking-ready\")return;lastSeen=Date.now();if(!ready){ready=true;home.style.visibility=\"visible\";if(backup){backup.remove();backup=null;}status.hidden=true;status.className=\"\";}});\nasync function check(){if(document.hidden||busy)return;const now=Date.now();if(home&&((!ready&&now>=deadline)||(ready&&now-lastSeen>35000))){standby(\"自宅画面との接続待ち\");return;}if(home||now<nextProbe)return;busy=true;try{const r=await fetch(\"/api/home-ranking-status\",{cache:\"no-store\",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.status===\"online\")openHome();else nextProbe=Date.now()+30000;}catch{nextProbe=Date.now()+30000;}finally{busy=false;}}\nopenHome();setInterval(check,2000);document.addEventListener(\"visibilitychange\",()=>{if(!document.hidden){if(home&&ready)lastSeen=Date.now();void check();}});\n})();\n</script></body></html>";
 // Single source of truth for all public site revision labels. Update this once per release.
-const SITE_REVISION="2026.12.01-r175";
+const SITE_REVISION="2026.12.02-r180";
 function withSiteRevision(html){return html.replaceAll("__SITE_REVISION__",SITE_REVISION);}
 function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
@@ -2218,7 +2267,13 @@ function enhancedHomeFrames(d,now=Date.now()){
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
    if(type==="kick"){
-    row.kickOriginalName=text(r.kickOriginalName,100);
+    row.kickOriginalName=text(r.kickOriginalName,100)||r.id;
+    const uid=String(r.kickBroadcasterId??r.kickOfficialId??"");
+    row.kickOfficialId=/^[1-9]\d{0,14}$/.test(uid)?Number(uid):null;
+    row.kickStreamId=kickStreamIdentity289(r.kickStreamId)||null;
+    row.name=kickLocalizedName276(row.kickOfficialId,row.name||row.kickOriginalName,r.id);
+    row.thumbnailVerified=r.thumbnailVerified===true;
+
     row.kickVerified=typeof r.kickVerified==="boolean"&&Number.isFinite(r.kickVerifiedAt)&&r.kickVerifiedAt<=now+60000&&now-r.kickVerifiedAt<=86400000?r.kickVerified:null;row.kickVerifiedAt=row.kickVerified===null?null:r.kickVerifiedAt;const rev=r.kickRevenueEstimate;if(d.kickStale===false&&rev?.windowHours===24){const rate=rev.rate,day=Date.parse(rev.rateDate+'T00:00:00Z'),validFx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&/^\d{4}-\d{2}-\d{2}$/.test(rev.rateDate||'')&&Number.isFinite(day)&&day<=now&&now-day<=7*86400000;if(validFx){const subJpy=num(rev.subJpy),kicksJpy=num(rev.kicksJpy),sum=(subJpy??0)+(kicksJpy??0);row.kickRevenueEstimate={windowHours:24,subJpy,kicksJpy,totalJpy:(subJpy!==null||kicksJpy!==null)&&Number.isSafeInteger(sum)?sum:null,partial:rev.partial===true||subJpy===null||kicksJpy===null,rate,rateDate:rev.rateDate};}}const kpp=r.kickKppEstimate;if(kpp&&["estimated","waiting","unconfirmed"].includes(kpp.status)){const amount=num(kpp.jpy),seconds=num(kpp.observedSeconds),checked=kpp.participationCheckedAt,valid=["confirmed","verified-only","legacy-review","identity-review","expired","revoked","reference","unconfirmed"],p=valid.includes(kpp.participation)?kpp.participation:"unconfirmed",confirmed=p==="confirmed"&&Number.isFinite(checked)&&checked<=now&&now-checked<=30*86400000;row.kickKppEstimate={status:confirmed?(kpp.status==="estimated"&&amount!==null&&seconds>0?"estimated":"waiting"):"unconfirmed",jpy:confirmed&&kpp.status==="estimated"&&seconds>0?amount:null,observedSeconds:confirmed?seconds??0:0,participation:p==="confirmed"&&!confirmed?"expired":p,participationCheckedAt:Number.isFinite(checked)&&checked<=now?checked:null};}row.kicksGiftSubscriptionVerified=r.kicksGiftSubscriptionVerified===true;row.kicksGiftRecordCount=num(r.kicksGiftRecordCount);row.giftSubSubscriptionVerified=r.giftSubSubscriptionVerified===true;row.chatSubscriptionVerified=r.chatSubscriptionVerified===true;row.webhookChatStage=text(r.webhookChatStage,160);row.webhookChatSampledAt=text(r.webhookChatSampledAt,50);
     const webhookAge=now-Date.parse(row.webhookChatSampledAt);// The home server already chooses the active measurement. Preserve it.
     row.viewerChange=Number.isSafeInteger(r.viewerDelta)?r.viewerDelta:null;
@@ -2724,7 +2779,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
- if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
+ if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request,ctx,env);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}

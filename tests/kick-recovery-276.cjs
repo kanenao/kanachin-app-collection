@@ -1,0 +1,48 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const w=fs.readFileSync('worker.js','utf8'),h=fs.readFileSync('rankings/index.html','utf8');
+const names=new Function(w.slice(w.indexOf('function kickJapaneseDisplay197('),w.indexOf('function kickPage(payload)'))+';return kickLocalizedName276')();
+assert.equal(names('56511144','yokoyamamidori','yokoyamamidori'),'横山緑');
+assert.equal(names(null,'pokekamen','pokekamen'),'ポケカメン');
+assert.equal(names('99999999','pokekamen','pokekamen'),'pokekamen');
+assert.equal(names('58262995','本人の日本語名','pokekamen'),'本人の日本語名');
+assert.equal(names(null,'unknown','constructor'),'unknown');
+assert.equal(names(null,'unknown','unknown'),'unknown');
+const source=h.slice(h.indexOf('const kickThumbStates=new Map()'),h.indexOf('function metric('));
+const fake=new Function('let timers=new Map(),seq=0;const setTimeout=(f)=>{timers.set(++seq,f);return seq};const clearTimeout=(n)=>timers.delete(n);function element(){return {hidden:false,events:{},append(){},addEventListener(k,f){this.events[k]=f},removeAttribute(){this.src=""}}};const imageUrl=v=>v||"";const kickExplicitImage=()=>"";'+source+';return {kickThumbnail,kickThumbStates,timers,kickThumbPrune}')();
+fake.kickThumbnail({id:'abc',home:true,thumbnail:'https://images.kick.com/a.webp',kickStreamId:'10'});
+let s=fake.kickThumbStates.get('abc'),first=s.probe;
+assert.equal(first.src,'https://images.kick.com/a.webp');
+[...fake.timers.values()][0]();
+assert.match(s.probe.src,/home-ranking-thumbnail/);
+first.events.load();assert.equal(s.loaded,false);
+s.probe.events.error();assert.match(s.probe.src,/api\/live-thumbnail/);
+s.probe.events.load();assert.equal(s.loaded,true);assert.equal(s.message.textContent,'');
+s.slot=-1;fake.kickThumbnail({id:'abc',home:true,kickStreamId:'10'});assert.equal(s.loaded,true);
+while(s.probe)s.probe.events.error();assert.equal(s.loaded,true);assert.equal(s.img.hidden,false);
+fake.kickThumbnail({id:'abc',home:true,kickStreamId:'11'});assert.equal(s.loaded,false);assert.equal(s.img.hidden,true);
+fake.kickThumbPrune(new Set());assert.equal(fake.kickThumbStates.size,0);
+console.log('Kick name and thumbnail fallback regression passed');
+
+const helpers=new Function(w.slice(w.indexOf('function kickJapaneseDisplay197('),w.indexOf('function kickPage(payload)'))+';return {kickStreamIdentity289,kickStreamMatches289}')();
+assert.equal(helpers.kickStreamIdentity289(12345678),'12345678');
+assert.equal(helpers.kickStreamIdentity289(Number.MAX_SAFE_INTEGER+1),'');
+assert.equal(helpers.kickStreamIdentity289('ABCDEF12-1234-1234-1234-123456789ABC'),'abcdef12-1234-1234-1234-123456789abc');
+assert.equal(helpers.kickStreamMatches289('123','124'),false);
+assert.equal(helpers.kickStreamMatches289('123','abcdef12-1234-1234-1234-123456789abc'),true);
+console.log('Kick numeric and UUID stream identity passed');
+
+const refresh=new Function(w.slice(w.indexOf('function kickJapaneseDisplay197('),w.indexOf('function kickPage(payload)'))+';return {kickRefreshName291,kickSafeJapanese291}')();
+assert.equal(refresh.kickRefreshName291({id:'pokekamen',name:'本人の活動名',kickOriginalName:'pokekamen',kickOfficialDisplayName291:'本人の活動名',kickOfficialId:58262995},58262995),'本人の活動名');
+assert.equal(refresh.kickRefreshName291({id:'pokekamen',name:'ポケカメン',kickOriginalName:'pokekamen'},99999999),'pokekamen');
+assert.equal(refresh.kickRefreshName291({id:'pokekamen',name:'pokekamen',kickOriginalName:'pokekamen'},58262995),'ポケカメン');
+assert.equal(refresh.kickSafeJapanese291('不正\u202e名'),'');
+assert.equal(refresh.kickSafeJapanese291('  日本語名  '),'日本語名');
+console.log('Kick official Japanese display name retention and conflicting ID checks passed');
+
+assert.equal(names(null,'fujisawanana','fujisawanana'),'藤沢なな');
+assert.equal(names(null,'tjajianking2222','tjajianking2222'),"TJ'ティージェー'");
+assert.equal(names('99999999','sokun','sokun'),'sokun');
+assert.equal(names(null,'different','sokun'),'different');
+assert.equal(names(null,'本人の活動名','sokun'),'本人の活動名');
+console.log('KickTrends reference-only aliases preserve official and unknown IDs');

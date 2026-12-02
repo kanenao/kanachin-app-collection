@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),w=fs.readFileSync('worker.js','utf8'),h=fs.readFileSync('rankings/index.html','utf8');
-const f=new Function(w.slice(w.indexOf('function enhancedHomeFrames('),w.indexOf('function homeThumbnailTarget('))+';return enhancedHomeFrames')();
+const f=new Function(w.slice(w.indexOf('function kickJapaneseDisplay197('),w.indexOf('function kickPage(payload)'))+'\n'+w.slice(w.indexOf('function enhancedHomeFrames('),w.indexOf('function homeThumbnailTarget('))+';return enhancedHomeFrames')();
 const now=Date.parse('2026-11-29T06:00:00Z'),stamp=new Date(now).toISOString(),k={id:'example',kickVerified:true,kickVerifiedAt:now};
 const d={server:'LIVE Ranking Server',mode:'hybrid-v0.5.80',status:'OK',updatedAt:stamp,niconicoSource:'ニコニコ生放送・公式直接取得',niconicoFetchedAt:stamp,kickFetchedAt:stamp,niconicoStale:false,kickStale:false,niconico:[],kick:[k]};
 const read=()=>f(d,now).frames.kick.entries[0];
