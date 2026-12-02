@@ -142,3 +142,48 @@ jobs:
           })().catch(e=>{console.error(e);process.exitCode=1;});
           '@ | node -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  publish-verified-135:
+    name: Publish verified v0.5.135 stable bundle
+    needs: [validate-candidate, validate-windows]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Atomically promote the exact tested bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
+            echo 'main changed during validation; refusing stale publication'
+            exit 1
+          fi
+          node - <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const d='live-ranking-updates/',p=d+'manifest.json';
+          const old=JSON.parse(fs.readFileSync(p,'utf8'));
+          if(old.version==='0.5.135'){console.log('Already published');process.exit(0);}
+          assert.equal(old.version,'0.5.134','refusing downgrade or unreviewed version transition');
+          const raw=fs.readFileSync(d+'v0.5.135-candidate.json');
+          const bundle=JSON.parse(raw);
+          assert.equal(bundle.version,'0.5.135');
+          assert.equal(Object.keys(bundle.files).length,12);
+          const m={schema:1,channel:'stable',version:bundle.version,bundle:'v0.5.135.json',sha256:crypto.createHash('sha256').update(raw).digest('hex')};
+          fs.writeFileSync(d+m.bundle,raw);
+          fs.writeFileSync(p,JSON.stringify(m,null,2)+'\n');
+          NODE
+          node tests/update-manifest-guard.cjs
+          if git diff --quiet -- live-ranking-updates/manifest.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add live-ranking-updates/manifest.json live-ranking-updates/v0.5.135.json
+          git commit -m 'Publish verified home ranking v0.5.135 (Nico advertising events)'
+          git push origin HEAD:refs/heads/main
