@@ -36,3 +36,16 @@ console.log('KickTrends reference-only alias checks passed');
  a.equal(kickTrendsReference295('other',1001,state).length,0);
  console.log('KickTrends reference catalog, roster completeness, exact slug, source and expiration passed');
 }
+
+;{
+ const {homeKickEvent296}=require('./server.cjs');
+ const t=1800000000000,rows=[{id:'fixture',viewers:50,startedAt:t-60000},{id:'other',viewers:100,startedAt:t-60000}],current={source:'Kick公式API',at:t};
+ const snapshot={schema:1,source:'https://kick.com/events/browse/live',verified:true,checkedAt:t,events:[{id:'e',title:'イベント',organizerSlug:'fixture',phase:'live',url:'https://kick.com/events/fixture',liveChannels:['fixture']}]};
+ const raw=JSON.stringify(snapshot),linked=homeKickEvent296.attach(rows,current,t,false,raw);
+ a.equal(linked[0].kickLiveEvents[0].role,'organizer');a.equal(linked[0].viewers,50);a.equal(linked[1].kickLiveEvents,undefined);a.equal(rows[0].kickLiveEvents,undefined);
+ a.equal(homeKickEvent296.attach(rows,current,t,true,raw)[0].kickLiveEvents,undefined);
+ a.equal(homeKickEvent296.attach(rows,current,t,false,'invalid')[0].kickLiveEvents,undefined);
+ a.equal(homeKickEvent296.attach(rows,{...current,at:t+120001},t+120001,false,raw)[0].kickLiveEvents,undefined);
+ a.equal(homeKickEvent296.attach(rows,{...current,source:'reference'},t,false,raw)[0].kickLiveEvents,undefined);
+ console.log('Home LIVE event association preserves viewers and rejects missing, stale or unverified evidence');
+}
