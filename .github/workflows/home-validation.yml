@@ -4,12 +4,17 @@ on:
     paths:
       - 'live-ranking-updates/**'
       - '.github/workflows/home-validation.yml'
+      - 'tests/official-event-simple-246.cjs'
+      - 'tests/official-event-race-244.cjs'
+      - 'tests/dashboard-design-222.cjs'
+      - 'tests/populated-dashboard-100.cjs'
+      - 'tests/compact-list-273.cjs'
 permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,49 +44,14 @@ jobs:
           console.log('Original updater offline validation passed; SHA256='+m.sha256);
           (async()=>{const {spawn}=require('node:child_process'),p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/home-ci-health'},stdio:'inherit'});try{let health;for(let i=0;i<25;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}assert.equal(health?.mode,'hybrid-v'+v);const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();fs.writeFileSync('/tmp/event-dashboard-158.html',html);assert.ok(html.includes('nico-gift-events'));assert.ok(html.includes('r.providerKind'));for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);assert.equal((await(await fetch('http://127.0.0.1:31991/api/rankings/compact')).json()).mode,'hybrid-v'+v);assert.ok(Array.isArray((await(await fetch('http://127.0.0.1:31991/api/nico-gift-events')).json()).events));assert.ok(html.includes('TOP 50 / '));assert.ok(html.includes('上位50件から検索'));assert.ok(html.includes('nicoTop50Window157'));assert.ok(!html.includes('独自勢いpt'));assert.ok(html.includes("metricKeys.niconico=metricKeys.niconico.filter(k=>k!=='momentum');metricKeys.kick=metricKeys.kick.filter(k=>k!=='momentum');"));assert.ok(html.includes("el('dt','独自総合勢い')"));assert.ok(html.includes('独自総合勢い順'));assert.ok(!html.includes('全取得番組 / '));assert.ok(html.includes('nicoWindow149'));const page=await(await fetch('http://127.0.0.1:31991/api/nico-ranking?page=1&pageSize=50')).json();assert.equal(page.schema,1);assert.equal(page.complete,null);assert.ok(Array.isArray(page.rows));console.log('Offline server health, dashboard, compact, event and expanded Nico endpoint passed');}finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
           NODE
-      - name: Check event layout in headless Chrome
+      - name: Check current event and ranking layouts in Chromium
         run: |
-          node - <<'NODE'
-          const fs=require('node:fs'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
-          const html=fs.readFileSync('/tmp/event-dashboard-158.html','utf8'),fixture=String.raw`
-          <script>
-          try{
-           // The legacy fixture verifies the explicit horizontal list layout; card mode is covered separately by dashboard-design-222.cjs.
-           document.documentElement.dataset.rankLayout222='list';
-           const panel=document.getElementById('official-event-panel');panel.hidden=false;
-           const root=document.getElementById('event-catalog-142');
-           const n={id:'lv123456789',rank:3,title:'長い番組タイトル'.repeat(15),name:'fixture',userId:'123',momentumScore:95.7,visitors:12345,comments:6789,active10m:100,gift:123456789,advertising:12345,programKind:'user'};
-           const x={liveId:n.id,userId:'123',name:'fixture',rank:1,displayRank:1,points:123456789,delta:500,programCount:3,gaps:0,n,type:'user'};
-           const normal=new Map([[n.id,n]]);
-           root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2}],{metric:'gift',scoreScope:'event'},mode,normal);
-           // Current cards include additional acquisition metadata; retain a 600px fixture bound and all overflow assertions.
-           const check=()=>{let count=0;for(const li of root.querySelectorAll('.event-list-144>li')){const m=li.querySelector('.rank-metrics'),a=li.getBoundingClientRect(),b=m.getBoundingClientRect();if(b.width<=0||b.right>a.right+2||b.left<a.left-2||m.scrollWidth>m.clientWidth+2||a.height<=0||a.height>600)throw Error('row geometry '+JSON.stringify({width:a.width,height:a.height,right:b.right,edge:a.right,scroll:m.scrollWidth,client:m.clientWidth}));count++;}if(count!==6)throw Error('row count '+count);};
-           check();
-           root.replaceChildren();for(const mode of ['official','independent','observed'])eventRows158(root,[x,{...x,liveId:null,userId:'456',displayRank:2},{...x,liveId:null,userId:'789',displayRank:3},{...x,liveId:null,userId:'987',displayRank:4}],{metric:'gift',scoreScope:'event'},mode,normal);
-           for(const list of root.querySelectorAll('.event-list-144')){const cards=[...list.children],a=cards[0].getBoundingClientRect(),b=cards[1].getBoundingClientRect(),c=cards[2].getBoundingClientRect(),d=cards[3].getBoundingClientRect(),wide=panel.clientWidth>=920;
-            if(b.top<a.bottom-2||c.top<b.bottom-2||d.top<c.bottom-2)throw Error('rank rows must remain vertically ordered');
-            for(const card of cards){const pos=card.querySelector('.rank-position').getBoundingClientRect(),content=card.querySelector('.rank-content').getBoundingClientRect();if(content.left<pos.right-2||Math.abs(card.getBoundingClientRect().width-a.width)>2)throw Error('horizontal ranking row');}
-            for(const card of cards){const m=card.querySelector('.rank-metrics'),r=card.getBoundingClientRect(),t=m.getBoundingClientRect();if(t.right>r.right+2||m.scrollWidth>m.clientWidth+2)throw Error('podium overflow');}
-            const ribbon=cards[0].querySelector('.rank-position>span:first-child');if(!getComputedStyle(ribbon).backgroundImage.includes('gradient')||getComputedStyle(ribbon,'::after').animationName!=='podium-shine-159')throw Error('podium ribbon');
-           }
-           for(const tags of root.querySelectorAll('.event-row-tags-160')){const children=[...tags.children],outer=tags.getBoundingClientRect();if(getComputedStyle(tags).display!=='flex'||getComputedStyle(tags).flexWrap!=='wrap')throw Error('tag layout');for(let i=0;i<children.length;i++){const a=children[i].getBoundingClientRect();if(a.right>outer.right+2)throw Error('tag overflow');for(let j=i+1;j<children.length;j++){const b=children[j].getBoundingClientRect();if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)throw Error('overlapping tags');}}}
-           if(root.querySelectorAll('.event-row-tags-160 .event-live-144').length!==3)throw Error('LIVE badge count');
-           for(const row of root.querySelectorAll('.rank-list>li')){const metrics=row.querySelector('.rank-metrics'),score=metrics.querySelector('.rank-overall dd'),detail=metrics.querySelector(':scope > div:not(.rank-overall) > dd');if(parseFloat(getComputedStyle(score).fontSize)<=parseFloat(getComputedStyle(detail).fontSize))throw Error('score hierarchy');if(metrics.children.length<7)throw Error('metrics lost');}
-           const normalPanel=el('section',null,'rank-panel');normalPanel.dataset.platform='niconico';panel.parentNode.append(normalPanel);
-           const normalList=el('ol',null,'rank-list');normalPanel.append(normalList);for(const source of root.querySelector('.rank-list').children){const row=source.cloneNode(true);normalList.append(row);}
-           for(const row of normalList.children){const metrics=row.querySelector('.rank-metrics'),a=row.getBoundingClientRect(),m=metrics.getBoundingClientRect();if(m.right>a.right+2||metrics.scrollWidth>metrics.clientWidth+2)throw Error('normal ranking layout overflow');}
-           for(const mode of ['official','independent','observed']){
-            root.replaceChildren();const group={key:'fixture',metric:'gift',scoreScope:'event'},one={...x,points:100,displayRank:1},two={...x,userId:'456',points:50,displayRank:2};
-            eventRows158(root,[one,two],group,mode,normal);const oldList=root.querySelector('.rank-list'),before=rankRaceCapture165(oldList);root.replaceChildren();eventRows158(root,[{...two,points:200,displayRank:1},{...one,points:80,displayRank:2}],group,mode,normal);
-            const next=root.querySelector('.rank-list');rankRacePlay165(next,before,true);
-            if(!next.children[0].classList.contains('rank-race-up-165')||!next.children[1].classList.contains('rank-race-down-165'))throw Error('race movement '+mode);
-            if(!next.children[0].getAnimations().some(a=>[220,300].includes(a.effect.getTiming().duration)))throw Error('calm race duration');
-            if(!next.children[0].querySelector('.rank-score-fill').getAnimations().length)throw Error('race score bar');
-           }
-           for(const kind of ['niconico','kick']){normalList.replaceChildren();normalPanel.dataset.platform=kind;for(const id of ['1','2']){const li=el('li');li.dataset.rankId=id;li.style.height='80px';normalList.append(li);}const before=rankRaceCapture165(normalList);normalList.prepend(normalList.lastElementChild);rankRacePlay165(normalList,before,true);if(!normalList.firstElementChild.classList.contains('rank-race-up-165'))throw Error('normal race '+kind);const clean=rankRaceCapture165(normalList);rankRacePlay165(normalList,clean,false);if(normalList.firstElementChild.getAnimations().length)throw Error('disabled race');}
-           document.body.setAttribute('data-event-layout','passed');
-          }catch(e){document.body.setAttribute('data-event-layout','failed');const p=document.createElement('pre');p.textContent=String(e);document.body.append(p);}
-          </script>`;
-          const path='/tmp/event-layout-158.html';fs.writeFileSync(path,html.replace('</body>',fixture+'</body>'));
-          for(const width of [1440,1000,390]){const r=spawnSync('google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-proxy-server','--disable-background-networking','--window-size='+width+',900','--dump-dom','file://'+path],{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024});assert.equal(r.status,0,r.stderr);assert.ok(r.stdout.includes('data-event-layout="passed"'),width+'px '+r.stdout.slice(-2000));console.log('Event layout '+width+'px passed');}
-          NODE
+          cp /tmp/event-dashboard-158.html /tmp/safe-gift-home184.html
+          npm install --prefix /tmp/ranking-home-validation --no-audit --no-fund playwright@1.56.1
+          /tmp/ranking-home-validation/node_modules/.bin/playwright install --with-deps chromium
+          export NODE_PATH=/tmp/ranking-home-validation/node_modules
+          failures=""
+          for test in official-event-simple-246 official-event-race-244 dashboard-design-222 populated-dashboard-100 compact-list-273; do
+            if ! node "tests/$test.cjs"; then failures="$failures $test"; fi
+          done
+          if [ -n "$failures" ]; then echo "Browser regression failures:$failures"; exit 1; fi
