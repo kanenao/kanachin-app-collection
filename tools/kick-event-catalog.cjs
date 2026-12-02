@@ -104,3 +104,29 @@ function makeLiveSnapshotFromHtml(html,{observedAt,source,verifiedSource=false}=
  return {schema:1,source,verified:true,checkedAt:observedAt,events:parsed.events};
 }
 module.exports={SOURCE,ALL,LIVE_SOURCE,validateListing,reconcileListing,channelEvents,liveEventLinks,attachLiveEventLinks,extractLiveEventCards,makeLiveSnapshotFromHtml};
+
+// Automatic read-only observation of the official live listing. A JS-only shell,
+// challenge or empty/unrecognized markup is unavailable, not proof of no events.
+function createLiveListingCollector(readHtml,clock=Date.now){
+ let saved=null,next=0,pending=null,stage='unavailable';
+ return {
+  status(){return {stage,checkedAt:saved?.checkedAt??null,events:saved&&clock()-saved.checkedAt<LIVE_TTL?saved.events.length:0};},
+  async read(){
+   const now=clock();
+   if(pending)return pending;
+   if(now<next)return saved&&now-saved.checkedAt<LIVE_TTL?JSON.stringify(saved):null;
+   pending=(async()=>{
+    try{
+     const html=await readHtml(LIVE_SOURCE);
+     const at=clock(),snapshot=makeLiveSnapshotFromHtml(html,{source:LIVE_SOURCE,verifiedSource:true,observedAt:at});
+     if(!snapshot||!snapshot.events.length)throw Error('unrecognized or empty official event listing');
+     saved=snapshot;next=at+60000;stage='observed';return JSON.stringify(saved);
+    }catch{
+     saved=null;next=clock()+180000;stage='unavailable';return null;
+    }finally{pending=null;}
+   })();
+   return pending;
+  }
+ };
+}
+module.exports.createLiveListingCollector=createLiveListingCollector;
