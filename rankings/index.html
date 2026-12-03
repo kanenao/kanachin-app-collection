@@ -1095,7 +1095,7 @@ function kickThumbnail(row){
  if(row.startedAt)state.startedAt=row.startedAt;
  const slot=Math.floor(Date.now()/(state.loaded?60000:30000));
  const direct=[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||(row.thumbnailVerified===true?kickExplicitImage(v):"")).filter(Boolean))].slice(0,4);
- if(!state.loading&&state.slot!==slot){state.slot=slot;kickThumbLoad(state,[...direct,"/api/live-thumbnail?service=kick&id="+encodeURIComponent(row.id)+"&slot="+Math.floor(Date.now()/30000)]);}
+ if(!state.loading&&state.slot!==slot){state.slot=slot;kickThumbLoad(state,[...direct,"/api/home-ranking-thumbnail?service=kick&id="+encodeURIComponent(row.id)+"&slot="+slot,"/api/live-thumbnail?service=kick&id="+encodeURIComponent(row.id)+"&slot="+Math.floor(Date.now()/30000)]);}
  return state.box;
 }
 function thumbnail(row,type){return row.home?enhancedThumbnail(row,type):type==="nico"?nicoThumbnail(row):kickThumbnail(row);}
