@@ -22,6 +22,23 @@ const d=require(path.join(dir,'details.cjs'));
  now+=3600001;assert.equal(collector.status().live.status,'unavailable');
  assert.equal(d.parseKickEvents143(doc('live','<p>blocked</p>'),'live'),null);
  for(const p of ['index.html','rankings/index.html']){const html=fs.readFileSync(p,'utf8');assert.match(html,/kick.com\/events\/browse\//);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);}
+
+ const {createKickFrameFallback174,kickFrameKey174,kickFrameCapture174}=require(path.join(dir,'image-relay.cjs'));
+ let frameNow=1800000000000,frameCalls=0,resolveFrame;
+ const jpeg=Buffer.from([255,216,255,1,2,3,4,5,6,7,8,9,10,11,255,217]);
+ const row={id:'test-stream',startedAt:frameNow-10000};
+ const other={id:'other',startedAt:row.startedAt};
+ const fallback=createKickFrameFallback174({clock:()=>frameNow,enabled:()=>true,capture:()=>{frameCalls++;return new Promise(r=>{resolveFrame=r;});}});
+ assert.equal(kickFrameKey174({id:'https://evil.invalid',startedAt:row.startedAt},frameNow),'');
+ assert.equal(kickFrameKey174({id:'test-stream',startedAt:frameNow+60000},frameNow),'');
+ assert.equal(fallback.get(row),null);assert.equal(fallback.get(other),null);await Promise.resolve();assert.equal(frameCalls,1);
+ resolveFrame(jpeg);await new Promise(r=>setImmediate(r));assert.equal(fallback.get(row).jpeg,jpeg);assert.equal(fallback.status().success,1);
+ assert.equal(fallback.get({...row,startedAt:row.startedAt+1000}),null);
+ frameNow+=300001;assert.equal(fallback.get(row),null);await Promise.resolve();resolveFrame(Buffer.from('invalid'));await new Promise(r=>setImmediate(r));assert.equal(fallback.status().failures,1);
+ const disabled=createKickFrameFallback174({enabled:()=>false,capture:()=>{throw Error('disabled spawned');}});
+ assert.equal(disabled.get(row),null);assert.equal(disabled.status().stage,'disabled');
+ await assert.rejects(kickFrameCapture174('invalid/url',()=>{throw Error('invalid spawned');}),/invalid-channel/);
+
  u.testFiles(dir);
  const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
  try{
