@@ -742,6 +742,41 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
   }
  }
  window.rankObservationPreview={observation,paint,paintHome};
+})();</script><style id="rank-scroll307-css">#nico-gift-details-168 .gn-scroll185{overflow-anchor:none!important;overscroll-behavior:contain;min-width:0}#nico-gift-details-168 .gn-event-news188:not(.gn-current247){height:142px!important;min-height:142px!important;max-height:142px!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable}</style><script id="rank-scroll307-script">(function(){
+ const selector='.gn-scroll185';
+ // Stable section/group identity; never share positions across unrelated feeds.
+ function key(node,root){
+  const parts=[];for(let n=node;n&&n!==root;n=n.parentElement){
+   const k=n.dataset?.gnKey185||n.dataset?.gnSection272;
+   if(k)parts.unshift(k);
+   else if(n===node)parts.unshift(n.getAttribute('aria-label')||n.className);
+  }
+  return JSON.stringify(parts);
+ }
+ function capture(root){
+  const saved=new Map(),ambiguous=new Set();
+  for(const node of root.querySelectorAll(selector)){
+   const pos=node.scrollTop;if(!(pos>0)||node.clientHeight<=0)continue;
+   const k=key(node,root);if(saved.has(k)){ambiguous.add(k);continue;}
+   const top=node.getBoundingClientRect().top;
+   const row=[...node.children].find(n=>n.dataset?.gnKey185&&n.getBoundingClientRect().bottom>top);
+   saved.set(k,{pos,row:row?.dataset.gnKey185||null,offset:row?row.getBoundingClientRect().top-top:0});
+  }
+  for(const k of ambiguous)saved.delete(k);
+  return saved;
+ }
+ function restore(root,saved){
+  if(!saved?.size)return;
+  const targets=new Map(),ambiguous=new Set();
+  for(const n of root.querySelectorAll(selector)){const k=key(n,root);if(targets.has(k))ambiguous.add(k);else targets.set(k,n);}
+  for(const [k,v] of saved){
+   const node=targets.get(k);if(!node||ambiguous.has(k)||node.clientHeight<=0)continue;
+   const row=v.row&&[...node.children].find(n=>n.dataset?.gnKey185===v.row);
+   const desired=row?node.scrollTop+row.getBoundingClientRect().top-node.getBoundingClientRect().top-v.offset:v.pos;
+   node.scrollTop=Math.max(0,Math.min(desired,Math.max(0,node.scrollHeight-node.clientHeight)));
+  }
+ }
+ window.rankScroll307={capture,restore};
 })();</script></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -1835,7 +1870,7 @@ function gnCompact272(root,next){
    for(const n of [...old.children])if(!desired.includes(n))n.remove();
   }
  }
- const feedSelector='.gn-event-news188:not(.gn-current247)',feedBefore=root.querySelector(feedSelector),scrollBefore=feedBefore?.scrollTop||0,keysBefore=feedBefore?[...feedBefore.children].map(n=>n.dataset.gnKey185).join('|'):'';root.classList.add('gn-compact-board272');reconcile(root,frag);const feedAfter=root.querySelector(feedSelector);if(feedAfter&&feedBefore===feedAfter&&scrollBefore>0&&keysBefore===[...feedAfter.children].map(n=>n.dataset.gnKey185).join('|'))feedAfter.scrollTop=scrollBefore;root.dataset.gnReady185='1';return ok;
+ const feedSelector='.gn-event-news188:not(.gn-current247)',feedBefore=root.querySelector(feedSelector),scrollBefore=feedBefore?.scrollTop||0,keysBefore=feedBefore?[...feedBefore.children].map(n=>n.dataset.gnKey185).join('|'):'';const saved307=window.rankScroll307?.capture(root);root.classList.add('gn-compact-board272');reconcile(root,frag);const feedAfter=root.querySelector(feedSelector);if(feedAfter&&feedBefore===feedAfter&&scrollBefore>0&&keysBefore===[...feedAfter.children].map(n=>n.dataset.gnKey185).join('|'))feedAfter.scrollTop=scrollBefore;window.rankScroll307?.restore(root,saved307);root.dataset.gnReady185='1';return ok;
 }
 function gnPatchBoard185(root,next){if(root.id==='nico-gift-details-168')return gnCompact272(root,next);
  if(root.dataset.gnReady185!=='1'||root.children.length!==next.children.length||!root.querySelector('.gn-scroll185')){
