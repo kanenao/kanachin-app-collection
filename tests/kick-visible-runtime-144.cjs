@@ -55,6 +55,23 @@ const d=require(path.join(dir,'details.cjs'));
  assert.equal(hist.list('kick',histRow).frames.length,2);
  histNow+=300001;assert.equal(hist.list('kick',histRow).frames.length,0);
 
+
+ // Lifecycle regressions: no fast-page resurrection, no future event, exact end boundary.
+ const {teamRanks181}=require(path.join(dir,'server.cjs'));
+ const eventNow=Date.parse('2026-11-29T10:45:00+09:00');
+ const event={key:'202611-giftevent-fixture',metric:'gift',status:'api',scoreScope:'event',checkedAt:new Date(eventNow).toISOString(),rows:[{userId:'1234',rank:2,points:20}]};
+ const full=e=>({officialCampaigns142:[e]});
+ assert.equal(teamRanks181(full(event),'1234',eventNow).length,1);
+ for(const closed of [{end:eventNow},{end:new Date(eventNow).toISOString()},{active:false},{finalConfirmed:true},{period:'ended'},{start:new Date(eventNow+1).toISOString()}]){
+  assert.deepEqual(teamRanks181(full({...event,...closed}),'1234',eventNow,[event]),[]);
+ }
+ const kohaku={...event,key:'202611-kohaku-aka',scoreScope:'annual'};
+ const cutoff=Date.parse('2026-11-30T00:00:00+09:00');
+ assert.equal(teamRanks181(full(kohaku),'1234',cutoff-1).length,1);
+ assert.deepEqual(teamRanks181(full(kohaku),'1234',cutoff,[kohaku]),[]);
+ assert.deepEqual(teamRanks181(full({...kohaku,checkedAt:new Date(eventNow-20*86400000).toISOString()}),'1234',eventNow-20*86400000),[]);
+ console.log('Gift event lifecycle and stale fast-page resurrection regressions passed');
+
  u.testFiles(dir);
  const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
  try{
