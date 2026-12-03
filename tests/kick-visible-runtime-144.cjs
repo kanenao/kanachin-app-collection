@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=process.argv[2],dir=path.join(root,'.updates','event-list-test'),u=require(path.join(root,'updater.cjs'));
 const raw=fs.readFileSync('live-ranking-updates/v0.5.144-visible-candidate.json'),bundle=JSON.parse(raw),stable=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.143.json'));
 assert.equal(bundle.version,'0.5.144');assert.equal(Object.keys(bundle.files).length,12);
-for(const k of Object.keys(stable.files))if(!['server.cjs','details.cjs','dashboard.html'].includes(k))assert.equal(bundle.files[k],stable.files[k],k+' must be preserved');
+for(const k of Object.keys(stable.files))if(!['server.cjs','details.cjs','dashboard.html','image-relay.cjs'].includes(k))assert.equal(bundle.files[k],stable.files[k],k+' must be preserved');
 fs.mkdirSync(dir,{recursive:true});
 for(const [k,v] of Object.entries(u.unpack(raw,u.manifest({schema:1,channel:'stable',version:bundle.version,bundle:'v0.5.144.json',sha256:u.sha(raw)}))))fs.writeFileSync(path.join(dir,k),v);
 const doc=(phase,body)=>'<html><head><link rel="canonical" href="https://kick.com/events/browse/'+phase+'"></head><body>'+body+'</body></html>';
@@ -27,7 +27,7 @@ const d=require(path.join(dir,'details.cjs'));
  try{
   let health;for(let i=0;i<60;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,250));}}
   assert.equal(health?.mode,'hybrid-v0.5.144');
-  const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');
+  const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');const frames=await(await fetch('http://127.0.0.1:31993/api/kick-frame-status')).json();assert.equal(frames.enabled,false);assert.equal(frames.stage,'disabled');
   const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/id="kick-extra172"/);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
  }finally{child.kill();}
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
