@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {openFollowerArchive,followerEvidence}=require('../ranking-research/follower-archive.cjs');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'follower-archive-')),file=path.join(dir,'history.json');
+let now=1800000000000;const H=3600000,D=24*H,opts={storeOptions:{clock:()=>now}};
+const obs=(count,at=now,platform='kick')=>({platform,id:'channel-a',count,at,source:'official-api'});
+try{
+ let a=openFollowerArchive(file,opts);
+ assert.equal(a.flush(),false);
+ assert.equal(a.observe(obs(100,now-D)),true);
+ assert.equal(a.observe(obs(120)),true);
+ assert.equal(a.dirty,true);assert.equal(a.flush(),true);assert.equal(a.dirty,false);
+ a=openFollowerArchive(file,opts);
+ assert.equal(a.profile('kick','channel-a').count,120);
+ assert.equal(followerEvidence(a,'kick','channel-a').changes.day.delta,20);
+ assert.equal(followerEvidence(a,'niconico','channel-a').count,null);
+ assert.equal(a.observe(obs(0,now,'niconico')),true);
+ assert.equal(followerEvidence(a,'niconico','channel-a').count,0);
+ a.flush();
+ const before=fs.readFileSync(file,'utf8');
+ const failing=Object.create(fs);failing.renameSync=()=>{throw Error('simulated disk rename failure');};
+ const b=openFollowerArchive(file,{...opts,io:failing});now+=H;
+ assert.equal(b.observe(obs(125)),true);assert.throws(()=>b.flush(),/simulated/);
+ assert.equal(b.dirty,true);assert.equal(fs.readFileSync(file,'utf8'),before);
+ assert.deepEqual(fs.readdirSync(dir),['history.json']);
+ now+=7*H;
+ const e=followerEvidence(a,'kick','channel-a');
+ assert.equal(e.status,'stale');assert.equal(e.count,null);assert.equal(e.changes.day,null);
+ fs.writeFileSync(file,'{broken');assert.throws(()=>openFollowerArchive(file,opts));
+ assert.equal(fs.readFileSync(file,'utf8'),'{broken');
+ fs.writeFileSync(file,'x'.repeat(1025));assert.throws(()=>openFollowerArchive(file,{...opts,maxBytes:1024}),/size/);
+ console.log('Archive restart, growth evidence, zero, stale, failed replacement, corrupt and oversized archive: PASS');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}
