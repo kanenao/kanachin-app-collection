@@ -2729,7 +2729,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
- if(url.pathname==="/api/kick-events")return cfKickEvents143(request);
+ if(url.pathname==="/api/thumb-history"||url.pathname==="/api/thumb-history-image")return cfThumbHistory175(request);if(url.pathname==="/api/kick-events")return cfKickEvents143(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
@@ -3206,3 +3206,18 @@ async function cfKickGiftRelay146(request){
 
 function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({title:e.title,phase,url:e.url,host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,1):[]}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows};}return out;}
 async function cfKickEvents143(request){if(request.method!=='GET')return json({status:'error'},405,'no-store');const key=new Request(new URL('/__cache/kick-events143',request.url));try{const hit=await caches.default.match(key);if(hit)return json(safeKickEvents143(await hit.json()),200,'public, max-age=60');}catch{}let d=null;try{d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/kick-events',{headers:{accept:'application/json'}},262144));}catch{}const result=json(safeKickEvents143(d),200,'public, max-age=60');try{await caches.default.put(key,result.clone());}catch{}return result;}
+
+async function cfThumbHistory175(request){
+ const u=new URL(request.url),kind=u.searchParams.get('platform'),id=u.searchParams.get('id')||'',image=u.pathname==='/api/thumb-history-image',frame=u.searchParams.get('frame')||'';
+ if(request.method!=='GET')return new Response(null,{status:405});
+ if(!(kind==='niconico'?/^lv\d{5,15}$/.test(id):kind==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id))||image&&!/^[a-f0-9]{32}$/.test(frame))return new Response(null,{status:400});
+ const path=u.pathname+'?platform='+kind+'&id='+encodeURIComponent(id)+(image?'&frame='+frame:'');
+ try{
+  if(image){const response=await fetch(HOME_RANKING_ORIGIN+path,{redirect:'error',signal:AbortSignal.timeout(6000),headers:{accept:'image/jpeg,image/png,image/webp'}});const result=await readHomeImage(response,524288);return result?new Response(result.bytes,{headers:{'Content-Type':result.type,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}}):new Response(null,{status:404});}
+  const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},16384));
+  if(d?.schema!==1||!Array.isArray(d.frames)||d.frames.length>30)throw Error();
+  const now=Date.now(),start=d.startedAt;
+  const frames=Number.isSafeInteger(start)&&start<=now?d.frames.filter(f=>/^[a-f0-9]{32}$/.test(f?.id||'')&&Number.isSafeInteger(f.at)&&f.at>=start&&f.at<=now+30000&&now-f.at<=43200000&&f.elapsed===Math.floor((f.at-start)/1000)).map(({id,at,elapsed})=>({id,at,elapsed})):[];
+  return json({schema:1,startedAt:Number.isSafeInteger(start)?start:null,frames},200,'no-store');
+ }catch{return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});}
+}
