@@ -34,8 +34,12 @@ console.log('Kick static host, missing ranking panel, offline APIs and capabilit
 
 // Timeline parity: stale history is cleared and explicit selection is not changed by hover.
 const timeline=source=>source.match(/function thumbTimeline175\(\)\{[\s\S]*?\n\}\)\(\);/)[0];
-const timelineScript=timeline(html);
+const timelineScript=timeline(html.replace(/\r\n/g,"\n"));
 assert.ok(d.includes(JSON.stringify(timelineScript).slice(1,-1)),'home and public timeline implementations must agree');
 assert.ok(timelineScript.includes("else if(selected){selected='';big.removeAttribute('src');label.textContent='';}"));
 assert.ok(timelineScript.includes('if(pinned&&!lock)return;'));
 assert.ok(timelineScript.includes('if(pinned||(e.pointerType'));
+
+const design=html.replace(/\r\n/g,'\n').match(/<script id="rank-four-modes290">([\s\S]*?)<\/script>/)[0];
+assert.ok(d.includes(JSON.stringify(design).slice(1,-1)),'four mode design parity');
+for(const mode of ['横型・情報たっぷり','横型・コンパクト','縦型・情報たっぷり','縦型・コンパクト'])assert.ok(design.includes(mode));
