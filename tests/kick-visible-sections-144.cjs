@@ -43,3 +43,19 @@ assert.ok(timelineScript.includes('if(pinned||(e.pointerType'));
 const design=html.replace(/\r\n/g,'\n').match(/<script id="rank-four-modes290">([\s\S]*?)<\/script>/)[0];
 assert.ok(d.includes(JSON.stringify(design).slice(1,-1)),'four mode design parity');
 for(const mode of ['横型・情報たっぷり','横型・コンパクト','縦型・情報たっぷり','縦型・コンパクト'])assert.ok(design.includes(mode));
+
+// Four-mode controls preserve the existing orientation handler and persisted density.
+const modeScript=design.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];
+function mockModeControls(initialLayout,initialDensity){
+ const root={dataset:{rankLayout222:initialLayout}},saved=new Map([['kanachin-rank-density-290',initialDensity]]),created=[];let css='';
+ function make(){return {dataset:{},attrs:{},style:{setProperty(){}},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,fn){this.click=fn;}};}
+ const legacy=['list','card'].map(layout=>({...make(),dataset:{layout222:layout},click(){root.dataset.rankLayout222=layout;}}));
+ const host={querySelector(){return null;},querySelectorAll(){return legacy;},insertBefore(b){created.push(b);}};
+ const doc={documentElement:root,readyState:'complete',getElementById:()=>host,createElement:()=>make(),head:{append(n){css=n.textContent;}}};
+ new Function('document','localStorage',modeScript)(doc,{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)});
+ assert.equal(created.length,4);assert.equal(root.dataset.rankDensity290,initialDensity);
+ for(const btn of created){btn.click();assert.equal(root.dataset.rankLayout222+':'+root.dataset.rankDensity290,btn.dataset.layout290);assert.equal(created.filter(b=>b.attrs['aria-pressed']==='true').length,1);assert.equal(btn.attrs['aria-pressed'],'true');assert.equal(saved.get('kanachin-rank-density-290'),root.dataset.rankDensity290);}
+ assert.ok(legacy.every(b=>b.hidden));assert.ok(css.includes('270px'));assert.ok(css.includes('[data-clear260=closed] .rank-extra260{display:block!important'));assert.ok(css.includes('var(--medal,#ad7b25)'));
+}
+mockModeControls('card','compact');mockModeControls('list','full');
+console.log('Four modes: control behavior, density persistence and supplementary details CSS passed');
