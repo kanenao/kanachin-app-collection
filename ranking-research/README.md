@@ -33,3 +33,9 @@
 実行例: `node ranking-research/preview-bulletins.cjs input.json`。入力は schema:1 と observations 配列を持つJSON。出力は標準出力、実際の現在時刻で古い観測を除外する。入力2MiB上限。実API・許可確認・公開画面は未接続。
 
 テスト: `node tests/live-bulletins.test.cjs`
+
+## 公開ランキングカード試験接続
+
+rankings/index.html の既存 renderRanking に観測速報を追加。追加通信なし。ニコニコの日時付き推定アクティブ・ギフト・広告、Kickの完全取得かつ新鮮なチャット・10分アクティブのみ表示。未取得・期限切れ・部分取得を0と混同しない。AI未分析を明示。Cloudflare予備版の候補コードのみ、自宅サーバーバンドルとPR #172への統合は未実施。既存の数値を短くまとめる試験接続であり、AIによる実際の配信内容・新聞生成ではない。
+
+テスト: `node tests/rank-observation-preview.test.cjs`
