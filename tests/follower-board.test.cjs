@@ -1,0 +1,35 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {buildFollowerBoard}=require('../ranking-research/follower-board.cjs');
+const now=1800000000000,D=86400000;
+const o=(platform,id,count,at=now)=>({platform,id,count,at,source:'official-page'});
+const archive={schema:1,accounts:[[o('kick','a',100,now-D),o('kick','a',90)],[o('kick','b',0,now-D),o('kick','b',5)],[o('niconico','a',300)],[o('kick','stale',999,now-7*3600000)]]};
+const feed=buildFollowerBoard(archive,{now});
+assert.deepEqual(feed.boards.kick.total.rows.map(r=>r.id),['a','b']);
+assert.deepEqual(feed.boards.kick.day.rows.map(r=>r.value),[5,-10]);
+assert.equal(feed.boards.kick.week.status,'insufficient');
+assert.equal(feed.boards.niconico.total.rows[0].value,300);
+assert.equal(buildFollowerBoard({schema:1,accounts:[]},{now}).boards.kick.total.status,'insufficient');
+assert.throws(()=>buildFollowerBoard({schema:2,accounts:[]},{now}));
+const html=fs.readFileSync(path.join(__dirname,'../ranking-research/follower-board.html'),'utf8');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const nodes=new Map();
+function element(){return {children:[],dataset:{},attrs:{},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,f){this[k]=f}}}
+for(const k of ['status','boards','periods','file'])nodes.set(k,element());
+const doc={getElementById:k=>nodes.get(k),createElement:element};
+const date=class extends Date{static now(){return now}};
+new Function('document','Date','setInterval',script)(doc,date,()=>{});
+assert.equal(nodes.get('periods').children.length,4);
+assert.equal(nodes.get('boards').children.length,2);
+(async()=>{
+ await nodes.get('file').change({target:{files:[{size:100,text:async()=>JSON.stringify(feed)}]}});
+ const kick=nodes.get('boards').children[1];
+ assert.equal(kick.children.length,3);
+ assert.equal(kick.children[1].children[2].textContent,'90人');
+ nodes.get('periods').children[1].click();
+ assert.equal(nodes.get('boards').children[1].children[1].children[2].textContent,'+5人');
+ assert.equal(nodes.get('boards').children[1].children[2].children[2].textContent,'-10人');
+ await nodes.get('file').change({target:{files:[{size:10,text:async()=>'{broken'}]}});
+ assert.ok(nodes.get('status').textContent.includes('読み込み失敗'));
+ console.log('Follower board: observed rankings, negative/zero growth, platform separation, missing history, file import and period switch PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});
