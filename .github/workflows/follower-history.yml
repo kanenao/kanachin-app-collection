@@ -7,6 +7,8 @@ on:
       - 'tests/follower-archive.test.cjs'
       - 'tests/live-evidence.test.cjs'
       - 'tests/live-bulletins.test.cjs'
+      - 'tests/rank-observation-preview.test.cjs'
+      - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
   push:
     branches: [main]
@@ -16,6 +18,8 @@ on:
       - 'tests/follower-archive.test.cjs'
       - 'tests/live-evidence.test.cjs'
       - 'tests/live-bulletins.test.cjs'
+      - 'tests/rank-observation-preview.test.cjs'
+      - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
 permissions:
   contents: read
@@ -35,4 +39,5 @@ jobs:
       - run: node tests/follower-archive.test.cjs
       - run: node tests/live-evidence.test.cjs
       - run: node tests/live-bulletins.test.cjs
+      - run: node tests/rank-observation-preview.test.cjs
       - run: node --check ranking-research/preview-bulletins.cjs
