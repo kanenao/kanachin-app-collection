@@ -57,6 +57,17 @@ a.rank-channel{display:block;width:fit-content;text-decoration:underline;color:v
 
 .rank-kick-account{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;margin-top:5px;text-decoration:none}.rank-kick-account .rank-channel{margin:0;color:var(--platform);overflow-wrap:anywhere}.rank-kick-account:hover .rank-channel{text-decoration:underline}
 .rank-nico-account{text-decoration:none;width:fit-content;max-width:100%;flex-wrap:nowrap}.rank-nico-account:hover .rank-channel{text-decoration:underline}
+.rank-streamer-row{display:flex;align-items:center;gap:6px;min-width:0;margin-top:4px}.rank-streamer-row>a{margin-top:0;min-width:0}
+.rank-gallery-trigger{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:1px;border:1px solid var(--platform-border,#aac4e3);border-radius:50%;background:#fff;color:var(--platform,#1859b8);overflow:hidden;position:relative;font-size:13px;font-weight:800}
+.rank-gallery-trigger img{position:absolute;inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);object-fit:cover;border-radius:50%}
+.rank-thumb-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px;text-align:center;background:inherit;color:inherit;line-height:1.15}
+.rank-thumb-fallback .rank-fallback-mark{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff;color:#213b56;overflow:hidden;font-size:14px;font-weight:800;position:relative}
+.rank-thumbbox .rank-fallback-mark img{inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.rank-thumb-fallback[hidden]{display:none}
+.rank-gallery{width:min(720px,calc(100% - 24px));max-height:85dvh;padding:16px;border:1px solid #b7c5d6;border-radius:14px;background:#fff;color:#182236}.rank-gallery::backdrop{background:#142539a8}
+.rank-gallery-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.rank-gallery-head strong{overflow-wrap:anywhere}.rank-gallery-close{padding:6px 12px;border:1px solid #9cacc0;background:#fff;border-radius:8px;flex:none}
+.rank-gallery-main{display:block;width:min(100%,480px);aspect-ratio:16/9;object-fit:contain;background:#e8eef5;border-radius:8px}
+.rank-gallery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:8px;margin-top:10px}.rank-gallery-grid button{display:grid;gap:3px;min-width:0;padding:4px;border:1px solid #b7c5d6;border-radius:6px;background:#fff;color:#182236;font-size:11px}.rank-gallery-grid button[aria-pressed=true]{outline:2px solid #1859b8}.rank-gallery-grid img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:3px}
 
 /* r91: wide ranking rows, shared data flow unchanged */
 .ranking-page{width:min(1720px,calc(100% - 32px))}
@@ -979,6 +990,87 @@ function imageUrl(value,type){try{const u=new URL(value);if(u.protocol!=="https:
 function previewFrameIndex(index,length){
  return Number.isInteger(length)&&length>0?((index%length)+length)%length:-1;
 }
+// Keep only frames this browser actually saw. No additional thumbnail polling.
+function rankAvatarUrl(row,type){
+ const allowed=type==="nico"?["nimg.jp","simg.jp"]:["kick.com","kickcdn.com"];
+ const raw=row.iconUrl||row.avatarUrl||row.profilePicture;
+ try{const url=new URL(raw);if(url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&!url.hash&&allowed.some(host=>url.hostname===host||url.hostname.endsWith("."+host)))return url.href;}catch{}
+ if(type!=="nico")return "";
+ const ids=nicoDisplayIdentity(row);
+ const channel=enhancedChannelTarget121(row,type);
+ if(channel.only||ids.channelId)return channel.url||"/api/nico-channel-icon?channel="+encodeURIComponent(ids.channelId);
+ if(ids.userId)return "https://img.nicoprofile.nimg.jp/usericon/"+Math.floor(Number(ids.userId)/10000)+"/"+ids.userId+".jpg";
+ return "";
+}
+function rankIdentityMark(node,row,type){
+ const name=String(row.name||row.id||"?").trim();
+ node.append(document.createTextNode(Array.from(name)[0]||"?"));
+ const src=rankAvatarUrl(row,type);
+ if(!src)return;
+ const img=element("img");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";
+ img.addEventListener("error",()=>img.remove(),{once:true});img.src=src;node.append(img);
+}
+const rankGalleryCache=new WeakMap();
+function rankGalleryState(box){
+ if(!rankGalleryCache.has(box))rankGalleryCache.set(box,{frames:[],latest:null});
+ return rankGalleryCache.get(box);
+}
+function rankCaptureFrame(box,img,at=Date.now()){
+ if(!img.naturalWidth||!img.naturalHeight)return;
+ const state=rankGalleryState(box);
+ const src=img.currentSrc||img.src;
+ if(!src)return;
+ if(!src.startsWith("blob:"))state.latest={src,at};
+ try{
+  const canvas=document.createElement("canvas");canvas.width=224;canvas.height=Math.max(1,Math.min(224,Math.round(224*img.naturalHeight/img.naturalWidth)));
+  canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+  const data=canvas.toDataURL("image/webp",.58);
+  if(!state.frames.some(frame=>frame.src===data)){
+   state.frames.push({src:data,at});if(state.frames.length>6)state.frames.shift();
+  }
+ }catch{/* A cross-origin image can be shown as the latest, not stored as a historical frame. */}
+}
+function rankThumbFallback(box,row,type){
+ let placeholder=box.querySelector(".rank-thumb-fallback");
+ if(!placeholder){placeholder=element("div","rank-thumb-fallback");box.prepend(placeholder);}
+ const key=(row.name||row.id)+"|"+rankAvatarUrl(row,type);
+ if(placeholder.dataset.identity===key)return;
+ placeholder.dataset.identity=key;
+ const mark=element("span","rank-fallback-mark");mark.setAttribute("aria-hidden","true");rankIdentityMark(mark,row,type);
+ placeholder.replaceChildren(mark,element("span","","サムネ未取得"));
+}
+function rankThumbReady(box,ready){const node=box.querySelector(".rank-thumb-fallback");if(node)node.hidden=ready;}
+function rankGalleryTrigger(row,type,box){
+ const button=element("button","rank-gallery-trigger");button.type="button";
+ button.dataset.galleryKey=type+":"+row.id;
+ button.title="サムネイル履歴を開く";button.setAttribute("aria-label",(row.name||row.id)+"のサムネイル履歴を開く");button.setAttribute("aria-haspopup","dialog");
+ rankIdentityMark(button,row,type);
+ button.addEventListener("click",()=>rankOpenGallery(button,row,box));
+ return button;
+}
+function rankOpenGallery(trigger,row,box){
+ const dialog=element("dialog","rank-gallery"),head=element("div","rank-gallery-head"),close=element("button","rank-gallery-close","閉じる");
+ close.type="button";close.autofocus=true;
+ head.append(element("strong","",(row.name||row.id)+"｜サムネイル履歴"),close);
+ dialog.setAttribute("aria-label",(row.name||row.id)+"のサムネイル履歴");dialog.append(head);
+ const state=rankGalleryState(box),frames=state.frames.length?[...state.frames].reverse():state.latest?[state.latest]:[];
+ if(!frames.length)dialog.append(element("p","","配信画像はまだ取得できていません。取得できた画像だけを表示します。"));
+ else{
+  dialog.append(element("p","","このページで取得できた画像（日本時間）"));
+  const preview=element("img","rank-gallery-main"),grid=element("div","rank-gallery-grid");
+  preview.referrerPolicy="no-referrer";
+  const choose=(frame,button,label)=>{preview.src=frame.src;preview.alt="取得時刻 "+label+" のサムネイル";for(const item of grid.children)item.setAttribute("aria-pressed",String(item===button));};
+  for(const frame of frames){
+   const label=new Date(frame.at).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+   const button=element("button"),img=element("img");button.type="button";button.setAttribute("aria-label",label+" に取得した画像");img.alt="";img.referrerPolicy="no-referrer";img.src=frame.src;
+   button.append(img,element("span","",label));grid.append(button);button.addEventListener("click",()=>choose(frame,button,label));
+   if(grid.children.length===1)choose(frame,button,label);
+  }
+  dialog.append(preview,grid);
+ }
+ dialog.addEventListener("close",()=>{dialog.remove();const focus=trigger.isConnected?trigger:Array.from(document.querySelectorAll(".rank-gallery-trigger")).find(x=>x.dataset.galleryKey===trigger.dataset.galleryKey);focus?.focus();},{once:true});
+ close.addEventListener("click",()=>dialog.close());document.body.append(dialog);dialog.showModal();
+}
 const nicoThumbStates=new Map();
 let activeNicoPreview=null;
 function nicoPreviewStop(state){
@@ -1013,9 +1105,9 @@ async function nicoFetchFrame(state,preview=false){
   if(state.disposed||state.frames.some(frame=>frame.signature===signature))return;
   objectUrl=URL.createObjectURL(blob);const next=new Image();next.src=objectUrl;await next.decode();
   if(state.disposed)return;
-  state.frames.push({url:objectUrl,signature});objectUrl="";
+  rankCaptureFrame(state.box,next);state.frames.push({url:objectUrl,signature});objectUrl="";
   while(state.frames.length>6){const old=state.frames.shift();URL.revokeObjectURL(old.url);}
-  state.message.textContent="";state.img.hidden=false;
+  state.message.textContent="";state.img.hidden=false;rankThumbReady(state.box,true);
   if(!state.preview)state.img.src=state.frames[state.frames.length-1].url;
  }catch{
   if(!state.disposed&&!state.frames.length&&!preview){const alternate=state.direct[0];if(alternate){state.img.hidden=false;state.img.src=alternate;}else state.message.textContent="画像未取得";}
@@ -1052,12 +1144,13 @@ function nicoThumbnail(row){
   box.append(message,img,badge);box.tabIndex=0;box.setAttribute("role","button");box.setAttribute("aria-label","配信サムネイルを10秒間コマ送り");box.title="マウスを合わせる・タップで10秒コマ送り";
   state={id:row.id,box,img,message,badge,direct,frames:[],slot:-1,loading:false,preview:null,disposed:false,controller:null};
   nicoThumbStates.set(row.id,state);
-  img.addEventListener("load",()=>{state.message.textContent="";img.hidden=false;});
-  img.addEventListener("error",()=>{if(state.frames.length)return;const next=state.direct.indexOf(img.getAttribute("src"))+1;if(next>0&&next<state.direct.length)img.src=state.direct[next];else{img.hidden=true;state.message.textContent="画像未取得";}});
+  img.addEventListener("load",()=>{state.message.textContent="";img.hidden=false;rankThumbReady(box,true);if(!state.frames.length)rankCaptureFrame(box,img);});
+  img.addEventListener("error",()=>{if(state.frames.length)return;const next=state.direct.indexOf(img.getAttribute("src"))+1;if(next>0&&next<state.direct.length)img.src=state.direct[next];else{img.hidden=true;rankThumbReady(box,false);state.message.textContent="画像未取得";}});
   box.addEventListener("pointerenter",event=>{if(event.pointerType==="mouse")startNicoPreview(state);});
   box.addEventListener("click",()=>startNicoPreview(state));
   box.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();startNicoPreview(state);}else if(event.key==="Escape")nicoPreviewStop(state);});
  }
+ rankThumbFallback(state.box,row,"nico");rankThumbReady(state.box,!state.img.hidden);
  state.direct=direct;
  if(!state.frames.length&&direct.length&&(!state.img.getAttribute("src")||state.img.hidden)){state.img.src=direct[0];}
  const slot=Math.floor(Date.now()/30000);
@@ -1072,26 +1165,34 @@ function kickThumbPrune(ids){
  for(const [id,state] of kickThumbStates){if(!ids.has(id)){clearTimeout(state.timer);state.probe=null;state.img.removeAttribute("src");kickThumbStates.delete(id);}}
 }
 function kickThumbLoad(state,urls){
- state.index=0;state.loading=true;clearTimeout(state.timer);
- const probe=element("img");state.probe=probe;probe.referrerPolicy="no-referrer";
- const current=()=>state.probe===probe&&kickThumbStates.get(state.id)===state;
+ state.loading=true;clearTimeout(state.timer);
+ const probe={};state.probe=probe;
+ const current=()=>state.probe===probe&&state.isCurrent();
  function finish(){if(!current())return;clearTimeout(state.timer);state.loading=false;state.probe=null;}
- // Keep the last successful image during a refresh. Empty frames stay blank.
- function next(){if(!current())return;state.index++;if(state.index<urls.length)probe.src=urls[state.index];else finish();}
- probe.addEventListener("load",()=>{if(!current())return;state.loaded=true;state.img.src=probe.src;state.img.hidden=false;finish();});
- probe.addEventListener("error",next);
- state.timer=setTimeout(finish,45000);
- if(urls.length)probe.src=urls[0];else finish();
+ // Do not let a hung CDN candidate block the relay, or erase the last good frame.
+ function tryUrl(index){
+  if(!current())return;
+  clearTimeout(state.timer);
+  if(index>=urls.length){finish();return;}
+  const attempt=element("img");attempt.referrerPolicy="no-referrer";state.attempt=attempt;
+  const active=()=>current()&&state.attempt===attempt;
+  function failed(){if(active())tryUrl(index+1);}
+  attempt.addEventListener("error",failed,{once:true});
+  attempt.addEventListener("load",()=>{if(!active())return;state.loaded=true;state.img.src=attempt.src;state.img.hidden=false;rankThumbReady(state.box,true);rankCaptureFrame(state.box,attempt);finish();},{once:true});
+  state.timer=setTimeout(failed,4500);attempt.src=urls[index];
+ }
+ tryUrl(0);
 }
 function kickThumbnail(row){
  let state=kickThumbStates.get(row.id);
  if(!state){
   const box=element("div","rank-thumbbox kick-thumb"),img=element("img");
   img.alt="";img.hidden=true;img.referrerPolicy="no-referrer";box.append(img);
-  state={id:row.id,box,img,loaded:false,loading:false,probe:null,slot:-1,startedAt:row.startedAt||"",timer:null};
+  state={id:row.id,box,img,loaded:false,loading:false,probe:null,slot:-1,startedAt:row.startedAt||"",timer:null,isCurrent:()=>kickThumbStates.get(row.id)===state};
   kickThumbStates.set(row.id,state);
  }
- if(row.startedAt&&state.startedAt&&state.startedAt!==row.startedAt){clearTimeout(state.timer);state.probe=null;state.loaded=false;state.loading=false;state.img.hidden=true;state.img.removeAttribute("src");state.slot=-1;}
+ if(row.startedAt&&state.startedAt&&state.startedAt!==row.startedAt){clearTimeout(state.timer);state.probe=null;state.loaded=false;state.loading=false;state.img.hidden=true;state.img.removeAttribute("src");state.slot=-1;rankGalleryCache.delete(state.box);}
+ rankThumbFallback(state.box,row,"kick");rankThumbReady(state.box,state.loaded);
  if(row.startedAt)state.startedAt=row.startedAt;
  const slot=Math.floor(Date.now()/(state.loaded?60000:30000));
  const direct=[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||(row.thumbnailVerified===true?kickExplicitImage(v):"")).filter(Boolean))].slice(0,4);
@@ -1335,7 +1436,8 @@ function renderRanking(panel,data,stale=false){
    account.append(profile);
    heading.append(account);
   }else{const account=element("a","rank-kick-account");account.href="https://kick.com/"+encodeURIComponent(row.id);account.target="_blank";account.rel="noopener noreferrer";account.append(element("span","rank-channel",row.name||row.id));if(row.kickOriginalName&&row.kickOriginalName!==row.name){account.title="参考日本語活動名 / Kick ID: "+row.id;const original=element("small","kick-original-id-197"," @"+row.id);original.style.cssText="font-size:10px;opacity:.75;font-weight:400;overflow-wrap:anywhere";account.append(original);}if(row.kickVerified===true){const badge=element("span","kick-verified-195","✓");badge.title="Kick認証済み（KPP参加とは別）";badge.setAttribute("role","img");badge.setAttribute("aria-label","Kick認証済み");badge.style.cssText="display:inline-flex;align-items:center;justify-content:center;background:#53fc18;color:#102309;border-radius:50%;width:1.1em;height:1.1em;font-size:.9em;font-weight:900;margin-left:5px;vertical-align:middle;flex-shrink:0";account.append(badge);}heading.append(account);}
-  const thumb=thumbnail(row,type),existing=existingRows.get(row.id);
+  const thumb=thumbnail(row,type),existing=existingRows.get(row.id),streamer=element("div","rank-streamer-row");
+  streamer.append(rankGalleryTrigger(row,type,thumb),heading.lastElementChild);heading.append(streamer);
   if(existing&&existing.querySelector(".rank-thumbbox")===thumb){top.append(heading);}else{top.append(thumb,heading);}
   const metrics=element("dl","rank-metrics");
   const overall=element("div","rank-overall");overall.append(element("dt","","独自総合勢い"),element("dd","",typeof row.overallScore==="number"?(data.home&&row.scoreModel!=="unlimited-points-v1"?row.overallScore.toFixed(1)+" / 100（旧方式）":Math.round(row.overallScore).toLocaleString("ja-JP")+" pt"):"集計待ち"));overall.title=(type==="nico"?"実測できた項目":"全候補で確認できた項目")+" "+(row.overallUsed??0)+"/"+(row.overallTotal??0)+"項目で採点"+(type==="nico"&&Number.isInteger(row.overallConfidence)?"・観測率 "+row.overallConfidence+"%":"")+(row.overallChatSeconds?"・チャット共通"+row.overallChatSeconds+"秒":"");const track=element("span","rank-score-track"),fill=element("span","rank-score-fill");overall.append(element("span","rank-coverage",(row.overallUsed===row.overallTotal&&row.overallTotal>0?"確認済み "+row.overallUsed+"項目":"暫定・"+(row.overallUsed??0)+"/"+(row.overallTotal??0)+"項目")+(data.home&&Number.isInteger(row.overallConfidence)?"・信頼度"+row.overallConfidence+"%":"")));metrics.append(overall);
@@ -1557,13 +1659,19 @@ function enhancedThumbnail(row,type){
  const key=type+":"+row.id,identity=row.startedAt||"";
  let state=enhancedThumbs.get(key);
  if(!state||state.identity&&identity&&state.identity!==identity){
-  const box=element("div","rank-thumbbox"),img=element("img"),msg=element("span","","画像未取得");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";img.style.opacity="0";box.append(msg,img);state={box,img,msg,identity,index:0,urls:[],slot:-1,loaded:false};enhancedThumbs.set(key,state);
-  img.addEventListener("load",()=>{state.loaded=true;img.style.opacity="1";msg.hidden=true;});
-  img.addEventListener("error",()=>{if(++state.index<state.urls.length)img.src=state.urls[state.index];else{state.loaded=false;img.style.opacity="0";msg.hidden=false;}});
+  if(state){clearTimeout(state.timer);state.probe=null;}
+  const box=element("div","rank-thumbbox"),img=element("img");
+  img.alt="";img.referrerPolicy="no-referrer";img.hidden=true;box.append(img);
+  state={box,img,identity,slot:-1,loaded:false,loading:false,isCurrent:()=>enhancedThumbs.get(key)===state};enhancedThumbs.set(key,state);
  }
- const slot=Math.floor(Date.now()/60000),target=enhancedChannelTarget121(row,type),direct=type==="nico"?enhancedNicoImages120(row):[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||kickExplicitImage(v)).filter(Boolean))].slice(0,8),signature=[target.url,...direct].join("\n");
- if(state.slot!==slot||state.signature!==signature){state.slot=slot;state.signature=signature;const relay="/api/home-ranking-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id)+"&slot="+slot,fallback="/api/live-thumbnail?service="+encodeURIComponent(type)+"&id="+encodeURIComponent(row.id);state.urls=type==="nico"?[...direct,relay,fallback,...(target.only&&target.url?[target.url]:[])]:[relay,...direct,fallback];state.index=0;
- if(!state.loaded||!state.urls.includes(state.img.getAttribute("src")))state.img.src=state.urls[0];else state.index=state.urls.indexOf(state.img.getAttribute("src"));}
+ if(identity)state.identity=identity;
+ rankThumbFallback(state.box,row,type);rankThumbReady(state.box,state.loaded);
+ const slot=Math.floor(Date.now()/60000),direct=type==="nico"?enhancedNicoImages120(row):[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||kickExplicitImage(v)).filter(Boolean))].slice(0,4),signature=direct.join("\n");
+ if(!state.loading&&(state.slot!==slot||state.signature!==signature)){
+  state.slot=slot;state.signature=signature;
+  const relay="/api/home-ranking-thumbnail?service="+type+"&id="+encodeURIComponent(row.id)+"&slot="+slot,fallback="/api/live-thumbnail?service="+type+"&id="+encodeURIComponent(row.id)+"&slot="+slot;
+  kickThumbLoad(state,type==="nico"?[...direct.slice(0,3),relay,fallback]:[relay,...direct,fallback]);
+ }
  return state.box;
 }
 function setEnhancedMode(on,reason){
