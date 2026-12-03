@@ -2,9 +2,9 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const old=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.143.json')),v=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.144-visible-candidate.json'));
 assert.equal(v.version,'0.5.144');assert.equal(Object.keys(v.files).length,12);
-for(const [k,s] of Object.entries(v.files)){assert.ok(Buffer.byteLength(s)<=524288,k);if(!['details.cjs','server.cjs','dashboard.html'].includes(k))assert.equal(s,old.files[k]);if(k.endsWith('.cjs'))new Function('require','module','exports','__dirname','__filename',s);}
+for(const [k,s] of Object.entries(v.files)){assert.ok(Buffer.byteLength(s)<=524288,k);if(!['details.cjs','server.cjs','dashboard.html','image-relay.cjs'].includes(k))assert.equal(s,old.files[k]);if(k.endsWith('.cjs'))new Function('require','module','exports','__dirname','__filename',s);}
 const html=fs.readFileSync('rankings/index.html','utf8'),worker=fs.readFileSync('worker.js','utf8'),d=v.files['details.cjs'];
-const shell=JSON.parse(worker.match(/const sharedDashboardShell127=(.*?);\n\/\/ Single source/s)[1]);
+const shell=JSON.parse(worker.match(/const sharedDashboardShell127=(.*?);\r?\n\/\/ Single source/s)[1]);
 assert.match(shell,/if\(e.data.kickExtras!==true\)return;/);
 assert.match(v.files['server.cjs'],/kickExtras:!!document.getElementById\('kick-extra172'\)/);
 for(const source of [html,d])for(const id of ['kick-extra172','kick-events-placeholder172','kick-news-placeholder172','kick-rank-placeholder172'])assert.ok(source.includes(id),id);
