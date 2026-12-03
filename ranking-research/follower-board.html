@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>フォロワーランキング試験画面</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#22354b;font:14px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:22px;margin:0 0 8px}h2{font-size:17px;margin:0;color:var(--ink)}p{margin:6px 0}.hint{color:#485c70;font-size:12px}.controls{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}button{background:#fff;color:#164e93;border:1px solid #9db6d0;padding:8px 12px;border-radius:6px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#164e93;color:#fff}button:focus-visible,input:focus-visible{outline:2px solid #1769bc;outline-offset:2px}.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.board{--ink:#164e93;--soft:#edf4ff;--line:#bed1e7;border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}.board.kick{--ink:#205e39;--soft:#eff8f1;--line:#bed7c5}.board header{background:var(--soft);padding:7px;border-radius:5px}.entry{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:7px;align-items:center;padding:8px 3px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.entry:last-child{border-bottom:0}.entry[data-rank="1"]{border-left:3px solid #b38824}.entry[data-rank="2"]{border-left:3px solid #8994a4}.entry[data-rank="3"]{border-left:3px solid #ac7956}.identity{overflow-wrap:anywhere;min-width:0}.value{text-align:right;color:var(--ink);font-weight:750}.up{color:#14713e}.down{color:#ac2730}.empty{padding:12px 5px;color:#485c70}.source{display:block;font-size:11px;color:#485c70}.file{display:block;margin:10px 0}.file input{max-width:100%}@media(max-width:700px){.boards{grid-template-columns:minmax(0,1fr)}main{padding:10px}.entry{grid-template-columns:37px minmax(0,1fr) auto}}
+</style></head><body><main><h1>フォロワーランキング</h1><p class="hint">開発用・保存済み実測データのみ。全配信者の順位ではありません。配信者名の照合は未接続のためIDを表示します。</p>
+<label class="file">観測ランキングJSONを選択 <input type="file" id="file" accept=".json,application/json"></label>
+<p id="status" role="status">データ未読み込み</p><div class="controls" role="group" aria-label="集計期間" id="periods"></div><div class="boards" id="boards"></div>
+</main><script>
+(function(){
+ const periods={total:'累計',day:'24時間増減',week:'7日間増減',month:'30日間増減'},platforms={niconico:'ニコニコ生放送',kick:'Kick'};
+ const num=n=>Number.isSafeInteger(n),count=n=>num(n)&&n>=0,format=n=>n.toLocaleString('ja-JP');
+ const status=document.getElementById('status'),root=document.getElementById('boards'),buttons=document.getElementById('periods');
+ let feed=null,period='total',token=0;
+ function validRows(rows,key,now){
+  if(!Array.isArray(rows)||rows.length>100)throw Error('invalid rows');
+  const seen=new Set();
+  return rows.map((r,i)=>{
+   if(!r||typeof r.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(r.id)||seen.has(r.id)||r.rank!==i+1||!count(r.count)||!num(r.value)||key==='total'&&r.value!==r.count||!count(r.observedAt)||r.observedAt>now||!['official-api','official-page'].includes(r.source))throw Error('invalid row');
+   seen.add(r.id);
+   if(i&&rows[i-1].value<r.value)throw Error('invalid order');
+   return r;
+  });
+ }
+ function validate(raw,now=Date.now()){
+  if(raw?.schema!==1||raw.scope!=='observed-accounts-only'||!count(raw.generatedAt)||raw.generatedAt>now)throw Error('invalid export');
+  for(const platform of Object.keys(platforms))for(const key of Object.keys(periods)){
+   const group=raw.boards?.[platform]?.[key];if(!group)throw Error('missing board');validRows(group.rows,key,now);
+  }
+  return raw;
+ }
+ function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+ function render(now=Date.now()){
+  root.replaceChildren();
+  for(const [platform,label] of Object.entries(platforms)){
+   const section=el('section','board '+platform),head=el('header');head.append(el('h2','',label),el('small','hint',periods[period]+'・観測対象のみ'));section.append(head);
+   const raw=feed?.boards?.[platform]?.[period]?.rows||[];
+   // Expired exports are never relabelled as current ranks.
+   const fresh=!!feed&&now-feed.generatedAt<=6*3600000&&raw.every(r=>now-r.observedAt<=6*3600000);
+   const rows=fresh?raw:[];
+   if(!rows.length)section.append(el('p','empty',!feed?'データ未読み込み':!fresh?'保存データの更新待ち':'比較可能な観測データなし'));
+   for(const r of rows){
+    const line=el('div','entry');line.dataset.rank=String(r.rank);line.append(el('strong','',r.rank+'位'));
+    const info=el('div','identity','ID: '+r.id);
+    info.append(el('small','source','取得 '+new Date(r.observedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' ／ '+(r.source==='official-api'?'公式API':'公式公開ページ')));
+    if(period!=='total')info.append(el('small','source','累計 '+format(r.count)+'人'));
+    const cls=period==='total'?'':r.value>0?' up':r.value<0?' down':'';
+    line.append(info,el('span','value'+cls,(period!=='total'&&r.value>0?'+':'')+format(r.value)+'人'));section.append(line);
+   }
+   root.append(section);
+  }
+  for(const b of buttons.children)b.setAttribute('aria-pressed',String(b.dataset.period===period));
+ }
+ for(const [key,label] of Object.entries(periods)){const b=el('button','',label);b.type='button';b.dataset.period=key;b.addEventListener('click',()=>{period=key;render();});buttons.append(b);}
+ document.getElementById('file').addEventListener('change',async e=>{
+  const current=++token,file=e.target.files?.[0];feed=null;render();status.textContent='読み込み待ち';if(!file)return;
+  try{if(file.size>2*1024*1024)throw Error('oversize');const raw=validate(JSON.parse(await file.text()));if(current!==token)return;feed=raw;status.textContent='保存データ生成時刻 '+new Date(feed.generatedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});}
+  catch{if(current!==token)return;status.textContent='読み込み失敗：有効なランキングJSONを選択してください。';}
+  render();
+ });
+ render();setInterval(render,60000);
+})();
+</script></body></html>
