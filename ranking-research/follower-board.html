@@ -10,7 +10,7 @@
  const periods={total:'累計',day:'24時間増減',week:'7日間増減',month:'30日間増減'},platforms={niconico:'ニコニコ生放送',kick:'Kick'};
  const num=n=>Number.isSafeInteger(n),count=n=>num(n)&&n>=0,format=n=>n.toLocaleString('ja-JP');
  const status=document.getElementById('status'),root=document.getElementById('boards'),buttons=document.getElementById('periods');
- let feed=null,period='total',token=0;
+ let feed=null,period='total',token=0,manual=false,loading=false;
  function validRows(rows,key,now){
   if(!Array.isArray(rows)||rows.length>100)throw Error('invalid rows');
   const seen=new Set();
@@ -52,11 +52,22 @@
  }
  for(const [key,label] of Object.entries(periods)){const b=el('button','',label);b.type='button';b.dataset.period=key;b.addEventListener('click',()=>{period=key;render();});buttons.append(b);}
  document.getElementById('file').addEventListener('change',async e=>{
-  const current=++token,file=e.target.files?.[0];feed=null;render();status.textContent='読み込み待ち';if(!file)return;
+  manual=true;const current=++token,file=e.target.files?.[0];feed=null;render();status.textContent='読み込み待ち';if(!file)return;
   try{if(file.size>2*1024*1024)throw Error('oversize');const raw=validate(JSON.parse(await file.text()));if(current!==token)return;feed=raw;status.textContent='保存データ生成時刻 '+new Date(feed.generatedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});}
   catch{if(current!==token)return;status.textContent='読み込み失敗：有効なランキングJSONを選択してください。';}
   render();
  });
- render();setInterval(render,60000);
+ async function refreshServer(){
+  if(manual||loading||typeof location==='undefined'||location.protocol!=='http:'||location.hostname!=='127.0.0.1')return;
+  loading=true;const current=++token;
+  try{
+   const res=await fetch('/api/follower-board',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+   if(!res.ok)throw Error('unavailable');
+   const raw=validate(await res.json());if(current!==token||manual)return;
+   feed=raw;status.textContent='自動更新 ／ 保存データ生成時刻 '+new Date(raw.generatedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
+  }catch{if(current!==token||manual)return;feed=null;status.textContent='サーバー取得待ち（手動ファイル読み込みも利用できます）';}
+  finally{loading=false;if(current===token&&!manual)render();}
+ }
+ render();void refreshServer();setInterval(()=>{render();void refreshServer();},60000);
 })();
 </script></body></html>
