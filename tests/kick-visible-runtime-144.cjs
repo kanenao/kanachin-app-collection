@@ -79,6 +79,25 @@ const d=require(path.join(dir,'details.cjs'));
   assert.equal(health?.mode,'hybrid-v0.5.144');
   const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');const frames=await(await fetch('http://127.0.0.1:31993/api/kick-frame-status')).json();assert.equal(frames.enabled,false);assert.equal(frames.stage,'disabled');
   const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+
+  assert.match(html,/rank-observation-preview-script/);
+  assert.match(html,/rankObservationPreview\?\.paintHome\(d,panels\)/);
+  const observationScript=html.match(/<script id="rank-observation-preview-script">([\s\S]*?)<\/script>/)[1];
+  const publicObservation=fs.readFileSync('rankings/index.html','utf8').match(/<script id="rank-observation-preview-script">([\s\S]*?)<\/script>/)[1];
+  assert.equal(observationScript.replace(/\r\n/g,'\n'),publicObservation.replace(/\r\n/g,'\n'),'public/home observation parity');
+  const window={},document={createElement:()=>({dataset:{},setAttribute(){},replaceChildren(...nodes){this.children=nodes;}})};
+  new Function('window','document',observationScript)(window,document);
+  const obsNow=1800000000000,iso=new Date(obsNow).toISOString();
+  const kr={id:'test-stream',sampledAt:iso,chatWindowSeconds:10,chatPartial:false,chatCounts:{10:0},activeSampledAt:obsNow,activePartial:false,activeWindowSeconds:600,activeUsers:8};
+  let box;const body={querySelector:()=>box,append(n){box=n;}},card={dataset:{rankId:kr.id},querySelector:()=>body};
+  const panels=new Map([['kick',{ol:{children:[card]}}]]);
+  const snapshot={kick:[kr],kickFetchedAt:iso,kickStale:false};
+  window.rankObservationPreview.paintHome(snapshot,panels,obsNow);
+  assert.match(box.children[1].textContent,/0件/);assert.match(box.children[1].textContent,/8人/);
+  window.rankObservationPreview.paintHome({...snapshot,kickStale:true},panels,obsNow);
+  assert.match(box.children[1].textContent,/取得待ち/);
+  console.log('Home/public observation preview parity and stale-data guard passed');
+
  }finally{child.kill();}
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
