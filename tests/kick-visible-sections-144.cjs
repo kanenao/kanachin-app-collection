@@ -31,3 +31,11 @@ const es=html.indexOf('(function kickEventWidget143(){'),ee=html.indexOf('})();<
 new Function('document','fetch','setInterval',html.slice(es,ee+5))(document,fakeFetch,()=>{});
 assert.ok(host.querySelector('.kick-events143'));assert.equal(ids.has('kick-events-placeholder172'),false);
 console.log('Kick static host, missing ranking panel, offline APIs and capability gate passed');
+
+// Timeline parity: stale history is cleared and explicit selection is not changed by hover.
+const timeline=source=>source.match(/function thumbTimeline175\(\)\{[\s\S]*?\n\}\)\(\);/)[0];
+const timelineScript=timeline(html);
+assert.ok(d.includes(JSON.stringify(timelineScript).slice(1,-1)),'home and public timeline implementations must agree');
+assert.ok(timelineScript.includes("else if(selected){selected='';big.removeAttribute('src');label.textContent='';}"));
+assert.ok(timelineScript.includes('if(pinned&&!lock)return;'));
+assert.ok(timelineScript.includes('if(pinned||(e.pointerType'));
