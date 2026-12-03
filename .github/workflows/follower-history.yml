@@ -4,12 +4,14 @@ on:
     paths:
       - 'ranking-research/**'
       - 'tests/follower-history.test.cjs'
+      - 'tests/follower-archive.test.cjs'
       - '.github/workflows/follower-history.yml'
   push:
     branches: [main]
     paths:
       - 'ranking-research/**'
       - 'tests/follower-history.test.cjs'
+      - 'tests/follower-archive.test.cjs'
       - '.github/workflows/follower-history.yml'
 permissions:
   contents: read
@@ -26,3 +28,4 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/follower-history.test.cjs
+      - run: node tests/follower-archive.test.cjs
