@@ -47,3 +47,9 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 `createProfileCollector` は注入されたリーダーと永続保存モジュールを接続する。単一同時処理、3秒以上の間隔、アカウント1時間間隔、401/403/429/503でサービス別15分休止、AbortSignal 10秒（リーダー側の対応が必要）。数値不一致、ID不一致、リダイレクト、略記、欠損は保存しない。1時間以内に5000件の収集を保証するものではない。自宅版・画面・自動実行はまだ未接続。
 
 テスト: `node tests/follower-profile.test.cjs`
+
+## フォロワーランキング試験画面
+
+`node ranking-research/export-follower-board.cjs archive.json` で保存済み履歴からランキングJSONを標準出力に生成。UTF-8のJSONファイルとして保存し `ranking-research/follower-board.html` をブラウザで開いて選択する。累計・24時間・7日・30日をサービス別に切替。青／緑・白背景・上位3位を強調。実測値と取得時刻のみ表示し、古い観測値を含む期間は更新待ち。名前照合が未接続のためID表示。データ未取得時は空欄の理由を示す。公開API、ホームページ本体、自宅サーバー、実データ収集は未接続。手動プレビュー専用。
+
+テスト: `node tests/follower-board.test.cjs`
