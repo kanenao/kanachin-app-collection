@@ -6,6 +6,7 @@ on:
       - 'tests/follower-history.test.cjs'
       - 'tests/follower-archive.test.cjs'
       - 'tests/follower-profile.test.cjs'
+      - 'tests/follower-board.test.cjs'
       - 'tests/live-evidence.test.cjs'
       - 'tests/live-bulletins.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
@@ -18,6 +19,7 @@ on:
       - 'tests/follower-history.test.cjs'
       - 'tests/follower-archive.test.cjs'
       - 'tests/follower-profile.test.cjs'
+      - 'tests/follower-board.test.cjs'
       - 'tests/live-evidence.test.cjs'
       - 'tests/live-bulletins.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
@@ -40,6 +42,8 @@ jobs:
       - run: node tests/follower-history.test.cjs
       - run: node tests/follower-archive.test.cjs
       - run: node tests/follower-profile.test.cjs
+      - run: node tests/follower-board.test.cjs
+      - run: node --check ranking-research/export-follower-board.cjs
       - run: node tests/live-evidence.test.cjs
       - run: node tests/live-bulletins.test.cjs
       - run: node tests/rank-observation-preview.test.cjs
