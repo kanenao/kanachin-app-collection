@@ -5,6 +5,7 @@ on:
       - 'ranking-research/**'
       - 'tests/follower-history.test.cjs'
       - 'tests/follower-archive.test.cjs'
+      - 'tests/live-evidence.test.cjs'
       - '.github/workflows/follower-history.yml'
   push:
     branches: [main]
@@ -12,6 +13,7 @@ on:
       - 'ranking-research/**'
       - 'tests/follower-history.test.cjs'
       - 'tests/follower-archive.test.cjs'
+      - 'tests/live-evidence.test.cjs'
       - '.github/workflows/follower-history.yml'
 permissions:
   contents: read
@@ -29,3 +31,4 @@ jobs:
           node-version: '22.16.0'
       - run: node tests/follower-history.test.cjs
       - run: node tests/follower-archive.test.cjs
+      - run: node tests/live-evidence.test.cjs
