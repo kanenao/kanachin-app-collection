@@ -53,3 +53,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 `node ranking-research/export-follower-board.cjs archive.json` で保存済み履歴からランキングJSONを標準出力に生成。UTF-8のJSONファイルとして保存し `ranking-research/follower-board.html` をブラウザで開いて選択する。累計・24時間・7日・30日をサービス別に切替。青／緑・白背景・上位3位を強調。実測値と取得時刻のみ表示し、古い観測値を含む期間は更新待ち。名前照合が未接続のためID表示。データ未取得時は空欄の理由を示す。公開API、ホームページ本体、自宅サーバー、実データ収集は未接続。手動プレビュー専用。
 
 テスト: `node tests/follower-board.test.cjs`
+
+## 自動更新・ローカルAPI試験運用
+
+`node ranking-research/follower-preview-server.cjs archive.json 31995` で起動し http://127.0.0.1:31995/ を開く。保存済み履歴を60秒間隔で読み直し、`GET /api/follower-board` はキャッシュのみ返す。失敗・期限切れは503。手動ファイルを選ぶとそのページの自動取得を停止（再読込で復帰）。ローカル127.0.0.1限定、書き込み・公開・外部CORSなし。実際の収集プロセス、自宅版本体・Cloudflare公開ルートは未接続。大きな履歴の解析負荷は未計測。テスト: `node tests/follower-preview-server.test.cjs`。
