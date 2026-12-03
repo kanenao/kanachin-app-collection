@@ -25,3 +25,11 @@
 `rankAttention` はサービス別、3件以上かつ全3指標が揃った配信だけを対象に相対順位を計算する。暫定重みはコメント40%、視聴指標35%、アクティブ25%。同点は同順位。比較対象数・指標別スコアを返す。これはルールベースであり生成AIではない。ギフト、広告、フォロワー、記事化、音声・映像分析、実API入力、画面反映は未統合。将来のAI要約で事実と推定を区別するための前処理として使う。
 
 テスト: `node tests/live-evidence.test.cjs`
+
+## AI新聞・配信者カード向け速報下書き（実験版）
+
+`buildBulletinFeed([{current,previous,editorialAllowed}],{now,limit})` は観測値からサービス別の注目度、数値の根拠、取得時刻を持つ速報下書きJSONを生成する。掲載許可は信頼できる収集側で確認し、明示 true の対象だけを比較する。許可なし・撤回・古い観測は除外する。番組タイトルは参考情報としてのみ保持し、本文に配信内容を捏造しない。タイトルは未信頼文字列のため画面接続時は textContent 等で描画する。自動公開なし、全件レビュー必須。生成AIはまだ未接続。
+
+実行例: `node ranking-research/preview-bulletins.cjs input.json`。入力は schema:1 と observations 配列を持つJSON。出力は標準出力、実際の現在時刻で古い観測を除外する。入力2MiB上限。実API・許可確認・公開画面は未接続。
+
+テスト: `node tests/live-bulletins.test.cjs`
