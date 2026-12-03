@@ -98,6 +98,27 @@ const d=require(path.join(dir,'details.cjs'));
   assert.match(box.children[1].textContent,/取得待ち/);
   console.log('Home/public observation preview parity and stale-data guard passed');
 
+
+  const scrollScript=html.match(/<script id="rank-scroll307-script">([\s\S]*?)<\/script>/)[1];
+  assert.equal(scrollScript.replace(/\r\n/g,'\n'),fs.readFileSync('rankings/index.html','utf8').match(/<script id="rank-scroll307-script">([\s\S]*?)<\/script>/)[1].replace(/\r\n/g,'\n'));
+  const scrollWindow={};new Function('window',scrollScript)(scrollWindow);
+  const root={querySelectorAll:()=>[list]};
+  const section={dataset:{gnSection272:'changes'},parentElement:root};
+  let list;
+  function makeList(pos,keys){
+   const n={dataset:{},parentElement:section,className:'gn-scroll185',scrollTop:pos,clientHeight:142,scrollHeight:keys.length*40,getAttribute:()=> '順位変動速報',getBoundingClientRect:()=>({top:0})};
+   n.children=keys.map((key,i)=>({dataset:{gnKey185:key},getBoundingClientRect:()=>({top:i*40-n.scrollTop,bottom:(i+1)*40-n.scrollTop})}));return n;
+  }
+  list=makeList(100,['a','b','c','d','e','f','g','h']);
+  const saved=scrollWindow.rankScroll307.capture(root);
+  list=makeList(0,['x','a','b','c','d','e','f','g','h']);scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,140,'preserve visible row after insertion');
+  list=makeList(0,['x','y','z','d','e','f','g','h']);scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,100,'fallback when anchor disappears');
+  list=makeList(0,['x','y','z','d']);scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,18,'clamp when rows shrink');
+  section.dataset.gnSection272='other';list.scrollTop=0;scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,0,'do not apply to another section');
+  assert.match(html,/rankScroll307\?\.capture\(root\)/);
+  assert.match(html,/rankScroll307\?\.restore\(root,saved307\)/);
+  console.log('Gift news scroll: shared helper, insertion, removal, clamping and section isolation passed');
+
  }finally{child.kill();}
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
