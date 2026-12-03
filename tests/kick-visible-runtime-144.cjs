@@ -39,13 +39,29 @@ const d=require(path.join(dir,'details.cjs'));
  assert.equal(disabled.get(row),null);assert.equal(disabled.status().stage,'disabled');
  await assert.rejects(kickFrameCapture174('invalid/url',()=>{throw Error('invalid spawned');}),/invalid-channel/);
 
+
+ const {createThumbHistory175}=require(path.join(dir,'image-relay.cjs'));
+ let histNow=1800000000000;
+ const hist=createThumbHistory175({clock:()=>histNow,maxFrames:2,maxAge:300000,maxBytes:1024});
+ const histRow={id:'test-stream',startedAt:histNow-120000},nicoRow={id:'lv12345678',startedAt:histRow.startedAt};
+ const img=v=>({type:'image/jpeg',body:Buffer.from([255,216,255,v,2,3,4,5,6,7,8,9,10,11,255,217])});
+ assert.ok(hist.add('kick',histRow,img(1)));assert.equal(hist.list('kick',histRow).frames[0].elapsed,120);
+ assert.equal(hist.add('kick',histRow,img(2)),false);histNow+=60000;
+ assert.equal(hist.add('kick',histRow,img(1)),false);assert.ok(hist.add('kick',histRow,img(2)));
+ const oldFrame=hist.list('kick',histRow).frames[0].id;
+ assert.equal(hist.get('kick',{...histRow,startedAt:histRow.startedAt+1000},oldFrame),null);
+ assert.ok(hist.add('niconico',nicoRow,img(3)));assert.equal(hist.get('niconico',nicoRow,oldFrame),null);
+ histNow+=60000;assert.ok(hist.add('kick',histRow,img(4)));assert.equal(hist.get('kick',histRow,oldFrame),null);
+ assert.equal(hist.list('kick',histRow).frames.length,2);
+ histNow+=300001;assert.equal(hist.list('kick',histRow).frames.length,0);
+
  u.testFiles(dir);
  const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
  try{
   let health;for(let i=0;i<60;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,250));}}
   assert.equal(health?.mode,'hybrid-v0.5.144');
   const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');const frames=await(await fetch('http://127.0.0.1:31993/api/kick-frame-status')).json();assert.equal(frames.enabled,false);assert.equal(frames.stage,'disabled');
-  const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/id="kick-extra172"/);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+  const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
  }finally{child.kill();}
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
