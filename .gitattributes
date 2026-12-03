@@ -1,0 +1,2 @@
+# Release bundles are hashed as raw bytes; preserve repository bytes on all OSes.
+/live-ranking-updates/*.json -text
