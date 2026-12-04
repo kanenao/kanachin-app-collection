@@ -3234,10 +3234,11 @@ function parseKickEvents143(html,phase){
  for(const m of clean.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article\s*>/gi)){
   const cls=attr(m[1],'class');if(m[2].length>200000||/<article\b/i.test(m[2]))continue;
   const knownClass=/(?:^|\s)(?:group\/(?:live|upcoming)-event|group\/event)(?:\s|$)/.test(cls);
-  const reminder=/<button\b[^>]*>[\s\S]{0,500}?(?:Remind me|リマインダー|通知する)[\s\S]{0,500}?<\/button>/i.test(m[2]);
+  const reminder=/<button\b[^>]*>[\s\S]{0,500}?(?:Remind me|リマインダー|通知する)[\s\S]{0,500}?<\/button>/i.test(m[2])||[...m[2].matchAll(/<button\b[^>]*>/gi)].some(x=>/remind|リマインダー|通知する/i.test(attr(x[0],'aria-label')+' '+attr(x[0],'data-testid')));
   const eventImage=[...m[2].matchAll(/<img\b[^>]*>/gi)].some(x=>/^https:\/\/content\.kick\.com\/[^<>\s]{1,2048}$/i.test(attr(x[0],'src')));
   const participantLabel=/(?:Participating channels|参加チャンネル)/i.test(m[2].replace(/<[^>]*>/g,' '));
-  if(!knownClass&&!(phase==='upcoming'&&reminder&&eventImage)&&!(phase==='live'&&participantLabel&&eventImage))continue;
+  const explicitEventCard=/^(?:upcoming-event(?:-card)?|event-card|live-event(?:-card)?)$/i.test(attr(m[1],'data-testid'));
+  if(!knownClass&&!explicitEventCard&&!(phase==='upcoming'&&reminder&&eventImage)&&!(phase==='live'&&participantLabel&&eventImage))continue;
   const title=plain(m[2].match(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i)?.[1]||'');if(!title||title.length>250||/[<>\u0000-\u001f]/.test(title))continue;
   const eventHref=value=>{const raw=value.startsWith('https://kick.com/')?value.slice('https://kick.com'.length):value;return /^\/(?!\/)[a-z0-9_/?=&-]+$/i.test(raw)?raw.replace(/\/(?=\?|$)/,''):'';};
   const links=[...m[2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)].map(a=>({href:eventHref(attr(a[1],'href')),label:attr(a[1],'aria-label'),text:plain(a[2])}));
@@ -3283,7 +3284,7 @@ async function cfKickEvents143(request){
   for(const [i,k] of ['live','upcoming'].entries()){
    const candidates=[home[k],direct[i],{...previous[k],status:previous[k].status==='unavailable'?'unavailable':'stale'}].filter(x=>x&&x.status!=='unavailable'&&Number.isSafeInteger(x.checkedAt)&&x.checkedAt<=now&&now-x.checkedAt<=3600000);
    candidates.sort((a,b)=>(a.status==='ok'?0:1)-(b.status==='ok'?0:1)||b.checkedAt-a.checkedAt);
-   out[k]=candidates[0]||{status:'unavailable',checkedAt:null,rows:[]};
+   out[k]=candidates[0]||{status:'unavailable',checkedAt:null,rows:[]};if(out[k].status==='ok'){const confirmed=new Map(candidates.filter(x=>x.status==='ok').flatMap(x=>x.rows.filter(e=>e.japanDomestic===true).map(e=>[e.id,e])));out[k]={...out[k],rows:out[k].rows.map(e=>e.japanLocation==='unknown'&&confirmed.get(e.id)?.url===e.url?{...e,japanDomestic:true,japanLocation:'domestic'}:e)};}
   }
   const result=safeKickEvents143(out,now);
   try{await caches.default.put(key,json(result,200,'public, max-age=30'));if(Object.values(result).some(x=>x.rows.length))await caches.default.put(lastKey,json(result,200,'public, max-age=3600'));}catch{}
