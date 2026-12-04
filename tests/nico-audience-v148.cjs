@@ -78,3 +78,16 @@ assert.equal(kickGiftProfiles320(giftData,[{kickBroadcasterId:'123',name:'A',pro
 assert.ok(worker.includes('profilePicture:kickGiftAvatar320(x.profilePicture,id)'));
 assert.ok(html.includes('kick-gift-person320'));assert.ok(source.includes('kick-gift-person320'));
 console.log('Kick gift profile identity, offline fallback, expiry and frontend parity passed');
+
+const nameStart=worker.indexOf('function kickJapaneseDisplay197('),nameEnd=worker.indexOf('function kickPage(payload)',nameStart);
+assert.ok(nameStart>=0&&nameEnd>nameStart,'Japanese name resolver must be shared, not nested in kickPage');
+const relayStart=worker.indexOf('function kickGiftAvatar320('),relayEnd=worker.indexOf('async function cfKickGiftRelay146(',relayStart);
+const relay=new Function(worker.slice(nameStart,nameEnd)+worker.slice(relayStart,relayEnd)+';return safeKickGiftRelay146')();
+const legacy={schema:1,status:'ok',rows:[{id:'56511144',rank:1,slug:'fixture',kicks:10,subscriptions:0,since:now-1000,lastAt:now,yen:5}]};
+assert.equal(relay(legacy,false,now).rows[0].displayName,'横山緑');
+const cacheExpiry=new Map();
+kickGiftProfiles320(giftData,[{kickBroadcasterId:'123',name:'日本語名',profilePicture:avatar}],(id,name)=>name,cacheExpiry,now);
+const expired=kickGiftProfiles320(giftData,[{kickBroadcasterId:'123',name:'日本語名'}],(id,name)=>name,cacheExpiry,now+8*86400000);
+assert.equal(expired.rows[0].profilePicture,'');
+assert.equal(expired.rows[0].displayName,'日本語名');
+console.log('Legacy Cloudflare name fallback and independent avatar expiry passed');
