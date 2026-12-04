@@ -1608,7 +1608,7 @@ function setRankView(view){
 }
 for(const button of rankViewButtons)button.addEventListener("click",()=>setRankView(button.dataset.rankView));
 let savedView="all";try{savedView=localStorage.getItem("kanachin-ranking-view")||"all";}catch{}
-setRankView(savedView==="kick"?"all":savedView);
+setRankView(savedView);
 
 function enhancedGraph(type,row){
  const max=type==="nico"?100:50,raw=row.recentRankHistory||[],last=raw.at(-1)?.at,points=[],paths=[];let run=[],prev=null;
@@ -2461,4 +2461,18 @@ function kickGiftNewsWidget144(){
   sync();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();</script><script id="rank-view-bridge314">(function rankViewBridge314(){
+ const home=location.origin==='https://kane-nao.tail7d733c.ts.net',parentOrigin=home?'https://kanachin-app-collection.kanenao0224.workers.dev':location.origin;
+ const selector=home?'button[data-mode]':'button[data-rank-view]',key='kanachin-ranking-view',normalize=v=>v==='niconico'?'nico':v;
+ const valid=v=>['all','nico','kick','events'].includes(v);
+ let applying=false;
+ function buttons(){return [...document.querySelectorAll(selector)];}
+ function current(){const b=buttons().find(x=>x.getAttribute('aria-pressed')==='true');return normalize(b?.dataset.mode||b?.dataset.rankView);}
+ function remember(v){try{localStorage.setItem(key,v);}catch{}}
+ function apply(v){if(!valid(v))return;const wanted=!home&&v==='events'?'nico':v;const b=buttons().find(x=>normalize(x.dataset.mode||x.dataset.rankView)===wanted);if(!b)return;applying=true;try{if(current()!==wanted)b.click();remember(v);}finally{applying=false;}}
+ for(const button of buttons())button.addEventListener('click',()=>{if(applying)return;const v=normalize(button.dataset.mode||button.dataset.rankView);if(!valid(v))return;remember(v);if(window.parent!==window)window.parent.postMessage({type:'kanachin-rank-view-changed',view:v},parentOrigin);});
+ window.addEventListener('message',e=>{if(window.parent===window||e.source!==window.parent||e.origin!==parentOrigin||e.data?.type!=='kanachin-rank-view-set')return;apply(e.data.view);});
+ let initial=null;try{initial=new URLSearchParams(location.search).get('rankView')||localStorage.getItem(key);}catch{}
+ if(valid(initial))apply(initial);
+ if(window.parent!==window)window.parent.postMessage({type:'kanachin-rank-view-request'},parentOrigin);
 })();</script></body></html>
