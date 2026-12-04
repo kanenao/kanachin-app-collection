@@ -21,3 +21,9 @@ let last;
 for(let i=0;i<=12;i++){now+=5000;last=fastBridge.build(snapshot(i*5),perm);}
 const fastNico=last.observations[0];assert.equal(liveEvidence(fastNico.current,fastNico.previous,now).facts.commentsPerMinute.value,60);
 console.log('5-second polling retains a valid 60-second comparison baseline PASS');
+
+const oldClip={...clip,observedAt:now-10000};
+assert.equal(bridge.build(snapshot(),perm,[oldClip]).clips.length,1);
+assert.equal(bridge.build(snapshot(),perm,[{...oldClip,observedAt:now+1}]).clips.length,0);
+assert.equal(bridge.build(snapshot(),perm,[{...oldClip,observedAt:now-180001}]).clips.length,0);
+console.log('Same-stream clip survives metrics polling, but future/stale clips are rejected');
