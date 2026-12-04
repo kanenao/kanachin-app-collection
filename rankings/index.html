@@ -2376,7 +2376,12 @@ function kickGiftRankWidget143(){
    for(const x of rows){
     const li=make('li',null,'kick-gift-row143'),head=make('div',null,'kick-gift-head143'),move=d.status==='saved'?'更新待ち':cardMoves.get(x.id)||'比較待ち';
     head.append(make('strong',x.rank+'位'),make('span',move,'kick-gift-move143'));
-    if(typeof x.slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(x.slug)){const a=make('a',x.slug);a.href='https://kick.com/'+x.slug;a.target='_blank';a.rel='noopener noreferrer';head.append(a);}else head.append(make('span','配信者ID '+x.id));
+    const label=typeof x.displayName==='string'&&x.displayName.trim()&&x.displayName.length<=100?x.displayName.trim():x.slug||'配信者ID '+x.id;
+    const person=make('span',null,'kick-gift-person320');person.style.cssText='display:inline-flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere';
+    const fallback=make('span',Array.from(label)[0]||'K');fallback.style.cssText='width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:50%;background:#dceee2;color:#17472a;font-weight:700';fallback.title='アイコン未取得';
+    person.append(fallback);
+    try{const u=new URL(x.profilePicture);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&((u.hostname==='files.kick.com'&&u.pathname.startsWith('/images/user/'+x.id+'/profile_image/')&&/\.(webp|png|jpe?g)$/i.test(u.pathname))||(u.hostname==='kick.com'&&/^\/img\/default-profile-pictures\/default-avatar-\d+\.webp$/.test(u.pathname)))){const img=make('img');img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.style.cssText='width:28px;height:28px;flex:0 0 28px;object-fit:cover;border-radius:50%;display:none';img.onload=()=>{fallback.style.display='none';img.style.display='block';};img.onerror=()=>{img.remove();fallback.style.display='grid';};person.append(img);img.src=u.href;}}catch{}
+    if(typeof x.slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(x.slug)){const a=make('a',label);a.href='https://kick.com/'+x.slug;a.target='_blank';a.rel='noopener noreferrer';a.title='Kick ID: '+x.slug;person.append(a);}else person.append(make('span',label));head.append(person);
     const amounts=make('div','KICKs '+num(x.kicks)+' ／ ギフトサブ '+num(x.subscriptions)+'件','kick-gift-amount143');
     const yen=make('strong',x.yen==null?'円換算待ち':num(x.yen)+'円（試算）','kick-gift-yen143');
     li.append(head,amounts,yen,make('small','保存開始 '+date(x.since)+' ／ 最終受信 '+date(x.lastAt)));frag.append(li);
