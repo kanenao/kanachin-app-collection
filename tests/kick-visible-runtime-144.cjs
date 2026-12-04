@@ -13,6 +13,7 @@ process.env.RANKING_OFFLINE_TEST='1';process.env.RANKING_DATA_DIR=fs.mkdtempSync
 const d=require(path.join(dir,'details.cjs'));
 (async()=>{
  let now=1000,fail=false,calls=0;
+ assert.equal(d.parseKickEvents143("<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/upcoming/\"></head><body><article class=\"changed-class\"><img src=\"https://content.kick.com/events/fixture.jpg\"><h3>Future Event</h3><a href=\"/DeenTheGreat\">DeenTheGreat</a><button>Remind me</button></article></body></html>",'upcoming')[0].host,'deenthegreat');
  const collector=d.createKickEventList143(async url=>{calls++;if(fail)throw Error('blocked');return url.endsWith('/live')?doc('live',live):doc('upcoming',up);},()=>now);
  assert.equal(collector.status().live.status,'unavailable');
  await Promise.all([collector.run(),collector.run()]);assert.equal(calls,2);
