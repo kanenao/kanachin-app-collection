@@ -14,6 +14,12 @@ assert.equal(calc({...row,visitors:0},[],now).value,0);
 assert.equal(calc({...row,visitors:null},[],now),null);
 assert.equal(calc({...row,visitorsAt:now-181000},[],now),null);
 assert.equal(calc(row,[],now).initial,true);
+// A recent long outage cannot be masked by many short intervals elsewhere.
+const gap=[{t:now-900000,n:0},{t:now-780000,n:100},{t:now-660000,n:200},{t:now-540000,n:300},{t:now-300000,n:600},{t:now-180000,n:800},{t:now-60000,n:950},{t:now,n:1000}];
+assert.equal(calc(row,gap,now).initial,true);
+const baseline=[{t:now-120000,n:950},{t:now-60000,n:975},{t:now,n:1000}];
+const z=calc(row,baseline,now);assert.ok(z.high-z.low>200,'unknown historical arrival timing must widen range');
+assert.ok(z.low<=z.value&&z.value<=z.high&&z.high<=row.visitors);
 assert.equal(calc(row,[{t:now-60000,n:2000}],now).initial,true);
 assert.equal(calc({...row,comments:1,commentsAt:now},recent,now).commentContext,'counter');
 assert.equal(calc({...row,comments:100000,commentsAt:now},recent,now).value,x.value,'comments must not invent silent viewers');
