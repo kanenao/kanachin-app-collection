@@ -12,8 +12,8 @@ async function readInput(file){
 }
 function createReviewService({queue,load,html,clock=Date.now,pollMs=5000}={}){
  if(!queue||typeof load!=='function'||typeof html!=='string'||!Number.isSafeInteger(pollMs)||pollMs<1000)throw Error('invalid service options');
- let active=false,reading=null,working=null,timer=null,lastInputAt=null,state='waiting',closed=false;
- function reset(){state='waiting';lastInputAt=null;queue.sync({observations:[],clips:[]});}
+ let active=false,reading=null,working=null,timer=null,lastInputAt=null,validUntil=null,state='waiting',closed=false;
+ function reset(){state='waiting';lastInputAt=null;validUntil=null;queue.sync({observations:[],clips:[]});}
  function refresh(){
   if(closed)return Promise.resolve(false);
   if(reading)return reading;
@@ -21,7 +21,9 @@ function createReviewService({queue,load,html,clock=Date.now,pollMs=5000}={}){
    const now=clock();
    if(closed)return false;
    if(input?.schema!==1||!Number.isSafeInteger(input.generatedAt)||input.generatedAt>now||now-input.generatedAt>MAX_AGE)throw Error('stale input');
-   queue.sync(input);lastInputAt=input.generatedAt;state='ok';return true;
+   const deadline=input.validUntil===undefined?input.generatedAt+MAX_AGE:input.validUntil;
+   if(!Number.isSafeInteger(deadline)||deadline<input.generatedAt||deadline>input.generatedAt+MAX_AGE||now>=deadline)throw Error('expired policy');
+   queue.sync(input);lastInputAt=input.generatedAt;validUntil=deadline;state='ok';return true;
   }).catch(()=>{reset();return false;}).finally(()=>{reading=null;});
   return reading;
  }
@@ -42,7 +44,7 @@ function createReviewService({queue,load,html,clock=Date.now,pollMs=5000}={}){
   if(req.url==='/')return send(200,html,'text/html; charset=utf-8');
   if(req.url!=='/api/review')return send(404,'{"status":"not-found"}');
   const now=clock();
-  if(closed||state!=='ok'||lastInputAt===null||now-lastInputAt>MAX_AGE||lastInputAt>now){reset();return send(503,'{"status":"waiting"}');}
+  if(closed||state!=='ok'||lastInputAt===null||now-lastInputAt>MAX_AGE||lastInputAt>now||now>=validUntil){reset();return send(503,'{"status":"waiting"}');}
   try{const snapshot=queue.snapshot();return send(200,JSON.stringify({...snapshot,inputStatus:'ok',inputGeneratedAt:lastInputAt}));}catch{reset();return send(503,'{"status":"waiting"}');}
  }
  const server=http.createServer(response);server.requestTimeout=10000;server.headersTimeout=5000;
