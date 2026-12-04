@@ -3,7 +3,7 @@
 </style></head><body><main><h1>LIVE AI 分析管理</h1><p>非公開・確認専用。AI要約は未確認、自動公開なし。</p><label>分析結果JSON <input id="file" type="file" accept=".json,application/json"></label><p id="status" role="status">未読み込み</p><div id="stats" class="stats"></div><div class="controls"><select id="platform" aria-label="サービス"><option value="all">すべて</option><option value="niconico">ニコニコ</option><option value="kick">Kick</option></select><input id="query" type="search" placeholder="話題・カテゴリ・ID" maxlength="80" aria-label="検索"></div><div id="cards" class="grid"></div></main><script>
 (function(){
  const $=id=>document.getElementById(id),el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
- let feed=null,token=0;const count=n=>Number.isSafeInteger(n)&&n>=0,id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
+ let feed=null,token=0,manual=false,loading=false;const count=n=>Number.isSafeInteger(n)&&n>=0,id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
  function valid(a,now){return a&&['kick','niconico'].includes(a.platform)&&id(a.channelId)&&id(a.streamId)&&count(a.startedAt)&&count(a.observedAt)&&a.startedAt<=a.observedAt&&a.observedAt<=now&&a.publicationStatus==='review-required'&&typeof a.summary==='string'&&a.summary.length<=200&&typeof a.category==='string'&&a.category.length<=20&&Array.isArray(a.evidence)&&a.evidence.length>0&&a.evidence.length<=5&&a.evidence.every(e=>id(e?.id)&&count(e.from)&&count(e.to)&&e.from>=a.startedAt&&e.from<e.to&&e.to<=a.observedAt);}
  function validate(x,now){if(x?.schema!==1||x.kind!=='private-review-queue'||x.publicationStatus!=='review-required'||!count(x.generatedAt)||x.generatedAt>now||!Array.isArray(x.analyses)||x.analyses.length>100||!x.analyses.every(a=>valid(a,now))||!['eligible','cached','completed','unavailable','discarded'].every(k=>count(x.monitor?.[k])))throw Error('invalid snapshot');return x;}
  function render(now=Date.now()){
@@ -16,7 +16,14 @@
   if(!$('cards').children.length)$('cards').append(el('p','muted','新しい分析結果なし'));
  }
  $('platform').addEventListener('change',()=>render());$('query').addEventListener('input',()=>render());
- $('file').addEventListener('change',async e=>{const t=++token,f=e.target.files?.[0];feed=null;render();$('status').textContent='読み込み待ち';if(!f)return;try{if(f.size>2*1024*1024)throw Error('size');const x=validate(JSON.parse(await f.text()),Date.now());if(t!==token)return;feed=x;$('status').textContent='保存済み分析結果・取得時刻 '+new Date(x.generatedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});}catch{if(t!==token)return;$('status').textContent='読み込み失敗';}render();});
- setInterval(()=>render(),30000);
+ $('file').addEventListener('change',async e=>{manual=true;const t=++token,f=e.target.files?.[0];feed=null;render();$('status').textContent='読み込み待ち';if(!f)return;try{if(f.size>2*1024*1024)throw Error('size');const x=validate(JSON.parse(await f.text()),Date.now());if(t!==token)return;feed=x;$('status').textContent='保存済み分析結果・取得時刻 '+new Date(x.generatedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});}catch{if(t!==token)return;$('status').textContent='読み込み失敗';}render();});
+ async function refresh(){
+  if(manual||loading||typeof location==='undefined'||location.protocol!=='http:'||location.hostname!=='127.0.0.1')return;
+  loading=true;const t=++token;
+  try{const r=await fetch('/api/review',{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('waiting');const x=validate(await r.json(),Date.now());if(t!==token||manual)return;feed=x;$('status').textContent='自動更新中 ／ '+(x.monitor.busy?'分析中':'待機中');}
+  catch{if(t!==token||manual)return;feed=null;$('status').textContent='最新の入力待ち・接続確認';}
+  finally{loading=false;if(t===token&&!manual)render();}
+ }
+ void refresh();setInterval(()=>{render();void refresh();},5000);
 })();
 </script></body></html>
