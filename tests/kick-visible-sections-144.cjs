@@ -82,3 +82,22 @@ assert.equal(box308.children[1].hidden,true,'late response ignored');
 secondProbe308.load();assert.equal(box308.children[1].hidden,false);assert.match(box308.children[1].src,/home-ranking-thumbnail/);
 const newer308=thumb308({id:'test',kickStreamId:'2',startedAt:'start2'});assert.ok(newer308!==box308);assert.equal(newer308.children[1].hidden,true);
 console.log('Kick emergency: changed event cards, case-insensitive host, cold edge relay, timeout fallback, stale image isolation PASS');
+
+
+async function testKickIndependentEvents308(){
+ const parser=worker.slice(worker.indexOf('function parseKickEvents143('),worker.indexOf('\nlet kickEventsPending308'));
+ const safe=worker.slice(worker.indexOf('function safeKickEvents143('),worker.indexOf('function parseKickEvents143('));
+ const cf=worker.slice(worker.indexOf('let kickEventsPending308'),worker.indexOf('\nasync function cfThumbHistory175('));
+ const store=new Map();let blocked=false,calls=0;
+ const fakeRead=async url=>{calls++;if(url==='https://kick.com/events/browse/upcoming'&&!blocked)return eventFixture308;throw Error('offline');};
+ const json=x=>({json:async()=>x,clone(){return this;}});
+ const fakeCache={default:{match:async k=>store.get(k.url),put:async(k,v)=>{store.set(k.url,v);}}};
+ const route=new Function('fetchBounded','HOME_RANKING_ORIGIN','caches','json','URL','Request',safe+parser+'\n'+cf+'\nreturn cfKickEvents143;')(fakeRead,'https://home.invalid',fakeCache,json,URL,Request);
+ const request=new Request('https://test.invalid/api/kick-events');
+ const a=await (await route(request)).json();
+ assert.equal(a.upcoming.status,'ok');assert.equal(a.upcoming.rows[0].host,'deenthegreat');assert.equal(a.live.status,'unavailable');assert.equal(calls,3);
+ store.delete('https://test.invalid/__cache/kick-events308');blocked=true;
+ const z=await (await route(request)).json();assert.equal(z.upcoming.status,'stale');assert.equal(z.upcoming.rows.length,1);
+ console.log('Independent official event read and explicitly stale last-good fallback PASS');
+}
+testKickIndependentEvents308().catch(e=>{console.error(e);process.exitCode=1;});
