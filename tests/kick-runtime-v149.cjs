@@ -75,6 +75,20 @@ const d=require(path.join(dir,'details.cjs'));
  resolveFrame(jpeg);await new Promise(r=>setImmediate(r));assert.equal(fallback.get(row).jpeg,jpeg);assert.equal(fallback.peek(row).jpeg,jpeg);assert.equal(fallback.peek({...row,startedAt:row.startedAt+1000}),null);assert.equal(fallback.status().success,1);
  assert.equal(fallback.get({...row,startedAt:row.startedAt+1000}),null);
  frameNow+=300001;assert.equal(fallback.get(row),null);await Promise.resolve();resolveFrame(Buffer.from('invalid'));await new Promise(r=>setImmediate(r));assert.equal(fallback.status().failures,1);
+ // Fair FIFO fallback: a frequently requested top-ranked channel must not jump ahead.
+ let fairNow=1800000000000;const order=[];
+ const fair=createKickFrameFallback174({clock:()=>fairNow,enabled:()=>true,capture:async id=>{order.push(id);return jpeg;}});
+ const a={id:'first',startedAt:fairNow-10000},b={id:'second',startedAt:a.startedAt},c={id:'third',startedAt:a.startedAt};
+ fair.get(a);fair.get(b);fair.get(c);await new Promise(r=>setImmediate(r));
+ assert.deepEqual(order,['first']);assert.equal(fair.status().queued,2);
+ fairNow+=20000;fair.get(a);await new Promise(r=>setImmediate(r));
+ assert.deepEqual(order,['first','second']);assert.equal(fair.peek(a).jpeg,jpeg);assert.equal(fair.peek(b).jpeg,jpeg);
+ fairNow+=20000;fair.get(a);await new Promise(r=>setImmediate(r));
+ assert.deepEqual(order,['first','second','third']);assert.equal(fair.peek(c).jpeg,jpeg);assert.equal(fair.status().queued,0);
+ // Expired requests must not capture a channel that has not been requested again.
+ fair.get({id:'old',startedAt:a.startedAt});fairNow+=180001;fair.get(a);await new Promise(r=>setImmediate(r));
+ assert.equal(order.includes('old'),false);
+ console.log('Fair FIFO and expired-request Kick live-frame regressions passed');
  const disabled=createKickFrameFallback174({enabled:()=>false,capture:()=>{throw Error('disabled spawned');}});
  assert.equal(disabled.get(row),null);assert.equal(disabled.status().stage,'disabled');
  await assert.rejects(kickFrameCapture174('invalid/url',()=>{throw Error('invalid spawned');}),/invalid-channel/);
