@@ -458,7 +458,6 @@ function kickImage(value){
  if(typeof value!=="string"||value.length>2048)return "";
  return /^https:\/\/(?:[a-z0-9-]+\.)*kick\.com\/[^\s<>\\]+$/i.test(value)?value:"";
 }
-function kickPage(payload){
 function kickJapaneseDisplay197(id,original){
  const names={"2455441":"しぐしぐ","9201758":"かつき","10773895":"ケントゥベータ","10790160":"よしおっくす","11500916":"マイゲロ","12926647":"はしもとくん","14460621":"白咲アイリス","17786654":"ぶっち","43343122":"のぶたろう","51582054":"みけねこ","53504259":"わおわお","54746928":"タガミです","54830978":"ガンク","56511144":"横山緑","56516047":"しわしわらくだ","56723710":"ハニー大木","56723834":"アトミックおじさん","56725150":"たくやん","56727504":"ゴロリ","56791489":"みなみの魔王","56803055":"ロバーツ","56803184":"ライトケア","56810108":"こふなばけんと","56819921":"ゴリライモ","56863246":"たにく","56866917":"ぞっくん","56962749":"ぜんか","57146018":"切れたナイフ","57235994":"ニコラ津山","57347704":"二宮金治郎","57435527":"ジンギスカン","57436928":"ずいえき","57441976":"まりにゃん","57442720":"加瀬ちゃん","57448890":"おったん","57456818":"踊る便所太郎","57502260":"のぶ料理長","57503516":"りりりたん","57503525":"アスカタン","57503599":"めぞたん","57597398":"ぴよこ","57667597":"やまおか","57768000":"ウェイパー高橋","57772149":"ドジョウ","57774259":"めじろう","57815996":"ドドンちゃん","57817123":"なべちゃんヌ","57830692":"しみっちゃん","57834089":"クルル","57844209":"野田草履","57855736":"ぽんちゃん","57855965":"タージマハル小林","57878709":"よっさん","57879073":"ごいんきょ","57879697":"こたっちぇ","57906245":"しゅうたそ","57961417":"三杯目ひかる","57974379":"うどんちゃんねる","58074376":"とろみ","58079783":"札幌","58085975":"イノシシ","58157738":"しんやっちょ","58194814":"おもち丸","58245683":"へらじょ","58256628":"かなた","58259129":"ひまわり","58262769":"あむな","58262995":"ポケカメン","58421339":"シェリコフ","58531254":"冨士島三百馬力","58565651":"関慎吾","58614702":"グレンかかく","58705865":"危ないサイトにはいくな","58905014":"ぱんだ院長","58912352":"こまち","58920292":"橘白夜","59011932":"あかね","59092485":"ゆつお","59161152":"テマキ","59176043":"せんちょさん","59183814":"ぽるぽん","59242190":"ユースケ","59368655":"ハライタ","59801563":"ホッシー","60593768":"りょうちゃん","60966004":"雪華綺晶","61212250":"カオス","62009783":"むらまこ","62371921":"鉄床らん","62449455":"ハムの人","62538840":"おさル","63668393":"ドカX","66794856":"勇者トロ","66896148":"伊藤福島","69275378":"グデグデ","71462030":"逢坂愛","75858781":"ヤミー","75921205":"こわい","77166688":"まろん","79369167":"ゼキシン","80242311":"私が噂のNo1四季","80422679":"ぺるしあ","80784156":"ネジコーチョー","80963700":"わいないな","83926653":"山岡🐱","84507101":"いけすか","85440142":"まがまり","86085137":"ほね太","86378561":"田中","86860872":"海老蔵🦐","89501494":"ゴングマン","89855749":"おしし","91105143":"みゅーつー","92411402":"瓜田純士","92621089":"なあぼう","94095800":"なおき兄さん","94918456":"みき","94928492":"冥界おいで","95573732":"れいこさま","95945187":"ねむこ","96844062":"ロンシン","97150534":"村田将一","97947033":"だいちゃん","97985413":"山本ゆりあ","98760356":"くる","99529252":"ユキちゃん","99785270":"わんたろう","102785657":"おてんばココやん","103171251":"えみし","103182915":"かるき","103318388":"AFちゃん","104554296":"夢川みかん","105815960":"柊木リファ","106468198":"ぶなまゆ","106745251":"太ももちゃん","107934030":"ホイミソ","108943807":"いずみ声かけ","113364932":"うみょん","113753734":"Uni君","116571152":"土岐しずか","118121280":"ビーナス","118767372":"爆音那智","119648434":"木村孔次朗","119712976":"シンジ","121075588":"ぴの","124813862":"ひろきっく","124829353":"あんのんくん","125545462":"イケちゃん","127407055":"水野蒼士","128495344":"みやちゃん","130128668":"まぐろ君","130720128":"亀川","131890019":"小岩井温汁せろり","133867124":"シバ"};
  const raw=typeof original==="string"?original.slice(0,100):"";
@@ -467,6 +466,7 @@ function kickJapaneseDisplay197(id,original){
  return /^[1-9]\d{0,14}$/.test(uid)&&Object.hasOwn(names,uid)?names[uid]:raw;
 }
 
+function kickPage(payload){
  if(!Array.isArray(payload?.data))throw Error("Kick応答形式が不正");
  const entries=[];let excluded=0;
  for(const r of payload.data){const slug=typeof (r?.channel?.slug??r?.slug)==="string"?(r.channel?.slug??r.slug).toLowerCase():"";const viewers=r?.viewer_count;if(!/^[a-z0-9_-]{1,40}$/.test(slug)||!Number.isSafeInteger(viewers)||viewers<0){excluded++;continue;}const language=typeof (r.language_code??r.language)==="string"?(r.language_code??r.language):"";if(!language){excluded++;continue;}if(!/^ja(?:-|$)/i.test(language))continue;entries.push({id:slug,kickVerified:typeof r.broadcaster_user?.is_verified==="boolean"?r.broadcaster_user.is_verified:null,kickOfficialId:officialGiftCount(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id),name:kickJapaneseDisplay197(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id,String(r.broadcaster_user?.username||slug)),kickOriginalName:String(r.broadcaster_user?.username||slug).slice(0,100),title:String(r.title||r.stream_title||"タイトルなし").slice(0,250),viewers,thumbnail:kickFrameCandidates(r).map(kickExplicitImage).find(Boolean)||"",thumbnailCandidates:kickFrameCandidates(r).map(kickExplicitImage).filter(Boolean),thumbnailVerified:true,startedAt:time(r.started_at??r.start_time??r.stream?.start_time),url:"https://kick.com/"+slug});}
@@ -2230,7 +2230,7 @@ function enhancedHomeFrames(d,now=Date.now()){
    if(type==="nico"&&d.niconicoStale===false){
     const fresh=t=>Number.isFinite(t)&&t<=now+30000&&now-t<=180000;
     if(row.active10m===null&&num(r.activeEstimate)!==null&&fresh(r.activeEstimateAt)){row.activeEstimate=r.activeEstimate;row.activeEstimateAt=r.activeEstimateAt;row.activeEstimateMethod=text(r.activeEstimateMethod,160);row.activeEstimateSeconds=num(r.activeEstimateSeconds);row.activeEstimateConfidence=r.activeEstimateConfidence==="medium"?"medium":"low";}
-    const cv=r.nicoConcurrentEstimate;if(cv?.model==="arrival-stay-3-5-10-v1"&&fresh(cv.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high)row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:cv.model};
+    const cv=r.nicoConcurrentEstimate;if(["arrival-stay-3-5-10-v1","arrival-weighted-2-5-10m-stay-3-5-10-v2","initial-arrival-v1","arrival-cohort-survival-v3"].includes(cv?.model)&&fresh(cv.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high&&(num(r.visitors)===null||cv.high<=r.visitors))row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:cv.model,initial:cv.initial===true||cv.model==="initial-arrival-v1",confidence:cv.confidence==="medium"?"medium":"low",seconds:num(cv.seconds),samples:num(cv.samples),coverage:num(cv.coverage),commentContext:["ndgr","counter"].includes(cv.commentContext)?cv.commentContext:"unavailable"};
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
    if(type==="kick"){
@@ -3190,6 +3190,14 @@ function nextErrorLog191(old,entry,now=Date.now()){
 }
 
 
+function kickGiftAvatar320(raw,id){
+ if(typeof raw!=='string'||raw.length>2048||!/^[1-9]\d{0,14}$/.test(id||''))return '';
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)return '';
+ if(u.hostname==='files.kick.com'&&u.pathname.startsWith('/images/user/'+id+'/profile_image/')&&/\.(webp|png|jpe?g)$/i.test(u.pathname))return u.href;
+ if(u.hostname==='kick.com'&&/^\/img\/default-profile-pictures\/default-avatar-\d+\.webp$/.test(u.pathname))return u.href;
+ }catch{}return '';
+}
+function kickGiftName320(v){return typeof v==='string'&&v.trim().length>0&&v.length<=100&&!/[<>&\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v)?v.trim():'';}
 function safeKickGiftRelay146(raw,news,now=Date.now()){
  const key=news?'events':'rows',empty={schema:1,status:'unavailable',complete:false,[key]:[]};
  if(raw?.schema!==1||!['ok','saved','unavailable'].includes(raw.status)||!Array.isArray(raw[key])||raw[key].length>50||raw.status==='unavailable')return empty;
@@ -3205,7 +3213,7 @@ function safeKickGiftRelay146(raw,news,now=Date.now()){
   }else{
    const id=bid(x.id),r=rank(x.rank),since=stamp(x.since),lastAt=stamp(x.lastAt),kicks=count(x.kicks),subscriptions=count(x.subscriptions);
    if(!id||seen.has(id)||!r||!since||!lastAt||since>lastAt||!(kicks>0||subscriptions>0))continue;
-   seen.add(id);out.push({id,rank:r,slug:slug(x.slug),kicks,subscriptions,yen:count(x.yen),since,lastAt});
+   seen.add(id);out.push({id,rank:r,slug:slug(x.slug),displayName:kickGiftName320(x.displayName)||kickJapaneseDisplay197(id,slug(x.slug)||'')||'',profilePicture:kickGiftAvatar320(x.profilePicture,id),kicks,subscriptions,yen:count(x.yen),since,lastAt});
   }
  }
  const rateDate=typeof raw.rateDate==='string'&&/^\d{4}-\d\d-\d\d$/.test(raw.rateDate)?raw.rateDate:null;
@@ -3213,7 +3221,7 @@ function safeKickGiftRelay146(raw,news,now=Date.now()){
 }
 async function cfKickGiftRelay146(request){
  if(request.method!=='GET')return json({status:'error'},405);
- const news=new URL(request.url).pathname==='/api/kick-gift-news',path=news?'/api/kick-gift-news':'/api/kick-gift-ranking',key=new Request(new URL('/__cache/kick-gift-relay146/'+(news?'news':'ranking'),request.url));
+ const news=new URL(request.url).pathname==='/api/kick-gift-news',path=news?'/api/kick-gift-news':'/api/kick-gift-ranking',key=new Request(new URL('/__cache/kick-gift-relay320/'+(news?'news':'ranking'),request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let data={schema:1,status:'unavailable',complete:false,[news?'events':'rows']:[]};
  try{data=safeKickGiftRelay146(JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},131072)),news);}catch{}
