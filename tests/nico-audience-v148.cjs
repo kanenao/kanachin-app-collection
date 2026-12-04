@@ -28,3 +28,23 @@ const worker=fs.readFileSync('worker.js','utf8'),html=fs.readFileSync('rankings/
 assert.ok(worker.includes('"arrival-cohort-survival-v3"'));assert.ok(html.includes('来場時系列と残存確率による推定'));
 for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
 console.log('Nico audience cohort scenarios, stale data, reset, bounds and relay integration passed');
+
+const guard=html.match(/cvFresh=([^;]+);metric\(metrics,"同時視聴者（推定）"/);
+assert.ok(guard,'per-metric timestamp guard');
+const fresh=new Function('cv','cvNow','stale','data','return '+guard[1]);
+assert.equal(fresh({at:now,low:1,value:2,high:3},now,false,{}),true);
+assert.equal(fresh({at:now-180001,low:1,value:2,high:3},now,false,{}),false);
+assert.equal(fresh({at:now,low:3,value:2,high:3},now,false,{}),false);
+assert.equal(fresh({at:now+30001,low:1,value:2,high:3},now,false,{}),false);
+const {predict,calibrate}=require('./nico-audience-calibration.cjs');
+const labels=Array.from({length:12},(_,i)=>Array.from({length:3},(_,j)=>{
+ const s={broadcast:'fixture'+i,at:i*100000+j*1000,source:'verified-concurrent-count',cohorts:[{count:100+i*10,young:100+j*30,old:200+j*60}]};
+ return {...s,label:predict(s,600)};
+})).flat();
+const fitted=calibrate(labels);
+assert.equal(fitted.status,'candidate');assert.equal(fitted.tauSeconds,600);
+assert.ok(fitted.holdoutMae<fitted.baselineMae);
+assert.equal(calibrate(labels.slice(0,5)).status,'insufficient-labels');
+assert.equal(calibrate([...labels,labels[0]]).status,'duplicate-label');
+assert.equal(calibrate(labels.map(s=>({...s,source:'estimated'}))).status,'insufficient-labels');
+console.log('Freshness and offline calibration synthetic regressions passed');
