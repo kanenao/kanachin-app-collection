@@ -53,12 +53,14 @@ function createHomeBridge({clock=Date.now}={}){
    const allowed=matches.length===1&&matches[0].editorialAllowed===true;
    const old=p&&p.current.streamId===o.streamId&&p.current.startedAt===o.startedAt?p:null;
    // Retain a baseline at least 60 seconds earlier, not the most recent poll.
-   let previous=old?.previous??null;
-   if(old&&o.at-old.current.at>=60000)previous=old.current;
-   if(previous&&(o.at-previous.at>900000||o.at<=previous.at))previous=null;
+   let samples=old?.samples??[];
+   samples=samples.filter(s=>s.at<o.at&&o.at-s.at<=900000);
+   const previous=[...samples].reverse().find(s=>o.at-s.at>=60000)??null;
+   samples.push(o);
+   if(samples.length>181)samples=samples.slice(-181);
    if(old&&o.at<old.current.at)continue;
    const pair={current:o,previous,editorialAllowed:allowed};
-   next.set(k,{current:o,previous});observations.push(pair);
+   next.set(k,{current:o,previous,samples});observations.push(pair);
    if(!allowed||matches[0].transcriptAllowed!==true)continue;
    const c=clips.filter(x=>x&&x.platform===o.platform&&x.channelId===o.channelId&&x.streamId===o.streamId&&x.startedAt===o.startedAt&&x.observedAt===o.at&&x.transcriptAllowed===true);
    if(c.length===1)accepted.push({...c[0]});
