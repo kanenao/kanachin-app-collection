@@ -10,6 +10,7 @@ on:
       - 'tests/follower-preview-server.test.cjs'
       - 'tests/live-evidence.test.cjs'
       - 'tests/live-bulletins.test.cjs'
+      - 'tests/local-ai-summary.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
       - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
@@ -24,6 +25,7 @@ on:
       - 'tests/follower-preview-server.test.cjs'
       - 'tests/live-evidence.test.cjs'
       - 'tests/live-bulletins.test.cjs'
+      - 'tests/local-ai-summary.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
       - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
@@ -49,5 +51,6 @@ jobs:
       - run: node --check ranking-research/export-follower-board.cjs
       - run: node tests/live-evidence.test.cjs
       - run: node tests/live-bulletins.test.cjs
+      - run: node tests/local-ai-summary.test.cjs
       - run: node tests/rank-observation-preview.test.cjs
       - run: node --check ranking-research/preview-bulletins.cjs
