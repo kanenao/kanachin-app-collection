@@ -62,8 +62,8 @@ function createHomeBridge({clock=Date.now}={}){
    const pair={current:o,previous,editorialAllowed:allowed};
    next.set(k,{current:o,previous,samples});observations.push(pair);
    if(!allowed||matches[0].transcriptAllowed!==true)continue;
-   const c=clips.filter(x=>x&&x.platform===o.platform&&x.channelId===o.channelId&&x.streamId===o.streamId&&x.startedAt===o.startedAt&&x.observedAt===o.at&&x.transcriptAllowed===true);
-   if(c.length===1)accepted.push({...c[0]});
+   const c=clips.filter(x=>x&&x.platform===o.platform&&x.channelId===o.channelId&&x.streamId===o.streamId&&x.startedAt===o.startedAt&&num(x.observedAt)&&x.observedAt>=o.startedAt&&x.observedAt<=o.at&&now-x.observedAt<=180000&&x.transcriptAllowed===true).sort((a,b)=>b.observedAt-a.observedAt);
+   if(c.length&&c.filter(x=>x.observedAt===c[0].observedAt).length===1)accepted.push({...c[0]});
   }
   history=next;
   return {schema:1,generatedAt:now,observations,clips:accepted};
