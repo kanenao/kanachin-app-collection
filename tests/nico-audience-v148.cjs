@@ -62,3 +62,19 @@ for(const v of [null,{at:now,low:0,value:0,high:0},{at:now-180001,low:1,value:2,
 }
 assert.ok(b.files['server.cjs'].includes('nicoConcurrentFresh319(r.nicoConcurrentEstimate)?r.nicoConcurrentEstimate.value:null'));
 console.log('Home concurrent display and counter reset regressions passed');
+
+const profileSource=source.slice(source.indexOf('function kickGiftAvatar320('),source.indexOf('function kickGiftRankRows143('));
+const {kickGiftProfiles320,kickGiftAvatar320}=new Function(profileSource+';return {kickGiftProfiles320,kickGiftAvatar320}')();
+const avatar='https://files.kick.com/images/user/123/profile_image/avatar.webp',pcache=new Map();
+const giftData={rows:[{id:'123',rank:1,slug:'test',yen:100,kicks:50},{id:'456',rank:2,slug:'other',yen:20}]};
+const profiles=kickGiftProfiles320(giftData,[{kickBroadcasterId:'123',name:'日本語名',profilePicture:avatar}],(id,name)=>id==='456'?'参考名':name,pcache,now);
+assert.equal(profiles.rows[0].displayName,'日本語名');assert.equal(profiles.rows[0].profilePicture,avatar);
+assert.equal(profiles.rows[1].displayName,'参考名');assert.equal(profiles.rows[1].profilePicture,'');
+assert.equal(profiles.rows[0].yen,100);assert.equal(profiles.rows[0].rank,1);
+assert.equal(kickGiftAvatar320(avatar,'456'),'');assert.equal(kickGiftAvatar320('https://evil.invalid/avatar.webp','123'),'');
+assert.equal(kickGiftProfiles320(giftData,[],(id,name)=>name,pcache,now+60000).rows[0].profilePicture,avatar);
+assert.equal(kickGiftProfiles320(giftData,[],(id,name)=>name,pcache,now+8*86400000).rows[0].profilePicture,'');
+assert.equal(kickGiftProfiles320(giftData,[{kickBroadcasterId:'123',name:'A',profilePicture:avatar},{kickBroadcasterId:'123',name:'B'}],(id,name)=>name,pcache,now).rows[0].profilePicture,'');
+assert.ok(worker.includes('profilePicture:kickGiftAvatar320(x.profilePicture,id)'));
+assert.ok(html.includes('kick-gift-person320'));assert.ok(source.includes('kick-gift-person320'));
+console.log('Kick gift profile identity, offline fallback, expiry and frontend parity passed');
