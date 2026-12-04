@@ -2400,7 +2400,7 @@ function kickGiftNewsWidget144(){
   }
 
  }
- async function poll(){if(document.hidden||busy||Date.now()-last<60000)return;busy=true;last=Date.now();try{const r=await fetch('/api/kick-events',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(!d||!['live','upcoming'].every(k=>['ok','stale','unavailable'].includes(d[k]?.status)&&Array.isArray(d[k].rows)))throw Error();state=d;}catch{if(state)state=Object.fromEntries(['live','upcoming'].map(k=>[k,{...state[k],status:'stale'}]));}finally{busy=false;paint();}}
+ async function poll(){if(document.hidden||busy||Date.now()-last<60000)return;busy=true;last=Date.now();try{const r=await fetch('/api/kick-events',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const d=await r.json();if(!d||!['live','upcoming'].every(k=>['ok','stale','unavailable'].includes(d[k]?.status)&&Array.isArray(d[k].rows)))throw Error();state=d;}catch{if(state)state=Object.fromEntries(['live','upcoming'].map(k=>[k,{...state[k],status:'stale'}]));}finally{busy=false;paint();}}
  const init=()=>{paint();poll();setInterval(()=>{paint();poll();},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();</script><script id="thumb-timeline175-script">
 (function thumbTimeline175(){
