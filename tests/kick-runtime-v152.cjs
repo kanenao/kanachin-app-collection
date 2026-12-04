@@ -94,6 +94,11 @@ const d=require(path.join(dir,'details.cjs'));
  assert.deepEqual(thumbs152.kickVerifiedJpeg152(row152,now152),[url152]);
  assert.ok(thumbs152.rowCandidates('kick',row152).includes(url152),'verified JPEG must survive candidate filtering without sidebar');
  assert.ok(thumbs152.kickDetail(payload152,row152).includes(url152));
+ const legacy152='https://images.kick.com/video_thumbnails/a/480.webp';
+ const both152={...payload152,livestream:{...payload152.livestream,thumbnail:{url:legacy152}}};
+ assert.deepEqual(thumbs152.kickDetail(both152,row152),[legacy152],'legacy detail contract remains unchanged');
+ assert.equal(thumbs152.rowCandidates('kick',{...row152,thumbnail:legacy152})[0],url152,'verified JPEG remains first independent candidate');
+
  assert.deepEqual(thumbs152.kickVerifiedJpeg152({...row152,startedAt:new Date(now152-1000).toISOString()},now152),[]);
  assert.deepEqual(thumbs152.kickVerifiedJpeg152({...row152,stale:true},now152),[]);
  assert.deepEqual(thumbs152.kickVerifiedJpeg152(row152,Date.now()+120001),[]);
