@@ -7,7 +7,7 @@ const {createBridgeRunner,writeAtomic,readJson}=require('../ranking-research/hom
  const snapshot={status:'ok',niconicoStale:false,niconicoFetchedAt:now,niconico:[row]};
  let policy={schema:1,generatedAt:now,permissions:[{platform:'niconico',channelId:'123',editorialAllowed:true}],clips:[]};
  const runner=createBridgeRunner({clock:()=>now,loadSnapshot:async()=>{if(failed)throw Error('unavailable');if(hold)await new Promise(r=>{release=r;});return snapshot;},loadPolicy:async()=>policy,write:async x=>{saved=x;}});
- assert.equal((await runner.tick()).observations,1);assert.equal(saved.observations[0].editorialAllowed,true);
+ assert.equal((await runner.tick()).observations,1);assert.equal(saved.observations[0].editorialAllowed,true);assert.equal(saved.validUntil,now+60000);
  hold=true;const p=runner.tick();assert.equal((await runner.tick()).status,'busy');release();await p;hold=false;
  policy=null;assert.equal((await runner.tick()).observations,0);
  failed=true;assert.equal((await runner.tick()).observations,0);
