@@ -126,10 +126,10 @@ async function testKickRedirectAndWarmRelay310(){
  const ranking={entries:[{id:'fixture',thumbnail:'https://images.kick.com/fixture.webp',thumbnailVerified:true}]};
  let order=[];
  const fakeCache={default:{match:async k=>k.url.includes('/rank-fixture')?new Response(JSON.stringify(ranking)):null,put:async()=>{}}};
- const live=new Function('caches','homeKickThumbnailRows261','rankingCacheKeys','imageCandidates','validatedThumb','thumbnailResponse','homeThumbnailResponse','kickProxyImage',fn+';return liveThumbnail;')(
-  fakeCache,()=>[],origin=>[new Request(origin+'/rank-fixture')],(...v)=>v.filter(Boolean),v=>v,async()=>{order.push('cdn');return null;},async request=>{order.push('relay');assert.equal(new URL(request.url).searchParams.get('id'),'fixture');return new Response('image',{headers:{'content-type':'image/jpeg'}});},v=>v);
+ const live=new Function('caches','homeKickThumbnailRows261','rankingCacheKeys','imageCandidates','validatedThumb','thumbnailResponse','homeThumbnailResponse','kickProxyImage','kickChikuwaImages','kickReferenceImages','kickEndpointImages',fn+';return liveThumbnail;')(
+  fakeCache,()=>[],origin=>[new Request(origin+'/rank-fixture')],(...v)=>v.filter(Boolean),v=>v,async()=>{order.push('cdn');return null;},async request=>{order.push('relay');assert.equal(new URL(request.url).searchParams.get('id'),'fixture');return new Response('image',{headers:{'content-type':'image/jpeg'}});},v=>v,async()=>{order.push('listing');return [];},async()=>{order.push('reference');return [];},async()=>{order.push('detail');return [];});
  const image=await live(new Request('https://test.invalid/api/live-thumbnail?service=kick&id=fixture'));
- assert.equal(image.status,200);assert.deepEqual(order,['cdn','relay']);
+ assert.equal(image.status,200);assert.deepEqual(order,['cdn','listing','reference','detail','detail','relay']);assert.equal(image.headers.get('cross-origin-resource-policy'),'cross-origin');
  console.log('Kick canonical redirect, same-origin links and warm-cache image relay PASS');
 }
 testKickRedirectAndWarmRelay310().catch(e=>{console.error(e);process.exitCode=1;});
