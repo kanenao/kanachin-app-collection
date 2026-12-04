@@ -69,3 +69,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 ## 音声ファイルからAI新聞を一括生成（ローカル試験）
 
 `node ranking-research/review-audio.cjs input.json <Python実行ファイル絶対パス> <faster-whisperモデルの絶対パス> <Ollamaモデル名>`。input.jsonはschema:1、observations、selection（platform/channelId）、clip（platform/channelId/streamId/startedAt/observedAt/captureStart/captureEnd/transcriptAllowed/audioPath）を含む、信頼済み収集側の入力。許可と枠・時刻一致を音声読込前に確認。PCM16 mono 16kHz WAV、60秒以内、5MiB上限、CPU int8・2スレッド、ローカルモデル限定、75秒の子プロセスタイムアウト。faster-whisperの事前インストールと変換済みモデルが必要（https://github.com/SYSTRAN/faster-whisper）。文字起こし→Ollama→既存新聞確認画面用JSONを標準出力に生成。配信元からの録音・自動収集、実機モデル・速度の検証は未実施。入力時刻と音声の対応は信頼済み収集側が保証する。出力は非公開レビュー用。テスト: `node tests/audio-edition.test.cjs`。
+
+## 複数配信のAI分析キュー
+
+`createReviewQueue({transcribe,analyze})` に信頼済み最新スナップショット `{observations,clips}` を sync し、tick を呼ぶと1配信ずつ分析する。最大100対象、処理完了から30秒間隔、古い観測（3分超）を除外。許可撤回・枠変更・音声メタデータ変更時はキャッシュを削除し、処理中の結果も採用しない。同じ観測時刻の重複処理なし。snapshot は非公開レビュー用の集計と分析結果のみ返し、文字起こしや音声パスを出力しない。`live-review-monitor.html` でJSONを手動確認できる。実際のスケジューラ、入力供給、永続化、公開は未接続。対象上限・間隔は暫定値。テスト: `node tests/live-review-queue.test.cjs`。
