@@ -57,3 +57,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 ## 自動更新・ローカルAPI試験運用
 
 `node ranking-research/follower-preview-server.cjs archive.json 31995` で起動し http://127.0.0.1:31995/ を開く。保存済み履歴を60秒間隔で読み直し、`GET /api/follower-board` はキャッシュのみ返す。失敗・期限切れは503。手動ファイルを選ぶとそのページの自動取得を停止（再読込で復帰）。ローカル127.0.0.1限定、書き込み・公開・外部CORSなし。実際の収集プロセス、自宅版本体・Cloudflare公開ルートは未接続。大きな履歴の解析負荷は未計測。テスト: `node tests/follower-preview-server.test.cjs`。
+
+## ローカル生成AI接続（レビュー専用）
+
+`createLocalSummarizer({model})` は運用者が選択したローカルモデルを `http://127.0.0.1:11434/api/chat` の構造化出力で呼び出す。https://docs.ollama.com/api/chat と https://docs.ollama.com/capabilities/structured-outputs を参照。入力は掲載・文字起こし利用の両方が許可された同一配信の直近5分以内の区間。観測から3分超は拒否。日本語200字以内の要約・カテゴリ・根拠区間IDを検証してレビュー待ちを返す。根拠IDの存在確認は要約内容の真偽を保証しない。自動公開なし。単一同時実行、30秒休止、45秒タイムアウト、4096コンテキスト、1分keep_aliveは暫定値。ローカルOllamaのクラウド接続も運用者側で無効にし、ローカルにインストールしたモデルだけを使うこと。実機Ollama・Whisper・許可確認・カードへの反映は未接続。テスト: `node tests/local-ai-summary.test.cjs`。
