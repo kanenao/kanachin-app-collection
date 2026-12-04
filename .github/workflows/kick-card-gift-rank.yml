@@ -5,6 +5,7 @@ on:
       - 'rankings/index.html'
       - 'live-ranking-updates/v0.5.146-candidate.json'
       - 'tests/kick-card-gift-rank-317.cjs'
+      - 'tests/kick-card-runtime-146.cjs'
       - '.github/workflows/kick-card-gift-rank.yml'
 permissions:
   contents: read
@@ -14,7 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,3 +23,12 @@ jobs:
           node-version: '22.16.0'
       - run: node tests/update-manifest-guard.cjs
       - run: node tests/kick-card-gift-rank-317.cjs
+      - name: Extract verified base and test actual candidate dashboard
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base.zip'
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+          node tests/kick-card-runtime-146.cjs (Join-Path $env:RUNNER_TEMP 'live-ranking-server-v0.4.7')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
