@@ -1835,9 +1835,9 @@ function gnUpdateScroll185(old,next){
  const rows=new Map(Array.from(old.children).filter(n=>n.dataset.gnKey185).map(n=>[n.dataset.gnKey185,n]));
  const children=Array.from(next.children).map(n=>{const prior=rows.get(n.dataset.gnKey185);if(prior&&n.classList.contains('gn-card253')){gnUpdateScroll185(prior.lastElementChild,n.lastElementChild);if(prior.firstElementChild.textContent!==n.firstElementChild.textContent)prior.firstElementChild.replaceWith(n.firstElementChild);return prior;}return prior&&prior.dataset.gnValue185===n.dataset.gnValue185?prior:n;});
  if(children.length===old.children.length&&children.every((n,i)=>n===old.children[i]))return true;
- old.replaceChildren(...children);
+ for(const n of [...old.children])if(!children.includes(n))n.remove();for(let index=0;index<children.length;index++){const n=children[index],at=old.children[index]||null;if(n===at)continue;if(n.parentNode===old&&typeof old.moveBefore==='function')old.moveBefore(n,at);else old.insertBefore(n,at);}
  const same=anchor&&children.find(n=>n.dataset.gnKey185===anchor.dataset.gnKey185);
- if(same)old.scrollTop+=same.getBoundingClientRect().top-top-offset;
+ if(same)old.scrollTop=Math.max(0,Math.min(old.scrollTop+same.getBoundingClientRect().top-top-offset,old.scrollHeight-old.clientHeight));
  else old.scrollTop=pos;
  gnRacePlay244(old,raceBefore244);return true;
 }
@@ -2462,7 +2462,7 @@ function kickGiftNewsWidget144(){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();</script><script id="rank-view-bridge314">(function rankViewBridge314(){
- const home=location.origin==='https://kane-nao.tail7d733c.ts.net',parentOrigin=home?'https://kanachin-app-collection.kanenao0224.workers.dev':location.origin;
+ const home=!!document.querySelector('button[data-mode]'),parentOrigin=home?'https://kanachin-app-collection.kanenao0224.workers.dev':location.origin;
  const selector=home?'button[data-mode]':'button[data-rank-view]',key='kanachin-ranking-view',normalize=v=>v==='niconico'?'nico':v;
  const valid=v=>['all','nico','kick','events'].includes(v);
  let applying=false;
