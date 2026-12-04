@@ -79,6 +79,25 @@ const d=require(path.join(dir,'details.cjs'));
  assert.deepEqual(teamRanks181(full({...kohaku,checkedAt:new Date(eventNow-20*86400000).toISOString()}),'1234',eventNow-20*86400000),[]);
  console.log('Gift event lifecycle and stale fast-page resurrection regressions passed');
 
+
+ // Local-only Nico account controls: authentication, same-origin POST and no credential echo.
+ const details311=require(path.join(dir,'details.cjs')),key311='a'.repeat(64);
+ let saved311=null,checks311=0;
+ const monitor311=details311.localMonitor139(()=>null,31995,{key:()=>key311,save:async session=>{saved311=session;return {status:'authenticated',userId:'12345',checkedAt:new Date().toISOString(),session};},check:async()=>{checks311++;return {status:'unverified',userId:'999'};}});
+ try{
+  await new Promise((resolve,reject)=>{monitor311.once('listening',resolve);monitor311.once('error',reject);});
+  const base311='http://127.0.0.1:31995',fake311='user_session_fake_fixture123456';
+  const page311=await fetch(base311+'/nico-account');assert.equal(page311.status,200);assert.match(await page311.text(),/ニコニコアカウント管理/);
+  const post311=(route,origin=base311,key=key311,body={session:fake311})=>fetch(base311+'/api/nico-account/'+route,{method:'POST',headers:{origin,authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await post311('save','https://example.invalid')).status,403);
+  assert.equal((await post311('save',base311,'b'.repeat(64))).status,401);
+  assert.equal((await post311('save',base311,key311,{session:'x'.repeat(1100)})).status,400);
+  assert.equal(saved311,null);
+  assert.equal((await fetch(base311+'/api/nico-account/save')).status,405);
+  const response311=await post311('save'),data311=await response311.json();assert.equal(response311.status,200);assert.equal(saved311,fake311);assert.equal(data311.userId,'12345');assert.equal(JSON.stringify(data311).includes(fake311),false);
+  const checked311=await (await post311('check')).json();assert.equal(checks311,1);assert.equal(checked311.userId,null);
+ }finally{await new Promise(resolve=>monitor311.close(resolve));}
+
  u.testFiles(dir);
  const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
  try{
