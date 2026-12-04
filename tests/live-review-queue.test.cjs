@@ -22,5 +22,17 @@ const data={schema:1,durationMs:10000,segments:[{id:'s1',startMs:0,endMs:5000,te
  const fresh=fixture('d');q.sync({observations:[fresh.p],clips:[fresh.clip]});pause=true;
  const p=q.tick();assert.equal((await q.tick()).status,'busy-or-paced');q.sync({observations:[],clips:[]});release();assert.equal((await p).status,'discarded');assert.equal(q.snapshot().analyses.length,0);
  now+=30000;q.sync({observations:[fresh.p,fresh.p],clips:[fresh.clip]});assert.equal(q.snapshot().monitor.eligible,0);
+ // A new ranking poll during transcription must not invalidate the same clip.
+ const next=fixture('e');const originalAt=next.p.current.at;
+ q.sync({observations:[next.p],clips:[next.clip]});const inFlight=q.tick();
+ now+=5000;const updated={...next.p,current:{...next.p.current,at:now}};
+ q.sync({observations:[updated],clips:[next.clip]});release();
+ assert.equal((await inFlight).status,'review-required');
+ assert.equal(q.snapshot().analyses[0].observedAt,originalAt);
+ assert.equal(q.snapshot().analyses.length,1);
+ // A withdrawn and re-granted permission cannot resurrect an in-flight result.
+ now+=30000;const other=fixture('f');q.sync({observations:[other.p],clips:[other.clip]});
+ const pending=q.tick();q.sync({observations:[{...other.p,editorialAllowed:false}],clips:[other.clip]});q.sync({observations:[other.p],clips:[other.clip]});release();
+ assert.equal((await pending).status,'discarded');assert.equal(q.snapshot().analyses.length,0);
  console.log('Multi-stream queue: serial work, pacing, consent withdrawal, in-flight discard, duplicate rejection, no transcript export PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
