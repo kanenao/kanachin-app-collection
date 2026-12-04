@@ -15,6 +15,8 @@ const {createReviewService}=require('../ranking-research/live-review-service.cjs
   const host=await new Promise((resolve,reject)=>{http.get(base+'/api/review',{headers:{Host:'other.invalid'}},r=>{r.resume();resolve(r.statusCode)}).on('error',reject)});assert.equal(host,403);
   now+=60001;assert.equal((await fetch(base+'/api/review')).status,503);assert.equal(eligible,0);
   input={...input,generatedAt:now};await service.refresh();assert.equal((await fetch(base+'/api/review')).status,200);
+  input={...input,generatedAt:now,validUntil:now+1000};await service.refresh();assert.equal((await fetch(base+'/api/review')).status,200);
+  now+=1000;assert.equal((await fetch(base+'/api/review')).status,503,'source permission expiry cannot be extended by polling');
   input=null;await service.refresh();assert.equal((await fetch(base+'/api/review')).status,503);assert.equal(eligible,0);
   assert.ok(syncs>=4);console.log('Private review daemon: HTTP, no overlapping worker, input expiry, fail closed and origin guards PASS');
  }finally{if(release)release();await service.close();}
