@@ -8,7 +8,7 @@ const key=x=>x.platform+':'+x.channelId;
 const signature=x=>JSON.stringify([x.platform,x.channelId,x.streamId,x.startedAt,x.at??x.observedAt]);
 function createReviewQueue({transcribe,analyze,clock=Date.now,interval=30000,maxAccounts=100}={}){
  if(typeof transcribe!=='function'||typeof analyze!=='function'||!Number.isSafeInteger(interval)||interval<30000||!Number.isSafeInteger(maxAccounts)||maxAccounts<1||maxAccounts>100)throw Error('invalid queue options');
- let current=new Map(),clips=new Map(),observations=[],cache=new Map(),attempts=new Map(),busy=false,nextAt=0;
+ let revisions=new Map(),revision=0,current=new Map(),clips=new Map(),observations=[],cache=new Map(),attempts=new Map(),busy=false,nextAt=0;
  const stats={completed:0,unavailable:0,discarded:0};
  function sync(input){
   if(!Array.isArray(input?.observations)||input.observations.length>1000||!Array.isArray(input.clips)||input.clips.length>1000)throw Error('invalid queue snapshot');
@@ -36,18 +36,20 @@ function createReviewQueue({transcribe,analyze,clock=Date.now,interval=30000,max
   // Remove all old results on withdrawal, replacement, missing clip or changed audio.
   for(const [k,a] of cache)if(!next.has(k)||signature(next.get(k).current)!==signature(a)||JSON.stringify(nextClips.get(k))!==JSON.stringify(clips.get(k)))cache.delete(k);
   for(const k of attempts.keys())if(!next.has(k))attempts.delete(k);
-  current=next;clips=nextClips;observations=input.observations.filter(p=>p?.current&&!duplicate.has(key(p.current)));
+  const nextRevisions=new Map();
+  for(const [k,p] of next){const old=current.get(k),same=old&&signature(old.current)===signature(p.current)&&JSON.stringify(clips.get(k))===JSON.stringify(nextClips.get(k));nextRevisions.set(k,same?revisions.get(k):++revision);if(!same)attempts.delete(k);}
+  revisions=nextRevisions;current=next;clips=nextClips;observations=input.observations.filter(p=>p?.current&&!duplicate.has(key(p.current)));
  }
  async function tick(){
   const now=clock();if(busy||now<nextAt)return {status:'busy-or-paced'};
   const eligible=[...current].filter(([k,p])=>now-p.current.at<=180000&&!cache.has(k)&&attempts.get(k)?.signature!==signature(p.current)).sort((a,b)=>(attempts.get(a[0])?.at??-1)-(attempts.get(b[0])?.at??-1)||a[0].localeCompare(b[0]));
   if(!eligible.length)return {status:'idle'};
-  const [k,p]=eligible[0],clip=clips.get(k),sig=signature(p.current),clipSig=JSON.stringify(clip);
+  const [k,p]=eligible[0],clip=clips.get(k),sig=signature(p.current),clipSig=JSON.stringify(clip),rev=revisions.get(k);
   busy=true;attempts.set(k,{signature:sig,at:now});
   try{
    const edition=await analyzeAudioEdition({observations:[p],clip,selection:{platform:p.current.platform,channelId:p.current.channelId}},{transcribe,analyze,clock});
    const latest=current.get(k);
-   if(!latest||signature(latest.current)!==sig||JSON.stringify(clips.get(k))!==clipSig||clock()-p.current.at>180000){stats.discarded++;return {status:'discarded'};}
+   if(!latest||revisions.get(k)!==rev||signature(latest.current)!==sig||JSON.stringify(clips.get(k))!==clipSig||clock()-p.current.at>180000){stats.discarded++;return {status:'discarded'};}
    if(!edition.analysis){stats.unavailable++;return {status:'unavailable'};}
    cache.set(k,edition.analysis);stats.completed++;return {status:'review-required'};
   }catch{stats.unavailable++;return {status:'unavailable'};}
