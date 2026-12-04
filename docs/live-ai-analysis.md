@@ -23,3 +23,7 @@ tools/live-ai-analysis.cjs は自宅PC内のOllama chat API（127.0.0.1:11434）
 `tools/live-ai-local-runner.cjs` は独立プロセスとして稼働し、明示的に指定された localhost のランキングAPIを読み取る。既存サーバーには書き込まない。15秒以上の間隔で単一ワーカーを実行し、結果を指定した非公開ディレクトリの `live-ai-drafts.json` に原子的に保存する。取得失敗時は状態を unavailable とし、古い分析を現在の事実とは扱わない。
 
 Windows PowerShellで `LIVE_AI_ENABLED=1`（環境変数）、`LIVE_AI_HOME_PORT`（実際の自宅サーバーのポート）、`LIVE_AI_MODEL`（Ollamaに導入済みのモデル名）、`LIVE_AI_PRIVATE_DIR`（公開Webルート外の管理者専用ディレクトリ）を指定して `node tools/live-ai-local-runner.cjs` を実行する。WindowsではフォルダーACLを別途設定する。既定では無効。実機での起動・モデル接続・記事の公開は未確認。自動公開や自動起動は行わない。
+
+## 第4段階：管理者の非公開レビュー
+
+`LIVE_AI_PRIVATE_DIR` に保存された最新の下書きを `node tools/live-ai-review.cjs preview` でローカルHTMLに変換する。ブラウザで確認し、`list`、`approve ID [修正要約]`、`reject ID`、`revoke ID` で承認・訂正・却下・承認取消しを実施する。IDは分析内容と観測時刻に紐付くハッシュであり、古い版の誤承認を防ぐ。取得異常・期限切れの下書きは承認できない。レビュー記録は非公開ディレクトリに保存され、最大2000件。承認は公開許可の記録にとどまり、ネット公開・ランキングへの反映は行わない。プレビューは静的HTMLで、操作はコマンドから行う。WindowsではディレクトリのACLを設定し、公開ルートや同期共有フォルダーに置かない。異常終了でロックが残った場合はレビュー処理が停止していることを確認して手動解除する。
