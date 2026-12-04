@@ -1825,7 +1825,7 @@ async function liveThumbnail(request){
  if(request.method!=="GET")return new Response(null,{status:405});
  if(!(type==="nico"?/^lv\d{5,15}$/.test(id):type==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return new Response(null,{status:400});
  const preview=type==="nico"&&url.searchParams.get("preview")==="1";
- const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r51")+"/"+type+"/"+id+(preview?"/preview":""));
+ const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r308")+"/"+type+"/"+id+(preview?"/preview":""));
  const sourceKey=new Request(url.origin+"/__cache/nico-preview-source-r59/"+id);
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let rows=[];
@@ -1834,7 +1834,13 @@ async function liveThumbnail(request){
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
- if(!rows.length&&type!=="nico")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
+ if(!rows.length&&type==="kick"){
+  const relayUrl=new URL('/api/home-ranking-thumbnail',url.origin);
+  relayUrl.searchParams.set('service','kick');relayUrl.searchParams.set('id',id);
+  const relay=await homeThumbnailResponse(new Request(relayUrl));
+  if(relay.ok)return relay;
+  return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
+ }
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
@@ -2366,7 +2372,7 @@ async function homeThumbnailResponse(request){
  if(!target)return new Response(null,{status:400,headers:{...headers,"cache-control":"no-store"}});
  // Fixed origin, validated public ranking ID, no user-provided upstream URL.
  // Ignore browser cache busters and never follow upstream redirects.
- const key=new Request(new URL("/__cache/home-image-r126/"+service+"/"+id,url.origin));
+ const key=new Request(new URL("/__cache/home-image-r308/"+service+"/"+id,url.origin));
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let image=null;
  try{
@@ -3205,7 +3211,66 @@ async function cfKickGiftRelay146(request){
 }
 
 function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({title:e.title,phase,url:e.url,host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,1):[]}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows};}return out;}
-async function cfKickEvents143(request){if(request.method!=='GET')return json({status:'error'},405,'no-store');const key=new Request(new URL('/__cache/kick-events143',request.url));try{const hit=await caches.default.match(key);if(hit)return json(safeKickEvents143(await hit.json()),200,'public, max-age=60');}catch{}let d=null;try{d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/kick-events',{headers:{accept:'application/json'}},262144));}catch{}const result=json(safeKickEvents143(d),200,'public, max-age=60');try{await caches.default.put(key,result.clone());}catch{}return result;}
+function parseKickEvents143(html,phase){
+ const source='https://kick.com/events/browse/'+phase;
+ if(!['live','upcoming'].includes(phase)||typeof html!=='string'||html.length>6000000||!/<\/html\s*>\s*$/i.test(html))return null;
+ const clean=html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ const decode=v=>String(v||'').replace(/&(?:amp|quot|apos|lt|gt|nbsp|#39);/g,x=>({'&amp;':'&','&quot;':'"','&apos;':"'",'&#39;':"'",'&lt;':'<','&gt;':'>','&nbsp;':' '})[x]);
+ const attr=(tag,key)=>{const m=tag.match(new RegExp('(?:^|\\s)'+key+'\\s*=\\s*(["\'])([\\s\\S]*?)\\1','i'));return m?decode(m[2]):'';};
+ const plain=v=>decode(v.replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim();
+ const canonical=[...clean.matchAll(/<link\b[^>]*>/gi)].filter(m=>attr(m[0],'rel')==='canonical').map(m=>attr(m[0],'href'));
+ if(canonical.length!==1||canonical[0].replace(/\/$/,'')!==source)return null;
+ const rows=[],seen=new Set();
+ for(const m of clean.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article\s*>/gi)){
+  const cls=attr(m[1],'class');if(m[2].length>200000||/<article\b/i.test(m[2]))continue;
+  const knownClass=/(?:^|\s)(?:group\/(?:live|upcoming)-event|group\/event)(?:\s|$)/.test(cls);
+  const reminder=/<button\b[^>]*>[\s\S]{0,500}?(?:Remind me|リマインダー|通知する)[\s\S]{0,500}?<\/button>/i.test(m[2]);
+  const eventImage=[...m[2].matchAll(/<img\b[^>]*>/gi)].some(x=>/^https:\/\/content\.kick\.com\/[^<>\s]{1,2048}$/i.test(attr(x[0],'src')));
+  if(!knownClass&&!(phase==='upcoming'&&reminder&&eventImage))continue;
+  const title=plain(m[2].match(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i)?.[1]||'');if(!title||title.length>250||/[<>\u0000-\u001f]/.test(title))continue;
+  const links=[...m[2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)].map(a=>({href:attr(a[1],'href'),label:attr(a[1],'aria-label'),text:plain(a[2])}));
+  const roots=[...new Set(links.map(a=>a.href).filter(a=>/^\/events\/[a-z0-9_-]{1,150}$/.test(a)))];
+  if(roots.length!==1&&phase==='live'||roots.length>1)continue;
+  const root=roots[0]||null,id=root?.slice(8)||null;
+  const liveEvidence=phase==='live'&&[...m[2].matchAll(/<[^>]+>/g)].some(t=>attr(t[0],'data-testid')==='live-status-dot');
+  if(phase==='live'&&!liveEvidence)continue;
+  const hosts=phase==='upcoming'?[...new Set(links.filter(a=>/^\/[a-z0-9_-]{1,40}$/i.test(a.href)&&a.href.slice(1).toLowerCase()===a.text.toLowerCase()&&!['events','browse','home','following'].includes(a.href.slice(1).toLowerCase())).map(a=>a.href.slice(1).toLowerCase()))]:[];
+  if(!root&&hosts.length!==1)continue;
+  let channels=[];
+  if(phase==='live'&&id){channels=[...new Set(links.map(a=>{const k=/^\/events\/([a-z0-9_-]{1,150})\?no-embedded-player=1&c=([a-z0-9_-]{1,40})$/.exec(a.href);return k&&k[1]===id&&a.label.toLowerCase()===k[2]&&a.text.toLowerCase()===k[2]?k[2]:null;}).filter(Boolean))];if(channels.length!==1||links.some(a=>/参加チャンネル|participating channels/i.test(a.label+' '+a.text)))channels=[];}
+  const key=id||hosts[0]+':'+title;if(seen.has(key))continue;seen.add(key);
+  rows.push({id:key,title,phase,url:root?'https://kick.com'+root:'https://kick.com/'+hosts[0],host:hosts.length===1?hosts[0]:null,liveChannels:channels});
+  if(rows.length>=100)break;
+ }
+ return rows.length?rows:null;
+}
+let kickEventsPending308=null;
+async function kickEventsDirect308(phase,read=fetchBounded){
+ try{const rows=parseKickEvents143(await read('https://kick.com/events/browse/'+phase,{headers:{accept:'text/html'}},6000000),phase);return rows?{status:'ok',checkedAt:Date.now(),rows}:null;}catch{return null;}
+}
+async function cfKickEvents143(request){
+ if(request.method!=='GET')return json({status:'error'},405,'no-store');
+ const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/kick-events308'),lastKey=new Request(origin+'/__cache/kick-events-last308');
+ try{const hit=await caches.default.match(key);if(hit)return json(safeKickEvents143(await hit.json()),200,'public, max-age=15');}catch{}
+ if(kickEventsPending308)return json(await kickEventsPending308,200,'public, max-age=15');
+ kickEventsPending308=(async()=>{
+  let last=null;
+  try{const hit=await caches.default.match(lastKey);if(hit)last=await hit.json();}catch{}
+  const directPromise=Promise.all(['live','upcoming'].map(k=>kickEventsDirect308(k)));
+  const homePromise=fetchBounded(HOME_RANKING_ORIGIN+'/api/kick-events',{headers:{accept:'application/json'}},262144).then(JSON.parse).catch(()=>null);
+  const [direct,remote]=await Promise.all([directPromise,homePromise]);
+  const now=Date.now(),home=safeKickEvents143(remote,now),previous=safeKickEvents143(last,now),out={};
+  for(const [i,k] of ['live','upcoming'].entries()){
+   const candidates=[home[k],direct[i],previous[k]].filter(x=>x&&x.status!=='unavailable'&&Number.isSafeInteger(x.checkedAt)&&x.checkedAt<=now&&now-x.checkedAt<=3600000);
+   candidates.sort((a,b)=>(a.status==='ok'?0:1)-(b.status==='ok'?0:1)||b.checkedAt-a.checkedAt);
+   out[k]=candidates[0]||{status:'unavailable',checkedAt:null,rows:[]};
+  }
+  const result=safeKickEvents143(out,now);
+  try{await caches.default.put(key,json(result,200,'public, max-age=30'));if(Object.values(result).some(x=>x.rows.length))await caches.default.put(lastKey,json(result,200,'public, max-age=3600'));}catch{}
+  return result;
+ })();
+ try{return json(await kickEventsPending308,200,'public, max-age=15');}finally{kickEventsPending308=null;}
+}
 
 async function cfThumbHistory175(request){
  const u=new URL(request.url),kind=u.searchParams.get('platform'),id=u.searchParams.get('id')||'',image=u.pathname==='/api/thumb-history-image',frame=u.searchParams.get('frame')||'';
