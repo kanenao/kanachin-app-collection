@@ -1827,7 +1827,7 @@ async function liveThumbnail(request){
  if(request.method!=="GET")return new Response(null,{status:405});
  if(!(type==="nico"?/^lv\d{5,15}$/.test(id):type==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return new Response(null,{status:400});
  const preview=type==="nico"&&url.searchParams.get("preview")==="1";
- const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r308")+"/"+type+"/"+id+(preview?"/preview":""));
+ const key=new Request(url.origin+"/__cache/live-thumbnail-"+(type==="nico"?"r59":"r316")+"/"+type+"/"+id+(preview?"/preview":""));
  const sourceKey=new Request(url.origin+"/__cache/nico-preview-source-r59/"+id);
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  let rows=[];
@@ -1836,13 +1836,8 @@ async function liveThumbnail(request){
  for(const cacheKey of rows.length?[]:rankingCacheKeys(url.origin,type)){
   try{const response=await caches.default.match(cacheKey);const data=response&&await response.json();if(Array.isArray(data?.entries)&&data.entries.some(x=>x.id===id)){rows=data.entries;break;}}catch{}
  }
- if(!rows.length&&type==="kick"){
-  const relayUrl=new URL('/api/home-ranking-thumbnail',url.origin);
-  relayUrl.searchParams.set('service','kick');relayUrl.searchParams.set('id',id);
-  const relay=await homeThumbnailResponse(new Request(relayUrl));
-  if(relay.ok)return relay;
-  return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
- }
+ // A cold edge may have no ranking cache. Independently observed public
+ // listing images can still establish channel membership without trusting caller URLs.
  // Cache API is local to an edge location. A valid public Nico watch ID may
  // use the bounded legacy source even if this edge has no ranking cache.
  const known=rows.find(x=>x.id===id)||{id},rankImages=imageCandidates(known.thumbnail,...(known.thumbnailCandidates||[]));
@@ -1868,25 +1863,30 @@ async function liveThumbnail(request){
   result=await tryImages(direct.slice(0,3),true);
   if(!result&&rows.length){try{const saved=await caches.default.match(sourceKey);if(saved)result=await tryImages([(await saved.json())?.url],true);}catch{}}
  }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true);
- // Ranking-cache membership does not guarantee that its CDN URLs still work.
- // Try the fixed home relay before expensive secondary discovery.
- if(!result&&type==="kick"){
-  const relayUrl=new URL('/api/home-ranking-thumbnail',url.origin);
-  relayUrl.searchParams.set('service','kick');relayUrl.searchParams.set('id',id);
-  const relay=await homeThumbnailResponse(new Request(relayUrl));
-  if(relay.ok)return relay;
- }
+ // Public listing sources are independent of the home relay.
  if(!result&&type==="nico"&&rows.length)result=await tryImages(initial.slice(0,2));
  if(!result&&type==="kick")result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
  if(!result&&type==="kick")result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
- if(!result&&type==="kick"){
+ if(!result&&type==="kick"&&rows.length){
   for(const suffix of ["/livestream",""]){
    result=await tryImages((await kickEndpointImages(id,known,suffix)).slice(0,2),true);
    if(result)break;
   }
   if(!result)result=await tryImages(rankImages,type==="kick"&&known.thumbnailVerified===true);
  }else if(!result&&rows.length)result=await tryImages(await resolveThumbnailCandidates(type,id,rows),false);
- if(!result)result=new Response(null,{status:404,headers:{"cache-control":"public, max-age=25"}});
+ if(!result&&type==="kick"){
+  const relayUrl=new URL('/api/home-ranking-thumbnail',url.origin);
+  relayUrl.searchParams.set('service','kick');relayUrl.searchParams.set('id',id);
+  const relay=await homeThumbnailResponse(new Request(relayUrl));
+  if(relay.ok){
+   // Only this public, validated image route is embeddable from the home dashboard.
+   // Do not relax the same-origin policy on the underlying home relay endpoint.
+   const headers=new Headers(relay.headers);
+   headers.set("cross-origin-resource-policy","cross-origin");
+   result=new Response(relay.body,{status:200,headers});
+  }
+ }
+ if(!result)result=new Response(null,{status:404,headers:{"cache-control":type==="kick"?"public, max-age=5":"public, max-age=25"}});
  if(type==="nico"&&workingSource){try{await caches.default.put(sourceKey,json({url:workingSource},200,"public, max-age=120"));}catch{}}
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
