@@ -3261,7 +3261,7 @@ async function cfKickEvents143(request){
   const [direct,remote]=await Promise.all([directPromise,homePromise]);
   const now=Date.now(),home=safeKickEvents143(remote,now),previous=safeKickEvents143(last,now),out={};
   for(const [i,k] of ['live','upcoming'].entries()){
-   const candidates=[home[k],direct[i],previous[k]].filter(x=>x&&x.status!=='unavailable'&&Number.isSafeInteger(x.checkedAt)&&x.checkedAt<=now&&now-x.checkedAt<=3600000);
+   const candidates=[home[k],direct[i],{...previous[k],status:previous[k].status==='unavailable'?'unavailable':'stale'}].filter(x=>x&&x.status!=='unavailable'&&Number.isSafeInteger(x.checkedAt)&&x.checkedAt<=now&&now-x.checkedAt<=3600000);
    candidates.sort((a,b)=>(a.status==='ok'?0:1)-(b.status==='ok'?0:1)||b.checkedAt-a.checkedAt);
    out[k]=candidates[0]||{status:'unavailable',checkedAt:null,rows:[]};
   }
