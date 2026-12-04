@@ -16,6 +16,7 @@ on:
       - 'tests/live-review-queue.test.cjs'
       - 'tests/live-review-service.test.cjs'
       - 'tests/home-ai-bridge.test.cjs'
+      - 'tests/home-ai-bridge-runner.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
       - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
@@ -36,6 +37,7 @@ on:
       - 'tests/live-review-queue.test.cjs'
       - 'tests/live-review-service.test.cjs'
       - 'tests/home-ai-bridge.test.cjs'
+      - 'tests/home-ai-bridge-runner.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
       - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
@@ -67,6 +69,7 @@ jobs:
       - run: node tests/live-review-queue.test.cjs
       - run: node tests/live-review-service.test.cjs
       - run: node tests/home-ai-bridge.test.cjs
+      - run: node tests/home-ai-bridge-runner.test.cjs
       - run: node --check ranking-research/review-audio.cjs
       - run: node --check ranking-research/review-edition.cjs
       - run: node tests/rank-observation-preview.test.cjs
