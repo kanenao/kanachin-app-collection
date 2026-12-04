@@ -15,6 +15,14 @@ const d=require(path.join(dir,'details.cjs'));
  let now=1000,fail=false,calls=0;
  assert.equal(d.parseKickEvents143("<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/upcoming/\"></head><body><article class=\"changed-class\"><img src=\"https://content.kick.com/events/fixture.jpg\"><h3>Future Event</h3><a href=\"/DeenTheGreat\">DeenTheGreat</a><button>Remind me</button></article></body></html>",'upcoming')[0].host,'deenthegreat');
  assert.deepEqual(d.parseKickEvents143("<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/live\"></head><body><article class=\"changed-class\"><a href=\"/events/example\"><h3>Live event</h3></a><img src=\"https://content.kick.com/events/fixture.jpg\"><span>Participating channels</span><a href=\"/events/example?no-embedded-player=1&amp;c=host\" aria-label=\"host\">host</a></article></body></html>",'live')[0].liveChannels,[]);
+
+ const jpCard=live.replace('class="group/live-event"','class="group/live-event" data-event-country="JP"');
+ assert.equal(d.parseKickEvents143(doc('live',jpCard),'live')[0].japanDomestic,true);
+ assert.equal(d.parseKickEvents143(doc('live',live),'live')[0].japanDomestic,false);
+ assert.equal(d.parseKickEvents143(doc('live',jpCard.replace('<h3>Fixture</h3>','<h3>Fixture</h3><p>Live from Bangkok</p>')),'live')[0].japanDomestic,false);
+ assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('<h3>Future</h3>','<h3>Japan trip</h3><p>Japanese</p>')),'upcoming')[0].japanDomestic,false);
+ assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('<h3>Future</h3>','<h3>Future</h3><p>Taking place in Tokyo</p>')),'upcoming')[0].japanDomestic,true);
+
  const collector=d.createKickEventList143(async url=>{calls++;if(fail)throw Error('blocked');return url.endsWith('/live')?doc('live',live):doc('upcoming',up);},()=>now);
  assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('href="/guest"','href="https://kick.com/guest/"')),'upcoming')[0].host,'guest');
  assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('href="/guest"','href="https://example.invalid/guest/"')),'upcoming'),null);
@@ -123,7 +131,7 @@ const d=require(path.join(dir,'details.cjs'));
   assert.equal(health?.mode,'hybrid-v0.5.145');
   const publicAccount311=await fetch('http://127.0.0.1:31993/api/nico-account/save',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.ok(!publicAccount311.ok,'public ranking listener must not accept account changes');
   const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');const frames=await(await fetch('http://127.0.0.1:31993/api/kick-frame-status')).json();assert.equal(frames.enabled,false);assert.equal(frames.stage,'disabled');
-  const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/typeof old.moveBefore/);assert.match(html,/const home=!!document.querySelector\('button\[data-mode\]'\)/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+  const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/kick-scope316/);assert.match(html,/japanDomestic===true/);assert.match(html,/typeof old.moveBefore/);assert.match(html,/const home=!!document.querySelector\('button\[data-mode\]'\)/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
 
   assert.match(html,/rank-observation-preview-script/);
   assert.match(html,/rankObservationPreview\?\.paintHome\(d,panels\)/);
