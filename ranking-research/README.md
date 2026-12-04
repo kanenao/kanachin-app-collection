@@ -85,3 +85,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 ## 自宅APIからAI入力を定期生成
 
 `node ranking-research/home-ai-bridge-runner.cjs <自宅APIのポート> policy.json ai-input.json` を起動すると、127.0.0.1の `/api/rankings` を取得し5秒休止間隔でAIサービス用JSONを生成する。policy.jsonは信頼済みローカル管理側のschema:1、generatedAt（60秒以内）、permissions、clips。失敗時は空の入力を書き出す。音声収集や利用許可の確認は別途必要。ai-input.jsonを前述のlive-review-service.cjsへ指定。出力先は公開フォルダ外・アクセス制限済みの専用ディレクトリとする。Windowsでの原子的置換、実際のAPIのフィールド・稼働・モデル性能はCIおよび実機検証が必要。5秒ポーリングでも60秒以上前の比較値を保持。テスト: `node tests/home-ai-bridge-runner.test.cjs`。
+
+## 取得時刻の進行とAI処理の整合性
+
+ランキングの取得時刻と文字起こしの観測時刻は別。最新の配信ID・開始時刻が同じで、音声観測時刻が最新のランキング時刻以下かつ3分以内なら、その音声を継続処理できる。音声用の観測にはランキング数値をコピーしない。要約は元の観測時刻を持ち、最新ランキングに付く場合も時刻は書き換えない。許可撤回・再許可、別枠、音声メタデータ変更、期限切れは処理中でも結果を破棄。最新同時刻の音声メタデータが複数ある場合は除外。新しい音声に切り替わる頻度は実機の処理速度に合わせる必要がある。
