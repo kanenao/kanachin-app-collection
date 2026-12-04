@@ -2230,7 +2230,7 @@ function enhancedHomeFrames(d,now=Date.now()){
    if(type==="nico"&&d.niconicoStale===false){
     const fresh=t=>Number.isFinite(t)&&t<=now+30000&&now-t<=180000;
     if(row.active10m===null&&num(r.activeEstimate)!==null&&fresh(r.activeEstimateAt)){row.activeEstimate=r.activeEstimate;row.activeEstimateAt=r.activeEstimateAt;row.activeEstimateMethod=text(r.activeEstimateMethod,160);row.activeEstimateSeconds=num(r.activeEstimateSeconds);row.activeEstimateConfidence=r.activeEstimateConfidence==="medium"?"medium":"low";}
-    const cv=r.nicoConcurrentEstimate;if(cv?.model==="arrival-stay-3-5-10-v1"&&fresh(cv.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high)row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:cv.model};
+    const cv=r.nicoConcurrentEstimate;if(["arrival-stay-3-5-10-v1","arrival-weighted-2-5-10m-stay-3-5-10-v2","initial-arrival-v1","arrival-cohort-survival-v3"].includes(cv?.model)&&fresh(cv.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high&&(num(r.visitors)===null||cv.high<=r.visitors))row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:cv.model,initial:cv.initial===true||cv.model==="initial-arrival-v1",confidence:cv.confidence==="medium"?"medium":"low",seconds:num(cv.seconds),samples:num(cv.samples),coverage:num(cv.coverage),commentContext:["ndgr","counter"].includes(cv.commentContext)?cv.commentContext:"unavailable"};
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
    if(type==="kick"){
