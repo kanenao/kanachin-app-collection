@@ -1,0 +1,27 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const html=fs.readFileSync('rankings/index.html','utf8'),b=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.146-candidate.json','utf8'));
+assert.equal(b.version,'0.5.146');assert.equal(Object.keys(b.files).length,12);
+for(const [name,s] of Object.entries(b.files)){assert.ok(Buffer.byteLength(s)<=512*1024,name);if(name.endsWith('.cjs'))new Function(s);}
+const extract=s=>s.slice(s.indexOf('function kickCardGiftMatch317('),s.indexOf('function kickGiftRankWidget143('));
+assert.equal(extract(html),extract(b.files['details.cjs']));
+for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+const match=new Function(extract(html)+';return kickCardGiftMatch317')();
+const row={id:'123',slug:'fixture',rank:2,kicks:500,subscriptions:3,yen:3000,since:123};
+const d={status:'ok',rows:[row]};
+assert.deepEqual(match('fixture','123',d),{rank:2,kicks:500,subs:3,yen:3000,since:123,identity:'id'});
+assert.equal(match('renamed','123',d).rank,2);
+assert.equal(match('fixture','999',d),null);
+assert.equal(match('fixture',null,d).identity,'slug');
+assert.equal(match('fixture',null,{...d,rows:[row,{...row,id:'456'}]}),null);
+assert.equal(match('fixture','123',{...d,rows:[row,row]}),null);
+assert.equal(match('fixture','123',{...d,status:'unavailable'}),null);
+assert.equal(match('fixture','123',{...d,status:'saved',rows:[{...row,yen:null,kicks:0,subscriptions:null}]}).yen,null);
+assert.equal(match('fixture','123',{...d,rows:[{...row,kicks:0}]}).kicks,0);
+for(const s of [html,b.files['details.cjs']]){
+ assert.ok(s.includes('cardData=d;cardStale=false;paintCards();'));
+ assert.ok(s.includes('cardStale=!!cardData;paintCards();'));
+ assert.ok(s.includes("old?.dataset.sig===mark"));
+ assert.ok(s.includes("順位未取得"));
+}
+console.log('Kick gift card identity, missing values, saved data, script syntax and home/public parity passed');
