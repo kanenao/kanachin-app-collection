@@ -48,3 +48,17 @@ assert.equal(calibrate(labels.slice(0,5)).status,'insufficient-labels');
 assert.equal(calibrate([...labels,labels[0]]).status,'duplicate-label');
 assert.equal(calibrate(labels.map(s=>({...s,source:'estimated'}))).status,'insufficient-labels');
 console.log('Freshness and offline calibration synthetic regressions passed');
+
+const resetRow={startedAt:now-900000,visitorsAt:now,visitors:100};
+const resetHistory=[{t:now-500000,n:500},{t:now-300000,n:20},{t:now-240000,n:40},{t:now-120000,n:70},{t:now,n:100}];
+assert.equal(calc(resetRow,resetHistory,now).initial,true);
+assert.equal(calc(null,[],now),null);
+assert.equal(calc(row,recent,NaN),null);
+const homeGuard=b.files['server.cjs'].match(/function nicoConcurrentFresh319\(cv,now=Date\.now\(\)\)\{[^}]+\}/);
+assert.ok(homeGuard);
+const homeFresh=new Function(homeGuard[0]+';return nicoConcurrentFresh319')();
+for(const v of [null,{at:now,low:0,value:0,high:0},{at:now-180001,low:1,value:2,high:3},{at:now+30001,low:1,value:2,high:3},{at:now,low:3,value:2,high:3}]){
+ assert.equal(homeFresh(v,now),fresh(v,now,false,{}),'public/home freshness parity');
+}
+assert.ok(b.files['server.cjs'].includes('nicoConcurrentFresh319(r.nicoConcurrentEstimate)?r.nicoConcurrentEstimate.value:null'));
+console.log('Home concurrent display and counter reset regressions passed');
