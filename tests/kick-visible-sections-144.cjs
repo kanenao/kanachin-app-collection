@@ -133,3 +133,18 @@ async function testKickRedirectAndWarmRelay310(){
  console.log('Kick canonical redirect, same-origin links and warm-cache image relay PASS');
 }
 testKickRedirectAndWarmRelay310().catch(e=>{console.error(e);process.exitCode=1;});
+
+ // Startup shell must paint standby immediately, not wait for home postMessage.
+ const shell312=JSON.parse(worker.match(/^const sharedDashboardShell127=(.*);$/m)[1]);
+ const script312=shell312.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const events312={},frames312=[];
+ const nodes312={screen:{append(n){frames312.push(n);}},status:{},message:{}};
+ const doc312={getElementById:k=>nodes312[k],createElement:()=>({style:{},setAttribute(){},remove(){this.removed=true;},contentWindow:{}}),addEventListener(){},hidden:false};
+ new Function('document','window','setInterval','fetch',script312)(doc312,{addEventListener(k,f){events312[k]=f;}},()=>{},()=>{throw Error('unexpected fetch');});
+ assert.equal(frames312.length,2);assert.match(frames312[0].src,/view=standby/);assert.equal(frames312[0].hidden,false);assert.equal(frames312[1].style.visibility,'hidden');
+ events312.message({origin:'https://example.invalid',source:frames312[1].contentWindow,data:{type:'kanachin-ranking-ready',kickExtras:true}});assert.equal(frames312[0].removed,undefined);
+ events312.message({origin:'https://kane-nao.tail7d733c.ts.net',source:frames312[1].contentWindow,data:{type:'kanachin-ranking-ready',kickExtras:false}});assert.equal(frames312[0].removed,undefined);
+ events312.message({origin:'https://kane-nao.tail7d733c.ts.net',source:frames312[1].contentWindow,data:{type:'kanachin-ranking-ready',kickExtras:true}});assert.equal(frames312[0].removed,true);assert.equal(frames312[1].style.visibility,'visible');
+ assert.match(html,/requestStartupSnapshot312\(\);void checkEnhanced\(\)/);
+ assert.match(html,/Date\.parse\(data\.fetchedAt\)<Date\.parse\(newest312\.fetchedAt\)/);
+ console.log('Immediate standby, trusted home handoff, startup snapshot and stale response protection PASS');

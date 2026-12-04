@@ -1464,6 +1464,7 @@ function acceptRankFrame(panel,data,previous,progress=false){
  const type=panel.dataset.platform,now=Date.now();
  if(enhancedMode)return;
  if(data.status!=="ok"||!Array.isArray(data.entries)||!Number.isFinite(Date.parse(data.fetchedAt)))throw Error(data.message||"取得失敗");
+ const newest312=rankPrevious.get(type);if(newest312&&Date.parse(data.fetchedAt)<Date.parse(newest312.fetchedAt))return;
  if(data.sharedTrend)acceptSharedTrend(type,data.sharedTrend);
  if(data.stale){const kept=rankPrevious.get(type)||previous||data;rankPrevious.set(type,kept);renderRanking(panel,kept,true);return;}
  if(progress&&type==="kick")data=mergeKickProgress(data,previous,now);
@@ -1516,12 +1517,24 @@ function showAutoCountdown(){
  if(node.textContent!==label)node.textContent=label;
 }
 function shouldRecoverNico(now,started,lastFrame,lastAttempt){return now-started>=15000&&(!lastFrame||now-lastFrame>=120000)&&(!lastAttempt||now-lastAttempt>=60000);}
+function requestStartupSnapshot312(){
+ if(document.hidden||rankingSnapshotTried||enhancedMode||rankPrevious.size>=2)return;
+ rankingSnapshotTried=true;
+ void fetch("/api/rankings-snapshot",{cache:"no-store",signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).then(data=>{
+  if(enhancedMode||data?.status!=="ok")return;
+  const now=Date.now();
+  for(const panel of rankPanels){const type=panel.dataset.platform,frame=data[type],at=Date.parse(frame?.fetchedAt);
+   if(frame?.status!=="ok"||!Array.isArray(frame.entries)||!frame.entries.length||frame.entries.length>100||!Number.isFinite(at)||at>now||now-at>900000||rankPrevious.has(type))continue;
+   try{acceptRankFrame(panel,{...frame,fromSnapshot:true},null);const saved=rankPrevious.get(type);if(saved){renderRanking(panel,saved,true);}}catch{}
+  }
+ }).catch(()=>{});
+}
 async function autoRankTick(){
  tickDurations();if(!enhancedChecked230||enhancedMode){showAutoCountdown();return;}
- if(!document.hidden&&!rankingSnapshotTried&&rankPrevious.size<2&&Date.now()-nicoRecoveryStarted>=1000){rankingSnapshotTried=true;void fetch("/api/rankings-snapshot",{cache:"no-store",signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).then(data=>{if(enhancedMode||data?.status!=="ok")return;for(const panel of rankPanels){const type=panel.dataset.platform,frame=data[type];if(frame?.status==="ok"&&frame.entries?.length&&!rankPrevious.has(type))try{acceptRankFrame(panel,{...frame,fromSnapshot:true},null);}catch{}}}).catch(()=>{});}
+ if(!document.hidden&&Date.now()-nicoRecoveryStarted>=1000)requestStartupSnapshot312();
  if(document.hidden||autoPaused){showAutoCountdown();return;}
  if(liveSocketOpen()&&!autoFallbackRunning&&shouldRecoverNico(Date.now(),nicoRecoveryStarted,nicoFrameAt,nicoRecoveryLast)&&!rankBusy.has("nico")){nicoRecoveryLast=Date.now();void loadRanking(false,"nico");}
- if(!liveSocketOpen()&&!autoFallbackRunning&&Date.now()>=autoNextAt){
+ if((!liveSocketOpen()||rankPrevious.size<2)&&!autoFallbackRunning&&Date.now()>=autoNextAt){
   autoFallbackRunning=true;autoNextAt=Date.now()+AUTO_RANK_INTERVAL;showAutoCountdown();
   try{await loadRanking();}finally{autoFallbackRunning=false;showAutoCountdown();}
  }
@@ -1657,12 +1670,12 @@ function setEnhancedMode(on,reason){
  const label=document.getElementById("rank-hybrid-label"),detail=document.getElementById("rank-hybrid-detail"),box=document.getElementById("rank-hybrid-mode");
  if(on!==enhancedMode){
   enhancedMode=on;enhancedThumbs.clear();enhancedPaint230.clear();nicoThumbPrune(new Set());kickThumbPrune(new Set());
-  for(const panel of rankPanels){panel.querySelector(".rank-list").replaceChildren();panel.querySelector(".rank-status").hidden=false;panel.querySelector(".rank-status").textContent="切替中…";}
+  for(const panel of rankPanels){panel.querySelector(".rank-status").hidden=false;panel.querySelector(".rank-status").textContent="接続先切替・前回表示を保持";}
   if(on){clearTimeout(liveRetry);liveRetry=null;++liveGeneration;try{liveSocket?.close();}catch{}liveSocket=null;autoUpdating=false;autoPaused=false;}
-  else{enhancedFrames.clear();liveAttempts=0;autoPaused=false;autoUpdating=false;autoNextAt=Date.now()+1000;rankingSnapshotTried=false;for(const panel of rankPanels){const type=panel.dataset.platform,data=rankPrevious.get(type);if(data&&Date.now()-Date.parse(data.fetchedAt)<=900000)renderRanking(panel,data,true);else{rankPrevious.delete(type);liveBaselines.delete(type);panel.querySelector(".rank-status").textContent="通常ランキング取得中…";}}connectLive();}
+  else{enhancedFrames.clear();liveAttempts=0;autoPaused=false;autoUpdating=false;autoNextAt=Date.now()+1000;rankingSnapshotTried=false;for(const panel of rankPanels){const type=panel.dataset.platform,data=rankPrevious.get(type);if(data&&Date.now()-Date.parse(data.fetchedAt)<=900000)renderRanking(panel,data,true);else{rankPrevious.delete(type);liveBaselines.delete(type);panel.querySelector(".rank-status").textContent=panel.querySelector(".rank-list").children.length?"自宅版の前回表示・通常ランキング取得中…":"通常ランキング取得中…";}}connectLive();}
  }
  const gifts=document.getElementById("home-nico-gift-events");if(gifts)gifts.hidden=false;
- label.textContent=on?"強化モード｜自宅サーバー接続中":"通常モード｜Cloudflare";
+ label.textContent=on?"強化モード｜自宅サーバー連携済み":"通常モード｜Cloudflare";
  detail.textContent=on?"自宅サーバーと同じ集計済みデータを10秒ごとに反映。独自の補完・再採点なし。停止時は通常モードへ自動切替。":reason||"従来のランキングを表示中。自宅サーバー復旧時に自動切替します。";
  box.style.background=on?"#e8f5ec":"#edf4ff";
  document.querySelector(".rank-eyebrow").textContent=on?"LIVE / TOP 100・50":"LIVE / TOP 10";
@@ -1687,9 +1700,9 @@ async function checkEnhanced(){
  }catch{homeConditional233=null;const first=!enhancedChecked230;enhancedChecked230=true;const age=Date.now()-checkEnhanced.lastGoodAt;if(enhancedMode&&Number.isFinite(age)&&age>=0&&age<30000){const detail=document.getElementById("rank-hybrid-detail");if(detail)detail.textContent="一時的な通信エラー｜最後に取得したランキングを保持しています（更新停止・再接続中）。";return;}setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
  finally{enhancedBusy=false;enhancedNextAt=Date.now()+(enhancedMode?10000:30000);if(!document.hidden)enhancedTimer=setTimeout(checkEnhanced,enhancedMode?10000:30000);showAutoCountdown();}
 }
-document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(enhancedTimer);else void checkEnhanced();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(enhancedTimer);else{requestStartupSnapshot312();void checkEnhanced();}});
 
-void pollHomeGift120();setInterval(()=>void pollHomeGift120(),60000);checkRankingHealth();liveStatus("自宅サーバーを優先確認中…");void checkEnhanced();showAutoCountdown();setInterval(autoRankTick,1000);setInterval(()=>{if(!document.hidden)for(const panel of rankPanels)paintLiveStart237(panel);},5000);void pollRankingNotices();setInterval(()=>{if(!liveSocketOpen())void pollRankingNotices();},30000);
+void pollHomeGift120();setInterval(()=>void pollHomeGift120(),60000);checkRankingHealth();liveStatus("保存ランキング取得・自宅サーバー確認中…");requestStartupSnapshot312();void checkEnhanced();showAutoCountdown();setInterval(autoRankTick,1000);setInterval(()=>{if(!document.hidden)for(const panel of rankPanels)paintLiveStart237(panel);},5000);void pollRankingNotices();setInterval(()=>{if(!liveSocketOpen())void pollRankingNotices();},30000);
 </script>
 <script>
 (()=>{
