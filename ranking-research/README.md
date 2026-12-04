@@ -65,3 +65,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 ## AI新聞の確認用一括生成
 
 `node ranking-research/review-edition.cjs input.json model kick channelId` で、入力schema:1の observations と transcripts を利用し、選択した1配信のOllama要約と注目度速報を統合した下書きJSONを標準出力へ生成。ニコニコは platform=niconico。UTF-8で保存して `ranking-research/live-review-edition.html` で開く。青緑白背景、サービス別・話題検索、根拠区間IDと取得時刻。順位なしでも単独AI要約を確認可能。最新同一枠・同一観測時刻・両方の許可を要求し、古い結果と曖昧な照合を除外。元の文字起こしは出力に含めないが、AI要約自体は機微情報を含む可能性があるため非公開・管理者確認用のみ。ファイル入力は信頼された収集側が作る前提。実際の文字起こし取得、権利確認、実機Ollama、自動スケジュール、永続記事、公開API・本体への接続は未実装。テスト: `node tests/live-review-edition.test.cjs`。
+
+## 音声ファイルからAI新聞を一括生成（ローカル試験）
+
+`node ranking-research/review-audio.cjs input.json <Python実行ファイル絶対パス> <faster-whisperモデルの絶対パス> <Ollamaモデル名>`。input.jsonはschema:1、observations、selection（platform/channelId）、clip（platform/channelId/streamId/startedAt/observedAt/captureStart/captureEnd/transcriptAllowed/audioPath）を含む、信頼済み収集側の入力。許可と枠・時刻一致を音声読込前に確認。PCM16 mono 16kHz WAV、60秒以内、5MiB上限、CPU int8・2スレッド、ローカルモデル限定、75秒の子プロセスタイムアウト。faster-whisperの事前インストールと変換済みモデルが必要（https://github.com/SYSTRAN/faster-whisper）。文字起こし→Ollama→既存新聞確認画面用JSONを標準出力に生成。配信元からの録音・自動収集、実機モデル・速度の検証は未実施。入力時刻と音声の対応は信頼済み収集側が保証する。出力は非公開レビュー用。テスト: `node tests/audio-edition.test.cjs`。
