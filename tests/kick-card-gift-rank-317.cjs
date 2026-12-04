@@ -30,4 +30,17 @@ for(const s of [html,b.files['details.cjs']]){
  assert.ok(s.includes("move=d.status==='saved'?'更新待ち':cardMoves.get(x.id)"));
 }
 assert.ok(b.files['server.cjs'].includes("workers.dev/api/live-thumbnail?')?15000:6000"));
+
+const server=b.files['server.cjs'],start=server.indexOf('let index=0,active=0,done=false;'),end=server.indexOf('fail289();}else if(urls.length',start);
+assert.ok(start>=0&&end>start);
+const race=new Function('sources','Image','img','box','current','setTimeout','clearTimeout',server.slice(start,end+'fail289();'.length));
+function fixture(){
+ const probes=[],timers=new Set(),img={remove(){this.removed=true;}},box={},current={};
+ class Probe{constructor(){probes.push(this);}}
+ race(['https://cdn.invalid/one','https://kanachin-app-collection.kanenao0224.workers.dev/api/live-thumbnail?service=kick','/api/thumbnail?platform=kick'],Probe,img,box,current,(fn,ms)=>{const t={fn,ms};timers.add(t);return t;},t=>timers.delete(t));
+ return {probes,timers,img,box,current};
+}
+let f=fixture();assert.equal(f.probes.length,2);const late=f.probes[0].onload;f.probes[1].onload();assert.match(f.img.src,/workers.dev/);late();assert.match(f.img.src,/workers.dev/);assert.equal(f.timers.size,0);f.img.onload();assert.equal(f.current.failed,false);
+f=fixture();f.probes[0].onerror();assert.equal(f.probes.length,3);assert.equal(f.timers.size,2);f.probes[2].onload();assert.match(f.img.src,/^\/api\/thumbnail/);
+f=fixture();f.probes[0].onerror();f.probes[1].onerror();f.probes[2].onerror();assert.equal(f.current.failed,true);assert.equal(f.box.textContent,'画像取得待ち');assert.equal(f.timers.size,0);
 console.log('Kick gift card identity, missing values, saved data, script syntax and home/public parity passed');
