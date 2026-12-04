@@ -210,6 +210,9 @@ const d=require(path.join(dir,'details.cjs'));
   const checked311=await (await post311('check')).json();assert.equal(checks311,1);assert.equal(checked311.userId,null);
  }finally{await new Promise(resolve=>monitor311.close(resolve));}
 
+ // Surface individual updater test output rather than only its generic failure message.
+ const diagnostic152=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'details-test.cjs')],{cwd:dir,env:process.env,stdio:'inherit',timeout:60000});
+ assert.equal(diagnostic152.status,0,'details-test.cjs failed');
  u.testFiles(dir);
  const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
  try{
