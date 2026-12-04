@@ -12,6 +12,7 @@ on:
       - 'tests/live-bulletins.test.cjs'
       - 'tests/local-ai-summary.test.cjs'
       - 'tests/live-review-edition.test.cjs'
+      - 'tests/audio-edition.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
       - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
@@ -28,6 +29,7 @@ on:
       - 'tests/live-bulletins.test.cjs'
       - 'tests/local-ai-summary.test.cjs'
       - 'tests/live-review-edition.test.cjs'
+      - 'tests/audio-edition.test.cjs'
       - 'tests/rank-observation-preview.test.cjs'
       - 'rankings/index.html'
       - '.github/workflows/follower-history.yml'
@@ -55,6 +57,8 @@ jobs:
       - run: node tests/live-bulletins.test.cjs
       - run: node tests/local-ai-summary.test.cjs
       - run: node tests/live-review-edition.test.cjs
+      - run: node tests/audio-edition.test.cjs
+      - run: node --check ranking-research/review-audio.cjs
       - run: node --check ranking-research/review-edition.cjs
       - run: node tests/rank-observation-preview.test.cjs
       - run: node --check ranking-research/preview-bulletins.cjs
