@@ -2363,17 +2363,18 @@ function kickGiftRankWidget143(){
    const res=await fetch('/api/kick-gift-ranking',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!res.ok)throw Error('unavailable');const d=await res.json();
    if(d.schema!==1||!Array.isArray(d.rows)||d.rows.length>50||!['ok','saved','unavailable'].includes(d.status))throw Error('invalid');
    if(d.status==='unavailable')throw Error('unavailable');
+   if(d.rows.some(x=>!x||!/^[1-9]\d{0,14}$/.test(x.id||'')||!Number.isSafeInteger(x.rank)||x.rank<1||x.rank>50)||new Set(d.rows.map(x=>x.id)).size!==d.rows.length||new Set(d.rows.map(x=>x.rank)).size!==d.rows.length)throw Error('invalid ranks');
    const nextRanks=new Map(d.rows.filter(x=>/^[1-9]\d{0,14}$/.test(x?.id||'')&&Number.isSafeInteger(x.rank)&&x.rank>=1&&x.rank<=50).map(x=>[x.id,x.rank]));
-   const nextSignature=JSON.stringify([...nextRanks]);
+   const nextSignature=JSON.stringify(d.rows.map(x=>[x.id,x.rank,x.kicks,x.subscriptions,x.yen,x.lastAt]));
    if(d.status==='ok'&&nextSignature!==cardSignature){cardMoves=new Map([...nextRanks].map(([id,rank])=>{const old=cardRanks?.get(id);return [id,!cardRanks?'比較待ち':old==null?'NEW':old>rank?'▲ UP '+(old-rank):old<rank?'▼ DOWN '+(rank-old):'→ KEEP'];}));cardRanks=nextRanks;cardSignature=nextSignature;}
    cardData=d;cardStale=false;paintCards();
    status.textContent=(d.status==='saved'?'保存分・受信状態未確認':'保存累計・受信監視中')+' ／ '+(d.rateDate?'換算基準 '+d.rateDate:'円換算待ち')+' ／ '+d.rows.length+'件';
    if(!d.rows.length){list.replaceChildren(make('li','ギフト受信記録なし'));previous=null;signature='';hasData=false;return;}
    const rows=d.rows.filter(x=>/^[1-9]\d{0,14}$/.test(x.id||'')&&Number.isSafeInteger(x.rank)&&x.rank>0&&x.rank<=50);
-   const sig=JSON.stringify(rows);if(sig===signature)return;
+   const sig=JSON.stringify([d.status,rows]);if(sig===signature)return;
    const ranks=new Map(rows.map(x=>[x.id,x.rank])),oldScroll=scroll.scrollTop,frag=document.createDocumentFragment();
    for(const x of rows){
-    const li=make('li',null,'kick-gift-row143'),head=make('div',null,'kick-gift-head143'),before=previous?.get(x.id),move=!previous?'比較待ち':before==null?'NEW':before>x.rank?'▲ UP '+(before-x.rank):before<x.rank?'▼ DOWN '+(x.rank-before):'→ KEEP';
+    const li=make('li',null,'kick-gift-row143'),head=make('div',null,'kick-gift-head143'),move=d.status==='saved'?'更新待ち':cardMoves.get(x.id)||'比較待ち';
     head.append(make('strong',x.rank+'位'),make('span',move,'kick-gift-move143'));
     if(typeof x.slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(x.slug)){const a=make('a',x.slug);a.href='https://kick.com/'+x.slug;a.target='_blank';a.rel='noopener noreferrer';head.append(a);}else head.append(make('span','配信者ID '+x.id));
     const amounts=make('div','KICKs '+num(x.kicks)+' ／ ギフトサブ '+num(x.subscriptions)+'件','kick-gift-amount143');
@@ -2442,10 +2443,10 @@ function kickGiftNewsWidget144(){
   const panel=findPanel();if(!panel)return;
   let box=panel.querySelector(':scope > .kick-events143');
   if(!box){document.getElementById('kick-events-placeholder172')?.remove();box=el('section','kick-events143');const list=panel.querySelector('.rank-list');if(list&&list.parentElement===panel)panel.insertBefore(box,list);else panel.prepend(box);}
-  const now=Date.now();const display=state?Object.fromEntries(['live','upcoming'].map(k=>{const d=state[k],age=now-d.checkedAt;return [k,!Number.isSafeInteger(d.checkedAt)||age<0||age>3600000?{status:'unavailable',rows:[]}: {...d,status:d.status==='ok'&&age<=180000?'ok':'stale'}];})):null;
-  const sig=JSON.stringify(display);if(box.dataset.sig!==sig){box.dataset.sig=sig;box.replaceChildren(el('h3','','Kick｜公式掲載イベント'));const nav=el('div','kick-events-nav143');
-   for(const [label,path] of [['開催中（公式）','live'],['開催予定（公式）','upcoming']]){const a=el('a','',label);a.href='https://kick.com/events/browse/'+path;a.target='_blank';a.rel='noopener noreferrer';nav.append(a);}box.append(nav);
-   for(const [phase,label] of [['live','開催中'],['upcoming','開催予定']]){const d=display?.[phase];box.append(el('h4','',label+'｜'+(d?.status==='ok'?d.rows.length+'件':d?.status==='stale'?'前回取得分':'取得待ち・公式ページで確認')));const list=el('div','kick-events-list143');for(const e of (Array.isArray(d?.rows)?d.rows:[]).slice(0,100)){if(typeof e.title!=='string'||e.title.length>250||!safeUrl(e.url))continue;const a=el('a','kick-event-item143',e.title+(phase==='upcoming'&&e.host?' ／ '+e.host:''));a.href=e.url;a.target='_blank';a.rel='noopener noreferrer';list.append(a);}if(list.children.length)box.append(list);}
+  const now=Date.now();const display=state?Object.fromEntries(['live','upcoming'].map(k=>{const d=state[k],age=now-d.checkedAt;return [k,!Number.isSafeInteger(d.checkedAt)||age<0||age>3600000?{status:'unavailable',rows:[]}: {...d,unknownCount:d.rows.filter(e=>e?.japanDomestic!==true&&e?.japanLocation!=='foreign').length,rows:d.rows.filter(e=>e?.japanDomestic===true),status:d.status==='ok'&&age<=180000?'ok':'stale'}];})):null;
+  const sig=JSON.stringify(display);if(box.dataset.sig!==sig){box.dataset.sig=sig;box.replaceChildren(el('h3','','Kick｜日本国内の公式掲載イベント'));const nav=el('div','kick-events-nav143');
+   for(const [label,path] of [['開催中（公式・全世界）','live'],['開催予定（公式・全世界）','upcoming']]){const a=el('a','',label);a.href='https://kick.com/events/browse/'+path;a.target='_blank';a.rel='noopener noreferrer';nav.append(a);}box.append(nav);
+   for(const [phase,label] of [['live','開催中'],['upcoming','開催予定']]){const d=display?.[phase];box.append(el('h4','',label+'｜'+(d?.status==='ok'?(d.rows.length?d.rows.length+'件':'国内開催を確認できたイベントなし')+(d.source==='cloudflare'?'（予備版補完）':''):d?.status==='stale'?'前回取得分':'取得待ち・公式ページで確認')));const list=el('div','kick-events-list143');for(const e of (Array.isArray(d?.rows)?d.rows:[]).slice(0,100)){if(typeof e.title!=='string'||e.title.length>250||!safeUrl(e.url))continue;const a=el('a','kick-event-item143',e.title+(phase==='upcoming'&&e.host?' ／ '+e.host:''));a.href=e.url;a.target='_blank';a.rel='noopener noreferrer';list.append(a);}if(list.children.length)box.append(list);if(d?.unknownCount)box.append(el('small','','開催地未確認 '+d.unknownCount+'件（国内一覧には非掲載）'));if(Number.isSafeInteger(d?.checkedAt))box.append(el('small','',' ／ 最終取得 '+new Date(d.checkedAt).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'})));}
   }
 
  }
