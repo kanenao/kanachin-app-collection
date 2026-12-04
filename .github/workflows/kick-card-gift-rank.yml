@@ -1,0 +1,24 @@
+name: Kick card gift revenue validation
+on:
+  pull_request:
+    paths:
+      - 'rankings/index.html'
+      - 'live-ranking-updates/v0.5.146-candidate.json'
+      - 'tests/kick-card-gift-rank-317.cjs'
+      - '.github/workflows/kick-card-gift-rank.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/update-manifest-guard.cjs
+      - run: node tests/kick-card-gift-rank-317.cjs
