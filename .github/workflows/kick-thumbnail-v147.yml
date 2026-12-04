@@ -1,0 +1,88 @@
+name: Kick thumbnail v147 emergency validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'live-ranking-updates/v0.5.147-candidate.json'
+      - '.github/workflows/kick-thumbnail-v147.yml'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'rankings/index.html'
+      - 'live-ranking-updates/v0.5.147-candidate.json'
+      - 'tests/kick-thumbnail-v147.cjs'
+      - 'tests/kick-runtime-v147.cjs'
+      - '.github/workflows/kick-thumbnail-v147.yml'
+concurrency:
+  group: kick-thumbnail-v147-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/update-manifest-guard.cjs
+      - run: node tests/kick-thumbnail-v147.cjs
+      - name: Extract verified base and test actual candidate dashboard
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base.zip'
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+          node tests/kick-runtime-v147.cjs (Join-Path $env:RUNNER_TEMP 'live-ranking-server-v0.4.7')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  publish-verified:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Publish only exact tested candidate without downgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          for file in live-ranking-updates/v0.5.147-candidate.json tests/kick-thumbnail-v147.cjs tests/kick-runtime-v147.cjs tests/update-manifest-guard.cjs live-ranking-updates/validation/v0.4.7.zip.b64 .github/workflows/kick-thumbnail-v147.yml rankings/index.html index.html worker.js; do
+            test "$(git rev-parse HEAD:"$file")" = "$(git rev-parse origin/main:"$file")"
+          done
+          git checkout --detach origin/main
+          node - <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const dir='live-ranking-updates/',p=dir+'manifest.json',old=JSON.parse(fs.readFileSync(p));
+          const raw=fs.readFileSync(dir+'v0.5.147-candidate.json'),b=JSON.parse(raw);
+          const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+          const hash=sha(raw);
+          if(old.version==='0.5.147'){assert.equal(old.sha256,hash,'different v146 already published');process.exit(0);}
+          assert.equal(old.version,'0.5.146','refuse downgrade or unexpected base');
+          assert.equal(old.bundle,'v0.5.146.json');
+          assert.equal(old.sha256,'f8ed4feeeff2d3b9d60235e4a058657fe67fa2e332497a101654eca549c11ee8');
+          assert.equal(sha(fs.readFileSync(dir+old.bundle)),old.sha256);
+          assert.equal(b.version,'0.5.147');assert.equal(Object.keys(b.files).length,12);
+          fs.writeFileSync(dir+'v0.5.147.json',raw);
+          fs.writeFileSync(p,JSON.stringify({schema:1,channel:'stable',version:b.version,bundle:'v0.5.147.json',sha256:hash},null,2)+'\n');
+          NODE
+          node tests/update-manifest-guard.cjs
+          if git diff --quiet -- live-ranking-updates/manifest.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add live-ranking-updates/manifest.json live-ranking-updates/v0.5.147.json
+          git commit -m 'Publish verified Kick thumbnail and gift card v0.5.147'
+          git push origin HEAD:refs/heads/main
