@@ -15,9 +15,18 @@ function liveEvidence(current,previous,now=Date.now()){
   if(stale||!compatible||!validNumber(current[key])||!validNumber(previous[key])||current[key]<previous[key])return null;
   return {value:(current[key]-previous[key])*MIN/(at-previous.at),delta:current[key]-previous[key],from:previous.at,to:at};
  }
- function level(key){return !stale&&validNumber(current[key])?{value:current[key],at}:null;}
- const comments=rate('commentTotal');
- const audience=platform==='kick'?level('concurrentViewers'):rate('visitorTotal');
+ function level(key){const t=current[key+'At']===undefined?at:current[key+'At'];return !stale&&validNumber(current[key])&&validNumber(t)&&t>=startedAt&&t<=at&&now-t<=MAX_AGE?{value:current[key],at:t}:null;}
+ const sample=(key,obj)=>obj?.[key+'At']===undefined?obj?.at:obj[key+'At'];
+ function timedRate(key){
+  if(current[key+'At']===undefined&&previous?.[key+'At']===undefined)return rate(key);
+  const to=sample(key,current),from=sample(key,previous);
+  if(stale||!compatible||!validNumber(to)||!validNumber(from)||from<startedAt||to>at||now-to>MAX_AGE||to-from<MIN_SPAN||to-from>MAX_SPAN||!validNumber(current[key])||!validNumber(previous[key])||current[key]<previous[key])return null;
+  return {value:(current[key]-previous[key])*MIN/(to-from),delta:current[key]-previous[key],from,to};
+ }
+ const win=current.chatWindowSeconds,chatAt=current.chatWindowAt;
+ const direct=platform==='kick'&&current.chatWindowComplete===true&&[5,10,15,30,60].includes(win)&&validNumber(current.chatWindowCount)&&validNumber(chatAt)&&chatAt<=at&&now-chatAt<=45000&&chatAt-win*1000>=startedAt;
+ const comments=direct&&!stale?{value:current.chatWindowCount*60/win,delta:current.chatWindowCount,from:chatAt-win*1000,to:chatAt}:timedRate('commentTotal');
+ const audience=platform==='kick'?level('concurrentViewers'):timedRate('visitorTotal');
  // Only use platform-specific, documented active metrics; never compare the two services.
  const activeDefinition=platform==='kick'?'chat-unique-10m':'nico-estimated-active';
  const active=current.activeDefinition===activeDefinition?level('activeCount'):null;
