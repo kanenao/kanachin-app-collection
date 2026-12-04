@@ -1437,7 +1437,7 @@ function renderRanking(panel,data,stale=false){
    existing.querySelector(".rank-position").replaceWith(rank);existing.querySelector(".rank-top").lastElementChild.replaceWith(heading);existing.querySelector(".rank-metrics").replaceWith(metrics);
    const oldBody=existing.querySelector(".rank-content"),oldRevenue=oldBody.querySelector(":scope > .revenue-card242");if(revenue){if(oldRevenue)oldRevenue.replaceWith(revenue);else oldBody.append(revenue);}else oldRevenue?.remove();for(const note of oldBody.querySelectorAll(":scope > .nico-stat-note"))note.remove();for(const note of body.querySelectorAll(":scope > .nico-stat-note"))oldBody.append(note);items.push(existing);
   }else items.push(li);
-  if(type==='kick'){const c=items[items.length-1].querySelector('.rank-content');if(c){const id=String(row.kickOfficialId??row.kickBroadcasterId??'');if(/^[1-9]\d{0,14}$/.test(id))c.dataset.kickGiftBid317=id;else delete c.dataset.kickGiftBid317;}}
+  if(type==='kick'){const c=items[items.length-1].querySelector('.rank-content');if(c){c.dataset.kickGiftCard317='1';const id=String(row.kickOfficialId??row.kickBroadcasterId??'');if(/^[1-9]\d{0,14}$/.test(id))c.dataset.kickGiftBid317=id;else delete c.dataset.kickGiftBid317;}}
   try{window.rankObservationPreview?.paint(items[items.length-1],type,row,data,stale);}catch{}
  }
  const keep=new Set(items),ids=new Set(items.map(li=>li.dataset.rankId));
@@ -2324,7 +2324,7 @@ function gnGiftImage184(e){const span=gn180('span','gn-icon184');span.setAttribu
  const id=String(bid??''),known=/^[1-9]\d{0,14}$/.test(id);
  const hits=valid.filter(x=>known?x.id===id:x.slug===slug);
  if(hits.length!==1||valid.filter(x=>x.id===hits[0].id).length!==1)return null;
- const x=hits[0];return {rank:x.rank,kicks:num(x.kicks),subs:num(x.subscriptions),yen:num(x.yen),since:num(x.since),identity:known?'id':'slug'};
+ const x=hits[0];return {id:x.id,rank:x.rank,kicks:num(x.kicks),subs:num(x.subscriptions),yen:num(x.yen),since:num(x.since),identity:known?'id':'slug'};
 }
 function kickGiftRankWidget143(){
  const panel=document.getElementById('kick-extra172')||document.querySelector('.rank-panel[data-platform="kick"]');if(!panel||panel.querySelector('#kick-gift-rank143'))return;
@@ -2335,33 +2335,37 @@ function kickGiftRankWidget143(){
  let previous=null,signature='',busy=false,hasData=false;
  const num=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('ja-JP'):'—';
  const date=n=>Number.isFinite(n)?new Date(n).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'—';
- let cardData=null,cardStale=false;
+ let cardData=null,cardStale=false,cardMoves=new Map(),cardRanks=null,cardSignature='';
  function paintCards(){
   for(const card of document.querySelectorAll('.rank-list > li[data-rank-id] > .rank-content')){
    const slug=card.parentElement.dataset.rankId;
-   if(!/^[a-z0-9_-]{1,40}$/.test(slug||'')||/^lv\d{5,15}$/.test(slug)&&!card.closest('[data-platform="kick"]'))continue;
+   if(card.dataset.kickGiftCard317!=='1'||!/^[a-z0-9_-]{1,40}$/.test(slug||''))continue;
    const x=kickCardGiftMatch317(slug,card.dataset.kickGiftBid317,cardData),old=card.querySelector(':scope > .kick-card-gift317');
-   const mark=JSON.stringify([slug,x,cardData?.status,cardStale]);
+   const move=x?cardMoves.get(x.id)||'比較待ち':null;
+   const mark=JSON.stringify([slug,x,move,cardData?.status,cardStale]);
    if(old?.dataset.sig===mark)continue;
    const box=old||make('section',null,'kick-card-gift317');box.dataset.sig=mark;
    box.style.cssText='grid-column:1/-1;grid-row:auto;box-sizing:border-box;min-width:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:5px 7px;border:1px solid #a7cbb2;border-radius:6px;background:#f1faf4;color:#17472a;font-size:12px;overflow-wrap:anywhere';
    box.setAttribute('aria-label','Kick ギフト・収益ランキング（保存累計）');
    box.replaceChildren(make('strong','🎁 ギフト・収益ランキング'),make('strong',x?x.rank+'位':'順位未取得'),make('strong',x?.yen!=null?num(x.yen)+'円（試算）':'収益未取得'));
-   if(x){box.append(make('span','KICKs '+num(x.kicks)+' ／ ギフトサブ '+num(x.subs)+'件'));if(x.since!=null)box.append(make('small','保存開始 '+date(x.since)));if(x.identity==='slug')box.append(make('small','チャンネル名照合'));}
+   if(x){box.append(make('span',cardStale||cardData?.status==='saved'?'更新待ち':move,'kick-card-move317'));box.append(make('span','KICKs '+num(x.kicks)+' ／ ギフトサブ '+num(x.subs)+'件'));if(x.since!=null)box.append(make('small','保存開始 '+date(x.since)));if(x.identity==='slug')box.append(make('small','チャンネル名照合'));}
    box.append(make('small',cardStale?'前回取得分':cardData?.status==='saved'?'保存分・受信状態未確認':!cardData?'取得待ち':x?'公式Webhook保存分':'上位50件に一致する記録なし'));
    if(!old)card.append(box);
   }
  }
  let scheduled=false;
  const observer=new MutationObserver(()=>{if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;paintCards();});});
- for(const root of document.querySelectorAll('.rank-list'))observer.observe(root,{childList:true,subtree:true});
+ for(const root of document.querySelectorAll('.rank-list'))observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-kick-gift-card317','data-kick-gift-bid317']});
  paintCards();
  async function poll(){
-  if(busy||document.hidden||!panel.getClientRects().length)return;busy=true;
+  if(busy||document.hidden||(!panel.getClientRects().length&&![...document.querySelectorAll('[data-kick-gift-card317="1"]')].some(c=>c.getClientRects().length)))return;busy=true;
   try{
    const res=await fetch('/api/kick-gift-ranking',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!res.ok)throw Error('unavailable');const d=await res.json();
    if(d.schema!==1||!Array.isArray(d.rows)||d.rows.length>50||!['ok','saved','unavailable'].includes(d.status))throw Error('invalid');
    if(d.status==='unavailable')throw Error('unavailable');
+   const nextRanks=new Map(d.rows.filter(x=>/^[1-9]\d{0,14}$/.test(x?.id||'')&&Number.isSafeInteger(x.rank)&&x.rank>=1&&x.rank<=50).map(x=>[x.id,x.rank]));
+   const nextSignature=JSON.stringify([...nextRanks]);
+   if(d.status==='ok'&&nextSignature!==cardSignature){cardMoves=new Map([...nextRanks].map(([id,rank])=>{const old=cardRanks?.get(id);return [id,!cardRanks?'比較待ち':old==null?'NEW':old>rank?'▲ UP '+(old-rank):old<rank?'▼ DOWN '+(rank-old):'→ KEEP'];}));cardRanks=nextRanks;cardSignature=nextSignature;}
    cardData=d;cardStale=false;paintCards();
    status.textContent=(d.status==='saved'?'保存分・受信状態未確認':'保存累計・受信監視中')+' ／ '+(d.rateDate?'換算基準 '+d.rateDate:'円換算待ち')+' ／ '+d.rows.length+'件';
    if(!d.rows.length){list.replaceChildren(make('li','ギフト受信記録なし'));previous=null;signature='';hasData=false;return;}
