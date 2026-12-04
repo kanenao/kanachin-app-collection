@@ -484,7 +484,9 @@ async function fetchBounded(url,options={},max=MAX_BYTES){
   const location=response.headers.get("location");if(!location)throw Error("HTTP "+response.status);
   const next=new URL(location,target);
   const publicHosts=["www.chikuwachan.com","chikuwachan.com","nico-ran.stream","www.nicoran.stream","live.nicovideo.jp","ikioi-ranking.com","www.ikioi-ranking.com"];
-  if((target.hostname==="live.nicovideo.jp"&&next.hostname!=="live.nicovideo.jp")||options.method==="POST"||options.headers?.authorization||next.protocol!=="https:"||next.username||next.password||next.port||!publicHosts.includes(next.hostname)||!publicHosts.includes(target.hostname))throw Error("HTTP "+response.status);
+  // Allow only the same official Kick event phase to canonicalize a trailing slash.
+  const kickEventRedirect=target.origin==="https://kick.com"&&next.origin===target.origin&&/^\/events\/browse\/(?:live|upcoming)\/?$/.test(target.pathname)&&next.pathname.replace(/\/$/,"")===target.pathname.replace(/\/$/,"")&&!target.search&&!target.hash&&!next.search&&!next.hash;
+  if((target.hostname==="live.nicovideo.jp"&&next.hostname!=="live.nicovideo.jp")||options.method==="POST"||options.headers?.authorization||next.protocol!=="https:"||next.username||next.password||next.port||(!kickEventRedirect&&(!publicHosts.includes(next.hostname)||!publicHosts.includes(target.hostname))))throw Error("HTTP "+response.status);
   if(response.body)await response.body.cancel();target=next;
  }
  if([301,302,303,307,308].includes(response.status))throw Error("HTTP "+response.status);
@@ -1866,6 +1868,14 @@ async function liveThumbnail(request){
   result=await tryImages(direct.slice(0,3),true);
   if(!result&&rows.length){try{const saved=await caches.default.match(sourceKey);if(saved)result=await tryImages([(await saved.json())?.url],true);}catch{}}
  }else result=await tryImages(initial.slice(0,2),known.thumbnailVerified===true);
+ // Ranking-cache membership does not guarantee that its CDN URLs still work.
+ // Try the fixed home relay before expensive secondary discovery.
+ if(!result&&type==="kick"){
+  const relayUrl=new URL('/api/home-ranking-thumbnail',url.origin);
+  relayUrl.searchParams.set('service','kick');relayUrl.searchParams.set('id',id);
+  const relay=await homeThumbnailResponse(new Request(relayUrl));
+  if(relay.ok)return relay;
+ }
  if(!result&&type==="nico"&&rows.length)result=await tryImages(initial.slice(0,2));
  if(!result&&type==="kick")result=await tryImages((await kickChikuwaImages(url.origin,id)).slice(0,2),true);
  if(!result&&type==="kick")result=await tryImages((await kickReferenceImages(url.origin,id)).slice(0,1),true);
@@ -3229,7 +3239,9 @@ function parseKickEvents143(html,phase){
   const participantLabel=/(?:Participating channels|参加チャンネル)/i.test(m[2].replace(/<[^>]*>/g,' '));
   if(!knownClass&&!(phase==='upcoming'&&reminder&&eventImage)&&!(phase==='live'&&participantLabel&&eventImage))continue;
   const title=plain(m[2].match(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i)?.[1]||'');if(!title||title.length>250||/[<>\u0000-\u001f]/.test(title))continue;
-  const links=[...m[2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)].map(a=>({href:attr(a[1],'href'),label:attr(a[1],'aria-label'),text:plain(a[2])}));
+  // Normalize official absolute and root-relative event links only.
+  const eventHref=value=>{const raw=value.startsWith('https://kick.com/')?value.slice('https://kick.com'.length):value;return /^\/(?!\/)[a-z0-9_/?=&-]+$/i.test(raw)?raw.replace(/\/(?=\?|$)/,''):'';};
+  const links=[...m[2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)].map(a=>({href:eventHref(attr(a[1],'href')),label:attr(a[1],'aria-label'),text:plain(a[2])}));
   const roots=[...new Set(links.map(a=>a.href).filter(a=>/^\/events\/[a-z0-9_-]{1,150}$/.test(a)))];
   if(roots.length!==1&&phase==='live'||roots.length>1)continue;
   const root=roots[0]||null,id=root?.slice(8)||null;

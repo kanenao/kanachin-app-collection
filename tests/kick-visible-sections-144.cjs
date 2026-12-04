@@ -104,3 +104,32 @@ testKickIndependentEvents308().catch(e=>{console.error(e);process.exitCode=1;});
 
 const liveFixture309="<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/live\"></head><body><article class=\"changed-class\"><a href=\"/events/example\"><h3>Live event</h3></a><img src=\"https://content.kick.com/events/fixture.jpg\"><span>Participating channels</span><a href=\"/events/example?no-embedded-player=1&amp;c=host\" aria-label=\"host\">host</a></article></body></html>";
 assert.equal(parse308(liveFixture309,'live')[0].title,'Live event');assert.deepEqual(parse308(liveFixture309,'live')[0].liveChannels,[]);assert.equal(parse308(liveFixture309.replace('Participating channels','Other'),'live'),null);
+
+
+// Official canonical links and warm-cache relay regressions.
+const absoluteEvent310=eventFixture308.replace('href="/DeenTheGreat"','href="https://kick.com/DeenTheGreat/"');
+assert.equal(parse308(absoluteEvent310,'upcoming')[0].host,'deenthegreat');
+assert.equal(parse308(absoluteEvent310.replace('https://kick.com/DeenTheGreat/','https://example.invalid/DeenTheGreat/'),'upcoming'),null);
+assert.equal(parse308(liveFixture309.replace('href="/events/example"','href="https://kick.com/events/example/"'),'live')[0].url,'https://kick.com/events/example');
+async function testKickRedirectAndWarmRelay310(){
+ const fetchCode=worker.slice(worker.indexOf('async function fetchBounded('),worker.indexOf('async function kickToken('));
+ let calls=[];
+ const mockFetch=async target=>{calls.push(target.href);return calls.length===1?new Response(null,{status:301,headers:{location:'/events/browse/upcoming/'}}):new Response('ok');};
+ const read=new Function('fetch','MAX_BYTES',fetchCode+';return fetchBounded;')(mockFetch,1024);
+ assert.equal(await read('https://kick.com/events/browse/upcoming'),'ok');
+ assert.deepEqual(calls,['https://kick.com/events/browse/upcoming','https://kick.com/events/browse/upcoming/']);
+ for(const location of ['https://example.invalid/events/browse/upcoming/','/events/browse/live/','/events/browse/upcoming/?next=1']){
+  const reject=new Function('fetch','MAX_BYTES',fetchCode+';return fetchBounded;')(async()=>new Response(null,{status:301,headers:{location}}),1024);
+  await assert.rejects(reject('https://kick.com/events/browse/upcoming'),/HTTP 301/);
+ }
+ const fn=worker.slice(worker.indexOf('async function liveThumbnail('),worker.indexOf('function retainNicoStats('));
+ const ranking={entries:[{id:'fixture',thumbnail:'https://images.kick.com/fixture.webp',thumbnailVerified:true}]};
+ let order=[];
+ const fakeCache={default:{match:async k=>k.url.includes('/rank-fixture')?new Response(JSON.stringify(ranking)):null,put:async()=>{}}};
+ const live=new Function('caches','homeKickThumbnailRows261','rankingCacheKeys','imageCandidates','validatedThumb','thumbnailResponse','homeThumbnailResponse','kickProxyImage',fn+';return liveThumbnail;')(
+  fakeCache,()=>[],origin=>[new Request(origin+'/rank-fixture')],(...v)=>v.filter(Boolean),v=>v,async()=>{order.push('cdn');return null;},async request=>{order.push('relay');assert.equal(new URL(request.url).searchParams.get('id'),'fixture');return new Response('image',{headers:{'content-type':'image/jpeg'}});},v=>v);
+ const image=await live(new Request('https://test.invalid/api/live-thumbnail?service=kick&id=fixture'));
+ assert.equal(image.status,200);assert.deepEqual(order,['cdn','relay']);
+ console.log('Kick canonical redirect, same-origin links and warm-cache image relay PASS');
+}
+testKickRedirectAndWarmRelay310().catch(e=>{console.error(e);process.exitCode=1;});
