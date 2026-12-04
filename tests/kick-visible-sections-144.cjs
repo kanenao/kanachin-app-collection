@@ -59,3 +59,26 @@ function mockModeControls(initialLayout,initialDensity){
 }
 mockModeControls('card','compact');mockModeControls('list','full');
 console.log('Four modes: control behavior, density persistence and supplementary details CSS passed');
+
+
+const eventFixture308="<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/upcoming/\"></head><body><article class=\"changed-class\"><img src=\"https://content.kick.com/events/fixture.jpg\"><h3>Future Event</h3><a href=\"/DeenTheGreat\">DeenTheGreat</a><button>Remind me</button></article></body></html>";
+
+const parser308=worker.slice(worker.indexOf('function parseKickEvents143('),worker.indexOf('\nlet kickEventsPending308'));
+const parse308=new Function(parser308+';return parseKickEvents143;')();
+assert.equal(parse308(eventFixture308,'upcoming')[0].host,'deenthegreat');
+assert.equal(parse308(eventFixture308.replace('Remind me','Play'),'upcoming'),null);
+assert.equal(parse308(eventFixture308.replace('content.kick.com','example.invalid'),'upcoming'),null);
+assert.equal(parse308(eventFixture308,'live'),null);
+assert.match(worker,/kickEventsDirect308/);
+assert.match(worker,/homeThumbnailResponse\(new Request\(relayUrl\)\)/);
+const thumbSrc308=html.slice(html.indexOf('function kickThumbLoad('),html.indexOf('\nfunction metric(',html.indexOf('function kickThumbLoad(')));
+let timer308,probes308=[];
+function img308(tag){const n={children:[],hidden:false,dataset:{},addEventListener(k,f){this[k]=f;},append(...a){this.children.push(...a)}};if(tag==='img')probes308.push(n);return n;}
+const states308=new Map();
+const thumb308=new Function('kickThumbStates','element','imageUrl','kickExplicitImage','setTimeout','clearTimeout',thumbSrc308+';return kickThumbnail;')(states308,img308,v=>v||'',()=>'',fn=>{timer308=fn;return 1},()=>{});
+const box308=thumb308({id:'test',kickStreamId:'1',startedAt:'start',home:true,thumbnail:'https://images.kick.com/fixture.webp'});
+const firstProbe308=probes308[1];timer308();const secondProbe308=probes308[2];firstProbe308.load();
+assert.equal(box308.children[1].hidden,true,'late response ignored');
+secondProbe308.load();assert.equal(box308.children[1].hidden,false);assert.match(box308.children[1].src,/home-ranking-thumbnail/);
+const newer308=thumb308({id:'test',kickStreamId:'2',startedAt:'start2'});assert.ok(newer308!==box308);assert.equal(newer308.children[1].hidden,true);
+console.log('Kick emergency: changed event cards, case-insensitive host, cold edge relay, timeout fallback, stale image isolation PASS');
