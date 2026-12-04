@@ -101,3 +101,6 @@ async function testKickIndependentEvents308(){
  console.log('Independent official event read and explicitly stale last-good fallback PASS');
 }
 testKickIndependentEvents308().catch(e=>{console.error(e);process.exitCode=1;});
+
+const liveFixture309="<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/live\"></head><body><article class=\"changed-class\"><a href=\"/events/example\"><h3>Live event</h3></a><img src=\"https://content.kick.com/events/fixture.jpg\"><span>Participating channels</span><a href=\"/events/example?no-embedded-player=1&amp;c=host\" aria-label=\"host\">host</a></article></body></html>";
+assert.equal(parse308(liveFixture309,'live')[0].title,'Live event');assert.deepEqual(parse308(liveFixture309,'live')[0].liveChannels,[]);assert.equal(parse308(liveFixture309.replace('Participating channels','Other'),'live'),null);
