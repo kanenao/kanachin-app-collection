@@ -3190,6 +3190,14 @@ function nextErrorLog191(old,entry,now=Date.now()){
 }
 
 
+function kickGiftAvatar320(raw,id){
+ if(typeof raw!=='string'||raw.length>2048||!/^[1-9]\d{0,14}$/.test(id||''))return '';
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)return '';
+ if(u.hostname==='files.kick.com'&&u.pathname.startsWith('/images/user/'+id+'/profile_image/')&&/\.(webp|png|jpe?g)$/i.test(u.pathname))return u.href;
+ if(u.hostname==='kick.com'&&/^\/img\/default-profile-pictures\/default-avatar-\d+\.webp$/.test(u.pathname))return u.href;
+ }catch{}return '';
+}
+function kickGiftName320(v){return typeof v==='string'&&v.trim().length>0&&v.length<=100&&!/[<>&\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v)?v.trim():'';}
 function safeKickGiftRelay146(raw,news,now=Date.now()){
  const key=news?'events':'rows',empty={schema:1,status:'unavailable',complete:false,[key]:[]};
  if(raw?.schema!==1||!['ok','saved','unavailable'].includes(raw.status)||!Array.isArray(raw[key])||raw[key].length>50||raw.status==='unavailable')return empty;
@@ -3205,7 +3213,7 @@ function safeKickGiftRelay146(raw,news,now=Date.now()){
   }else{
    const id=bid(x.id),r=rank(x.rank),since=stamp(x.since),lastAt=stamp(x.lastAt),kicks=count(x.kicks),subscriptions=count(x.subscriptions);
    if(!id||seen.has(id)||!r||!since||!lastAt||since>lastAt||!(kicks>0||subscriptions>0))continue;
-   seen.add(id);out.push({id,rank:r,slug:slug(x.slug),kicks,subscriptions,yen:count(x.yen),since,lastAt});
+   seen.add(id);out.push({id,rank:r,slug:slug(x.slug),displayName:kickGiftName320(x.displayName)||kickJapaneseDisplay197(id,slug(x.slug)||'')||'',profilePicture:kickGiftAvatar320(x.profilePicture,id),kicks,subscriptions,yen:count(x.yen),since,lastAt});
   }
  }
  const rateDate=typeof raw.rateDate==='string'&&/^\d{4}-\d\d-\d\d$/.test(raw.rateDate)?raw.rateDate:null;
@@ -3213,7 +3221,7 @@ function safeKickGiftRelay146(raw,news,now=Date.now()){
 }
 async function cfKickGiftRelay146(request){
  if(request.method!=='GET')return json({status:'error'},405);
- const news=new URL(request.url).pathname==='/api/kick-gift-news',path=news?'/api/kick-gift-news':'/api/kick-gift-ranking',key=new Request(new URL('/__cache/kick-gift-relay146/'+(news?'news':'ranking'),request.url));
+ const news=new URL(request.url).pathname==='/api/kick-gift-news',path=news?'/api/kick-gift-news':'/api/kick-gift-ranking',key=new Request(new URL('/__cache/kick-gift-relay320/'+(news?'news':'ranking'),request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let data={schema:1,status:'unavailable',complete:false,[news?'events':'rows']:[]};
  try{data=safeKickGiftRelay146(JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},131072)),news);}catch{}
