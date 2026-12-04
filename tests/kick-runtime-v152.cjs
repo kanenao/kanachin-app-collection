@@ -96,7 +96,7 @@ const d=require(path.join(dir,'details.cjs'));
  assert.ok(thumbs152.kickDetail(payload152,row152).includes(url152));
  assert.deepEqual(thumbs152.kickVerifiedJpeg152({...row152,startedAt:new Date(now152-1000).toISOString()},now152),[]);
  assert.deepEqual(thumbs152.kickVerifiedJpeg152({...row152,stale:true},now152),[]);
- assert.deepEqual(thumbs152.kickVerifiedJpeg152(row152,now152+120001),[]);
+ assert.deepEqual(thumbs152.kickVerifiedJpeg152(row152,Date.now()+120001),[]);
  const explicit152={id:'another-live',startedAt:start152,kickChannelId:'987'};
  assert.ok(thumbs152.rowCandidates('kick',explicit152).includes('https://web.kick.com/api/v1/channels/987/thumbnail.jpeg?height=360'));
  assert.deepEqual(thumbs152.kickVerifiedJpeg152({...explicit152,kickChannelId:'https://evil.invalid'},now152),[]);
