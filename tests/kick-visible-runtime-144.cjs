@@ -28,6 +28,15 @@ const d=require(path.join(dir,'details.cjs'));
  fail=true;now+=120000;await collector.run();assert.equal(collector.status().live.status,'stale');
  now+=3600001;assert.equal(collector.status().live.status,'unavailable');
  assert.equal(d.parseKickEvents143(doc('live','<p>blocked</p>'),'live'),null);
+ let backupNow=1800000000000,backupCalls=0;
+ const savedUp={status:'ok',checkedAt:backupNow-1000,rows:[{id:'guest:Future',title:'Future',phase:'upcoming',url:'https://kick.com/guest',host:'guest',liveChannels:[]}]};
+ const mixed=d.createKickEventList143(async url=>{if(url.endsWith('/live'))return doc('live',live);throw Error('blocked');},()=>backupNow,async()=>{backupCalls++;return {upcoming:savedUp};});
+ await mixed.run();assert.equal(backupCalls,1);assert.equal(mixed.status().live.status,'ok');assert.equal(mixed.status().upcoming.source,'cloudflare');assert.equal(mixed.status().upcoming.checkedAt,savedUp.checkedAt);
+ assert.equal(d.safeKickBackupPhase313({...savedUp,checkedAt:backupNow+1},'upcoming',backupNow),null);
+ assert.equal(d.safeKickBackupPhase313({...savedUp,rows:[{...savedUp.rows[0],url:'https://evil.invalid/guest'}]},'upcoming',backupNow),null);
+ backupNow+=3600001;await mixed.run();assert.equal(mixed.status().upcoming.status,'unavailable');
+ assert.match(bundle.files['server.cjs'],/urls\.slice\(0,1\),'https:\/\/kanachin-app-collection/);
+ 
  for(const p of ['index.html','rankings/index.html']){const html=fs.readFileSync(p,'utf8');assert.match(html,/kick.com\/events\/browse\//);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);}
 
  const {createKickFrameFallback174,kickFrameKey174,kickFrameCapture174}=require(path.join(dir,'image-relay.cjs'));
