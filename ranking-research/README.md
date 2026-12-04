@@ -81,3 +81,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 ## 自宅ランキングデータ接続アダプター
 
 `createHomeBridge().build(snapshot, permissions, clips)` は既存 `/api/rankings` 形式のスナップショットからAIサービス向けの schema:1, generatedAt, observations, clips を生成する。ニコニコはユーザー放送ID・コメント/来場者の個別取得時刻、Kickは公式配信者ID・実配信ID・完全取得の短時間チャット件数を使用。短時間件数を累計にしない。古い/部分取得/ID欠損を除外。許可は外部の信頼済み管理データに明示された場合だけ。音声メタデータは枠・観測時刻が一致した場合のみ渡す。ニコニコのチャンネル放送は現段階で対象外。ネットワーク取得・入力ファイル書き込み・実機接続はまだ未実装。テスト: `node tests/home-ai-bridge.test.cjs`。
+
+## 自宅APIからAI入力を定期生成
+
+`node ranking-research/home-ai-bridge-runner.cjs <自宅APIのポート> policy.json ai-input.json` を起動すると、127.0.0.1の `/api/rankings` を取得し5秒休止間隔でAIサービス用JSONを生成する。policy.jsonは信頼済みローカル管理側のschema:1、generatedAt（60秒以内）、permissions、clips。失敗時は空の入力を書き出す。音声収集や利用許可の確認は別途必要。ai-input.jsonを前述のlive-review-service.cjsへ指定。出力先は公開フォルダ外・アクセス制限済みの専用ディレクトリとする。Windowsでの原子的置換、実際のAPIのフィールド・稼働・モデル性能はCIおよび実機検証が必要。5秒ポーリングでも60秒以上前の比較値を保持。テスト: `node tests/home-ai-bridge-runner.test.cjs`。
