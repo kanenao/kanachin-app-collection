@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),{analyzeRaidObservations:analyze}=require('../tools/kick-raid-observation.cjs');
+const t=1800000000000,M=60000,fixture=()=>({streamKey:'fixture',startedAt:t-20*M,now:t+40*M,events:[{id:'raid1',streamKey:'fixture',verified:true,direction:'received',sender:'sender',at:t,announced:100}],samples:Array.from({length:42},(_,i)=>({streamKey:'fixture',startedAt:t-20*M,at:t+(i-2)*M,official:true,stale:false,viewers:i<2?100:i<17?180:i<32?140:120}))});
+let d=fixture(),v=analyze(d),g=v.groups[0];assert.equal(g.arrivalRate,80);assert.equal(g.departure15.rate,50);assert.equal(g.departure30.rate,75);
+d=fixture();d.events.push({...d.events[0]});assert.equal(analyze(d).receivedCount,1);
+d=fixture();d.events.push({...d.events[0],announced:99});assert.equal(analyze(d).status,'insufficient');
+d=fixture();d.events.push({...d.events[0],id:'r2',at:t+M,announced:100});v=analyze(d);assert.equal(v.groups.length,1);assert.equal(v.groups[0].announced,200);assert.equal(v.groups[0].arrivalRate,40);
+d=fixture();d.events.push({...d.events[0],id:'r2',at:t+10*M});assert.equal(analyze(d).groups[0].departure15,null);
+d=fixture();d.samples=d.samples.filter(p=>p.at!==t+M);assert.equal(analyze(d).groups[0].arrivalEstimate,null);
+d=fixture();d.samples.forEach(p=>{if(p.at>=t)p.viewers+=100});assert.equal(analyze(d).groups[0].arrivalRate,180);
+d=fixture();d.events[0].verified=false;assert.equal(analyze(d).status,'insufficient');
+d=fixture();d.now=t+10*M;assert.equal(analyze(d).groups[0].departure15,null);
+d=fixture();d.samples.forEach(p=>{if(p.at===t+8*M)p.interrupted=true});assert.equal(analyze(d).groups[0].departure15,null);
+d=fixture();const before=JSON.stringify(d);analyze(d);assert.equal(JSON.stringify(d),before);
+console.log('Kick raid observation: 11 synthetic cases passed');
