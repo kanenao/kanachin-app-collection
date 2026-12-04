@@ -777,7 +777,7 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
   }
  }
  window.rankScroll307={capture,restore};
-})();</script></head>
+})();</script><style id="kick-scope316">#kick-extra172{display:none!important}body:has(button:is([data-mode=kick],[data-rank-view=kick])[aria-pressed=true]) #kick-extra172{display:block!important}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page"><section id="kick-extra172" aria-label="Kick公式イベント・ギフト速報・収益ランキング" style="display:block;box-sizing:border-box;margin:10px 0;padding:8px;border:1px solid #a7cbb2;border-radius:8px;background:#f1faf4;color:#17472a;min-width:0"><h2 style="font-size:16px;margin:0 0 6px">Kick｜公式イベント・ギフト・収益</h2><div id="kick-events-placeholder172"><strong>公式イベント一覧</strong>　<a href="https://kick.com/events/browse/live" target="_blank" rel="noopener noreferrer">開催中</a> ／ <a href="https://kick.com/events/browse/upcoming" target="_blank" rel="noopener noreferrer">開催予定</a>　<small>取得待ち</small></div><div id="kick-news-placeholder172"><strong>Kick ギフト速報</strong>　取得待ち</div><div id="kick-rank-placeholder172"><strong>Kick ギフト・収益ランキング</strong>　保存データ確認待ち</div></section>
@@ -1835,9 +1835,9 @@ function gnUpdateScroll185(old,next){
  const rows=new Map(Array.from(old.children).filter(n=>n.dataset.gnKey185).map(n=>[n.dataset.gnKey185,n]));
  const children=Array.from(next.children).map(n=>{const prior=rows.get(n.dataset.gnKey185);if(prior&&n.classList.contains('gn-card253')){gnUpdateScroll185(prior.lastElementChild,n.lastElementChild);if(prior.firstElementChild.textContent!==n.firstElementChild.textContent)prior.firstElementChild.replaceWith(n.firstElementChild);return prior;}return prior&&prior.dataset.gnValue185===n.dataset.gnValue185?prior:n;});
  if(children.length===old.children.length&&children.every((n,i)=>n===old.children[i]))return true;
- old.replaceChildren(...children);
+ for(const n of [...old.children])if(!children.includes(n))n.remove();for(let index=0;index<children.length;index++){const n=children[index],at=old.children[index]||null;if(n===at)continue;if(n.parentNode===old&&typeof old.moveBefore==='function')old.moveBefore(n,at);else old.insertBefore(n,at);}
  const same=anchor&&children.find(n=>n.dataset.gnKey185===anchor.dataset.gnKey185);
- if(same)old.scrollTop+=same.getBoundingClientRect().top-top-offset;
+ if(same)old.scrollTop=Math.max(0,Math.min(old.scrollTop+same.getBoundingClientRect().top-top-offset,old.scrollHeight-old.clientHeight));
  else old.scrollTop=pos;
  gnRacePlay244(old,raceBefore244);return true;
 }
@@ -2406,10 +2406,10 @@ function kickGiftNewsWidget144(){
   const panel=findPanel();if(!panel)return;
   let box=panel.querySelector(':scope > .kick-events143');
   if(!box){document.getElementById('kick-events-placeholder172')?.remove();box=el('section','kick-events143');const list=panel.querySelector('.rank-list');if(list&&list.parentElement===panel)panel.insertBefore(box,list);else panel.prepend(box);}
-  const now=Date.now();const display=state?Object.fromEntries(['live','upcoming'].map(k=>{const d=state[k],age=now-d.checkedAt;return [k,!Number.isSafeInteger(d.checkedAt)||age<0||age>3600000?{status:'unavailable',rows:[]}: {...d,status:d.status==='ok'&&age<=180000?'ok':'stale'}];})):null;
-  const sig=JSON.stringify(display);if(box.dataset.sig!==sig){box.dataset.sig=sig;box.replaceChildren(el('h3','','Kick｜公式掲載イベント'));const nav=el('div','kick-events-nav143');
-   for(const [label,path] of [['開催中（公式）','live'],['開催予定（公式）','upcoming']]){const a=el('a','',label);a.href='https://kick.com/events/browse/'+path;a.target='_blank';a.rel='noopener noreferrer';nav.append(a);}box.append(nav);
-   for(const [phase,label] of [['live','開催中'],['upcoming','開催予定']]){const d=display?.[phase];box.append(el('h4','',label+'｜'+(d?.status==='ok'?d.rows.length+'件':d?.status==='stale'?'前回取得分':'取得待ち・公式ページで確認')));const list=el('div','kick-events-list143');for(const e of (Array.isArray(d?.rows)?d.rows:[]).slice(0,100)){if(typeof e.title!=='string'||e.title.length>250||!safeUrl(e.url))continue;const a=el('a','kick-event-item143',e.title+(phase==='upcoming'&&e.host?' ／ '+e.host:''));a.href=e.url;a.target='_blank';a.rel='noopener noreferrer';list.append(a);}if(list.children.length)box.append(list);}
+  const now=Date.now();const display=state?Object.fromEntries(['live','upcoming'].map(k=>{const d=state[k],age=now-d.checkedAt;return [k,!Number.isSafeInteger(d.checkedAt)||age<0||age>3600000?{status:'unavailable',rows:[]}: {...d,rows:d.rows.filter(e=>e?.japanDomestic===true),status:d.status==='ok'&&age<=180000?'ok':'stale'}];})):null;
+  const sig=JSON.stringify(display);if(box.dataset.sig!==sig){box.dataset.sig=sig;box.replaceChildren(el('h3','','Kick｜日本国内の公式掲載イベント'));const nav=el('div','kick-events-nav143');
+   for(const [label,path] of [['開催中（公式・全世界）','live'],['開催予定（公式・全世界）','upcoming']]){const a=el('a','',label);a.href='https://kick.com/events/browse/'+path;a.target='_blank';a.rel='noopener noreferrer';nav.append(a);}box.append(nav);
+   for(const [phase,label] of [['live','開催中'],['upcoming','開催予定']]){const d=display?.[phase];box.append(el('h4','',label+'｜'+(d?.status==='ok'?(d.rows.length?d.rows.length+'件':'国内開催確認済み0件'):d?.status==='stale'?'前回取得分':'取得待ち・公式ページで確認')));const list=el('div','kick-events-list143');for(const e of (Array.isArray(d?.rows)?d.rows:[]).slice(0,100)){if(typeof e.title!=='string'||e.title.length>250||!safeUrl(e.url))continue;const a=el('a','kick-event-item143',e.title+(phase==='upcoming'&&e.host?' ／ '+e.host:''));a.href=e.url;a.target='_blank';a.rel='noopener noreferrer';list.append(a);}if(list.children.length)box.append(list);}
   }
 
  }
@@ -2462,7 +2462,7 @@ function kickGiftNewsWidget144(){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();</script><script id="rank-view-bridge314">(function rankViewBridge314(){
- const home=location.origin==='https://kane-nao.tail7d733c.ts.net',parentOrigin=home?'https://kanachin-app-collection.kanenao0224.workers.dev':location.origin;
+ const home=!!document.querySelector('button[data-mode]'),parentOrigin=home?'https://kanachin-app-collection.kanenao0224.workers.dev':location.origin;
  const selector=home?'button[data-mode]':'button[data-rank-view]',key='kanachin-ranking-view',normalize=v=>v==='niconico'?'nico':v;
  const valid=v=>['all','nico','kick','events'].includes(v);
  let applying=false;
@@ -2475,4 +2475,4 @@ function kickGiftNewsWidget144(){
  let initial=null;try{initial=new URLSearchParams(location.search).get('rankView')||localStorage.getItem(key);}catch{}
  if(valid(initial))apply(initial);
  if(window.parent!==window)window.parent.postMessage({type:'kanachin-rank-view-request'},parentOrigin);
-})();</script></body></html>
+})();</script><script id="kick-scope316-script">(function(){const section=document.getElementById('kick-extra172'),list=document.getElementById('list')||document.querySelector('.rank-panels');if(section&&list?.parentElement)list.parentElement.insertBefore(section,list);})();</script></body></html>

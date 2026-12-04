@@ -151,3 +151,10 @@ testKickRedirectAndWarmRelay310().catch(e=>{console.error(e);process.exitCode=1;
  console.log('Immediate standby, trusted home handoff, startup snapshot and stale response protection PASS');
 
  assert.ok(!html.includes('setRankView(savedView==="kick"?"all":savedView)'));assert.match(html,/rank-view-bridge314/);assert.equal(frames312[1].contentWindow.sent.data.view,'kick');
+
+const domestic316=liveFixture309.replace('class="changed-class"','class="changed-class" data-country="JP"');
+assert.equal(parse308(domestic316,'live')[0].japanDomestic,true);
+assert.equal(parse308(liveFixture309,'live')[0].japanDomestic,false);
+assert.match(html,/#kick-extra172\{display:none!important\}/);
+assert.match(html,/data-rank-view=kick/);
+assert.match(html,/rows:d.rows.filter\(e=>e\?\.japanDomestic===true\)/);

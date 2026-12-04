@@ -3220,7 +3220,7 @@ async function cfKickGiftRelay146(request){
  const result=json(data,200,'public, max-age=5');try{await caches.default.put(key,result.clone());}catch{}return result;
 }
 
-function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({title:e.title,phase,url:e.url,host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,1):[]}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows};}return out;}
+function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({id:typeof e.id==='string'&&e.id.length<=350?e.id:e.url,title:e.title,phase,url:e.url,japanDomestic:e.japanDomestic===true,host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,1):[]}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows};}return out;}
 function parseKickEvents143(html,phase){
  const source='https://kick.com/events/browse/'+phase;
  if(!['live','upcoming'].includes(phase)||typeof html!=='string'||html.length>6000000||!/<\/html\s*>\s*$/i.test(html))return null;
@@ -3251,8 +3251,15 @@ function parseKickEvents143(html,phase){
   if(!root&&hosts.length!==1)continue;
   let channels=[];
   if(phase==='live'&&id&&liveEvidence){channels=[...new Set(links.map(a=>{const k=/^\/events\/([a-z0-9_-]{1,150})\?no-embedded-player=1&c=([a-z0-9_-]{1,40})$/.exec(a.href);return k&&k[1]===id&&a.label.toLowerCase()===k[2]&&a.text.toLowerCase()===k[2]?k[2]:null;}).filter(Boolean))];if(channels.length!==1||links.some(a=>/参加チャンネル|participating channels/i.test(a.label+' '+a.text)))channels=[];}
+  const locationTags=[m[1],...Array.from(m[2].matchAll(/<[^>]+>/g),x=>x[0])].filter(tag=>tag===m[1]||/data-(?:event-)?(?:venue|location|country|region)|itemprop=["'](?:location|addressCountry)["']/i.test(tag));
+  const locations=locationTags.flatMap(tag=>['data-event-country','data-country','data-event-region','data-region','data-event-location','data-location','data-venue','data-event-venue','content'].map(key=>attr(tag,key))).filter(Boolean);
+  const description=plain(Array.from(m[2].matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi),x=>x[1]).join(' '));
+  const local=locations.some(v=>/^(?:JP|JPN|Japan|日本|日本国内)$/i.test(v)||/^(?:Tokyo|Osaka|Kyoto|Yokohama|Nagoya|Sapporo|Fukuoka|東京都|大阪府|京都府|神奈川県|愛知県|北海道|福岡県)(?:[,、\s]|$)/i.test(v));
+  const foreign=locations.some(v=>/^(?:TH|THA|Thailand|Singapore|US|USA|United States|Malta|Bahamas|Argentina|Los Angeles|Miami|Bangkok|Pattaya|タイ|シンガポール|米国|アメリカ)$/i.test(v))||/\b(?:in|from|to|takes over|live from)\s+(?:Thailand|Bangkok|Pattaya|Singapore|Malta|Miami|Los Angeles|Argentina|the Bahamas)\b/i.test(description)||/(?:タイ|バンコク|パタヤ|シンガポール|アメリカ|海外)(?:で開催|から配信|を出発|へ移動)/.test(description);
+  const explicitJapan=/(?:\b(?:held|taking place|live from|takes place|hosted)\s+(?:in|from)\s+(?:Japan|Tokyo|Osaka|Kyoto|Yokohama|Nagoya|Sapporo|Fukuoka)\b|(?:日本国内|東京都|東京|大阪府|大阪|京都府|京都|横浜|名古屋|札幌|福岡)(?:で開催|から配信|にて開催))/i.test(description);
+  const japanDomestic=!foreign&&(local||explicitJapan);
   const key=id||hosts[0]+':'+title;if(seen.has(key))continue;seen.add(key);
-  rows.push({id:key,title,phase,url:root?'https://kick.com'+root:'https://kick.com/'+hosts[0],host:hosts.length===1?hosts[0]:null,liveChannels:channels});
+  rows.push({id:key,title,phase,url:root?'https://kick.com'+root:'https://kick.com/'+hosts[0],host:hosts.length===1?hosts[0]:null,liveChannels:channels,japanDomestic});
   if(rows.length>=100)break;
  }
  return rows.length?rows:null;
