@@ -73,3 +73,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 ## 複数配信のAI分析キュー
 
 `createReviewQueue({transcribe,analyze})` に信頼済み最新スナップショット `{observations,clips}` を sync し、tick を呼ぶと1配信ずつ分析する。最大100対象、処理完了から30秒間隔、古い観測（3分超）を除外。許可撤回・枠変更・音声メタデータ変更時はキャッシュを削除し、処理中の結果も採用しない。同じ観測時刻の重複処理なし。snapshot は非公開レビュー用の集計と分析結果のみ返し、文字起こしや音声パスを出力しない。`live-review-monitor.html` でJSONを手動確認できる。実際のスケジューラ、入力供給、永続化、公開は未接続。対象上限・間隔は暫定値。テスト: `node tests/live-review-queue.test.cjs`。
+
+## AI分析の独立常駐サービス（試験）
+
+`node ranking-research/live-review-service.cjs input.json <Python絶対パス> <Whisperモデル絶対パス> <Ollamaモデル名> 31996` で localhost 127.0.0.1:31996 の確認画面を起動。信頼済み入力は schema:1、generatedAt（ミリ秒）、observations、clips。5秒間隔の読込と分析キュー実行、入力60秒超・欠落・破損時は結果非表示。実行中も入力を更新し、許可や音声の変更を検知した結果は破棄。HTTPは読み取り専用、外部公開なし。入力ファイルは収集側が安全に原子的置換し、音声利用許可と実測時刻を保証すること。実際の収集側・自宅PCの起動・モデル速度・本番公開・永続化は未接続。手動ファイル選択時は自動更新停止（再読込で復帰）。テスト: `node tests/live-review-service.test.cjs`。
