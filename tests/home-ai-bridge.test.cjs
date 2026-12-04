@@ -15,3 +15,9 @@ const bad=snapshot();bad.kick[0].kickStreamId='';assert.equal(normalizeHome(bad,
 assert.equal(normalizeHome({...snapshot(),kickStale:true},now).length,1);
 const stale=snapshot();stale.niconico[0].commentsAt=now-200000;assert.equal(normalizeHome(stale,now)[0].commentTotal,undefined);
 console.log('Home bridge: identity, real window rate, zero, stale and partial exclusion, permission and clip join PASS');
+
+const fastBridge=createHomeBridge({clock:()=>now});
+let last;
+for(let i=0;i<=12;i++){now+=5000;last=fastBridge.build(snapshot(i*5),perm);}
+const fastNico=last.observations[0];assert.equal(liveEvidence(fastNico.current,fastNico.previous,now).facts.commentsPerMinute.value,60);
+console.log('5-second polling retains a valid 60-second comparison baseline PASS');
