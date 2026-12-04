@@ -1,0 +1,26 @@
+name: Kick independent thumbnail validation
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'tests/kick-thumbnail-independent-316.cjs'
+      - '.github/workflows/kick-thumbnail-independent.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'worker.js'
+      - 'tests/kick-thumbnail-independent-316.cjs'
+      - '.github/workflows/kick-thumbnail-independent.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check --input-type=module < worker.js
+      - run: node tests/kick-thumbnail-independent-316.cjs
