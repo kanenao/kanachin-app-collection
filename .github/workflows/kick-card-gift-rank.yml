@@ -1,5 +1,11 @@
 name: Kick card gift revenue validation
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'live-ranking-updates/v0.5.146-candidate.json'
+      - '.github/workflows/kick-card-gift-rank.yml'
+  workflow_dispatch:
   pull_request:
     paths:
       - 'rankings/index.html'
@@ -7,6 +13,9 @@ on:
       - 'tests/kick-card-gift-rank-317.cjs'
       - 'tests/kick-card-runtime-146.cjs'
       - '.github/workflows/kick-card-gift-rank.yml'
+concurrency:
+  group: kick-card-gift-rank-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -32,3 +41,49 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
           node tests/kick-card-runtime-146.cjs (Join-Path $env:RUNNER_TEMP 'live-ranking-server-v0.4.7')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  publish-verified:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Publish only exact tested candidate without downgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          for file in live-ranking-updates/v0.5.146-candidate.json tests/kick-card-gift-rank-317.cjs tests/kick-card-runtime-146.cjs tests/update-manifest-guard.cjs live-ranking-updates/validation/v0.4.7.zip.b64 .github/workflows/kick-card-gift-rank.yml rankings/index.html index.html worker.js; do
+            test "$(git rev-parse HEAD:"$file")" = "$(git rev-parse origin/main:"$file")"
+          done
+          git checkout --detach origin/main
+          node - <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const dir='live-ranking-updates/',p=dir+'manifest.json',old=JSON.parse(fs.readFileSync(p));
+          const raw=fs.readFileSync(dir+'v0.5.146-candidate.json'),b=JSON.parse(raw);
+          const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+          const hash=sha(raw);
+          if(old.version==='0.5.146'){assert.equal(old.sha256,hash,'different v146 already published');process.exit(0);}
+          assert.ok(['0.5.144','0.5.145'].includes(old.version),'refuse downgrade or unexpected base');
+          assert.equal(old.bundle,'v'+old.version+'.json');
+          const installed=fs.readFileSync(dir+old.bundle);assert.equal(sha(installed),old.sha256);
+          if(old.version==='0.5.144')assert.equal(old.sha256,'5321141ad5f651005974dac10d440e7fc0f86130c8269541e07483eeb5f76441');
+          else assert.equal(crypto.createHash('sha1').update(Buffer.from('blob '+installed.length+'\0')).update(installed).digest('hex'),'a4336836f36f78a05baae2afd6e456545a0fb829','unknown v145 candidate');
+          assert.equal(b.version,'0.5.146');assert.equal(Object.keys(b.files).length,12);
+          fs.writeFileSync(dir+'v0.5.146.json',raw);
+          fs.writeFileSync(p,JSON.stringify({schema:1,channel:'stable',version:b.version,bundle:'v0.5.146.json',sha256:hash},null,2)+'\n');
+          NODE
+          node tests/update-manifest-guard.cjs
+          if git diff --quiet -- live-ranking-updates/manifest.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add live-ranking-updates/manifest.json live-ranking-updates/v0.5.146.json
+          git commit -m 'Publish verified Kick thumbnail and gift card v0.5.146'
+          git push origin HEAD:refs/heads/main
