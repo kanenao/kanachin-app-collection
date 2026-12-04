@@ -24,4 +24,10 @@ for(const s of [html,b.files['details.cjs']]){
  assert.ok(s.includes("old?.dataset.sig===mark"));
  assert.ok(s.includes("順位未取得"));assert.ok(s.includes("kickGiftCard317"));assert.ok(s.includes("▲ UP "));assert.ok(s.includes("▼ DOWN "));assert.ok(s.includes("→ KEEP"));
 }
+for(const s of [html,b.files['details.cjs']]){
+ assert.ok(s.includes("x.id,x.rank,x.kicks,x.subscriptions,x.yen,x.lastAt"));
+ assert.ok(s.includes("throw Error('invalid ranks')"));
+ assert.ok(s.includes("move=d.status==='saved'?'更新待ち':cardMoves.get(x.id)"));
+}
+assert.ok(b.files['server.cjs'].includes("workers.dev/api/live-thumbnail?')?15000:6000"));
 console.log('Kick gift card identity, missing values, saved data, script syntax and home/public parity passed');
