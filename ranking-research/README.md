@@ -61,3 +61,7 @@ Kickの公開channels API（https://docs.kick.com/apis/channels）にはフォ�
 ## ローカル生成AI接続（レビュー専用）
 
 `createLocalSummarizer({model})` は運用者が選択したローカルモデルを `http://127.0.0.1:11434/api/chat` の構造化出力で呼び出す。https://docs.ollama.com/api/chat と https://docs.ollama.com/capabilities/structured-outputs を参照。入力は掲載・文字起こし利用の両方が許可された同一配信の直近5分以内の区間。観測から3分超は拒否。日本語200字以内の要約・カテゴリ・根拠区間IDを検証してレビュー待ちを返す。根拠IDの存在確認は要約内容の真偽を保証しない。自動公開なし。単一同時実行、30秒休止、45秒タイムアウト、4096コンテキスト、1分keep_aliveは暫定値。ローカルOllamaのクラウド接続も運用者側で無効にし、ローカルにインストールしたモデルだけを使うこと。実機Ollama・Whisper・許可確認・カードへの反映は未接続。テスト: `node tests/local-ai-summary.test.cjs`。
+
+## AI新聞の確認用一括生成
+
+`node ranking-research/review-edition.cjs input.json model kick channelId` で、入力schema:1の observations と transcripts を利用し、選択した1配信のOllama要約と注目度速報を統合した下書きJSONを標準出力へ生成。ニコニコは platform=niconico。UTF-8で保存して `ranking-research/live-review-edition.html` で開く。青緑白背景、サービス別・話題検索、根拠区間IDと取得時刻。順位なしでも単独AI要約を確認可能。最新同一枠・同一観測時刻・両方の許可を要求し、古い結果と曖昧な照合を除外。元の文字起こしは出力に含めないが、AI要約自体は機微情報を含む可能性があるため非公開・管理者確認用のみ。ファイル入力は信頼された収集側が作る前提。実際の文字起こし取得、権利確認、実機Ollama、自動スケジュール、永続記事、公開API・本体への接続は未実装。テスト: `node tests/live-review-edition.test.cjs`。
