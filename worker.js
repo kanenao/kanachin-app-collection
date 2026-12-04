@@ -3226,18 +3226,19 @@ function parseKickEvents143(html,phase){
   const knownClass=/(?:^|\s)(?:group\/(?:live|upcoming)-event|group\/event)(?:\s|$)/.test(cls);
   const reminder=/<button\b[^>]*>[\s\S]{0,500}?(?:Remind me|リマインダー|通知する)[\s\S]{0,500}?<\/button>/i.test(m[2]);
   const eventImage=[...m[2].matchAll(/<img\b[^>]*>/gi)].some(x=>/^https:\/\/content\.kick\.com\/[^<>\s]{1,2048}$/i.test(attr(x[0],'src')));
-  if(!knownClass&&!(phase==='upcoming'&&reminder&&eventImage))continue;
+  const participantLabel=/(?:Participating channels|参加チャンネル)/i.test(m[2].replace(/<[^>]*>/g,' '));
+  if(!knownClass&&!(phase==='upcoming'&&reminder&&eventImage)&&!(phase==='live'&&participantLabel&&eventImage))continue;
   const title=plain(m[2].match(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i)?.[1]||'');if(!title||title.length>250||/[<>\u0000-\u001f]/.test(title))continue;
   const links=[...m[2].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)].map(a=>({href:attr(a[1],'href'),label:attr(a[1],'aria-label'),text:plain(a[2])}));
   const roots=[...new Set(links.map(a=>a.href).filter(a=>/^\/events\/[a-z0-9_-]{1,150}$/.test(a)))];
   if(roots.length!==1&&phase==='live'||roots.length>1)continue;
   const root=roots[0]||null,id=root?.slice(8)||null;
   const liveEvidence=phase==='live'&&[...m[2].matchAll(/<[^>]+>/g)].some(t=>attr(t[0],'data-testid')==='live-status-dot');
-  if(phase==='live'&&!liveEvidence)continue;
+  if(phase==='live'&&!liveEvidence&&!(participantLabel&&eventImage&&root))continue;
   const hosts=phase==='upcoming'?[...new Set(links.filter(a=>/^\/[a-z0-9_-]{1,40}$/i.test(a.href)&&a.href.slice(1).toLowerCase()===a.text.toLowerCase()&&!['events','browse','home','following'].includes(a.href.slice(1).toLowerCase())).map(a=>a.href.slice(1).toLowerCase()))]:[];
   if(!root&&hosts.length!==1)continue;
   let channels=[];
-  if(phase==='live'&&id){channels=[...new Set(links.map(a=>{const k=/^\/events\/([a-z0-9_-]{1,150})\?no-embedded-player=1&c=([a-z0-9_-]{1,40})$/.exec(a.href);return k&&k[1]===id&&a.label.toLowerCase()===k[2]&&a.text.toLowerCase()===k[2]?k[2]:null;}).filter(Boolean))];if(channels.length!==1||links.some(a=>/参加チャンネル|participating channels/i.test(a.label+' '+a.text)))channels=[];}
+  if(phase==='live'&&id&&liveEvidence){channels=[...new Set(links.map(a=>{const k=/^\/events\/([a-z0-9_-]{1,150})\?no-embedded-player=1&c=([a-z0-9_-]{1,40})$/.exec(a.href);return k&&k[1]===id&&a.label.toLowerCase()===k[2]&&a.text.toLowerCase()===k[2]?k[2]:null;}).filter(Boolean))];if(channels.length!==1||links.some(a=>/参加チャンネル|participating channels/i.test(a.label+' '+a.text)))channels=[];}
   const key=id||hosts[0]+':'+title;if(seen.has(key))continue;seen.add(key);
   rows.push({id:key,title,phase,url:root?'https://kick.com'+root:'https://kick.com/'+hosts[0],host:hosts.length===1?hosts[0]:null,liveChannels:channels});
   if(rows.length>=100)break;
