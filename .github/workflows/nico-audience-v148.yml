@@ -4,15 +4,21 @@ on:
     paths:
       - 'live-ranking-updates/v0.5.148-candidate.json'
       - 'tests/nico-audience-v148.cjs'
+      - 'tests/nico-audience-calibration.cjs'
+      - 'tests/update-manifest-guard.cjs'
       - 'tests/nico-runtime-v148.cjs'
       - 'worker.js'
       - 'rankings/index.html'
       - '.github/workflows/nico-audience-v148.yml'
+concurrency:
+  group: nico-audience-v148-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   validate:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
