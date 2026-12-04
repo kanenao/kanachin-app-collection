@@ -1,0 +1,24 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const b=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.148-candidate.json','utf8'));
+assert.equal(b.version,'0.5.148');assert.equal(Object.keys(b.files).length,12);
+for(const [k,s] of Object.entries(b.files)){assert.ok(Buffer.byteLength(s)<=512*1024,k);if(k.endsWith('.cjs'))new Function(s);}
+const source=b.files['details.cjs'],i=source.indexOf('function nicoAudience318('),j=source.indexOf('module.exports.nicoAudience318',i);
+const calc=new Function(source.slice(i,j)+';return nicoAudience318')();
+const now=1800000000000,start=now-1800000,row={startedAt:start,visitorsAt:now,visitors:1000};
+const recent=[{t:now-600000,n:0},{t:now-120000,n:0},{t:now-60000,n:400},{t:now,n:1000}];
+const early=[{t:now-600000,n:1000},{t:now-120000,n:1000},{t:now-60000,n:1000},{t:now,n:1000}];
+const x=calc(row,recent,now),y=calc(row,early,now);
+assert.ok(x.value>y.value);assert.ok(y.value>0);assert.ok(x.low<=x.value&&x.value<=x.high&&x.high<=row.visitors);
+assert.equal(calc({...row,visitors:0},[],now).value,0);
+assert.equal(calc({...row,visitors:null},[],now),null);
+assert.equal(calc({...row,visitorsAt:now-181000},[],now),null);
+assert.equal(calc(row,[],now).initial,true);
+assert.equal(calc(row,[{t:now-60000,n:2000}],now).initial,true);
+assert.equal(calc({...row,comments:1,commentsAt:now},recent,now).commentContext,'counter');
+assert.equal(calc({...row,comments:100000,commentsAt:now},recent,now).value,x.value,'comments must not invent silent viewers');
+assert.ok(b.files['server.cjs'].includes("nicoAudience318(row,h?.v,now)"));
+const worker=fs.readFileSync('worker.js','utf8'),html=fs.readFileSync('rankings/index.html','utf8');
+assert.ok(worker.includes('"arrival-cohort-survival-v3"'));assert.ok(html.includes('来場時系列と残存確率による推定'));
+for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+console.log('Nico audience cohort scenarios, stale data, reset, bounds and relay integration passed');
