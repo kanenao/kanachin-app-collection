@@ -1,0 +1,43 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>かなちん LIVE AI 新聞｜確認用</title>
+<style>*{box-sizing:border-box}body{font:14px/1.6 system-ui,sans-serif;background:#fff;color:#22354b;margin:0}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0}p{margin:6px 0;overflow-wrap:anywhere}.hint{font-size:12px;color:#53677b}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}input,select{font:inherit;max-width:100%}article{border:1px solid #bfd2e7;border-left:4px solid #2563a6;border-radius:7px;padding:12px;min-width:0}article.kick{border-color:#bad7c1;border-left-color:#25834a}article.kick h2{color:#205e39}article.niconico h2{color:#164e93}.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.summary{background:#f1f5f9;border-radius:5px;padding:8px}.review{font-weight:700;color:#935600}@media(max-width:700px){.list{grid-template-columns:1fr}main{padding:10px}}</style></head>
+<body><main><h1>かなちん LIVE AI 新聞</h1><p class="review">非公開・管理者確認用／自動掲載なし</p><p class="hint">許可済みの配信データから生成した下書き。数値は観測対象内の順位、AI要約は未確認です。元の文字起こしと照合してください。</p>
+<div class="toolbar"><label>下書きJSON <input id="file" type="file" accept=".json,application/json"></label><label>サービス <select id="platform"><option value="all">すべて</option><option value="niconico">ニコニコ</option><option value="kick">Kick</option></select></label><label>検索 <input id="search" type="search" maxlength="80" placeholder="話題・配信者ID"></label></div>
+<p id="status" role="status">データ未読み込み</p><div id="list" class="list"></div></main><script>
+(function(){
+ const by=id=>document.getElementById(id),status=by('status'),root=by('list');let edition=null,token=0;
+ const count=v=>Number.isSafeInteger(v)&&v>=0,validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v),platform=v=>v==='kick'||v==='niconico';
+ const safeText=(v,n)=>typeof v==='string'&&v.length<=n;
+ function validAnalysis(a,now){
+  return a&&a.publicationStatus==='review-required'&&platform(a.platform)&&validId(a.channelId)&&validId(a.streamId)&&count(a.startedAt)&&count(a.observedAt)&&count(a.generatedAt)&&a.startedAt<=a.observedAt&&a.observedAt<=a.generatedAt&&a.generatedAt<=now&&safeText(a.summary,200)&&safeText(a.category,20)&&Array.isArray(a.evidence)&&a.evidence.length>=1&&a.evidence.length<=5&&a.evidence.every(e=>validId(e?.id)&&count(e.from)&&count(e.to)&&e.from>=a.startedAt&&e.from<e.to&&e.to<=a.observedAt);
+ }
+ function validate(x,now=Date.now()){
+  if(x?.schema!==1||x.kind!=='private-live-review-edition'||x.publicationStatus!=='review-required'||!count(x.generatedAt)||x.generatedAt>now||!Array.isArray(x.items)||x.items.length>100||x.analysis!==null&&!validAnalysis(x.analysis,now))throw Error('invalid edition');
+  for(const r of x.items){if(!platform(r?.platform)||!validId(r.channelId)||!validId(r.streamId)||!count(r.observedAt)||r.observedAt>x.generatedAt||r.publicationStatus!=='review-required'||!safeText(r.headline,120)||!safeText(r.body,300)||r.reportedTitle!==null&&!safeText(r.reportedTitle,240))throw Error('invalid item');}
+  return x;
+ }
+ const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
+ function render(now=Date.now()){
+  root.replaceChildren();if(!edition)return;
+  if(now-edition.generatedAt>180000){root.append(el('p','hint','下書きが期限切れです。現在の配信内容として表示できません。'));return;}
+  const filter=by('platform').value,q=by('search').value.trim().toLocaleLowerCase();
+  const analysis=edition.analysis,used=edition.items.some(r=>analysis&&r.platform===analysis.platform&&r.channelId===analysis.channelId&&r.streamId===analysis.streamId&&r.startedAt===analysis.startedAt&&r.observedAt===analysis.observedAt);
+  const rows=edition.items.map(r=>({...r,analysis:analysis&&r.platform===analysis.platform&&r.channelId===analysis.channelId&&r.streamId===analysis.streamId&&r.startedAt===analysis.startedAt&&r.observedAt===analysis.observedAt?analysis:null}));
+  if(analysis&&!used)rows.unshift({...analysis,headline:'AI配信内容・確認用',reportedTitle:null,body:'注目度順位なし',analysis});
+  for(const r of rows){
+   if(now-r.observedAt>180000||filter!=='all'&&r.platform!==filter||q&&![r.channelId,r.reportedTitle,r.analysis?.summary,r.analysis?.category].join(' ').toLocaleLowerCase().includes(q))continue;
+   const card=el('article',r.platform);card.append(el('p','hint',(r.platform==='kick'?'Kick':'ニコニコ生放送')+' ／ ID '+r.channelId),el('h2','',r.headline),el('p','',r.body));
+   if(r.reportedTitle)card.append(el('p','hint','番組タイトル（申告情報）：'+r.reportedTitle));
+   if(r.analysis){card.append(el('p','summary','AI要約・未確認：'+r.analysis.summary),el('p','hint','カテゴリ：'+r.analysis.category+' ／ 根拠区間 '+r.analysis.evidence.map(e=>e.id).join('、')));}
+   else card.append(el('p','hint','AI配信内容未分析'));
+   card.append(el('p','hint','観測：'+new Date(r.observedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})));root.append(card);
+  }
+  if(!root.children.length)root.append(el('p','hint','表示できる新しい下書きがありません。'));
+ }
+ by('platform').addEventListener('change',()=>render());by('search').addEventListener('input',()=>render());
+ by('file').addEventListener('change',async e=>{const t=++token,f=e.target.files?.[0];edition=null;render();status.textContent='読み込み待ち';if(!f)return;
+  try{if(f.size>2*1024*1024)throw Error('file size');const x=validate(JSON.parse(await f.text()));if(t!==token)return;edition=x;status.textContent='下書き生成 '+new Date(x.generatedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});}
+  catch{if(t!==token)return;status.textContent='読み込み失敗';}render();
+ });
+ setInterval(()=>render(),30000);
+})();
+</script></body></html>

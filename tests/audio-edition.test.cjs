@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {toTranscript,analyzeAudioEdition}=require('../ranking-research/audio-edition.cjs');
+let now=1800000000000;
+const c={platform:'kick',channelId:'123',streamId:'live1',startedAt:now-600000,at:now};
+const p={current:c,editorialAllowed:true};
+const clip={platform:c.platform,channelId:c.channelId,streamId:c.streamId,startedAt:c.startedAt,observedAt:now,captureStart:now-10000,captureEnd:now,transcriptAllowed:true,audioPath:'fixture.wav'};
+const result={schema:1,durationMs:10000,segments:[{id:'s1',startMs:100,endMs:5000,text:'検証用文字起こし'}]};
+const selection={platform:'kick',channelId:'123'};
+(async()=>{
+ let reads=0,analyses=0;
+ const transcribe=async()=>{reads++;return result;},analyze=async x=>{analyses++;return {status:'review-required',publicationStatus:'review-required',platform:x.platform,channelId:x.channelId,streamId:x.streamId,startedAt:x.startedAt,observedAt:x.observedAt,generatedAt:now,summary:'ゲームについて説明。',category:'ゲーム',evidence:[{id:'s1'}]}};
+ const opts={transcribe,analyze,clock:()=>now},input={observations:[p],clip,selection};
+ assert.equal(toTranscript(p,clip,result,now).segments[0].from,now-9900);
+ assert.equal(toTranscript(p,clip,{...result,durationMs:9999},now),null);
+ assert.equal(toTranscript(p,clip,{...result,segments:[{...result.segments[0],endMs:10001}]},now),null);
+ assert.equal((await analyzeAudioEdition({...input,clip:{...clip,transcriptAllowed:false}},opts)).analysis,null);
+ assert.equal((await analyzeAudioEdition({...input,clip:{...clip,streamId:'other'}},opts)).analysis,null);
+ assert.equal((await analyzeAudioEdition({...input,observations:[p,{...p,editorialAllowed:false}]},opts)).analysis,null);
+ assert.equal(reads,0);
+ const edition=await analyzeAudioEdition(input,opts);
+ assert.equal(edition.analysisStatus,'review-required');assert.equal(edition.analysis.summary,'ゲームについて説明。');assert.equal(reads,1);assert.equal(analyses,1);
+ assert.ok(!JSON.stringify(edition).includes(result.segments[0].text));
+ const old=await analyzeAudioEdition(input,{...opts,transcribe:async()=>{now+=180001;return result;}});
+ assert.equal(old.analysis,null);assert.equal(analyses,1);
+ console.log('Audio pipeline: exact clip timing, consent before reading, same stream, stale results, private edition PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});

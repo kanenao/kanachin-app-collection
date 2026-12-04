@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {targetFor,parseProfile,createProfileCollector}=require('../ranking-research/follower-profile.cjs');
+let now=1800000000000;const kick={platform:'kick',id:'123',slug:'test-user'},nico={platform:'niconico',id:'456'};
+const response=(a,lines,extra={})=>({url:targetFor(a),status:200,profileLines:lines,verifiedBroadcasterId:a.id,...extra});
+assert.equal(targetFor({...kick,slug:'../bad'}),null);
+assert.equal(parseProfile(kick,response(kick,['1,234 followers','1,234 Followers']),now).count,1234);
+assert.equal(parseProfile(kick,response(kick,['19.3K followers']),now),null);
+assert.equal(parseProfile(kick,response(kick,['0 followers']),now).count,0);
+assert.equal(parseProfile(kick,response(kick,['1 followers','2 followers']),now),null);
+assert.equal(parseProfile(kick,response(kick,['1 followers'],{verifiedBroadcasterId:'999'}),now),null);
+assert.equal(parseProfile(kick,response(kick,['1 followers'],{url:'https://kick.com/other/about'}),now),null);
+assert.equal(parseProfile(nico,response(nico,['フォロワー 1,234人']),now).count,1234);
+assert.equal(parseProfile(nico,response(nico,['フォロー 123人']),now),null);
+assert.equal(parseProfile(nico,response(nico,['フォロワー 12,34人']),now),null);
+assert.equal(parseProfile(nico,response(nico,['フォロワー 100人'],{approximate:true}),now),null);
+(async()=>{
+ let calls=0,flushes=0,saved=[];
+ const c=createProfileCollector({clock:()=>now,readProfile:async(url,{account})=>{calls++;return account.platform==='kick'?{status:429}:response(account,['フォロワー 12人']);},archive:{observe(v){saved.push(v);return true},flush(){flushes++}}});
+ const results=await Promise.all([c.tick([kick,nico]),c.tick([kick,nico])]);
+ assert.equal(results[0].status,'paused');assert.equal(results[1].status,'busy-or-paced');assert.equal(calls,1);
+ now+=3000;assert.equal((await c.tick([kick,nico])).status,'saved');assert.equal(saved[0].count,12);assert.equal(flushes,1);
+ now+=3000;assert.equal((await c.tick([kick,nico])).status,'idle');
+ console.log('Public profile exact counts, identity, no abbreviation, pacing, 429 pause and persistence adapter PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});

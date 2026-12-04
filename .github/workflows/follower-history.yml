@@ -1,0 +1,82 @@
+name: Follower history validation
+on:
+  pull_request:
+    paths:
+      - 'ranking-research/**'
+      - 'tests/follower-history.test.cjs'
+      - 'tests/follower-archive.test.cjs'
+      - 'tests/follower-profile.test.cjs'
+      - 'tests/follower-board.test.cjs'
+      - 'tests/follower-preview-server.test.cjs'
+      - 'tests/live-evidence.test.cjs'
+      - 'tests/live-bulletins.test.cjs'
+      - 'tests/local-ai-summary.test.cjs'
+      - 'tests/live-review-edition.test.cjs'
+      - 'tests/audio-edition.test.cjs'
+      - 'tests/live-review-queue.test.cjs'
+      - 'tests/live-review-service.test.cjs'
+      - 'tests/home-ai-bridge.test.cjs'
+      - 'tests/home-ai-bridge-runner.test.cjs'
+      - 'tests/live-ai-integration.test.cjs'
+      - 'tests/rank-observation-preview.test.cjs'
+      - 'rankings/index.html'
+      - '.github/workflows/follower-history.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ranking-research/**'
+      - 'tests/follower-history.test.cjs'
+      - 'tests/follower-archive.test.cjs'
+      - 'tests/follower-profile.test.cjs'
+      - 'tests/follower-board.test.cjs'
+      - 'tests/follower-preview-server.test.cjs'
+      - 'tests/live-evidence.test.cjs'
+      - 'tests/live-bulletins.test.cjs'
+      - 'tests/local-ai-summary.test.cjs'
+      - 'tests/live-review-edition.test.cjs'
+      - 'tests/audio-edition.test.cjs'
+      - 'tests/live-review-queue.test.cjs'
+      - 'tests/live-review-service.test.cjs'
+      - 'tests/home-ai-bridge.test.cjs'
+      - 'tests/home-ai-bridge-runner.test.cjs'
+      - 'tests/live-ai-integration.test.cjs'
+      - 'tests/rank-observation-preview.test.cjs'
+      - 'rankings/index.html'
+      - '.github/workflows/follower-history.yml'
+concurrency:
+  group: follower-history-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/follower-history.test.cjs
+      - run: node tests/follower-archive.test.cjs
+      - run: node tests/follower-profile.test.cjs
+      - run: node tests/follower-board.test.cjs
+      - run: node tests/follower-preview-server.test.cjs
+      - run: node --check ranking-research/export-follower-board.cjs
+      - run: node tests/live-evidence.test.cjs
+      - run: node tests/live-bulletins.test.cjs
+      - run: node tests/local-ai-summary.test.cjs
+      - run: node tests/live-review-edition.test.cjs
+      - run: node tests/audio-edition.test.cjs
+      - run: node tests/live-review-queue.test.cjs
+      - run: node tests/live-review-service.test.cjs
+      - run: node tests/home-ai-bridge.test.cjs
+      - run: node tests/home-ai-bridge-runner.test.cjs
+      - run: node tests/live-ai-integration.test.cjs
+      - run: node --check ranking-research/review-audio.cjs
+      - run: node --check ranking-research/review-edition.cjs
+      - run: node tests/rank-observation-preview.test.cjs
+      - run: node --check ranking-research/preview-bulletins.cjs

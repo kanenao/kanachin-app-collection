@@ -1,0 +1,32 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {liveEvidence,rankAttention}=require('../ranking-research/live-evidence.cjs');
+const now=1800000000000,M=60000;
+function pair(id,n,platform='kick'){
+ const p={platform,channelId:id,streamId:'s-'+id,startedAt:now-60*M,at:now-5*M,commentTotal:100,visitorTotal:200};
+ return [ {...p,at:now,commentTotal:100+n*5,visitorTotal:200+n*10,concurrentViewers:n*100,activeCount:n,activeDefinition:platform==='kick'?'chat-unique-10m':'nico-estimated-active',title:'test\u0000 title'},p ];
+}
+const ev=(id,n,p='kick')=>liveEvidence(...pair(id,n,p),now);
+const a=ev('a',10),b=ev('b',20),c=ev('c',30),nico=ev('a',50,'niconico');
+assert.equal(a.facts.commentsPerMinute.value,10);
+assert.equal(a.facts.audience.value,1000);
+assert.equal(nico.facts.audience.value,100);
+assert.equal(a.titleStatus,'reported-title-only');
+assert.ok(!a.title.includes('\u0000'));
+const [cur,old]=pair('d',5);
+assert.equal(liveEvidence({...cur,commentTotal:1},old,now).facts.commentsPerMinute,null);
+assert.equal(liveEvidence({...cur,streamId:'new'},old,now).facts.commentsPerMinute,null);
+assert.equal(liveEvidence({...cur,activeDefinition:'unknown'},old,now).facts.active,null);
+assert.equal(liveEvidence(cur,old,now+4*M).facts.audience,null);
+assert.equal(liveEvidence({...cur,concurrentViewers:0},old,now).facts.audience.value,0);
+assert.throws(()=>liveEvidence({...cur,at:now+1},old,now));
+assert.equal(rankAttention([a,b],'kick').status,'insufficient');
+const r=rankAttention([a,b,c,nico,liveEvidence({...cur,commentTotal:null},old,now)],'kick');
+assert.deepEqual(r.rows.map(x=>x.channelId),['c','b','a']);
+assert.deepEqual(r.rows.map(x=>x.score),[100,50,0]);
+assert.equal(r.observed,4);assert.equal(r.eligible,3);
+const ties=rankAttention([ev('a',5),ev('b',5),ev('c',5)],'kick');
+assert.deepEqual(ties.rows.map(x=>x.rank),[1,1,1]);
+assert.deepEqual(ties.rows.map(x=>x.score),[50,50,50]);
+assert.equal(rankAttention([a,b,c,{...a,observedAt:now+1,status:'stale'}],'kick').status,'insufficient');
+console.log('Live evidence and attention: reset, stale, missing, zero, title provenance, ranking, ties and platform isolation PASS');
