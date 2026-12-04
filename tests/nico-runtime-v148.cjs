@@ -1,0 +1,181 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process'),os=require('node:os');
+const root=process.argv[2],dir=path.join(root,'.updates','event-list-test'),u=require(path.join(root,'updater.cjs'));
+const raw=fs.readFileSync('live-ranking-updates/v0.5.148-candidate.json'),bundle=JSON.parse(raw),stable=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.146.json'));
+assert.equal(bundle.version,'0.5.148');assert.equal(Object.keys(bundle.files).length,12);
+for(const k of Object.keys(stable.files))if(!['server.cjs','details.cjs','dashboard.html','image-relay.cjs'].includes(k))assert.equal(bundle.files[k],stable.files[k],k+' must be preserved');
+fs.mkdirSync(dir,{recursive:true});
+for(const [k,v] of Object.entries(u.unpack(raw,u.manifest({schema:1,channel:'stable',version:bundle.version,bundle:'v0.5.148.json',sha256:u.sha(raw)}))))fs.writeFileSync(path.join(dir,k),v);
+const doc=(phase,body)=>'<html><head><link rel="canonical" href="https://kick.com/events/browse/'+phase+'"></head><body>'+body+'</body></html>';
+const live='<article class="group/live-event"><h3>Fixture</h3><i data-testid="live-status-dot"></i><a href="/events/fixture">Fixture</a><a href="/events/fixture?no-embedded-player=1&amp;c=host" aria-label="host">host</a></article>';
+const up='<article class="group/upcoming-event"><h3>Future</h3><a href="/guest">guest</a></article>';
+process.env.RANKING_OFFLINE_TEST='1';process.env.RANKING_DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'kick-events-'));
+const d=require(path.join(dir,'details.cjs'));
+(async()=>{
+ let now=1000,fail=false,calls=0;
+ assert.equal(d.parseKickEvents143("<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/upcoming/\"></head><body><article class=\"changed-class\"><img src=\"https://content.kick.com/events/fixture.jpg\"><h3>Future Event</h3><a href=\"/DeenTheGreat\">DeenTheGreat</a><button>Remind me</button></article></body></html>",'upcoming')[0].host,'deenthegreat');
+ assert.deepEqual(d.parseKickEvents143("<html><head><link rel=\"canonical\" href=\"https://kick.com/events/browse/live\"></head><body><article class=\"changed-class\"><a href=\"/events/example\"><h3>Live event</h3></a><img src=\"https://content.kick.com/events/fixture.jpg\"><span>Participating channels</span><a href=\"/events/example?no-embedded-player=1&amp;c=host\" aria-label=\"host\">host</a></article></body></html>",'live')[0].liveChannels,[]);
+
+ const jpCard=live.replace('class="group/live-event"','class="group/live-event" data-event-country="JP"');
+ assert.equal(d.parseKickEvents143(doc('live',jpCard),'live')[0].japanDomestic,true);
+ assert.equal(d.parseKickEvents143(doc('live',live),'live')[0].japanDomestic,false);
+ assert.equal(d.parseKickEvents143(doc('live',jpCard.replace('<h3>Fixture</h3>','<h3>Fixture</h3><p>Live from Bangkok</p>')),'live')[0].japanDomestic,false);
+ assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('<h3>Future</h3>','<h3>Japan trip</h3><p>Japanese</p>')),'upcoming')[0].japanDomestic,false);
+ assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('<h3>Future</h3>','<h3>Future</h3><p>Taking place in Tokyo</p>')),'upcoming')[0].japanDomestic,true);
+
+ const collector=d.createKickEventList143(async url=>{calls++;if(fail)throw Error('blocked');return url.endsWith('/live')?doc('live',live):doc('upcoming',up);},()=>now);
+ assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('href="/guest"','href="https://kick.com/guest/"')),'upcoming')[0].host,'guest');
+ assert.equal(d.parseKickEvents143(doc('upcoming',up.replace('href="/guest"','href="https://example.invalid/guest/"')),'upcoming'),null);
+ let releaseLive,liveStarted=false,upStarted=false;
+ const parallel=d.createKickEventList143(async url=>{if(url.endsWith('/live')){liveStarted=true;return new Promise(r=>{releaseLive=r;});}upStarted=true;return doc('upcoming',up);},()=>now);
+ const pendingParallel=parallel.run();await Promise.resolve();await Promise.resolve();assert.ok(liveStarted&&upStarted,'upcoming must not wait for live');releaseLive(doc('live',live));await pendingParallel;assert.equal(parallel.status().upcoming.status,'ok');
+ assert.equal(collector.status().live.status,'unavailable');
+ await Promise.all([collector.run(),collector.run()]);assert.equal(calls,2);
+ assert.equal(collector.status().live.status,'ok');assert.deepEqual(collector.status().live.rows[0].liveChannels,['host']);
+ assert.deepEqual(collector.status().upcoming.rows[0].liveChannels,[]);
+ fail=true;now+=120000;await collector.run();assert.equal(collector.status().live.status,'stale');
+ now+=3600001;assert.equal(collector.status().live.status,'unavailable');
+ assert.equal(d.parseKickEvents143(doc('live','<p>blocked</p>'),'live'),null);
+ let backupNow=1800000000000,backupCalls=0;
+ const savedUp={status:'ok',checkedAt:backupNow-1000,rows:[{id:'guest:Future',title:'Future',phase:'upcoming',url:'https://kick.com/guest',host:'guest',liveChannels:[]}]};
+ const mixed=d.createKickEventList143(async url=>{if(url.endsWith('/live'))return doc('live',live);throw Error('blocked');},()=>backupNow,async()=>{backupCalls++;return {upcoming:savedUp};});
+ await mixed.run();assert.equal(backupCalls,1);assert.equal(mixed.status().live.status,'ok');assert.equal(mixed.status().upcoming.source,'cloudflare');assert.equal(mixed.status().upcoming.checkedAt,savedUp.checkedAt);
+ const localUnknown=d.parseKickEvents143(doc('upcoming',up),'upcoming')[0];
+ const verified={...localUnknown,japanDomestic:true,japanLocation:'domestic'};
+ const supplement=d.createKickEventList143(async url=>url.endsWith('/live')?doc('live',live):doc('upcoming',up),()=>backupNow,async()=>({upcoming:{status:'ok',checkedAt:backupNow,rows:[verified]}}));
+ await supplement.run();assert.equal(supplement.status().upcoming.rows[0].japanDomestic,true);
+ assert.equal(d.safeKickBackupPhase313({...savedUp,checkedAt:backupNow+1},'upcoming',backupNow),null);
+ assert.equal(d.safeKickBackupPhase313({...savedUp,rows:[{...savedUp.rows[0],url:'https://evil.invalid/guest'}]},'upcoming',backupNow),null);
+ backupNow+=3600001;await mixed.run();assert.equal(mixed.status().upcoming.status,'unavailable');
+ assert.match(bundle.files['server.cjs'],/urls\.slice\(0,1\),'https:\/\/kanachin-app-collection/);
+ 
+ for(const p of ['index.html','rankings/index.html']){const html=fs.readFileSync(p,'utf8');assert.match(html,/kick.com\/events\/browse\//);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);}
+
+ const {createKickFrameFallback174,kickFrameKey174,kickFrameCapture174}=require(path.join(dir,'image-relay.cjs'));
+ let frameNow=1800000000000,frameCalls=0,resolveFrame;
+ const jpeg=Buffer.from([255,216,255,1,2,3,4,5,6,7,8,9,10,11,255,217]);
+ const row={id:'test-stream',startedAt:frameNow-10000};
+ const other={id:'other',startedAt:row.startedAt};
+ const fallback=createKickFrameFallback174({clock:()=>frameNow,enabled:()=>true,capture:()=>{frameCalls++;return new Promise(r=>{resolveFrame=r;});}});
+ assert.equal(kickFrameKey174({id:'https://evil.invalid',startedAt:row.startedAt},frameNow),'');
+ assert.equal(kickFrameKey174({id:'test-stream',startedAt:frameNow+60000},frameNow),'');
+ assert.equal(fallback.get(row),null);assert.equal(fallback.get(other),null);await Promise.resolve();assert.equal(frameCalls,1);
+ resolveFrame(jpeg);await new Promise(r=>setImmediate(r));assert.equal(fallback.get(row).jpeg,jpeg);assert.equal(fallback.peek(row).jpeg,jpeg);assert.equal(fallback.peek({...row,startedAt:row.startedAt+1000}),null);assert.equal(fallback.status().success,1);
+ assert.equal(fallback.get({...row,startedAt:row.startedAt+1000}),null);
+ frameNow+=300001;assert.equal(fallback.get(row),null);await Promise.resolve();resolveFrame(Buffer.from('invalid'));await new Promise(r=>setImmediate(r));assert.equal(fallback.status().failures,1);
+ const disabled=createKickFrameFallback174({enabled:()=>false,capture:()=>{throw Error('disabled spawned');}});
+ assert.equal(disabled.get(row),null);assert.equal(disabled.status().stage,'disabled');
+ await assert.rejects(kickFrameCapture174('invalid/url',()=>{throw Error('invalid spawned');}),/invalid-channel/);
+
+
+ const {createThumbHistory175}=require(path.join(dir,'image-relay.cjs'));
+ let histNow=1800000000000;
+ const hist=createThumbHistory175({clock:()=>histNow,maxFrames:2,maxAge:300000,maxBytes:1024});
+ const histRow={id:'test-stream',startedAt:histNow-120000},nicoRow={id:'lv12345678',startedAt:histRow.startedAt};
+ const img=v=>({type:'image/jpeg',body:Buffer.from([255,216,255,v,2,3,4,5,6,7,8,9,10,11,255,217])});
+ assert.ok(hist.add('kick',histRow,img(1)));assert.equal(hist.list('kick',histRow).frames[0].elapsed,120);
+ assert.equal(hist.add('kick',histRow,img(2)),false);histNow+=60000;
+ assert.equal(hist.add('kick',histRow,img(1)),false);assert.ok(hist.add('kick',histRow,img(2)));
+ const oldFrame=hist.list('kick',histRow).frames[0].id;
+ assert.equal(hist.get('kick',{...histRow,startedAt:histRow.startedAt+1000},oldFrame),null);
+ assert.ok(hist.add('niconico',nicoRow,img(3)));assert.equal(hist.get('niconico',nicoRow,oldFrame),null);
+ histNow+=60000;assert.ok(hist.add('kick',histRow,img(4)));assert.equal(hist.get('kick',histRow,oldFrame),null);
+ assert.equal(hist.list('kick',histRow).frames.length,2);
+ histNow+=300001;assert.equal(hist.list('kick',histRow).frames.length,0);
+
+
+ // Lifecycle regressions: no fast-page resurrection, no future event, exact end boundary.
+ const {teamRanks181}=require(path.join(dir,'server.cjs'));
+ const eventNow=Date.parse('2026-11-29T10:45:00+09:00');
+ const event={key:'202611-giftevent-fixture',metric:'gift',status:'api',scoreScope:'event',checkedAt:new Date(eventNow).toISOString(),rows:[{userId:'1234',rank:2,points:20}]};
+ const full=e=>({officialCampaigns142:[e]});
+ assert.equal(teamRanks181(full(event),'1234',eventNow).length,1);
+ for(const closed of [{end:eventNow},{end:new Date(eventNow).toISOString()},{active:false},{finalConfirmed:true},{period:'ended'},{start:new Date(eventNow+1).toISOString()}]){
+  assert.deepEqual(teamRanks181(full({...event,...closed}),'1234',eventNow,[event]),[]);
+ }
+ const kohaku={...event,key:'202611-kohaku-aka',scoreScope:'annual'};
+ const cutoff=Date.parse('2026-11-30T00:00:00+09:00');
+ assert.equal(teamRanks181(full(kohaku),'1234',cutoff-1).length,1);
+ assert.deepEqual(teamRanks181(full(kohaku),'1234',cutoff,[kohaku]),[]);
+ assert.deepEqual(teamRanks181(full({...kohaku,checkedAt:new Date(eventNow-20*86400000).toISOString()}),'1234',eventNow-20*86400000),[]);
+ console.log('Gift event lifecycle and stale fast-page resurrection regressions passed');
+
+
+ // Real file persistence in isolated offline data directory; malformed input never overwrites it.
+ const accountServer311=require(path.join(dir,'server.cjs'));
+ const accountFile311=path.join(process.env.RANKING_DATA_DIR,'nico-session.txt');
+ const fixtureToken311='user_session_fake_fixture123456';
+ assert.equal((await accountServer311.localNicoAccountChange311(fixtureToken311)).status,'unverified');
+ assert.equal(fs.readFileSync(accountFile311,'utf8').trim(),fixtureToken311);
+ assert.equal((await accountServer311.localNicoAccountChange311('not-a-session')).error,'invalid');
+ assert.equal(fs.readFileSync(accountFile311,'utf8').trim(),fixtureToken311);
+ fs.unlinkSync(accountFile311);
+ // Local-only Nico account controls: authentication, same-origin POST and no credential echo.
+ const details311=require(path.join(dir,'details.cjs')),key311='a'.repeat(64);
+ let saved311=null,checks311=0;
+ const monitor311=details311.localMonitor139(()=>null,31995,{key:()=>key311,save:async session=>{saved311=session;return {status:'authenticated',userId:'12345',checkedAt:new Date().toISOString(),session};},check:async()=>{checks311++;return {status:'unverified',userId:'999'};}});
+ try{
+  await new Promise((resolve,reject)=>{monitor311.once('listening',resolve);monitor311.once('error',reject);});
+  const base311='http://127.0.0.1:31995',fake311='user_session_fake_fixture123456';
+  const page311=await fetch(base311+'/nico-account');assert.equal(page311.status,200);assert.match(await page311.text(),/ニコニコアカウント管理/);
+  const post311=(route,origin=base311,key=key311,body={session:fake311})=>fetch(base311+'/api/nico-account/'+route,{method:'POST',headers:{origin,authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await post311('save','https://example.invalid')).status,403);
+  assert.equal((await post311('save',base311,'b'.repeat(64))).status,401);
+  assert.equal((await post311('save',base311,key311,{session:'x'.repeat(1100)})).status,400);
+  assert.equal(saved311,null);
+  assert.equal((await fetch(base311+'/api/nico-account/save')).status,405);
+  const response311=await post311('save'),data311=await response311.json();assert.equal(response311.status,200);assert.equal(saved311,fake311);assert.equal(data311.userId,'12345');assert.equal(JSON.stringify(data311).includes(fake311),false);
+  const checked311=await (await post311('check')).json();assert.equal(checks311,1);assert.equal(checked311.userId,null);
+ }finally{await new Promise(resolve=>monitor311.close(resolve));}
+
+ u.testFiles(dir);
+ const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
+ try{
+  let health;for(let i=0;i<60;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,250));}}
+  assert.equal(health?.mode,'hybrid-v0.5.148');
+  const publicAccount311=await fetch('http://127.0.0.1:31993/api/nico-account/save',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.ok(!publicAccount311.ok,'public ranking listener must not accept account changes');
+  const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');const frames=await(await fetch('http://127.0.0.1:31993/api/kick-frame-status')).json();assert.equal(frames.enabled,false);assert.equal(frames.stage,'disabled');
+  const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/kick-scope316/);assert.match(html,/japanDomestic===true/);assert.match(html,/typeof old.moveBefore/);assert.match(html,/const home=!!document.querySelector\('button\[data-mode\]'\)/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/function kickCardGiftMatch317/);assert.match(html,/kickGiftCard317/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+
+  assert.match(html,/rank-observation-preview-script/);
+  assert.match(html,/rankObservationPreview\?\.paintHome\(d,panels\)/);
+  const observationScript=html.match(/<script id="rank-observation-preview-script">([\s\S]*?)<\/script>/)[1];
+  const publicObservation=fs.readFileSync('rankings/index.html','utf8').match(/<script id="rank-observation-preview-script">([\s\S]*?)<\/script>/)[1];
+  const core=s=>s.slice(s.indexOf('function observation('),s.indexOf('function paintHome(')).replace(/\r\n/g,'\n');assert.equal(core(observationScript),core(publicObservation),'public/home observation core parity');
+  const window={},document={createElement:()=>({dataset:{},setAttribute(){},replaceChildren(...nodes){this.children=nodes;}})};
+  new Function('window','document',observationScript)(window,document);
+  const obsNow=1800000000000,iso=new Date(obsNow).toISOString();
+  const kr={id:'test-stream',sampledAt:iso,chatWindowSeconds:10,chatPartial:false,chatCounts:{10:0},activeSampledAt:obsNow,activePartial:false,activeWindowSeconds:600,activeUsers:8};
+  let box;const body={dataset:{},querySelector:()=>box,append(n){box=n;}},card={dataset:{rankId:kr.id},querySelector:()=>body};
+  const panels=new Map([['kick',{ol:{children:[card]}}]]);
+  const snapshot={kick:[kr],kickFetchedAt:iso,kickStale:false};
+  window.rankObservationPreview.paintHome(snapshot,panels,obsNow);
+  assert.match(box.children[1].textContent,/0件/);assert.match(box.children[1].textContent,/8人/);
+  window.rankObservationPreview.paintHome({...snapshot,kickStale:true},panels,obsNow);
+  assert.match(box.children[1].textContent,/取得待ち/);
+  console.log('Home/public observation preview parity and stale-data guard passed');
+
+
+  const scrollScript=html.match(/<script id="rank-scroll307-script">([\s\S]*?)<\/script>/)[1];
+  assert.equal(scrollScript.replace(/\r\n/g,'\n'),fs.readFileSync('rankings/index.html','utf8').match(/<script id="rank-scroll307-script">([\s\S]*?)<\/script>/)[1].replace(/\r\n/g,'\n'));
+  const scrollWindow={};new Function('window',scrollScript)(scrollWindow);
+  const root={querySelectorAll:()=>[list]};
+  const section={dataset:{gnSection272:'changes'},parentElement:root};
+  let list;
+  function makeList(pos,keys){
+   const n={dataset:{},parentElement:section,className:'gn-scroll185',scrollTop:pos,clientHeight:142,scrollHeight:keys.length*40,getAttribute:()=> '順位変動速報',getBoundingClientRect:()=>({top:0})};
+   n.children=keys.map((key,i)=>({dataset:{gnKey185:key},getBoundingClientRect:()=>({top:i*40-n.scrollTop,bottom:(i+1)*40-n.scrollTop})}));return n;
+  }
+  list=makeList(100,['a','b','c','d','e','f','g','h']);
+  const saved=scrollWindow.rankScroll307.capture(root);
+  list=makeList(0,['x','a','b','c','d','e','f','g','h']);scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,140,'preserve visible row after insertion');
+  list=makeList(0,['x','y','z','d','e','f','g','h']);scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,100,'fallback when anchor disappears');
+  list=makeList(0,['x','y','z','d']);scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,18,'clamp when rows shrink');
+  section.dataset.gnSection272='other';list.scrollTop=0;scrollWindow.rankScroll307.restore(root,saved);assert.equal(list.scrollTop,0,'do not apply to another section');
+  assert.match(html,/rankScroll307\?\.capture\(root\)/);
+  assert.match(html,/rankScroll307\?\.restore\(root,saved307\)/);
+  console.log('Gift news scroll: shared helper, insertion, removal, clamping and section isolation passed');
+
+ }finally{child.kill();}
+ console.log('Stable inheritance, official event list, stale expiry and offline server passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
