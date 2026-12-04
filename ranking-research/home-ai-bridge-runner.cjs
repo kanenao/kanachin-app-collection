@@ -34,7 +34,7 @@ function createBridgeRunner({loadSnapshot,loadPolicy,write,clock=Date.now}={}){
     const [snapshot,policy]=await Promise.all([loadSnapshot(),loadPolicy()]);
     const now=clock();
     if(snapshot?.status!=='ok'||policy?.schema!==1||!Number.isSafeInteger(policy.generatedAt)||policy.generatedAt>now||now-policy.generatedAt>60000||!Array.isArray(policy.permissions)||!Array.isArray(policy.clips))throw Error('stale or invalid input');
-    data=bridge.build(snapshot,policy.permissions,policy.clips);
+    data={...bridge.build(snapshot,policy.permissions,policy.clips),validUntil:policy.generatedAt+60000};
    }catch{data=bridge.build(null,[],[]);}
    await write(data);return {status:'written',observations:data.observations.length,clips:data.clips.length};
   }catch{return {status:'write-failed'};}
