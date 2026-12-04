@@ -80,6 +80,15 @@ const d=require(path.join(dir,'details.cjs'));
  console.log('Gift event lifecycle and stale fast-page resurrection regressions passed');
 
 
+ // Real file persistence in isolated offline data directory; malformed input never overwrites it.
+ const accountServer311=require(path.join(dir,'server.cjs'));
+ const accountFile311=path.join(process.env.RANKING_DATA_DIR,'nico-session.txt');
+ const fixtureToken311='user_session_fake_fixture123456';
+ assert.equal((await accountServer311.localNicoAccountChange311(fixtureToken311)).status,'unverified');
+ assert.equal(fs.readFileSync(accountFile311,'utf8').trim(),fixtureToken311);
+ assert.equal((await accountServer311.localNicoAccountChange311('not-a-session')).error,'invalid');
+ assert.equal(fs.readFileSync(accountFile311,'utf8').trim(),fixtureToken311);
+ fs.unlinkSync(accountFile311);
  // Local-only Nico account controls: authentication, same-origin POST and no credential echo.
  const details311=require(path.join(dir,'details.cjs')),key311='a'.repeat(64);
  let saved311=null,checks311=0;
@@ -103,6 +112,7 @@ const d=require(path.join(dir,'details.cjs'));
  try{
   let health;for(let i=0;i<60;i++){try{health=await(await fetch('http://127.0.0.1:31993/health')).json();break;}catch{await new Promise(r=>setTimeout(r,250));}}
   assert.equal(health?.mode,'hybrid-v0.5.144');
+  const publicAccount311=await fetch('http://127.0.0.1:31993/api/nico-account/save',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.ok(!publicAccount311.ok,'public ranking listener must not accept account changes');
   const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');const frames=await(await fetch('http://127.0.0.1:31993/api/kick-frame-status')).json();assert.equal(frames.enabled,false);assert.equal(frames.stage,'disabled');
   const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/kick-events143-script/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
 
