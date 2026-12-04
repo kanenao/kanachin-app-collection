@@ -47,7 +47,7 @@ console.log('Kick gift card identity, missing values, saved data, script syntax 
 
 const worker=fs.readFileSync('worker.js','utf8');
 const eventParser=s=>s.slice(s.indexOf('function parseKickEvents143('),s.indexOf(s.includes('function kickEventState143(')?'function kickEventState143(':'let kickEventsPending308'));
-assert.equal(eventParser(worker).trim(),eventParser(b.files['details.cjs']).trim());
+assert.equal(eventParser(worker).replace(/\r\n/g,'\n').trim(),eventParser(b.files['details.cjs']).trim());
 const parse=new Function(eventParser(worker)+';return parseKickEvents143')();
 const page=body=>'<html><head><link rel="canonical" href="https://kick.com/events/browse/upcoming"></head><body>'+body+'</body></html>';
 const item=(name,host,where,description)=>'<article data-testid="upcoming-event-card" '+where+'><h3>'+name+'</h3><p>'+description+'</p><a href="/'+host+'">'+host+'</a></article>';
