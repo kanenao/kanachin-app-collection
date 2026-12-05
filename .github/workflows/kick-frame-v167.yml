@@ -1,0 +1,35 @@
+name: Independent official event lifecycle v167 validation
+on:
+  pull_request:
+    paths:
+      - 'live-ranking-updates/v0.5.167-candidate.json'
+      - 'tests/kick-runtime-v167.cjs'
+      - '.github/workflows/kick-frame-v167.yml'
+concurrency:
+  group: kick-events-v167-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/update-manifest-guard.cjs
+      - name: Validate actual home server candidate
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base.zip'
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+          node tests/kick-runtime-v167.cjs (Join-Path $env:RUNNER_TEMP 'live-ranking-server-v0.4.7')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
