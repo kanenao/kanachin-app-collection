@@ -1,0 +1,22 @@
+name: Nico concurrent audience regression
+on:
+  pull_request:
+    paths:
+      - 'tests/nico-audience-regression-162.cjs'
+      - 'tests/populated-dashboard-100.cjs'
+      - 'live-ranking-updates/manifest.json'
+      - '.github/workflows/nico-audience-regression-162.yml'
+permissions:
+  contents: read
+jobs:
+  audience:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/nico-audience-regression-162.cjs
