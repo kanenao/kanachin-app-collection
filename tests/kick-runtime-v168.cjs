@@ -759,5 +759,23 @@ const d=require(path.join(dir,'details.cjs'));
  assert.equal(sv168.kppResearchIndex206(research168,nowK168+86400001).byId.size,0);
  console.log('KPP AI: profile identity, source quote, negative evidence, unavailable AI, reference-only and 24h expiry passed');
 
+
+ const pNow168=Date.parse('2026-12-06T06:00:00+09:00'),pId168='123456789',pIdB168='123456788';
+ const makeP168=id=>doc157({...u157,id:Number(id),representedAchievement:{result:'公式代表実績：入賞'}});
+ assert.equal(d.parseNicoProfile157(makeP168(pId168),pId168,pNow168).achievement,'公式代表実績：入賞');
+ let persisted168=[],clockP168=pNow168,readP168=[],readA168=[];
+ const storeP168={read:()=>JSON.parse(JSON.stringify(persisted168)),write:rows=>{persisted168=JSON.parse(JSON.stringify(rows));}};
+ const pRows168=[{userId:pId168},{userId:pIdB168},{userId:'111',providerKind:'channel'}];
+ const pOptions168={clock:()=>clockP168,store:storeP168,read:async id=>{readP168.push(id);if(id===pId168)throw Error('profile schema');return makeP168(id);},readAchievement:async id=>{readA168.push(id);return '<link rel="canonical" href="https://www.nicovideo.jp/user/'+id+'/achievement">'+section164;}};
+ const pManager168=d.createNicoProfiles168(pOptions168);
+ pManager168.attach(pRows168);assert.equal(pRows168[0].nicoProfileState168.status,'pending');
+ await pManager168.run(pRows168);pManager168.attach(pRows168);assert.equal(pRows168[0].nicoProfile157.achievement,'代表イベント 入賞：7位');assert.equal(pRows168[0].nicoProfileState168.status,'partial');
+ clockP168+=5000;await pManager168.run(pRows168);pManager168.attach(pRows168);assert.equal(pRows168[1].nicoProfile157.followers,u157.followerCount);assert.equal(pRows168[1].nicoProfileState168.status,'ok');assert.equal(pRows168[2].nicoProfileState168,undefined);
+ assert.deepEqual(readP168,[pId168,pIdB168]);assert.deepEqual(readA168,[pId168,pIdB168]);
+ const restartedP168=d.createNicoProfiles168(pOptions168);restartedP168.attach(pRows168);assert.equal(pRows168[0].nicoProfile157.achievement,'代表イベント 入賞：7位');assert.equal(pRows168[1].nicoProfile157.followers,u157.followerCount);
+ clockP168+=86400001;restartedP168.attach(pRows168);assert.equal(pRows168[0].nicoProfile157,undefined);
+ let rateReads168=0,rateAwards168=0;const rateP168=d.createNicoProfiles168({clock:()=>clockP168,read:async()=>{rateReads168++;throw Error('profile HTTP 429');},readAchievement:async()=>{rateAwards168++;return '';}});await rateP168.run(pRows168);await rateP168.run(pRows168);assert.equal(rateReads168,1);assert.equal(rateAwards168,0);
+ console.log('Nico independent profile/achievement queue, partial recovery, structured representative evidence, persistent cache, expiry and shared rate limit passed');
+
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
