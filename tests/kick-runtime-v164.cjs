@@ -602,5 +602,35 @@ const d=require(path.join(dir,'details.cjs'));
  await cat166.run(async url=>url==='https://site.live.nicovideo.jp/event.html'?real166:'',parse162,[]);
  assert.equal(cat166.phases().find(r=>r.url===seed163).phase,'active');
  console.log('Supplied official DOM: 21 event cards, 6 active, 4 entry, 11 ended, hidden rows, template exclusion and exact banner title passed');
+
+ // Server-only thumbnail history collection, without any browser or hover requests.
+ let clock167=Date.parse('2026-12-06T05:00:00+09:00');
+ const start167=clock167-3600000;
+ const mk167=(kind,i)=>({id:kind==='niconico'?'lv'+(900000+i):'kick-'+i,startedAt:start167,thumbnail:'fixture'});
+ const snapshot167={niconicoStale:false,kickStale:false,niconico:Array.from({length:51},(_,i)=>mk167('niconico',i)),kick:Array.from({length:51},(_,i)=>mk167('kick',i))};
+ const sampler167=d.createBackgroundFrames167({clock:()=>clock167});
+ const history167=createThumbHistory175({clock:()=>clock167,maxBytes:1024*1024,maxFrames:120});
+ const calls167=[];
+ const relay167={async get(kind,row,preview){calls167.push({kind,id:row.id,preview});history167.add(kind,row,img(calls167.length%250));}};
+ for(let i=0;i<50;i++){await sampler167.run(snapshot167,relay167,()=>true);clock167+=2000;}
+ assert.equal(calls167.length,100);
+ assert.equal(new Set(calls167.map(x=>x.kind+'|'+x.id)).size,100);
+ assert.ok(calls167.filter(x=>x.kind==='niconico').every(x=>x.preview===true));
+ assert.ok(calls167.filter(x=>x.kind==='kick').every(x=>x.preview===false));
+ assert.equal(history167.list('niconico',snapshot167.niconico[0]).frames.length,1);
+ assert.equal(history167.list('kick',snapshot167.kick[0]).frames.length,1);
+ assert.equal(history167.list('niconico',snapshot167.niconico[50]).frames.length,0);
+ await sampler167.run(snapshot167,relay167,()=>true);assert.equal(calls167.length,100);
+ clock167+=120000;
+ await sampler167.run(snapshot167,relay167,()=>true);
+ assert.equal(history167.list('niconico',snapshot167.niconico[0]).frames.length,2);
+ assert.equal(history167.list('kick',snapshot167.kick[0]).frames.length,2);
+ const before167=calls167.length;
+ await sampler167.run({...snapshot167,niconicoStale:true,kickStale:true},relay167,()=>true);assert.equal(calls167.length,before167);
+ const newer167={...snapshot167.kick[0],startedAt:clock167-1000};
+ await sampler167.run({niconico:[],niconicoStale:false,kick:[newer167],kickStale:false},relay167,()=>true);
+ assert.equal(history167.list('kick',newer167).frames.length,1);
+ assert.equal(history167.list('kick',snapshot167.kick[0]).frames.length,2);
+ console.log('Headless background frame scheduler: fair top-50 each, repeated history growth, stale guard, session isolation and no browser dependency passed');
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
