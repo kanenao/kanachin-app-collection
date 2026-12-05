@@ -1,0 +1,23 @@
+name: Ranking startup fast path validation
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'rankings/index.html'
+      - 'tests/ranking-startup-313.cjs'
+      - '.github/workflows/ranking-startup-313.yml'
+permissions:
+  contents: read
+jobs:
+  startup:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/ranking-startup-313.cjs
