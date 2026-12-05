@@ -20,7 +20,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   assert.ok(!(await main.textContent()).includes('アクティブ（10分）'));
   assert.equal(await detail.evaluate(d=>d.open),false);await detail.locator('summary').click();assert.equal(await detail.evaluate(d=>d.open),true);assert.match(await detail.textContent(),/50人/);
   assert.equal(await row.locator('.nico-extra-metrics203').count(),0);assert.equal(await page.locator('li[data-rank-id="kickfixture"] .nico-detail210').count(),0);
-  const opts=await page.locator('[aria-label="ニコニコ生放送の並び順"] option').allTextContents();assert.ok(opts.includes('同時視聴者（推定）順'));assert.ok(opts.includes('アクティブ（独自推定）順'));assert.ok(opts.includes('ギフト収益（試算）順'));
+  const opts=await page.locator('[aria-label="ニコニコ生放送の並び順"] option').allTextContents();for(const expected of ['同時視聴者（推定）順','アクティブ（独自推定）順','ギフト収益（試算）順']){assert.ok(opts.includes(expected),`Missing Nico sort option ${expected}; actual options: ${JSON.stringify(opts)}`);}
   await page.evaluate(n=>{if(sorted([{...n,id:'missing',nicoConcurrentEstimate:null},{...n,id:'low',nicoConcurrentEstimate:{value:2}},{...n,id:'high',nicoConcurrentEstimate:{value:8}}],'nicoConcurrentEstimate').map(r=>r.id).join()!=='high,low,missing')throw Error('estimated sorting');},n);
   const metric=await page.evaluate(r=>metric(r,'active10m').textContent,n);
   assert.match(metric,/50人/);assert.match(metric,/アクティブ（10分）/);const partial=await page.evaluate(r=>metric({...r,active10m:null,activeRecent:12,activityRecentSeconds:90},'active10m').textContent,n);assert.match(partial,/12人\/90秒/);
