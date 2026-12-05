@@ -42,6 +42,15 @@ const d=require(path.join(dir,'details.cjs'));
  assert.deepEqual(d.nicoFinalEvents158([final158,{...final158,finalConfirmed:false}],id157),[{title:'年間イベント',rank:7,url:final158.url,scope:'年間'}]);
  let read158=0;const c158=d.createNicoProfiles157({clock:()=>now157,read:async()=>doc157(u157),readAchievement:async()=>{read158++;return doc157(u157)+complex158;}});
  const r158=[{userId:id157}];await c158.run(r158);await c158.run(r158);c158.attach(r158,now157,[final158]);assert.equal(read158,1);assert.equal(r158[0].nicoProfile157.achievement,'イベント 年間順位：7位');assert.equal(r158[0].nicoFinalEvents158[0].rank,7);
+
+ const awardFixture158='<div class="AchievementContainer-representedAchievement"><div class="RepresentedAchievement"><div class="RepresentedAchievement-item"><div class="AchievementItem"><div class="AchievementItem-detail"><div class="AchievementItem-result">代表イベント 入賞：7位</div><div class="AchievementItem-bottom"><div class="AchievementItem-achievedAt">実績獲得日：2026/11/30</div></div></div></div></div></div></div><div class="AchievementContainer-contents"><div class="AchievementItemList"><div class="InfiniteList ShowMoreList AchievementItemList-items"><div class="AchievementItem"><div class="AchievementItem-detail"><div class="AchievementItem-result">代表イベント 入賞：7位</div><div class="AchievementItem-bottom"><div class="AchievementItem-achievedAt">実績獲得日：2026/11/30</div><a href="https://blog.nicovideo.jp/niconews/15102?ref=pc_userpage_achievement_related" class="NC-Link AchievementItem-link" rel="noopener">関連ページを見る</a></div></div></div><div class="AchievementItem"><div class="AchievementItem-result">スコア 90,000 達成</div></div><div class="AchievementItem"><div class="AchievementItem-result">別イベント 受賞：2位</div><div class="AchievementItem-achievedAt">実績獲得日：2026/1/19</div></div></div></div></div>';
+ const parsedAwards158=d.parseNicoProfile157(doc157(u157)+awardFixture158,id157,now157);
+ assert.equal(parsedAwards158.achievement,'代表イベント 入賞：7位');assert.deepEqual(parsedAwards158.awards,[{title:'代表イベント 入賞：7位',date:'2026/11/30',url:'https://blog.nicovideo.jp/niconews/15102'},{title:'別イベント 受賞：2位',date:'2026/1/19',url:null}]);
+ assert.equal(d.parseNicoProfile157(doc157(u157)+awardFixture158,'999',now157),null);
+ const cAwards158=d.createNicoProfiles157({clock:()=>now157,read:async()=>doc157(u157)+complex158,readAchievement:async()=>doc157(u157)+awardFixture158});
+ const rowsAwards158=[{userId:id157}];await cAwards158.run(rowsAwards158);await cAwards158.run(rowsAwards158);cAwards158.attach(rowsAwards158);assert.equal(rowsAwards158[0].nicoProfile157.awards.length,2);
+ console.log('Rendered achievement page section, award dates, links, and award-list recovery passed');
+
  console.log('Nico SNS safe profile links, achievement-page recovery and confirmed event rank fallback passed');
 
  console.log('Nico public profile: actual page schema, user identity, zero, achievement, caching and stale retention passed');
