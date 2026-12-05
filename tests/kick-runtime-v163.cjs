@@ -583,5 +583,24 @@ const d=require(path.join(dir,'details.cjs'));
   assert.equal((await d.nicoAiPhase164('開催中',start164,fake164,'fixture')).phase,'active');
  }finally{process.env.RANKING_OFFLINE_TEST=offline164;}
  console.log('Official lifecycle four phases, JST boundaries, conflicting/invalid dates, per-card isolation, stale state and AI evidence validation passed');
+
+ // Reduced fixture of supplied real official event-list DOM, without tracking scripts or personal data.
+ const actualList166=[['16648','open',false],['16877','entry',false],['16691','open',true],['16653','entry',false],['16537','entry',false],['16700','open',true],['14096','open',true],['15832','open',true],['16079','entry',false],['16196','ended',false],['14742','open',false],['14961','ended',false],['202611-giftevent-demae31','ended',false],['15104','ended',false],['15102','ended',false],['15133','ended',false],['14605','ended',false],['11579','ended',false],['14167','ended',false],['13747','ended',false],['13760','ended',false]];
+ const label166={open:'開催中',entry:'事前エントリー受付中',preparing:'開催予定',ended:'終了'};
+ const title166='1月のイベントバナーモデルになれる！ニコ生バナーモデルオーディション 30.000スコア達成でグッズプレゼント！';
+ const card166=([id,status,entry],hidden=false)=>'<li class="event-EventList_Item" data-status="'+status+'"'+(hidden?' hidden=""':'')+'><a class="event-Card" href="'+(/^\d+$/.test(id)?'https://blog.nicovideo.jp/niconews/':'https://koken.nicovideo.jp/campaign/event/')+id+'"><span class="event-Card_Image"><img alt="event"></span><span class="event-Card_Name"><span class="Label" data-status="'+status+'" data-label="status">'+label166[status]+'</span> <span class="Label" data-status="entry" data-label="entry" style="'+(entry?'':'display:none;')+'">エントリー受付中</span> <span class="event-Card_Title">'+(id==='16691'?title166:'イベント'+id)+'</span></span></a></li>';
+ const real166='<ul id="event-list">'+actualList166.map((r,i)=>card166(r,i>=12)).join('')+'</ul><template id="event-card-template">'+card166(['123456','open',true])+'</template>';
+ const structured166=d.nicoListCards164(real166,start164);
+ assert.equal(structured166.length,21);
+ for(const [phase,count] of [['active',6],['entry',4],['upcoming',0],['ended',11]])assert.equal(structured166.filter(r=>r.phase===phase).length,count);
+ const banner166=structured166.find(r=>r.url===seed163);assert.equal(banner166.title,title166);assert.equal(banner166.phase,'active');assert.equal(banner166.entryOpen166,true);
+ assert.equal(structured166.find(r=>r.url.endsWith('/16648')).entryOpen166,false);
+ assert.equal(d.nicoListCards164(card166(['99999','preparing',false]),start164)[0].phase,'upcoming');
+ assert.equal(d.nicoListCards164(card166(['99999','open',true]).replace('data-status="open" data-label="status"','data-status="ended" data-label="status"'),start164)[0].phase,'unknown');
+ assert.equal(d.nicoPriority165().title,title166);
+ const cat166=d.createNicoAutoCatalog162({clock:()=>start164,articles:true});
+ await cat166.run(async url=>url==='https://site.live.nicovideo.jp/event.html'?real166:'',parse162,[]);
+ assert.equal(cat166.phases().find(r=>r.url===seed163).phase,'active');
+ console.log('Supplied official DOM: 21 event cards, 6 active, 4 entry, 11 ended, hidden rows, template exclusion and exact banner title passed');
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
