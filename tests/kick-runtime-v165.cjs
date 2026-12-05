@@ -413,7 +413,7 @@ const d=require(path.join(dir,'details.cjs'));
   const publicAccount311=await fetch('http://127.0.0.1:31993/api/nico-account/save',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.ok(!publicAccount311.ok,'public ranking listener must not accept account changes');
   const event=await(await fetch('http://127.0.0.1:31993/api/kick-events')).json();assert.equal(event.live.status,'unavailable');assert.equal(event.upcoming.status,'unavailable');const frames=await(await fetch('http://127.0.0.1:31993/api/kick-frame-status')).json();assert.equal(frames.enabled,false);assert.equal(frames.stage,'disabled');
   const unknownFrame151=await fetch('http://127.0.0.1:31993/api/kick-live-frame?id=unknown');assert.equal(unknownFrame151.status,404);
-  const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.ok(!html.includes('gnErrorExport191(root);'),'public error export must not be called');assert.match(html,/function gnErrorLog191\(area,error\)/,'internal diagnostics must remain');assert.match(html,/\/api\/kick-live-frame\?platform=kick/);assert.match(html,/img\.replaceWith\(p\.img\)/);assert.match(html,/kick-events143-script/);assert.match(html,/kick-event-poster321/);assert.match(html,/japaneseLanguage===true/);assert.match(html,/kick-scope316/);assert.match(html,/japanDomestic===true/);assert.match(html,/typeof old.moveBefore/);assert.match(html,/const home=!!document.querySelector\('button\[data-mode\]'\)/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-person320/);assert.match(html,/nicoConcurrentFresh319/);assert.match(html,/function kickCardGiftMatch317/);assert.match(html,/kickGiftCard317/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
+  const html=await(await fetch('http://127.0.0.1:31993/dashboard')).text();assert.match(html,/id="kohaku-only169" hidden/);assert.match(html,/id="event-selected169"/);assert.match(html,/function eventSelected169\(/);assert.match(html,/eventSelected169\(panel,catalogLast142/);assert.ok(!html.includes('gnErrorExport191(root);'),'public error export must not be called');assert.match(html,/function gnErrorLog191\(area,error\)/,'internal diagnostics must remain');assert.match(html,/\/api\/kick-live-frame\?platform=kick/);assert.match(html,/img\.replaceWith\(p\.img\)/);assert.match(html,/kick-events143-script/);assert.match(html,/kick-event-poster321/);assert.match(html,/japaneseLanguage===true/);assert.match(html,/kick-scope316/);assert.match(html,/japanDomestic===true/);assert.match(html,/typeof old.moveBefore/);assert.match(html,/const home=!!document.querySelector\('button\[data-mode\]'\)/);assert.match(html,/id="kick-extra172"/);assert.match(html,/thumb-timeline175-script/);const missing=await fetch('http://127.0.0.1:31993/api/thumb-history?platform=kick&id=test-stream');assert.equal(missing.status,404);assert.match(html,/kick-gift-rank143/);assert.match(html,/kick-gift-person320/);assert.match(html,/nicoConcurrentFresh319/);assert.match(html,/function kickCardGiftMatch317/);assert.match(html,/kickGiftCard317/);assert.match(html,/kick-gift-news144/);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
 
 
   assert.match(html,/kick-event-members155/);assert.match(html,/開催中・イベントタグ一致/);assert.match(html,/更新待ち・前回取得速報/);
@@ -613,6 +613,23 @@ const d=require(path.join(dir,'details.cjs'));
  assert.match(d.gnPeriodLabel165({lifecycle164:'active',lifecycleLabel164:'開催中',start:start164,end:end164}),/2026/);
  assert.match(d.gnPeriodLabel165({}),/公式開催日時取得待ち/);
  console.log('v165 Japanese times, omitted years, cross-year ranges, conflicting dates and independent ranking wait display passed');
+ const make169=tag=>({tag,hidden:false,dataset:{},children:[],append(...v){this.children.push(...v);},replaceChildren(){this.children=[];}});
+ const hdr169=make169('div'),shortcut169=make169('div'),panel169={querySelector(id){return id==='#kohaku-only169'?shortcut169:hdr169;}};
+ const realDoc169=global.document;global.document={createElement:make169};
+ try{
+  const g169={key:d.NICO_PRIORITY_KEY165,title:d.nicoPriority165().title,lifecycle164:'active',lifecycleLabel164:'開催中',entryOpen166:true,start:start164,end:end164,status:'api'};
+  d.eventSelected169(panel169,g169,g169.key,'official');assert.equal(shortcut169.hidden,true);assert.equal(hdr169.hidden,false);assert.equal(hdr169.children[0].textContent,g169.title);assert.match(hdr169.children[1].textContent,/開催中.*エントリー受付中/);assert.match(hdr169.children[2].textContent,/2026/);
+  d.eventSelected169(panel169,{...g169,key:'202611-kohaku-aka',title:'紅白'},'202611-kohaku-aka','official');assert.equal(shortcut169.hidden,false);assert.equal(hdr169.children[0].textContent,'紅白');
+  d.eventSelected169(panel169,{...g169,start:null,end:null},g169.key,'official');assert.equal(shortcut169.hidden,true);assert.match(hdr169.children[2].textContent,/公式情報取得待ち/);
+  d.eventSelected169(panel169,null,'','official');assert.equal(hdr169.hidden,true);
+ }finally{global.document=realDoc169;}
+ const r169=await d.readNicoEventHtml169('https://site.live.nicovideo.jp/event.html',async(url,opts)=>{assert.equal(opts.redirect,'error');return new Response('<html>fixture</html>',{headers:{'content-type':'text/html'}});});assert.equal(r169,'<html>fixture</html>');
+ await assert.rejects(()=>d.readNicoEventHtml169('https://evil.example/event.html',async()=>{throw Error('must not fetch');}),/event URL/);
+ const isolate169=d.createNicoAutoCatalog162({clock:()=>start164,articles:true});
+ await isolate169.run(async url=>url===seed163?Promise.reject(Error('HTTP 403')):url==='https://site.live.nicovideo.jp/event.html'?list164:'',()=>{throw Error('ranking link parse failure');},[]);
+ assert.equal(isolate169.phases().find(r=>r.url===seed163).phase,'active');
+ console.log('v165 selected event header, scoped Kohaku controls, known status with unavailable dates, official source isolation passed');
+
 
 
  // Reduced fixture of supplied real official event-list DOM, without tracking scripts or personal data.
