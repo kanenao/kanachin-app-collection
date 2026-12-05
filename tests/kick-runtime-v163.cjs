@@ -545,5 +545,33 @@ const d=require(path.join(dir,'details.cjs'));
  assert.equal(catalog163.catalog().length,2);
  assert.ok(d.nicoBlogCampaigns163('<a href="https://koken.nicovideo.jp/campaign/event/'+key163+'">こちら</a>',seed163,parse162('<a href="https://koken.nicovideo.jp/campaign/event/'+key163+'">こちら</a>',seed163)).some(x=>x.key===key163));
  console.log('Official blog seed, linked article crawl, embedded/API ranking identity, fake/final rejection and retention passed');
+
+ const ts164=s=>Date.parse(s+'+09:00'),start164=ts164('2026-12-10T12:00:00'),end164=ts164('2026-12-20T23:59:00'),entry164=ts164('2026-12-01T12:00:00');
+ const periods164='開催期間：2026年12月10日 12:00 ～ 2026年12月20日 23:59\n事前エントリー受付期間：2026年12月1日 12:00 ～ 2026年12月10日 12:00';
+ assert.equal(d.nicoPhase164(periods164,entry164-1).phase,'upcoming');
+ assert.equal(d.nicoPhase164(periods164,entry164).phase,'entry');
+ assert.equal(d.nicoPhase164(periods164,start164).phase,'active');
+ assert.equal(d.nicoPhase164(periods164,end164).phase,'ended');
+ for(const [label,phase] of [['開催中','active'],['開催予定','upcoming'],['事前エントリー受付中','entry'],['終了','ended']])assert.equal(d.nicoPhase164(label,start164).phase,phase);
+ assert.equal(d.nicoPhase164('開催中\n終了',start164).phase,'unknown');
+ assert.equal(d.nicoPhase164('開催中\n'+periods164,entry164).phase,'unknown');
+ assert.equal(d.nicoPhase164('公開日：2026年12月10日 12:00',start164).phase,'unknown');
+ assert.equal(d.nicoPhase164('開催期間：2026年2月30日 12:00 ～ 2026年3月20日 12:00',start164).phase,'unknown');
+ const list164='<ul>'+[['16691','開催中'],['16692','開催予定'],['16693','事前エントリー受付中'],['16694','終了']].map(([id,label])=>'<li><a href="https://blog.nicovideo.jp/niconews/'+id+'">イベント'+id+'</a><p>'+label+'</p></li>').join('')+'</ul><li><a href="https://evil.example/niconews/16695">偽</a><p>開催中</p></li>';
+ const rows164=d.nicoListCards164(list164,start164);assert.deepEqual(rows164.map(r=>r.phase),['active','upcoming','entry','ended']);
+ assert.equal(d.nicoPhaseView164([{...rows164[0],checkedAt:start164}],start164+86400001)[0].phase,'unknown');
+ assert.equal(d.nicoPhaseView164([{...d.nicoPhase164(periods164,start164-1),checkedAt:start164-1}],start164)[0].phase,'active');
+ const cat164=d.createNicoAutoCatalog162({clock:()=>start164,articles:true});
+ await cat164.run(async url=>url==='https://site.live.nicovideo.jp/event.html'?list164:url===seed163?'<h1>模擬イベント</h1><p>開催中</p>':url===other163?'<h1>模擬イベント2</h1><p>開催予定</p>':'',parse162,[]);
+ assert.deepEqual(cat164.phases().map(r=>r.phase).sort(),['active','ended','entry','upcoming'].sort());
+ const pending164=el162('div');paint162(pending164,{catalog162:catalogUI162.map(e=>({...e,lifecycle164:'upcoming'})),standings:[]},'gift');assert.equal(pending164.children.length,0);
+ const offline164=process.env.RANKING_OFFLINE_TEST;delete process.env.RANKING_OFFLINE_TEST;
+ try{
+  const fake164=async()=>({ok:true,text:async()=>JSON.stringify({response:JSON.stringify({lines:['開催中']})})});
+  assert.equal(await d.nicoAiPhase164('開催予定',start164,fake164,'fixture'),null);
+  assert.equal(await d.nicoAiPhase164('開催中\n終了',start164,fake164,'fixture'),null);
+  assert.equal((await d.nicoAiPhase164('開催中',start164,fake164,'fixture')).phase,'active');
+ }finally{process.env.RANKING_OFFLINE_TEST=offline164;}
+ console.log('Official lifecycle four phases, JST boundaries, conflicting/invalid dates, per-card isolation, stale state and AI evidence validation passed');
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
