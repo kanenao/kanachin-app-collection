@@ -404,7 +404,7 @@ const d=require(path.join(dir,'details.cjs'));
   const startResponse155=await(await fetch('http://127.0.0.1:31993/api/rankings')).json();assert.ok(startResponse155.liveStartNews266?.kick);assert.ok(startResponse155.liveStartNews266?.niconico);
   assert.match(html,/nico-profile157-style/);assert.match(html,/renderKickFollowers161\(kind,r,body\)/);assert.match(html,/e.titleJa161\|\|e.title/);assert.doesNotMatch(html,/ユーザーチャンネルなし/);assert.match(html,/id="kick-extra172" hidden/);assert.match(html,/kickScope160/);assert.match(html,/renderNicoProfile157\(kind,r,body\)/);assert.match(html,/フォロワー /);
   assert.match(html,/kick-preview-frame156/);assert.doesNotMatch(html,/player\.kick\.com/);
-  assert.match(html,/d\.frames\.length>120/);assert.match(html,/保存済み .*120場面/);
+  assert.match(html,/d\.frames\.length>120/);assert.match(html,/枚数上限なし/);assert.match(html,/以前の120枚/);assert.match(html,/最新へ/);
   assert.match(html,/repeat\(5,minmax\(0,1fr\)\)/);
   assert.match(html,/配信を開く/);
   const start156=html.indexOf('let activeKickPlayer154=null'),end156=html.indexOf('function kickSavedFrame154',start156);
@@ -632,5 +632,26 @@ const d=require(path.join(dir,'details.cjs'));
  assert.equal(history167.list('kick',newer167).frames.length,1);
  assert.equal(history167.list('kick',snapshot167.kick[0]).frames.length,2);
  console.log('Headless background frame scheduler: fair top-50 each, repeated history growth, stale guard, session isolation and no browser dependency passed');
+
+ const diskDir168=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'ranking-frame168-'));
+ let now168=Date.parse('2026-12-06T05:00:00+09:00'),base168=now168-3600000;
+ const diskRow168={id:'lv999999',startedAt:base168},kickRow168={id:'fixture-168',startedAt:base168};
+ const imageType168=require(path.join(dir,'image-relay.cjs')).imageType;
+ const options168={clock:()=>now168,dir:diskDir168,imageType:imageType168,minFree:0};
+ let disk168=d.createDiskFrameHistory168(options168);
+ try{
+  for(let i=0;i<245;i++){assert.equal(disk168.add('niconico',diskRow168,img(i%250)),true);now168+=120000;}
+  assert.equal(disk168.add('kick',kickRow168,img(1)),true);
+  let page168=disk168.list('niconico',diskRow168);assert.equal(page168.total,245);assert.equal(page168.frames.length,120);assert.ok(page168.olderBefore);
+  const first168=page168.frames[0].id;assert.ok(disk168.get('niconico',diskRow168,first168));assert.equal(disk168.get('kick',kickRow168,first168),null);
+  page168=disk168.list('niconico',diskRow168,page168.olderBefore);assert.equal(page168.frames.length,120);assert.ok(page168.olderBefore);
+  page168=disk168.list('niconico',diskRow168,page168.olderBefore);assert.equal(page168.frames.length,5);assert.equal(page168.olderBefore,null);const earliest168=page168.frames[0].id;
+  now168+=86400000;assert.equal(disk168.list('niconico',diskRow168).total,245);
+  disk168.close();disk168=d.createDiskFrameHistory168(options168);
+  assert.equal(disk168.list('niconico',diskRow168).total,245);assert.ok(disk168.get('niconico',diskRow168,earliest168));
+  assert.equal(disk168.list('niconico',{...diskRow168,startedAt:now168-1000}).total,0);
+  const low168=d.createDiskFrameHistory168({...options168,minFree:Number.MAX_SAFE_INTEGER});try{assert.equal(low168.add('kick',kickRow168,img(5)),false);assert.equal(low168.list('kick',kickRow168).storageError,'disk-low');assert.equal(low168.list('kick',kickRow168).total,1);}finally{low168.close();}
+ }finally{disk168.close();fs.rmSync(diskDir168,{recursive:true,force:true});}
+ console.log('Unlimited disk history: 245 frames, cursor pagination, 24h retention, reopen, stream isolation and low disk guard passed');
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
