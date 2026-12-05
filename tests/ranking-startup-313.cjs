@@ -16,15 +16,15 @@ for(const [search,expected] of [['?view=standby&shell=1',true],['?view=standby',
 const enhanced=main.slice(main.indexOf('async function checkEnhanced(){'),main.indexOf('document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(enhancedTimer)'));
 const snapshot=main.slice(main.indexOf('function requestStartupSnapshot312(){'),main.indexOf('async function autoRankTick(){'));
 (async()=>{
- let fetched=0,painted=0;
+ let fetched=0,painted=0,duplicatePaints=0;
  const frame={status:'ok',fetchedAt:new Date().toISOString(),entries:[{id:'a'}]};
  const ctx={shellStandby313:true,document:{hidden:false},enhancedTimer:null,enhancedBusy:false,clearTimeout(){},fetch(){fetched++;throw Error('unexpected home request');}};
  await vm.runInNewContext(enhanced+';checkEnhanced()',ctx);
  assert.equal(fetched,0,'shell standby must not fetch home ranking data');
- const c={document:{hidden:false},rankingSnapshotTried:false,enhancedMode:false,rankPrevious:new Map(),rankPanels:[{dataset:{platform:'nico'}},{dataset:{platform:'kick'}}],Date,AbortSignal,fetch:async()=>({ok:true,json:async()=>({status:'ok',nico:frame,kick:frame})}),acceptRankFrame(panel,data){assert.equal(data.fromSnapshot,true);painted++;c.rankPrevious.set(panel.dataset.platform,data);},renderRanking(){throw Error('duplicate snapshot render');}};
+ const c={document:{hidden:false},rankingSnapshotTried:false,enhancedMode:false,rankPrevious:new Map(),rankPanels:[{dataset:{platform:'nico'}},{dataset:{platform:'kick'}}],Date,AbortSignal,fetch:async()=>({ok:true,json:async()=>({status:'ok',nico:frame,kick:frame})}),acceptRankFrame(panel,data){assert.equal(data.fromSnapshot,true);painted++;c.rankPrevious.set(panel.dataset.platform,data);},renderRanking(){duplicatePaints++;}};
  vm.runInNewContext(snapshot+';requestStartupSnapshot312()',c);
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(painted,2);assert.equal(c.rankPrevious.size,2);
+ assert.equal(painted,2);assert.equal(duplicatePaints,0);assert.equal(c.rankPrevious.size,2);
  assert(main.includes('renderRanking(panel,data,data.fromSnapshot===true)'));
  assert(main.includes('shellStandby313?3000:15000'));
  assert(main.includes('if(shellStandby313){setEnhancedMode(false,'));
