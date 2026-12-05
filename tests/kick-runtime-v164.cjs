@@ -82,6 +82,22 @@ const d=require(path.join(dir,'details.cjs'));
  show159=false;tick159+=1800001;await cache159.run(rows159);cache159.attach(rows159);
  assert.equal(rows159[0].nicoProfile157.achievementStatus,'stale');assert.equal(rows159[0].nicoProfile157.achievement,full159.achievement);
  console.log('v159 legend class, user channel, verified page identity, stale retention passed');
+
+ const section164='<div class="AchievementContainer-representedAchievement extra"><div class="RepresentedAchievement"><div class="AchievementItem"><span class="AchievementItem-result extra">代表イベント 入賞：7位</span></div></div></div>';
+ assert.equal(d.nicoRepresentativeSection158(section164),'代表イベント 入賞：7位');
+ assert.equal(d.nicoRepresentativeSection158('<div class="AchievementContainer-representedAchievement"></div><div class="AchievementItem-result">別の実績</div>'),null);
+ assert.equal(d.nicoAchievementPage159(canonical159.replace('/achievement"','/achievement/"')+section164,id157,now157).achievement,'代表イベント 入賞：7位');
+ assert.equal(d.nicoAchievementPage159(canonical159+doc157({...u157,id:999})+section164,id157,now157),null);
+ let retryTime164=now157,retryCount164=0,profileCount164=0;
+ const retry164=d.createNicoProfiles157({clock:()=>retryTime164,read:async()=>{profileCount164++;return doc157(u157);},readAchievement:async()=>{if(++retryCount164===1)throw Error('profile HTTP 503');return canonical159+section164;}});
+ const retryRows164=[{userId:id157}];
+ await retry164.run(retryRows164);await retry164.run(retryRows164);retry164.attach(retryRows164);
+ assert.equal(retryRows164[0].nicoProfile157.achievement,null);
+ retryTime164+=299999;await retry164.run(retryRows164);assert.equal(retryCount164,1);
+ retryTime164+=2;await retry164.run(retryRows164);await retry164.run(retryRows164);retry164.attach(retryRows164);
+ assert.equal(retryCount164,2);assert.equal(profileCount164,1);assert.equal(retryRows164[0].nicoProfile157.achievement,'代表イベント 入賞：7位');
+ console.log('v164 bounded representative-only markup, exact identity, and 5-minute achievement retry passed');
+
  const a157='<a class="UserDetailsRepresentedAchievement x" href="/user/'+id157+'/achievement"><div class="UserDetailsRepresentedAchievement-result">イベント入賞：7位</div></a>';
  assert.equal(d.parseNicoProfile157(doc157(u157)+a157,id157,now157).achievement,'イベント入賞：7位');
  assert.equal(d.parseNicoProfile157(doc157(u157)+a157.replace(id157,'999'),id157,now157).achievement,null);
