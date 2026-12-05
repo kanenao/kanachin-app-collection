@@ -7,7 +7,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const now=Date.now(),at=new Date(now).toISOString(),startedAt=new Date(now-3600000).toISOString();
-  const n={id:'lv123456789',rank:1,title:'Nico fixture',name:'Nico fixture',startedAt,visitors:1000,comments:2000,active10m:50,activeEstimate:60,advertising:100,gift:1000,momentumScore:3000,programKind:'user',userId:'123',nicoGiftIncomeEstimate:{points:1000,jpy:400},nicoConcurrentEstimate:{low:20,value:30,high:50},recentRankHistory:[]};
+  const n={id:'lv123456789',rank:1,title:'Nico fixture',name:'Nico fixture',startedAt,visitors:1000,comments:2000,active10m:50,activeEstimate:60,advertising:100,gift:1000,momentumScore:3000,programKind:'user',userId:'123',nicoGiftIncomeEstimate:{points:1000,jpy:400},nicoConcurrentEstimate:{low:20,value:30,high:50,at:now,seconds:180,model:'arrival-cohort-survival-v3',initial:false},recentRankHistory:[]};
   const k={id:'kickfixture',rank:1,title:'Kick fixture',name:'Kick fixture',startedAt,viewers:100,receivedComments:20,activeUsers:10,momentumScore:3000,recentRankHistory:[]};
   const snapshot={server:'LIVE Ranking Server',mode:'hybrid-v0.5.100',status:'OK',updatedAt:at,niconico:[n],kick:[k],niconicoFetchedAt:at,kickFetchedAt:at,niconicoStale:false,kickStale:false,niconicoScoreMetrics:['visitors','comments','active10m','advertising','gift'],kickScoreMetrics:['viewers','receivedComments','activeUsers'],jobs:{},errors:{}};
   await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.pathname==='/dashboard')return route.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/rankings/compact')return route.fulfill({contentType:'application/json',body:JSON.stringify(snapshot)});if(u.pathname==='/api/nico-gift-news')return route.fulfill({contentType:'application/json',body:JSON.stringify({status:'ok',observed:0,rows:[],events:[],rankings:[],types:{},coverage:{},complete:false})});return route.fulfill({contentType:'application/json',body:'{}'});});
@@ -21,7 +21,19 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   assert.equal(await detail.evaluate(d=>d.open),false);await detail.locator('summary').click();assert.equal(await detail.evaluate(d=>d.open),true);assert.match(await detail.textContent(),/50人/);
   assert.equal(await row.locator('.nico-extra-metrics203').count(),0);assert.equal(await page.locator('li[data-rank-id="kickfixture"] .nico-detail210').count(),0);
   const opts=await page.locator('[aria-label="ニコニコ生放送の並び順"] option').allTextContents();for(const expected of ['同時視聴者（推定）順','アクティブ（独自推定）順','ギフト収益（試算）順']){assert.ok(opts.includes(expected),`Missing Nico sort option ${expected}; actual options: ${JSON.stringify(opts)}`);}
-  await page.evaluate(n=>{if(sorted([{...n,id:'missing',nicoConcurrentEstimate:null},{...n,id:'low',nicoConcurrentEstimate:{value:2}},{...n,id:'high',nicoConcurrentEstimate:{value:8}}],'nicoConcurrentEstimate').map(r=>r.id).join()!=='high,low,missing')throw Error('estimated sorting');},n);
+  await page.evaluate(n=>{if(sorted([{...n,id:'missing',nicoConcurrentEstimate:null},{...n,id:'low',nicoConcurrentEstimate:{...n.nicoConcurrentEstimate,low:1,value:2,high:3}},{...n,id:'high',nicoConcurrentEstimate:{...n.nicoConcurrentEstimate,low:5,value:8,high:10}}],'nicoConcurrentEstimate').map(r=>r.id).join()!=='high,low,missing')throw Error('estimated sorting');},n);
+  // Validity rules shared by card display and sorting: never display old or malformed observations as live.
+  const cases=[['fresh',n.nicoConcurrentEstimate,'約30人'],['missing',null,'集計待ち'],['no timestamp',{low:20,value:30,high:50},'集計待ち'],['expired',{...n.nicoConcurrentEstimate,at:now-180001},'集計待ち'],['future',{...n.nicoConcurrentEstimate,at:now+120000},'集計待ち'],['inverted',{...n.nicoConcurrentEstimate,low:40},'集計待ち'],['zero',{...n.nicoConcurrentEstimate,low:0,value:0,high:0},'約0人'],['initial',{...n.nicoConcurrentEstimate,initial:true},'約30人']];
+  for(const [label,cv,expected] of cases){
+   const v=await page.evaluate(({n,cv})=>{const r={...n,nicoConcurrentEstimate:cv};return {display:metric(r,'nicoConcurrentEstimate').textContent,sort:sortValue(r,'nicoConcurrentEstimate')};},{n,cv});
+   assert.ok(v.display.includes(expected),label+': '+v.display);
+   assert.equal(v.sort,expected==='集計待ち'?null:cv.value,label+' sort validity');
+   if(label==='initial')assert.match(v.display,/暫定/);
+  }
+  await page.evaluate(s=>render(s),{...snapshot,niconico:[{...n,nicoConcurrentEstimate:{...n.nicoConcurrentEstimate,at:now-180001}}]});
+  assert.match(await main.locator('.nico-viewers210').textContent(),/集計待ち/);
+  await page.evaluate(s=>render(s),snapshot);
+  assert.match(await main.locator('.nico-viewers210').textContent(),/約30人/);
   const metric=await page.evaluate(r=>metric(r,'active10m').textContent,n);
   assert.match(metric,/50人/);assert.match(metric,/アクティブ（10分）/);const partial=await page.evaluate(r=>metric({...r,active10m:null,activeRecent:12,activityRecentSeconds:90},'active10m').textContent,n);assert.match(partial,/12人\/90秒/);
   await page.evaluate(s=>render(s),{...snapshot,niconico:[{...n,active10m:null,activeEstimate:70}]});
@@ -61,9 +73,11 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await page.evaluate(s=>render(s),{...snapshot,niconico:[liveRow],kick:[liveKick]});assert.match(await kr.locator('.kick-metric-group217').first().textContent(),/12件/);assert.match(await kr.locator('.kick-metric-group217').first().textContent(),/50秒分/);assert.match(await kr.locator('.kick-metric-group217').last().textContent(),/1,500円/);const kd=kr.locator('.kick-detail217'),rv=kr.locator('.kick-revenue-162');assert.equal(await kd.evaluate(d=>d.open),false);assert.equal(await rv.count(),1);assert.ok(await rv.isVisible());assert.match(await rv.textContent(),/¥822/);assert.match(await rv.textContent(),/¥1,200/);assert.match(await rv.textContent(),/未取得/);assert.equal(await kd.locator('.kick-revenue-162').count(),0);await kd.locator('summary').click();assert.equal(await kd.evaluate(d=>d.open),true);await page.evaluate(s=>render(s),{...snapshot,niconico:[liveRow],kick:[liveKick]});assert.equal(await kd.evaluate(d=>d.open),true);assert.equal(await rv.count(),1);await kd.locator('summary').click();assert.ok(await rv.isVisible());
   for(const width of [1280,390]){await page.setViewportSize({width,height:800});assert.ok(await kr.locator('.kick-metrics217').evaluate(d=>d.scrollWidth<=d.clientWidth+2));}
   const controls=page.locator('#rank-layout222');assert.equal(await controls.count(),1);
-  const list=controls.locator('[data-layout222=list]'),card=controls.locator('[data-layout222=card]');
+  const fourModes=await controls.locator('[data-layout290]').count();
+  const list=controls.locator(fourModes?'[data-layout290="list:full"]':'[data-layout222=list]'),card=controls.locator(fourModes?'[data-layout290="card:full"]':'[data-layout222=card]');
+  if(fourModes){assert.equal(fourModes,4);assert.ok(await list.isVisible());assert.ok(await card.isVisible());}
   await page.setViewportSize({width:1440,height:800});await list.click();assert.equal(await list.getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>document.documentElement.dataset.rankLayout222),'list');assert.equal(await row.count(),1);assert.equal(await kr.count(),1);assert.ok(await rv.isVisible());
-  await page.reload();await list.waitFor();assert.equal(await list.getAttribute('aria-pressed'),'true','remember selected layout');
+  await page.reload();await list.waitFor();assert.equal(await list.getAttribute('aria-pressed'),'true','remember selected layout');if(fourModes)assert.equal(await page.evaluate(()=>document.documentElement.dataset.rankDensity290),'full');
   await card.click();assert.equal(await card.getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>document.documentElement.dataset.rankLayout222),'card');
   assert.equal(await page.locator('#gift-news-global180').count(),1);assert.equal(await page.locator('#nico-gift-details-168').count(),1);
   assert.deepEqual(errors,[]);

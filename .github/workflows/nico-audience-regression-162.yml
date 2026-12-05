@@ -1,0 +1,50 @@
+name: Nico concurrent audience regression
+on:
+  pull_request:
+    paths:
+      - 'tests/nico-audience-regression-162.cjs'
+      - 'tests/populated-dashboard-100.cjs'
+      - 'live-ranking-updates/manifest.json'
+      - '.github/workflows/nico-audience-regression-162.yml'
+permissions:
+  contents: read
+jobs:
+  audience:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/nico-audience-regression-162.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Render shipped stable dashboard offline
+        run: |
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
+          unzip -q /tmp/base.zip -d /tmp
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+          const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
+          const m=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json')),raw=fs.readFileSync('live-ranking-updates/'+m.bundle);
+          assert.equal(u.sha(raw),m.sha256);
+          const dir=path.join(root,'.updates','stage-audience-ci');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          (async()=>{const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/home-ci-audience'},stdio:'inherit'});try{let health;for(let i=0;i<60;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,200));}}assert.equal(health?.mode,'hybrid-v'+m.version);const res=await fetch('http://127.0.0.1:31991/dashboard');assert.ok(res.ok);fs.writeFileSync('/tmp/safe-gift-home184.html',await res.text());}finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - name: Verify actual cards, sorting and remaining populated dashboard tests
+        run: |
+          npm install --prefix /tmp/ranking-home-validation --no-audit --no-fund playwright@1.56.1
+          /tmp/ranking-home-validation/node_modules/.bin/playwright install --with-deps chromium
+          export NODE_PATH=/tmp/ranking-home-validation/node_modules
+          node tests/populated-dashboard-100.cjs
