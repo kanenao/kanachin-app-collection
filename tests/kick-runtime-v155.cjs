@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=process.argv[2],dir=path.join(root,'.updates','event-list-test'),u=require(path.join(root,'updater.cjs'));
 const raw=fs.readFileSync('live-ranking-updates/v0.5.155-candidate.json'),bundle=JSON.parse(raw),stable=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.154.json'));
 assert.equal(bundle.version,'0.5.155');assert.equal(Object.keys(bundle.files).length,12);
-for(const k of Object.keys(stable.files))if(!['server.cjs','details.cjs','dashboard.html','image-relay.cjs','thumbnails.cjs'].includes(k))assert.equal(bundle.files[k],stable.files[k],k+' must be preserved');
+for(const k of Object.keys(stable.files))if(!['server.cjs','details.cjs','dashboard.html','image-relay.cjs','thumbnails.cjs','test.cjs'].includes(k))assert.equal(bundle.files[k],stable.files[k],k+' must be preserved');
 fs.mkdirSync(dir,{recursive:true});
 for(const [k,v] of Object.entries(u.unpack(raw,u.manifest({schema:1,channel:'stable',version:bundle.version,bundle:'v0.5.155.json',sha256:u.sha(raw)}))))fs.writeFileSync(path.join(dir,k),v);
 const doc=(phase,body)=>'<html><head><link rel="canonical" href="https://kick.com/events/browse/'+phase+'"></head><body>'+body+'</body></html>';
@@ -272,6 +272,7 @@ const d=require(path.join(dir,'details.cjs'));
  // Surface individual updater test output rather than only its generic failure message.
  const diagnostic152=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'details-test.cjs')],{cwd:dir,env:process.env,stdio:'inherit',timeout:60000});
  assert.equal(diagnostic152.status,0,'details-test.cjs failed');
+ for(const name of u.TESTS){const check=require('node:child_process').spawnSync(process.execPath,[path.join(dir,name)],{env:process.env,encoding:'utf8',timeout:60000});if(check.status!==0){console.error(check.stdout,check.stderr);throw Error('candidate test failed: '+name);}}
  u.testFiles(dir);
  const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
  try{
