@@ -1,4 +1,6 @@
 // Opt-in reviewed AI publication. Dedicated singleton table; existing gift tables are untouched.
+import journalismModule from '../tools/live-ai-journalism.cjs';
+const {validateJournalism}=journalismModule;
 const AXES={content:25,comments:20,interaction:15,viewers:15,change:15,support:10};
 const TTL=300000,MAX=150,MAX_BYTES=1024*1024,integer=Number.isSafeInteger;
 const clean=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/u.test(v)?v.trim():null;
@@ -17,7 +19,8 @@ export function validateApproved(d,now=Date.now()){
   const points=coverage.reduce((n,k)=>n+scores[k],0),maxPoints=coverage.reduce((n,k)=>n+AXES[k],0);
   if(r.points!==points||r.maxPoints!==maxPoints||!Array.isArray(r.references)||!r.references.length||r.references.length>8)return null;
   const refs=r.references.map(x=>({field:x?.field,source:clean(x?.source,100)}));if(refs.some(x=>!fields.includes(x.field)||!x.source||x.field==='excerpt'&&r.scope!=='content-excerpt')||new Set(refs.map(x=>x.field)).size!==refs.length)return null;
-  seen.add(r.platform+'|'+r.id);rows.push({platform:r.platform,id:r.id,key:r.key,startedAt:r.startedAt,observedAt:r.observedAt,generatedAt:r.generatedAt,approvedAt:r.approvedAt,expiresAt:r.expiresAt,model:r.model,scope:r.scope,title:clean(r.title,250),summary:clean(r.summary,240),reason:clean(r.reason,180),scores,coverage,points,maxPoints,references:refs});
+  const journalism=r.journalism==null?null:validateJournalism(r.journalism,r.observedAt);if(r.journalism!=null&&!journalism||journalism&&Object.values(journalism.intervals).some(v=>v.from<r.startedAt))return null;
+  seen.add(r.platform+'|'+r.id);rows.push({...(journalism?{journalism}:{}),platform:r.platform,id:r.id,key:r.key,startedAt:r.startedAt,observedAt:r.observedAt,generatedAt:r.generatedAt,approvedAt:r.approvedAt,expiresAt:r.expiresAt,model:r.model,scope:r.scope,title:clean(r.title,250),summary:clean(r.summary,240),reason:clean(r.reason,180),scores,coverage,points,maxPoints,references:refs});
  }
  return {schema:1,publication:'human-reviewed',generatedAt:d.generatedAt,expiresAt:d.expiresAt,rows};
 }

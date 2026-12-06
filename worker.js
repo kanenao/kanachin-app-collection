@@ -2202,6 +2202,19 @@ function directHomeWebhook(d,now=Date.now()){
  const age=now-Date.parse(d?.updatedAt);
  return d?.server==="LIVE Ranking Server"&&/^hybrid-v\d+\.\d+\.\d+$/.test(d.mode||"")&&Number.isFinite(age)&&age>=-30000&&age<=45000&&d.kickHomeWebhook?.enabled===true&&d.kickHomeWebhook?.configured===true;
 }
+function safeNextProfile(type,r,now){
+ const idOf=v=>/^[1-9]\d{0,14}$/.test(String(v??''))?String(v):null,n=v=>Number.isSafeInteger(v)&&v>=0?v:null,txt=(v,max)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,max):'',fresh=v=>Number.isSafeInteger(v)&&v<=now&&now-v<=86400000;
+ if(type==='kick'){const avatar=[r.avatar,r.icon,r.iconUrl,r.profileImage,r.profilePicture,r.profileImageUrl,r.avatarUrl].find(v=>typeof v==='string'&&v.length<=2048&&/^https:\/\/(?:files|images|cdn|content)\.kick\.com\/[^<>\s]+$/.test(v))||null,f=r.kickFollowers161;const names=v=>Array.isArray(v)?[...new Set(v.slice(0,64).map(x=>txt(x,80)).filter(Boolean))]:[],teams=names(r.kickTeams),verified=new Set(names(r.kickTeamOfficial));return {avatar,followers:f?.source==='KickTrends JP'&&fresh(f.checkedAt)?n(f.value):null,followersReference:true,teams:teams.map(name=>({name,official:verified.has(name)}))};}
+ const uid=idOf(r.userId),fromUrl=/^https:\/\/www\.nicovideo\.jp\/user\/([1-9]\d{0,14})\/?$/.exec(r.profileUrl||'')?.[1],ch=idOf(String(r.channelId??'').replace(/^ch/,'')),id=uid||fromUrl||null;
+ if(uid&&fromUrl&&uid!==fromUrl||id&&ch)return null;
+ if(ch)return {url:'https://ch.nicovideo.jp/ch'+ch,avatar:'https://secure-dcdn.cdn.nimg.jp/comch/channel-icon/64x64/ch'+ch+'.jpg',id:'ch'+ch};
+ if(!id)return null;
+ const p=r.nicoProfile157,base={id,url:'https://www.nicovideo.jp/user/'+id,avatar:'https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(id)/10000)+'/'+id+'.jpg'};
+ if(!p||String(p.id)!==id||!fresh(p.checkedAt))return base;
+ const socials={};for(const [k,re] of Object.entries({twitter:/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/[^<>\s]+$/,youtube:/^https:\/\/(?:(?:www\.)?youtube\.com|youtu\.be)\/[^<>\s]+$/,instagram:/^https:\/\/(?:www\.)?instagram\.com\/[^<>\s]+$/})){const v=p.socialLinks?.[k];if(typeof v==='string'&&v.length<=500&&re.test(v))socials[k]=v;}
+ const c=p.userChannel159,channel=c?.status==='present'&&typeof c.url==='string'&&/^https:\/\/ch\.nicovideo\.jp\/(?:channel\/)?[a-zA-Z0-9_-]{1,100}\/?$/.test(c.url)?{url:c.url,name:txt(c.name,100)||'ユーザーチャンネル'}:null;
+ return {...base,level:n(p.level),followers:n(p.followers),following:n(p.following),premium:p.premium===true,version:txt(p.version,24),achievement:txt(p.achievement,180),legend:p.legend159===true&&!!txt(p.achievement,180),channel,socials,checkedAt:p.checkedAt,stale:p.stale===true||now-p.checkedAt>=1800000};
+}
 function enhancedHomeFrames(d,now=Date.now()){
  if(d?.server!=="LIVE Ranking Server"||!/^hybrid-v\d+\.\d+\.\d+$/.test(d.mode||"")||!["OK","partial"].includes(d.status))return null;
  const age=now-Date.parse(d.updatedAt);if(!Number.isFinite(age)||age< -30000||age>45000)return null;
@@ -2219,11 +2232,11 @@ function enhancedHomeFrames(d,now=Date.now()){
    const validLedgerTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now+60000;
    if(type==="nico"){const g=r.nicoGiftLifetime;if(g?.schema===1&&g.complete===false&&num(g.points)!==null&&num(g.programs)>0&&validLedgerTime(g.since)&&validLedgerTime(g.checkedAt))row.nicoGiftLifetime={schema:1,points:g.points,programs:g.programs,since:g.since,checkedAt:g.checkedAt,complete:false};}
    else{const g=r.kickGiftLifetime;if(g?.schema===1&&g.complete===false){const out={schema:1,complete:false};for(const k of ["kicks","subscriptions"]){const v=g[k];if(v&&["total","today","week","month"].every(x=>num(v[x])!==null&&v[x]<=v.total)&&validLedgerTime(v.since)&&validLedgerTime(v.checkedAt))out[k]={total:v.total,today:v.today,week:v.week,month:v.month,since:v.since,checkedAt:v.checkedAt};}if(out.kicks||out.subscriptions)row.kickGiftLifetime=out;}}
-   row.rankChange=row.previousRank===null?null:row.previousRank-row.rank;
+   row.rankChange=row.previousRank===null?null:row.previousRank-row.rank;row.publicProfile=safeNextProfile(type,r,now);
    for(const k of ["momentumDelta","visitorDelta","commentDelta","viewerDelta","rankDelta"])row[k]=Number.isSafeInteger(r[k])?r[k]:null;
    for(const k of ["visitorsSource","commentsSource","advertisingSource","giftSource"])row[k]=text(r[k],100);
    row.visitorChange=row.visitorDelta;row.commentChange=row.commentDelta;
-   row.scoreProvisional=r.scoreProvisional===true;row.thumbnailFallback=r.thumbnailFallback===true;
+   row.scoreProvisional=r.scoreProvisional===true;row.thumbnailFallback=r.thumbnailFallback===true;if(type==="nico"&&typeof r.nicoGiftEnabled==="boolean")row.nicoGiftEnabled=r.nicoGiftEnabled;
    if(Number.isInteger(r.scoreTotal)&&r.scoreTotal>0&&r.scoreTotal<=12)row.overallTotal=r.scoreTotal;
    if(Number.isInteger(r.scoreUsed))row.overallUsed=Math.max(0,Math.min(row.overallTotal,r.scoreUsed));
    row.overallConfidence=Number.isInteger(r.scoreConfidence)?Math.max(0,Math.min(100,r.scoreConfidence)):null;
@@ -2405,7 +2418,7 @@ function safeHomeGiftEvents120(raw){
  const str=(v,n)=>typeof v==="string"?v.slice(0,n):"",time=v=>Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
  if(!raw||!Array.isArray(raw.events))return {status:"unavailable",events:[],checkedAt:null};
  const events=[];
- for(const e of raw.events.slice(0,8)){const url=officialEventUrl120(e?.url);if(!url)continue;
+ for(const e of raw.events.slice(0,100)){const url=officialEventUrl120(e?.url);if(!url)continue;
  const category=campaignType124(url)?.type||(url.startsWith("https://blog.nicovideo.jp/")?"article":"ranking");
  const rows=(Array.isArray(e.rows)&&e.status==="ok"&&category==="ranking"?e.rows:[]).slice(0,25).filter(r=>Number.isSafeInteger(r?.rank)&&r.rank>0&&r.rank<=100000&&Number.isSafeInteger(r.points)&&r.points>=0&&/^[1-9]\d{0,14}$/.test(String(r.userId||""))).map(r=>({rank:r.rank,points:r.points,userId:String(r.userId),name:str(r.name,100)}));
  events.push({key:str(e.key,150)||url,title:str(e.title,180)||"公式イベント",url,category,final:e.final===true,status:e.status==="ok"&&rows.length?"ok":e.status==="link-only"||["ad-campaign","free-gift"].includes(category)?"link-only":"unparsed",fetchedAt:rows.length?time(e.fetchedAt):null,rows});
@@ -2641,10 +2654,10 @@ async function cfCollectGiftEvents121(read,configured="",previous=null,now=Date.
  await Promise.all([...items.values()].filter(x=>["campaign","article"].includes(x.type)&&!checked.has(x.url)).slice(0,2).map(inspect));
  const ranked=[...found.values()].filter(x=>x.type==="ranking").slice(0,5);
  const events=await Promise.all(ranked.map(async x=>{const raw=await get(x.url),rows=raw==null?[]:cfNicoEventRows121(raw);return {...x,status:rows.length?"ok":"unparsed",rows,fetchedAt:rows.length?new Date(now).toISOString():null};}));
- for(const x of annualKohaku138(now))if(events.length<8)events.push({...x,status:"link-only",rows:[]});
- for(const x of found.values())if(x.type!=="ranking"&&events.length<8&&!events.some(e=>e.url===x.url))events.push({...x,status:"link-only",rows:[]});
+ for(const x of annualKohaku138(now))if(events.length<100)events.push({...x,status:"link-only",rows:[]});
+ for(const x of found.values())if(events.length<100&&!events.some(e=>e.url===x.url))events.push({...x,status:"link-only",rows:[]});
  // Preserve only recently confirmed links when discovery fails, not old scores as current results.
- if(!events.length&&previous?.events&&now-Date.parse(previous.checkedAt)<3600000)for(const e of previous.events.slice(0,8))events.push({...e,status:"link-only",rows:[],fetchedAt:null});
+ if(!events.length&&previous?.events&&now-Date.parse(previous.checkedAt)<3600000)for(const e of previous.events.slice(0,100))events.push({...e,status:"link-only",rows:[],fetchedAt:null});
  return {...safeHomeGiftEvents120({checkedAt:new Date(now).toISOString(),events}),source:"Cloudflare・ニコニコ公式直接取得",diagnostics:diagnostics.slice(0,12)};
 }
 
@@ -3162,7 +3175,8 @@ function safeGiftNews180(d,now=Date.now()){
  const eventNews={audition,standings:arr(d.eventNews?.standings,12000).map(eventLine).filter(Boolean),latestStandings:arr(d.eventNews?.latestStandings??d.eventNews?.standings,12000).map(eventLine).filter(Boolean),changes:arr(d.eventNews?.changes,50).map(eventLine).filter(Boolean),events:Array.isArray(d.eventNews?.events)?arr(d.eventNews.events,12).filter(e=>eventKey(e?.key)).map(e=>({key:e.key,period:e.period==='ended'?'ended':e.period==='active'?'active':'unknown'})):undefined,endedKeys:arr(d.eventNews?.endedKeys,12).filter(eventKey),kohaku,complete:false};
  const adRankings=arr(d.adRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&positive(r.points)&&positive(r.programs)&&Number.isFinite(r.since)&&r.since>0&&r.since<=now&&Number.isFinite(r.checkedAt)&&r.checkedAt<=now&&r.checkedAt>=r.since-240000).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,programs:r.programs,since:r.since,checkedAt:r.checkedAt}));
  const revenueRankings=arr(d.revenueRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&num(r.points)!==null).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,checkedAt:num(r.checkedAt)}));const revenueNews=arr(d.revenueNews,100).filter(e=>validId(e?.id)&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program),totalPoints:num(e.totalPoints),revenueRank:positive(e.revenueRank)}));
- return {status:'ok',checkedAt:d.checkedAt,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,eventNews,revenueRankings,revenueNews,adRankings,coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
+ const ads=d.adNews,adNews={status:['ok','stale','waiting'].includes(ads?.status)?ads.status:'waiting',events:arr(ads?.events,100).filter(e=>validId(e?.id)&&positive(e.delta)&&num(e.points)!==null&&e.points>=e.delta&&Number.isSafeInteger(e.at)&&e.at<=now&&now-e.at<=600000&&['公式一覧','公式番組ページ','公式リアルタイム統計','Cloudflare verified'].includes(e.source)).map(e=>({id:e.id,key:e.id+':'+e.at+':'+e.points,at:e.at,points:e.points,delta:e.delta,name:txt(e.name,100),userId:uid(e.userId),source:e.source}))};
+ return {status:'ok',checkedAt:d.checkedAt,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,eventNews,revenueRankings,revenueNews,adRankings,adNews,coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
 }
 async function cfGiftNews180(request,ctx){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
