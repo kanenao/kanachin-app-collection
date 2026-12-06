@@ -74,3 +74,6 @@ assert.equal(discoveryFilter({id:'lv123456',title:'ゲーム'},'nico','ゲーム
 assert.equal(discoveryFilter({id:'lv123456',title:'ゲーム'},'nico','ゲーム',true,new Set(['kick|lv123456'])),false);
 assert.equal(discoveryFilter({id:'lv123456',title:'ゲーム'},'nico','雑談',false,new Set()),false);
 console.log('Discovery: Japanese normalized keyword search, platform-scoped favorites and safe storage parsing passed');
+
+assert.ok(html.includes('selected.rows.map((x,i)=>({...x,originalRank:i+1})).filter'));
+assert.ok(html.includes('rank=el(\'div\',String(x.originalRank)'));
