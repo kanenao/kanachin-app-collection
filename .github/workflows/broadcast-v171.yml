@@ -5,7 +5,7 @@ on:
       - 'live-ranking-updates/v0.5.171-candidate.json'
       - 'tests/kick-runtime-v171.cjs'
       - 'tests/broadcast-v171.cjs'
-      - '.github/workflows/kick-frame-v171.yml'
+      - '.github/workflows/broadcast-v171.yml'
 concurrency:
   group: tv-ranking-v171-${{ github.event.pull_request.number }}
   cancel-in-progress: true
