@@ -1,5 +1,6 @@
 'use strict';
 // Experimental, private draft analysis. No public publishing, ranking mutation or remote AI.
+const {analyzeJournalism}=require('./live-ai-journalism.cjs');
 const MODEL_ENDPOINT='http://127.0.0.1:11434/api/chat',TTL=5*60*1000;
 const AXES={content:25,comments:20,interaction:15,viewers:15,change:15,support:10};
 const METRICS=['viewers','visitors','commentDelta','viewerDelta','giftDelta','adDelta','activeUsers'];
@@ -49,7 +50,7 @@ async function analyze(input,{enabled=false,model,fetcher=globalThis.fetch,clock
   try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>65536)return {status:'invalid'};raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{await reader.cancel().catch(()=>{});}
   const msg=JSON.parse(raw);if(msg.done!==true||msg.message?.role!=='assistant'||typeof msg.message.content!=='string')return {status:'invalid'};
   const draft=validateDraft(JSON.parse(msg.message.content),e,model,clock());
-  return draft?{status:'draft',draft}:{status:'invalid'};
+  if(draft&&input.journalismEnabled===true){const journalism=await analyzeJournalism({...input,metrics:e.metrics},{model,fetcher,clock});if(journalism)draft.journalism=journalism;}return draft?{status:'draft',draft}:{status:'invalid'};
  }catch{return {status:'unavailable'};}
 }
 function rankDrafts(drafts,{platform,model,coverage,now=Date.now()}={}){
