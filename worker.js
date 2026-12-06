@@ -2236,7 +2236,7 @@ function enhancedHomeFrames(d,now=Date.now()){
    for(const k of ["momentumDelta","visitorDelta","commentDelta","viewerDelta","rankDelta"])row[k]=Number.isSafeInteger(r[k])?r[k]:null;
    for(const k of ["visitorsSource","commentsSource","advertisingSource","giftSource"])row[k]=text(r[k],100);
    row.visitorChange=row.visitorDelta;row.commentChange=row.commentDelta;
-   row.scoreProvisional=r.scoreProvisional===true;row.thumbnailFallback=r.thumbnailFallback===true;
+   row.scoreProvisional=r.scoreProvisional===true;row.thumbnailFallback=r.thumbnailFallback===true;if(type==="nico"&&typeof r.nicoGiftEnabled==="boolean")row.nicoGiftEnabled=r.nicoGiftEnabled;
    if(Number.isInteger(r.scoreTotal)&&r.scoreTotal>0&&r.scoreTotal<=12)row.overallTotal=r.scoreTotal;
    if(Number.isInteger(r.scoreUsed))row.overallUsed=Math.max(0,Math.min(row.overallTotal,r.scoreUsed));
    row.overallConfidence=Number.isInteger(r.scoreConfidence)?Math.max(0,Math.min(100,r.scoreConfidence)):null;
