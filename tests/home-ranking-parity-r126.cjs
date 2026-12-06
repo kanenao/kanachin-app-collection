@@ -21,3 +21,5 @@ console.log("r126 home snapshot parity, order, null/zero, scores, timestamps, st
 
 assert.ok(!h.includes("独自勢いpt"));assert.ok(h.includes('element("dt","","独自総合勢い")'));assert.ok(!h.includes("metric(metrics,data.home?"));
 console.log("Unified momentum display checks passed");
+
+const teamOut=f({...d,kick:[{...k,kickTeams:["キッカーズ","イルカの輪","キッカーズ",null,{}],kickTeamOfficial:["キッカーズ","無法地帯"]}]},now).frames.kick.entries[0].publicProfile.teams;assert.deepEqual(teamOut,[{name:"キッカーズ",official:true},{name:"イルカの輪",official:false}]);assert.deepEqual(out.frames.kick.entries[0].publicProfile.teams,[]);console.log("Kick team adapter preserves reported affiliation and only marks matched official roster names");
