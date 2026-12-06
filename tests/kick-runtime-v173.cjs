@@ -63,6 +63,11 @@ const d=require(path.join(dir,'details.cjs'));
  const snap173={officialCampaigns142:[event173('gift-a',[row173(1,1,100),row173(2,1,100),row173(3,3,50)]),event173('ad-b',[row173(1,2,900)],{metric:'advertising'}),event173('future',[row173(1,1,10)],{start:now173+1000}),event173('ended',[row173(2,1,90)],{end:now173-1,finalConfirmed:true,stale:true,checkedAt:new Date(now173-86400000).toISOString()})],broadcastRevenue173:[{owner:'user:1',rank:1,name:'A',points:1000,checkedAt:now173},{owner:'ch:2',rank:2,name:'Channel',points:500,checkedAt:now173}],broadcastAdvertising173:[{owner:'user:1',rank:1,name:'A',points:2000,checkedAt:now173}],broadcastKickGift173:{status:'saved',rows:[{id:'42',displayName:'K',rank:1,usd:9.5,yen:1500,lastAt:now173}]}};
  assert.deepEqual(store173.frame(snap173,'niconico',now173,'event:gift-a').rows.map(x=>[x.rank,x.slot]),[[1,1],[1,2],[3,3]]);
  assert.equal(store173.frame(snap173,'niconico',now173,'event:ad-b').rows[0].points,900);
+ assert.equal(store173.frame(snap173,'niconico',now173,'event:gift-a').event.qualificationRank,null);
+ const withCut={...snap173,officialCampaigns142:snap173.officialCampaigns142.map(e=>e.key==='gift-a'?{...e,qualificationRank:3,qualificationRankSource:'official'}:e.key==='ad-b'?{...e,qualificationRank:10}:e)};
+ assert.equal(store173.frame(withCut,'niconico',now173,'event:gift-a').event.qualificationRank,3);
+ assert.equal(store173.frame(withCut,'niconico',now173,'event:ad-b').event.qualificationRank,null);
+
  assert.equal(store173.frame(snap173,'niconico',now173,'event:future').rows.length,0);
  assert.equal(store173.frame(snap173,'niconico',now173,'event:ended').recordable,false);
  assert.equal(store173.frame(snap173,'niconico',now173,'gift').rows[0].yen,400);
