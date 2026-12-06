@@ -54,7 +54,7 @@ function extraData(p,m,doc,now){
  }
  if(m==='events'&&p==='nico'){
   if(doc.status==='unavailable'||!Array.isArray(doc.events))return empty;
-  const groups=[];for(const e of arr(doc.events,100)){if(!e||!safeText(e.title,250)||typeof e.url!=='string'||!/^https:\/\/(?:koken|audition|site\.live)\.nicovideo\.jp\//.test(e.url))continue;
+  const groups=[];for(const e of arr(doc.events,100)){if(!e||!safeText(e.title,250)||typeof e.url!=='string'||!/^https:\/\/(?:koken|audition|site\.live|blog)\.nicovideo\.jp\//.test(e.url))continue;
    const at=safeStamp(e.fetchedAt,now),final=e.final===true,rows=e.status==='ok'&&at?uniq(arr(e.rows,3000).filter(r=>positive(r?.rank)&&nonneg(r.points)!==null&&/^[1-9]\d{0,14}$/.test(String(r.userId||''))&&safeText(r.name)).map(r=>({id:String(r.userId),rank:r.rank,name:safeText(r.name),url:'https://www.nicovideo.jp/user/'+r.userId,score:r.points.toLocaleString('ja-JP')+' pt'}))):[];
    groups.push({key:typeof e.key==='string'?e.key:null,title:(e.category==='ad-campaign'?'ニコニ広告｜':e.category==='free-gift'?'無料ギフト｜':'')+safeText(e.title,250),url:e.url,note:rows.length?(final?'確定結果':'公式取得順位')+' ／ '+new Date(at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'順位未取得・公式ページで確認',rows,collapsed:final,period:e.period||null});
   }return {groups,note:'ニコニコ公式掲載情報。開催期間・確定結果は確認できた公式情報のみ表示。'};
