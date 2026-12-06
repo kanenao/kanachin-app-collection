@@ -26,6 +26,8 @@ jobs:
       - run: node tests/update-manifest-guard.cjs
       - name: Validate actual home server candidate
         shell: pwsh
+        env:
+          RANKING_V170_DASHBOARD: ${{ runner.temp }}/dashboard-v170.html
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'base.zip'
           [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
@@ -33,3 +35,11 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
           node tests/kick-runtime-v170.cjs (Join-Path $env:RUNNER_TEMP 'live-ranking-server-v0.4.7')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Chromium regression against v0.5.170 candidate dashboard
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/v170-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/v170-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/v170-browser/node_modules" node tests/official-event-race-244.cjs "$RUNNER_TEMP/dashboard-v170.html"
