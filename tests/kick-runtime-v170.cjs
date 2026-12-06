@@ -802,9 +802,7 @@ const d=require(path.join(dir,'details.cjs'));
  const streams170=[stream170('fixture-a',100,671),stream170('fixture-b',101,416),stream170('fixture-c',102,266)];
  const detail170={slug:slug170,phase:'live',title:'Fixture event',description:'English description',languages:['ja'],start_time:'2026-12-06T03:00:00Z',end_time:'2026-12-12T03:00:00Z',num_livestreams:3,view_count:1353,default_streams:streams170.slice(0,2)};
  const query170=(type,data)=>({queryKey:['WebEvents',type,slug170,{display_language:'ja'}],state:{status:'success',data,dataUpdatedAt:now170-1000}});
- const fixture170=(detail=detail170,streams=streams170)=>'<html><head><link rel="canonical" href="'+url170+'"></head><body><script>self.__next_f.push('+JSON.stringify([1,'ed:'+JSON.stringify(['
-})().catch(e=>{console.error(e);process.exitCode=1;});
-,null,{state:{queries:[query170('detail',{data:detail}),query170('streams',{pages:[{data:{streams}}]})]}}])+'\n'])+')</script></body></html>';
+ const fixture170=(detail=detail170,streams=streams170)=>'<html><head><link rel="canonical" href="'+url170+'"></head><body><script>self.__next_f.push('+JSON.stringify([1,'ed:'+JSON.stringify(['$',null,{state:{queries:[query170('detail',{data:detail}),query170('streams',{pages:[{data:{streams}}]})]}}])+'\n'])+')</script></body></html>';
  const official170=d.kickEventDetail170(fixture170(),slug170,now170);assert.equal(official170.officialLiveCount170,3);assert.equal(official170.officialViewers170,1353);assert.equal(official170.officialComplete170,true);assert.deepEqual(official170.liveChannels,['fixture-a','fixture-b','fixture-c']);
  assert.equal(d.kickEventDetail170(fixture170(),slug170,now170+200000),null);assert.equal(d.kickEventDetail170(fixture170({...detail170,phase:'upcoming'}),slug170,now170),null);assert.equal(d.kickEventDetail170(fixture170(),'unrelated',now170),null);
  const partial170=d.kickEventDetail170(fixture170(detail170,streams170.slice(0,2)),slug170,now170);assert.equal(partial170.officialComplete170,false);
