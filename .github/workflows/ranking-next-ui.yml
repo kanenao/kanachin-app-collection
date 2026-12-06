@@ -1,0 +1,24 @@
+name: Next ranking UI validation
+on:
+  pull_request:
+    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/reviewed-ai-public.mjs', 'tests/live-ai-publication-integration.mjs', 'tools/live-ai-approved-export.cjs', 'tools/live-ai-analysis.cjs', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/reviewed-ai-public.mjs', 'tests/live-ai-publication-integration.mjs', 'tools/live-ai-approved-export.cjs', 'tools/live-ai-analysis.cjs', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/ranking-next-ui.cjs
+      - run: node tests/reviewed-ai-public.mjs
+      - run: node tests/live-ai-publication-integration.mjs
+      - run: node tests/home-ranking-parity-r126.cjs

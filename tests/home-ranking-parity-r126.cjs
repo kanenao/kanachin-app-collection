@@ -7,7 +7,15 @@ const d={server:"LIVE Ranking Server",mode:"hybrid-v0.5.16",status:"OK",updatedA
 const out=f(d,now);assert.equal(out.snapshotAt,stamp);assert.equal(out.frames.nico.stale,true);assert.equal(out.frames.nico.fetchedAt,old);assert.equal(out.frames.nico.entries[0].id,n.id);assert.equal(out.frames.nico.entries[0].overallScore,96.3);assert.equal(out.frames.nico.entries[0].overallConfidence,65);assert.equal(out.frames.nico.entries[0].advertising,null);assert.equal(out.frames.nico.entries[0].active10m,0);assert.equal(out.frames.nico.entries[0].gift,13245);assert.equal(out.frames.nico.entries[0].momentumDelta,-6);assert.equal(out.frames.kick.entries[0].overallTotal,7);assert.equal(out.frames.kick.entries[0].chatCounts[60],12);assert.equal(out.frames.kick.entries[0].activeUsers,3);assert.equal(out.frames.kick.entries[0].webhookChatReceived,0);assert.equal(f({...d,niconico:[]},now).frames.nico.entries.length,0);assert.equal(f({...d,updatedAt:old},now),null);
 const adapter=w.slice(w.indexOf("async function enhancedHomeRanking("),w.indexOf("export default {async scheduled"));
 assert.ok(!adapter.includes("home-gift-data"));assert.ok(h.includes("const prevActive=!data.home"));assert.ok(h.includes("サーバー集計"));assert.ok(h.includes("data.stale===true"));
-assert.ok(h.indexOf('state.urls=[...direct,"/api/home-ranking-thumbnail?service=')>=0);
+// Verify actual candidate ordering rather than a literal assignment from r126.
+const source=h.slice(h.indexOf("function enhancedThumbnail("),h.indexOf("function setEnhancedMode("));
+const enhancedThumbs=new Map(),element=()=>({style:{},append(){},addEventListener(){},getAttribute(){return null;}});
+const thumb=new Function("enhancedThumbs","element","enhancedChannelTarget121","enhancedNicoImages120","imageUrl","kickExplicitImage",source+";return enhancedThumbnail")(enhancedThumbs,element,()=>({only:false,url:""}),r=>[r.thumbnail],v=>v||null,()=>null);
+thumb({id:"lv123456",thumbnail:"https://img.cdn.nimg.jp/live/x.jpg"},"nico");
+thumb({id:"fixture",thumbnail:"https://images.kick.com/live/x.jpg"},"kick");
+const nicoUrls=enhancedThumbs.get("nico:lv123456").urls,kickUrls=enhancedThumbs.get("kick:fixture").urls;
+assert.equal(nicoUrls[0],"https://img.cdn.nimg.jp/live/x.jpg");assert.ok(nicoUrls[1].startsWith("/api/home-ranking-thumbnail?service=nico"));
+assert.ok(kickUrls[0].startsWith("/api/home-ranking-thumbnail?service=kick"));assert.equal(kickUrls[1],"https://images.kick.com/live/x.jpg");
 for(const m of h.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);
 console.log("r126 home snapshot parity, order, null/zero, scores, timestamps, stale mode and image priority passed");
 

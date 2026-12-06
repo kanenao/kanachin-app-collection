@@ -21,3 +21,21 @@ const {readLocalSnapshot,createLocalRunner,savePrivateView}=require('../tools/li
  try{savePrivateView(dir,runner.view());const file=path.join(dir,'live-ai-drafts.json');assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).publication,'review-required');savePrivateView(dir,{publication:'review-required',drafts:[],checkedAt:now});assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).checkedAt,now);assert.deepEqual(fs.readdirSync(dir),['live-ai-drafts.json']);}finally{fs.rmSync(dir,{recursive:true,force:true});}
  console.log('AI local runner: opt-in, local-only fetch, response limits, failure, serialization and atomic private output passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+
+const {buildPreview}=require('../tools/live-ai-preview.cjs');
+const {evidence,validateDraft}=require('../tools/live-ai-analysis.cjs');
+{
+ const now=1800000000000;
+ const mk=(id,points,withViewers=false)=>validateDraft({summary:'<script>alert(1)</script>'.replace(/[<>]/g,''),reason:'コメントの観測',scores:{content:null,comments:points,interaction:null,viewers:withViewers?10:null,change:null,support:null},references:['title','commentDelta']},evidence({platform:'kick',id,title:'番組 '+id,observedAt:now,startedAt:now-1000,stale:false,metrics:{commentDelta:10,...(withViewers?{viewers:100,viewerDelta:10}:{})}},now),'test',now);
+ const x=mk('first',18),y=mk('second',12),z=mk('other',20,true);
+ const data={publication:'review-required',sourceStatus:'ok',checkedAt:now,lastGood:now,model:'test',drafts:[y,z,x]};
+ const h=buildPreview(data,now);
+ assert.ok(h.indexOf('番組 first')<h.indexOf('番組 second'));
+ assert.ok(h.includes('比較可能 2件'));assert.ok(h.includes('比較可能 1件'));assert.ok(h.includes('18<small>/20'));
+ assert.ok(h.includes('未承認'));assert.ok(!buildPreview({...data,sourceStatus:'unavailable'},now).includes('番組 first'));
+ assert.ok(!buildPreview(data,now+90001).includes('番組 first'));
+ assert.ok(!buildPreview({...data,drafts:[{...x,id:'javascript:alert(1)'}]},now).includes('javascript:'));
+ assert.ok(buildPreview({...data,drafts:[{...x,title:'<img src=x onerror=alert(1)>'}]},now).includes('&lt;img'));
+ console.log('AI preview: comparable groups, score display, stale/invalid rejection, escaping passed');
+}

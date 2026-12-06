@@ -23,3 +23,21 @@ tools/live-ai-analysis.cjs は自宅PC内のOllama chat API（127.0.0.1:11434）
 `tools/live-ai-local-runner.cjs` は独立プロセスとして稼働し、明示的に指定された localhost のランキングAPIを読み取る。既存サーバーには書き込まない。15秒以上の間隔で単一ワーカーを実行し、結果を指定した非公開ディレクトリの `live-ai-drafts.json` に原子的に保存する。取得失敗時は状態を unavailable とし、古い分析を現在の事実とは扱わない。
 
 Windows PowerShellで `LIVE_AI_ENABLED=1`（環境変数）、`LIVE_AI_HOME_PORT`（実際の自宅サーバーのポート）、`LIVE_AI_MODEL`（Ollamaに導入済みのモデル名）、`LIVE_AI_PRIVATE_DIR`（公開Webルート外の管理者専用ディレクトリ）を指定して `node tools/live-ai-local-runner.cjs` を実行する。WindowsではフォルダーACLを別途設定する。既定では無効。実機での起動・モデル接続・記事の公開は未確認。自動公開や自動起動は行わない。
+
+## 第4段階：コンパクトなAIランキング（非公開プレビュー）
+
+自宅PCの同じ管理者用ディレクトリを LIVE_AI_PRIVATE_DIR に指定し、`node tools/live-ai-preview.cjs` を実行すると、既存の live-ai-drafts.json から live-ai-preview.html を生成する。静的なスナップショットであり、最新化には再実行が必要。公開Webルート外でのみ保管する。ニコニコは青、Kickは緑。順位・要約・点数をコンパクトに表示し、評価理由と採点内訳は折りたたむ。同じサービス・モデル・評価項目ごとに独立した順位を表示する。取得異常・古い観測は掲載しない。AI稼働と内容の事実確認は別途必要。公開画面、安定版manifest、テレビ中継モードは変更しない。
+
+次段階の公開画面は、AI総合・急上昇・同接・アクティブ・ギフト収益・ニコニ広告・公式イベント・フォロワー・テレビ中継を個別に切り替え、速報と詳細は折りたたむ方針。管理者承認と評価カバレッジの表示が必須。未取得は0扱いせず、AI停止時は従来の総合勢いを明示的に表示する。
+
+## 第5段階：自動更新の非公開AI確認画面
+
+別プロセスで `node tools/live-ai-review-server.cjs` を実行。既定は無効。PowerShellで `$env:LIVE_AI_REVIEW_ENABLED='1'`、`$env:LIVE_AI_REVIEW_PORT='3010'`、`$env:LIVE_AI_PRIVATE_DIR`（下書き保存先）、`$env:LIVE_AI_REVIEW_TOKEN`（推測困難な32〜128文字の英数字・ハイフン・アンダースコア）を設定する。ブラウザーで http://127.0.0.1:3010/ を開き、ユーザー名 admin、パスワードは設定したトークン。15秒ごとに下書きの表示を更新する。分析ワーカーは別途起動すること。非公開の下書きのみを確認し、期限切れのデータを表示しない。ローカル専用、他ホスト・他オリジン拒否、認証必須、公開APIや書き込み操作なし。Funnel、ポート転送、リバースプロキシに接続しない。実機での稼働・公開用承認や公開APIは未確認・未実装。
+
+## 第6段階：公開用の承認済みデータ変換（未公開）
+
+`node tools/live-ai-approved-export.cjs list` で現在の比較可能な下書きと内容ハッシュを確認し、管理者が事実と表現を検証した後、`node tools/live-ai-approved-export.cjs approve <digest>` でその内容だけ承認する。`export` で非公開ディレクトリ内に `live-ai-approved-export.json` を作成する。最新の取得状態、同一配信枠、採点内訳、資料範囲、承認内容の一致を検査。新しい分析は再承認が必要。観測5分・取得状態90秒の期限、出力全体の有効期限を持つ。公開側では期限・最新の枠を再照合する必要がある。`revoke-all` でローカル承認と出力を空にする。本文の真実性は管理者の確認が必要。ネットワーク送信・自動公開・公開APIは未実装。非公開ディレクトリとトークンは公開領域に置かない。承認・エクスポート操作は同時実行しない。
+
+## 第7段階：明示的な公開・解除コマンド
+
+PR #222 の公開APIが本番へ導入・検証され、管理者が有効化した後に限り、PowerShell環境変数 `LIVE_AI_PUBLISH_TOKEN` をWorkerの秘密値と同じ値に設定し、`node tools/live-ai-approved-export.cjs publish` を実行する。公開先は既存CloudflareサイトのHTTPS固定URL。現在有効な承認だけを変換・送信する。承認がない場合は送信しない。 `unpublish` はローカルの承認を解除し、空の新しい公開データを送信する。送信失敗時は非ゼロ終了し、公開解除完了と表示しない。トークンはGitHubやログに記録しない。定期自動送信はしない。実サイトへの送信・公開確認は未実施。
