@@ -34,7 +34,17 @@ function exportApproved(view,approval,now=Date.now()){
 }
 function readJson(file){const st=fs.statSync(file);if(!st.isFile()||st.size>MAX_BYTES)throw Error('Invalid or oversized JSON file');return JSON.parse(fs.readFileSync(file,'utf8'));}
 function writeJson(file,obj){const tmp=file+'.'+process.pid+'.tmp';try{fs.writeFileSync(tmp,JSON.stringify(obj,null,2)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);}finally{try{fs.unlinkSync(tmp);}catch{}}}
-function main(args=process.argv.slice(2),env=process.env){
+const PUBLISH_URL='https://kanachin-app-collection.kanenao0224.workers.dev/api/live-ai-reviewed';
+async function publishApproved(view,approval,{token,fetcher=globalThis.fetch,clock=Date.now,clear=false}={}){
+ if(typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw Error('Set LIVE_AI_PUBLISH_TOKEN');
+ const now=clock(),doc=clear?{schema:1,publication:'human-reviewed',generatedAt:now,expiresAt:now,rows:[]}:exportApproved(view,approval,now);
+ if(!clear&&(!doc.rows.length||doc.expiresAt<=now))return {status:'no-current-approvals',rows:0};
+ // Never send private draft files, raw excerpts, approval digests or tokens in URLs.
+ let res;try{res=await fetcher(PUBLISH_URL,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(doc)});}catch{return {status:'unavailable',rows:0};}
+ if(res.status!==200)return {status:res.status===409?'older-or-duplicate':res.status===401?'unauthorized':res.status===404?'disabled':'unavailable',rows:0};
+ try{const raw=await res.text();if(raw.length>4096)return {status:'invalid-response',rows:0};const result=JSON.parse(raw);if(result.status!=='accepted'||result.rows!==doc.rows.length)return {status:'invalid-response',rows:0};return {status:'accepted',rows:result.rows};}catch{return {status:'invalid-response',rows:0};}
+}
+async function main(args=process.argv.slice(2),env=process.env){
  const dir=env.LIVE_AI_PRIVATE_DIR;if(!dir)throw Error('Set LIVE_AI_PRIVATE_DIR');
  const root=path.resolve(dir),draftFile=path.join(root,'live-ai-drafts.json'),reviewFile=path.join(root,'live-ai-approvals.json'),out=path.join(root,'live-ai-approved-export.json'),now=Date.now();
  if(args.length===1&&args[0]==='list'){console.log(JSON.stringify(reviewCandidates(readJson(draftFile),now),null,2));return;}
@@ -46,7 +56,14 @@ function main(args=process.argv.slice(2),env=process.env){
  }
  if(args.length===1&&args[0]==='revoke-all'){writeJson(reviewFile,{schema:1,approvals:[]});writeJson(out,{schema:1,publication:'human-reviewed',generatedAt:now,expiresAt:now,rows:[]});console.log('Local approvals cleared.');return;}
  if(args.length===1&&args[0]==='export'){let view=null,approval=null;try{view=readJson(draftFile);approval=readJson(reviewFile);}catch{}const result=exportApproved(view,approval,now);writeJson(out,result);console.log('Local export: '+result.rows.length+' reviewed entries; not published.');return;}
- throw Error('Use list, approve <digest>, export, or revoke-all');
+ if(args.length===1&&['publish','unpublish'].includes(args[0])){
+  const clear=args[0]==='unpublish';
+  let view=null,approval=null;if(!clear){view=readJson(draftFile);approval=readJson(reviewFile);}
+  // Unpublish must also clear local approval state so it cannot be republished by mistake.
+  if(clear){writeJson(reviewFile,{schema:1,approvals:[]});writeJson(out,{schema:1,publication:'human-reviewed',generatedAt:now,expiresAt:now,rows:[]});}
+  const result=await publishApproved(view,approval,{token:env.LIVE_AI_PUBLISH_TOKEN,clear});console.log('Reviewed AI publication: '+result.status+' ('+result.rows+' rows)');if(result.status!=='accepted')process.exitCode=1;return;
+ }
+ throw Error('Use list, approve <digest>, export, revoke-all, publish, or unpublish');
 }
-if(require.main===module){try{main();}catch(e){console.error(e.message);process.exitCode=1;}}
-module.exports={reviewCandidates,exportApproved,main};
+if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
+module.exports={reviewCandidates,exportApproved,publishApproved,main};
