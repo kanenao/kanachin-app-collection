@@ -5,6 +5,8 @@ on:
       - 'tools/live-ai-local-runner.cjs'
       - 'tools/live-ai-preview.cjs'
       - 'tools/live-ai-review-server.cjs'
+      - 'tools/live-ai-approved-export.cjs'
+      - 'tests/live-ai-approved-export.cjs'
       - 'tests/live-ai-review-server.cjs'
       - 'tests/live-ai-local-runner.cjs'
       - 'tools/live-ai-analysis.cjs'
@@ -19,6 +21,8 @@ on:
       - 'tools/live-ai-local-runner.cjs'
       - 'tools/live-ai-preview.cjs'
       - 'tools/live-ai-review-server.cjs'
+      - 'tools/live-ai-approved-export.cjs'
+      - 'tests/live-ai-approved-export.cjs'
       - 'tests/live-ai-review-server.cjs'
       - 'tests/live-ai-local-runner.cjs'
       - 'tools/live-ai-analysis.cjs'
@@ -47,3 +51,4 @@ jobs:
 
       - run: node tests/live-ai-local-runner.cjs
       - run: node tests/live-ai-review-server.cjs
+      - run: node tests/live-ai-approved-export.cjs
