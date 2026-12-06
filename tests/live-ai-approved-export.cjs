@@ -21,6 +21,10 @@ assert.equal(reviewCandidates({...view,drafts:[{...a,summary:'<script>'}]},now).
 assert.equal(reviewCandidates({...view,drafts:[{...a,references:[{field:'excerpt',source:'test'}]}]},now).length,0);
 assert.equal(reviewCandidates({...view,drafts:[{...a,coverage:['content'],scores:{...a.scores,content:20,comments:null},points:20,maxPoints:25}]},now).length,0);
 assert.equal(exportApproved(view,approval,now-1).rows.length,0);
+assert.equal(reviewCandidates({...view,drafts:[{...a,id:'bad',key:'nico|bad|'+a.startedAt}]},now).length,0);
+assert.equal(exportApproved({...view,checkedAt:now-80000,lastGood:now-85000},approval,now).expiresAt,now+5000);
+assert.equal(exportApproved({...view,lastGood:now-90000},approval,now).rows.length,0);
+assert.equal(exportApproved(view,approval,now+90000).rows.length,0);
 console.log('Reviewed AI export: exact approval digest, session, scores, expiry, source failure and private fields passed');
 
 (async()=>{

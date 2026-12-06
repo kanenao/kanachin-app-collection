@@ -5,8 +5,8 @@ const {AXES}=require('./live-ai-analysis.cjs');
 const TTL=300000,VIEW_TTL=90000,MAX_ROWS=150,MAX_BYTES=8*1024*1024;
 const int=Number.isSafeInteger;
 const clean=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/u.test(v)?v.trim():null;
-const fresh=(at,now,ttl)=>int(at)&&at<=now&&now-at<=ttl;
-const validId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/:p==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id));
+const fresh=(at,now,ttl)=>int(at)&&at<=now&&now-at<ttl;
+const validId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/.test(id):p==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id));
 function eligibleDraft(d,model,now){
  if(d?.schema!==1||d.kind!=='ai-draft'||d.publication!=='review-required'||d.model!==model||!clean(model,80)||!validId(d.platform,d.id)||!int(d.startedAt)||d.startedAt<0||d.startedAt>d.observedAt||d.key!==d.platform+'|'+d.id+'|'+d.startedAt||!fresh(d.observedAt,now,TTL)||!fresh(d.generatedAt,now,TTL)||d.generatedAt<d.observedAt||!['metadata-only','content-excerpt'].includes(d.scope)||!clean(d.title,250)||!clean(d.summary,240)||!clean(d.reason,180)||!d.scores||Object.keys(d.scores).length!==Object.keys(AXES).length||!Array.isArray(d.coverage)||!d.coverage.length)return null;
  const coverage=Object.keys(AXES).filter(k=>d.scores[k]!==null),scores={};
@@ -30,7 +30,7 @@ function exportApproved(view,approval,now=Date.now()){
   for(const a of approval.approvals){if(!/^[a-f0-9]{64}$/.test(a?.digest||'')||!fresh(a.approvedAt,now,TTL)||approved.has(a.digest))continue;approved.set(a.digest,a.approvedAt);}
  }
  const rows=candidates.filter(d=>approved.has(d.digest)&&approved.get(d.digest)>=d.generatedAt).map(({digest,...d})=>({...d,approvedAt:approved.get(digest),expiresAt:d.observedAt+TTL}));
- return {schema:1,publication:'human-reviewed',generatedAt:now,expiresAt:rows.length?Math.min(...rows.map(r=>r.expiresAt),now+VIEW_TTL):now,rows};
+ return {schema:1,publication:'human-reviewed',generatedAt:now,expiresAt:rows.length?Math.min(...rows.map(r=>r.expiresAt),view.checkedAt+VIEW_TTL,view.lastGood+VIEW_TTL):now,rows};
 }
 function readJson(file){const st=fs.statSync(file);if(!st.isFile()||st.size>MAX_BYTES)throw Error('Invalid or oversized JSON file');return JSON.parse(fs.readFileSync(file,'utf8'));}
 function writeJson(file,obj){const tmp=file+'.'+process.pid+'.tmp';try{fs.writeFileSync(tmp,JSON.stringify(obj,null,2)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);}finally{try{fs.unlinkSync(tmp);}catch{}}}

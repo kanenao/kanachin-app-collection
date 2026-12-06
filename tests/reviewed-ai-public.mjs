@@ -6,6 +6,7 @@ const doc={schema:1,publication:'human-reviewed',generatedAt:now,expiresAt:now+9
 const frame={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:row.id,startedAt:new Date(row.startedAt).toISOString()}]};
 const safe=validateApproved(doc,now);assert.ok(safe);assert.equal(safe.rows[0].excerpt,undefined);assert.equal(safe.rows[0].digest,undefined);
 assert.equal(validateApproved({...doc,publication:'review-required'},now),null);assert.equal(validateApproved(doc,now+90001),null);assert.equal(validateApproved({...doc,rows:[row,row]},now),null);
+assert.equal(validateApproved({...doc,rows:[{...row,id:'bad',key:'nico|bad|'+row.startedAt}]},now),null);
 assert.equal(validateApproved({...doc,rows:[{...row,points:100}]},now),null);assert.equal(validateApproved({...doc,rows:[{...row,summary:'<script>'}]},now),null);
 assert.equal(matchLiveSessions(safe,{nico:frame},now).length,1);assert.equal(matchLiveSessions(safe,{nico:{...frame,stale:true}},now).length,0);
 assert.equal(matchLiveSessions(safe,{nico:{...frame,entries:[{...frame.entries[0],startedAt:new Date(now).toISOString()}]}},now).length,0);

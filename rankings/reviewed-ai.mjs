@@ -2,7 +2,7 @@
 const AXES={content:25,comments:20,interaction:15,viewers:15,change:15,support:10};
 const TTL=300000,MAX=150,MAX_BYTES=1024*1024,integer=Number.isSafeInteger;
 const clean=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/u.test(v)?v.trim():null;
-const idOk=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/:p==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id));
+const idOk=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/.test(id):p==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id));
 const fields=['title','viewers','visitors','commentDelta','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'];
 const schema='CREATE TABLE IF NOT EXISTS live_ai_reviewed_v1 (id INTEGER PRIMARY KEY CHECK (id=1), generated_at INTEGER NOT NULL, payload TEXT NOT NULL)';
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
