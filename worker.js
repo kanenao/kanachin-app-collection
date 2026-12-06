@@ -2418,7 +2418,7 @@ function safeHomeGiftEvents120(raw){
  const str=(v,n)=>typeof v==="string"?v.slice(0,n):"",time=v=>Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
  if(!raw||!Array.isArray(raw.events))return {status:"unavailable",events:[],checkedAt:null};
  const events=[];
- for(const e of raw.events.slice(0,8)){const url=officialEventUrl120(e?.url);if(!url)continue;
+ for(const e of raw.events.slice(0,100)){const url=officialEventUrl120(e?.url);if(!url)continue;
  const category=campaignType124(url)?.type||(url.startsWith("https://blog.nicovideo.jp/")?"article":"ranking");
  const rows=(Array.isArray(e.rows)&&e.status==="ok"&&category==="ranking"?e.rows:[]).slice(0,25).filter(r=>Number.isSafeInteger(r?.rank)&&r.rank>0&&r.rank<=100000&&Number.isSafeInteger(r.points)&&r.points>=0&&/^[1-9]\d{0,14}$/.test(String(r.userId||""))).map(r=>({rank:r.rank,points:r.points,userId:String(r.userId),name:str(r.name,100)}));
  events.push({key:str(e.key,150)||url,title:str(e.title,180)||"公式イベント",url,category,final:e.final===true,status:e.status==="ok"&&rows.length?"ok":e.status==="link-only"||["ad-campaign","free-gift"].includes(category)?"link-only":"unparsed",fetchedAt:rows.length?time(e.fetchedAt):null,rows});
@@ -2654,10 +2654,10 @@ async function cfCollectGiftEvents121(read,configured="",previous=null,now=Date.
  await Promise.all([...items.values()].filter(x=>["campaign","article"].includes(x.type)&&!checked.has(x.url)).slice(0,2).map(inspect));
  const ranked=[...found.values()].filter(x=>x.type==="ranking").slice(0,5);
  const events=await Promise.all(ranked.map(async x=>{const raw=await get(x.url),rows=raw==null?[]:cfNicoEventRows121(raw);return {...x,status:rows.length?"ok":"unparsed",rows,fetchedAt:rows.length?new Date(now).toISOString():null};}));
- for(const x of annualKohaku138(now))if(events.length<8)events.push({...x,status:"link-only",rows:[]});
- for(const x of found.values())if(x.type!=="ranking"&&events.length<8&&!events.some(e=>e.url===x.url))events.push({...x,status:"link-only",rows:[]});
+ for(const x of annualKohaku138(now))if(events.length<100)events.push({...x,status:"link-only",rows:[]});
+ for(const x of found.values())if(events.length<100&&!events.some(e=>e.url===x.url))events.push({...x,status:"link-only",rows:[]});
  // Preserve only recently confirmed links when discovery fails, not old scores as current results.
- if(!events.length&&previous?.events&&now-Date.parse(previous.checkedAt)<3600000)for(const e of previous.events.slice(0,8))events.push({...e,status:"link-only",rows:[],fetchedAt:null});
+ if(!events.length&&previous?.events&&now-Date.parse(previous.checkedAt)<3600000)for(const e of previous.events.slice(0,100))events.push({...e,status:"link-only",rows:[],fetchedAt:null});
  return {...safeHomeGiftEvents120({checkedAt:new Date(now).toISOString(),events}),source:"Cloudflare・ニコニコ公式直接取得",diagnostics:diagnostics.slice(0,12)};
 }
 
