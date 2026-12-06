@@ -23,3 +23,9 @@ tools/live-ai-analysis.cjs は自宅PC内のOllama chat API（127.0.0.1:11434）
 `tools/live-ai-local-runner.cjs` は独立プロセスとして稼働し、明示的に指定された localhost のランキングAPIを読み取る。既存サーバーには書き込まない。15秒以上の間隔で単一ワーカーを実行し、結果を指定した非公開ディレクトリの `live-ai-drafts.json` に原子的に保存する。取得失敗時は状態を unavailable とし、古い分析を現在の事実とは扱わない。
 
 Windows PowerShellで `LIVE_AI_ENABLED=1`（環境変数）、`LIVE_AI_HOME_PORT`（実際の自宅サーバーのポート）、`LIVE_AI_MODEL`（Ollamaに導入済みのモデル名）、`LIVE_AI_PRIVATE_DIR`（公開Webルート外の管理者専用ディレクトリ）を指定して `node tools/live-ai-local-runner.cjs` を実行する。WindowsではフォルダーACLを別途設定する。既定では無効。実機での起動・モデル接続・記事の公開は未確認。自動公開や自動起動は行わない。
+
+## 第4段階：コンパクトなAIランキング（非公開プレビュー）
+
+自宅PCの同じ管理者用ディレクトリを LIVE_AI_PRIVATE_DIR に指定し、`node tools/live-ai-preview.cjs` を実行すると、既存の live-ai-drafts.json から live-ai-preview.html を生成する。静的なスナップショットであり、最新化には再実行が必要。公開Webルート外でのみ保管する。ニコニコは青、Kickは緑。順位・要約・点数をコンパクトに表示し、評価理由と採点内訳は折りたたむ。同じサービス・モデル・評価項目ごとに独立した順位を表示する。取得異常・古い観測は掲載しない。AI稼働と内容の事実確認は別途必要。公開画面、安定版manifest、テレビ中継モードは変更しない。
+
+次段階の公開画面は、AI総合・急上昇・同接・アクティブ・ギフト収益・ニコニ広告・公式イベント・フォロワー・テレビ中継を個別に切り替え、速報と詳細は折りたたむ方針。管理者承認と評価カバレッジの表示が必須。未取得は0扱いせず、AI停止時は従来の総合勢いを明示的に表示する。
