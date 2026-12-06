@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {evidence,validateDraft}=require('../tools/live-ai-analysis.cjs');
-const {reviewCandidates,exportApproved}=require('../tools/live-ai-approved-export.cjs');
+const {reviewCandidates,exportApproved,publishApproved}=require('../tools/live-ai-approved-export.cjs');
 const now=1800000000000,model='test';
 const make=(id,points)=>validateDraft({summary:'取得数値の要約',reason:'コメント観測',scores:{content:null,comments:points,interaction:null,viewers:null,change:null,support:null},references:['commentDelta']},evidence({platform:'nico',id,title:'試験配信',observedAt:now,startedAt:now-60000,stale:false,metrics:{commentDelta:12}},now),model,now);
 const a=make('lv12345',12),b=make('lv12346',18);
@@ -22,3 +22,19 @@ assert.equal(reviewCandidates({...view,drafts:[{...a,references:[{field:'excerpt
 assert.equal(reviewCandidates({...view,drafts:[{...a,coverage:['content'],scores:{...a.scores,content:20,comments:null},points:20,maxPoints:25}]},now).length,0);
 assert.equal(exportApproved(view,approval,now-1).rows.length,0);
 console.log('Reviewed AI export: exact approval digest, session, scores, expiry, source failure and private fields passed');
+
+(async()=>{
+ const token='test-token-012345678901234567890123456789',calls=[];
+ const fetcher=async(url,opts)=>{calls.push({url,opts});const body=JSON.parse(opts.body);return new Response(JSON.stringify({status:'accepted',rows:body.rows.length}),{status:200});};
+ const opts={token,fetcher,clock:()=>now};
+ assert.deepEqual(await publishApproved(view,approval,opts),{status:'accepted',rows:1});
+ assert.equal(calls[0].url,'https://kanachin-app-collection.kanenao0224.workers.dev/api/live-ai-reviewed');assert.equal(calls[0].opts.redirect,'error');assert.equal(calls[0].opts.headers.authorization,'Bearer '+token);
+ const sent=JSON.parse(calls[0].opts.body);assert.equal(sent.rows[0].id,a.id);assert.equal(sent.rows[0].digest,undefined);assert.equal(sent.rows[0].excerpt,undefined);
+ assert.deepEqual(await publishApproved(view,null,opts),{status:'no-current-approvals',rows:0});assert.equal(calls.length,1);
+ assert.deepEqual(await publishApproved(view,approval,{...opts,clock:()=>now+90001}),{status:'no-current-approvals',rows:0});assert.equal(calls.length,1);
+ await assert.rejects(()=>publishApproved(view,approval,{...opts,token:'short'}));assert.equal(calls.length,1);
+ assert.deepEqual(await publishApproved(null,null,{...opts,clear:true}),{status:'accepted',rows:0});assert.equal(JSON.parse(calls[1].opts.body).rows.length,0);
+ assert.equal((await publishApproved(view,approval,{...opts,fetcher:async()=>new Response('',{status:409})})).status,'older-or-duplicate');
+ assert.equal((await publishApproved(view,approval,{...opts,fetcher:async()=>{throw Error('network');}})).status,'unavailable');
+ console.log('Explicit publication commands: pinned HTTPS, approved-only payload, expiry, revocation and failure handling passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
