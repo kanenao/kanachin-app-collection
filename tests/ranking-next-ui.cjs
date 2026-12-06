@@ -76,7 +76,7 @@ assert.equal(discoveryFilter({id:'lv123456',title:'ゲーム'},'nico','雑談',f
 console.log('Discovery: Japanese normalized keyword search, platform-scoped favorites and safe storage parsing passed');
 
 assert.ok(html.includes('selected.rows.map((x,i)=>({...x,originalRank:i+1})).filter'));
-assert.ok(html.includes('rank=el(\'div\',String(x.originalRank)'));
+assert.ok(html.includes('rank=rankNumber(x.originalRank)'));
 
 const moveFrame={...f,entries:[{id:'lv123456',name:'A',rank:1,previousRank:4,rankChange:3,overallScore:16324},{id:'lv123457',name:'B',rank:2,previousRank:1,rankChange:-1,overallScore:0},{id:'lv123458',name:'C',rank:3,previousRank:2,rankChange:-1,overallScore:null},{id:'lv123459',rank:4,rankChange:0,overallScore:50},{id:'lv123460',rank:5,rankChange:99,overallScore:12},{id:'lv123461',rank:6,rankChange:1,scoreProvisional:true},{id:'lv123462',rank:7,rankChange:2,previousRank:8}]};
 assert.deepEqual(movementNews(moveFrame,'nico',now).map(x=>[x.before,x.rank,x.change,x.points]),[[4,1,3,16324],[1,2,-1,0],[2,3,-1,null]]);
