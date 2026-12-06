@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('rankings/next.html','utf8'),worker=fs.readFileSync('worker.js','utf8');
 const core=html.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1],ui=html.match(/<script id="ranking-next-ui">([^]*?)<\/script>/)[1];
 new Function(ui);
-const {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups,aiEditorial,discoveryTerms,discoveryMatches,favoriteKey,normalizeFavorites,discoveryFilter}=new Function(core+';return {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups,aiEditorial,discoveryTerms,discoveryMatches,favoriteKey,normalizeFavorites,discoveryFilter};')();
+const {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups,aiEditorial,discoveryTerms,discoveryMatches,favoriteKey,normalizeFavorites,discoveryFilter,movementNews}=new Function(core+';return {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups,aiEditorial,discoveryTerms,discoveryMatches,favoriteKey,normalizeFavorites,discoveryFilter,movementNews};')();
 const now=Date.parse('2026-12-06T07:30:00Z'),f={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',overallScore:20,rankChange:2,gift:0,advertising:null,nicoConcurrentEstimate:{value:35,at:now},activeEstimate:12,activeEstimateAt:now},{id:'lv123457',overallScore:30,rankChange:-2,gift:null,nicoConcurrentEstimate:{value:999,at:now-180001}},{id:'lv123456',overallScore:999},{id:'bad',overallScore:999}]};
 assert.equal(validFrame(f,now),true);assert.equal(staleFrame(f,now),false);assert.deepEqual(rankRows(f,'nico','ai',now).map(x=>x.r.id),['lv123457','lv123456']);assert.deepEqual(rankRows(f,'nico','gift',now).map(x=>x.v),[0]);assert.deepEqual(rankRows(f,'nico','viewers',now).map(x=>x.v),[35]);assert.deepEqual(rankRows(f,'nico','active',now).map(x=>x.v),[12]);assert.deepEqual(rankRows(f,'nico','hot',now).map(x=>x.v),[2]);assert.equal(rankRows({...f,stale:true},'nico','hot',now).length,0);assert.equal(rankRows(f,'nico','ai',now+900001).length,0);
 const k={...f,entries:[{id:'channel1',viewers:0,activeUsers:0,activeWindowSeconds:600},{id:'channel2',viewers:null,activeUsers:99,activePartial:true,activeWindowSeconds:600},{id:'channel3',activeUsers:98,activeWindowSeconds:60}]};
@@ -77,3 +77,13 @@ console.log('Discovery: Japanese normalized keyword search, platform-scoped favo
 
 assert.ok(html.includes('selected.rows.map((x,i)=>({...x,originalRank:i+1})).filter'));
 assert.ok(html.includes('rank=el(\'div\',String(x.originalRank)'));
+
+const moveFrame={...f,entries:[{id:'lv123456',name:'A',rank:1,previousRank:4,rankChange:3,overallScore:16324},{id:'lv123457',name:'B',rank:2,previousRank:1,rankChange:-1,overallScore:0},{id:'lv123458',name:'C',rank:3,previousRank:2,rankChange:-1,overallScore:null},{id:'lv123459',rank:4,rankChange:0,overallScore:50},{id:'lv123460',rank:5,rankChange:99,overallScore:12},{id:'lv123461',rank:6,rankChange:1,scoreProvisional:true},{id:'lv123462',rank:7,rankChange:2,previousRank:8}]};
+assert.deepEqual(movementNews(moveFrame,'nico',now).map(x=>[x.before,x.rank,x.change,x.points]),[[4,1,3,16324],[1,2,-1,0],[2,3,-1,null]]);
+assert.equal(movementNews({...moveFrame,stale:true},'nico',now).length,0);
+assert.equal(movementNews(moveFrame,'nico',now+180001).length,0);
+assert.equal(movementNews({...moveFrame,entries:[moveFrame.entries[0],moveFrame.entries[0]]},'nico',now).length,0);
+assert.equal(movementNews({...moveFrame,entries:[moveFrame.entries[0],{...moveFrame.entries[1],rank:1}]},'nico',now).length,0);
+assert.equal(movementNews({...moveFrame,entries:[{id:'testkick',rank:2,rankChange:-1,overallScore:42}]},'kick',now)[0].points,42);
+assert.ok(html.includes('前回 → 現在順位・本人の勢いpt'));
+console.log('Movement news: actual source ranks, individual current points, up/down, zero/missing, stale and duplicate protection passed');
