@@ -126,7 +126,7 @@ const CARD_SYMBOLS={
 function cardSymbolKey(label){
  if(/収益|収入/.test(label))return 'yen';if(/視聴者増減/.test(label))return 'trend';if(/同時視聴/.test(label))return 'eye';if(/アクティブ/.test(label))return 'group';if(/来場者/.test(label))return 'person';if(/コメント|チャット/.test(label))return 'chat';if(/広告/.test(label))return 'ad';if(/サブスク|ギフトサブ/.test(label))return 'sub';if(/KICKs/.test(label))return 'bolt';if(/ギフト/.test(label))return 'gift';if(/配信時間|保存開始/.test(label))return 'clock';if(/順位|実績/.test(label))return 'trophy';if(/フォロワー|フォロー/.test(label))return 'follow';if(/プレミアム/.test(label))return 'star';if(/レベル|LV/.test(label))return 'level';if(/ID/.test(label))return 'id';return 'check';
 }
-function compactCardMetrics(groups,p){const all=groups.flatMap(g=>g.cells),labels=p==='nico'?['同時視聴者（推定）','来場者','コメント','アクティブ（独自推定）','広告（累計）','ギフト（累計）']:['同時視聴者','視聴者増減／分','アクティブ（10分）','KICKs（24時間）','ギフトサブ（24時間）'];return p==='kick'?[...labels.slice(0,2).map(l=>all.find(x=>x.label===l)),all.find(x=>x.label.startsWith('チャット（')),...labels.slice(2).map(l=>all.find(x=>x.label===l))].filter(Boolean):labels.map(l=>all.find(x=>x.label===l)).filter(Boolean);}
+function compactCardMetrics(groups,p){const all=groups.flatMap(g=>g.cells),labels=p==='nico'?['同時視聴者（推定）','アクティブ（独自推定）','コメント','来場者','広告（累計）','ギフト（累計）','配信時間']:['同時視聴者','アクティブ（10分）','チャット（','視聴者増減／分','KICKs（24時間）','ギフトサブ（24時間）','配信時間'];return labels.map(l=>all.find(x=>l==='チャット（'?x.label.startsWith(l):x.label===l)).filter(Boolean);}
 function viewerRateSample(previous,r,at){
  const session=typeof r.startedAt==='number'?r.startedAt:Date.parse(r.startedAt),viewers=nonneg(r.viewers);
  if(!Number.isFinite(session)||session<=0||session>at||viewers===null||!Number.isFinite(at))return null;
