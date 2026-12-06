@@ -19,4 +19,5 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/ranking-next-ui.cjs
+      - run: node tests/reviewed-ai-public.mjs
       - run: node tests/home-ranking-parity-r126.cjs
