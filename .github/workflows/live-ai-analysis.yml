@@ -10,6 +10,8 @@ on:
       - 'tests/live-ai-review-server.cjs'
       - 'tests/live-ai-local-runner.cjs'
       - 'tools/live-ai-analysis.cjs'
+      - 'tools/live-ai-journalism.cjs'
+      - 'tests/live-ai-journalism.cjs'
       - 'tests/live-ai-analysis.cjs'
       - 'tools/live-ai-queue.cjs'
       - 'tools/live-ai-home-evidence.cjs'
@@ -26,6 +28,8 @@ on:
       - 'tests/live-ai-review-server.cjs'
       - 'tests/live-ai-local-runner.cjs'
       - 'tools/live-ai-analysis.cjs'
+      - 'tools/live-ai-journalism.cjs'
+      - 'tests/live-ai-journalism.cjs'
       - 'tests/live-ai-analysis.cjs'
       - 'tools/live-ai-queue.cjs'
       - 'tools/live-ai-home-evidence.cjs'
@@ -47,6 +51,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/live-ai-analysis.cjs
+      - run: node tests/live-ai-journalism.cjs
       - run: node tests/live-ai-queue.cjs
 
       - run: node tests/live-ai-local-runner.cjs
