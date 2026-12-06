@@ -23,9 +23,22 @@ class Node{
 const host=new Node('section');host.id='kick-extra172';for(const id of ['kick-events-placeholder172','kick-news-placeholder172','kick-rank-placeholder172']){const n=new Node('div');n.id=id;host.append(n);}
 const document={hidden:false,readyState:'complete',getElementById:id=>ids.get(id)||null,querySelector:()=>null,querySelectorAll:()=>[],createElement:t=>new Node(t),createDocumentFragment:()=>new Node('fragment'),addEventListener(){}};
 const fakeFetch=async()=>{throw Error('offline');};
+// Model observer registration explicitly in this Node-only DOM fixture.
+const observed=[];
+class FixtureMutationObserver {
+ constructor(callback){assert.equal(typeof callback,'function');this.callback=callback;}
+ observe(target,options){observed.push({target,options});}
+}
+const rankRoot=new Node('ol');
+document.querySelectorAll=q=>q==='.rank-list'?[rankRoot]:[];
 const rank=html.slice(html.indexOf('function kickGiftRankWidget143()'),html.indexOf('function kickGiftNewsWidget144()'));
 const ns=html.indexOf('function kickGiftNewsWidget144()'),ne=html.indexOf('(function(){function init()',ns);
-new Function('document','fetch','setInterval',rank+'\n'+html.slice(ns,ne)+'\nkickGiftRankWidget143();kickGiftNewsWidget144();')(document,fakeFetch,()=>{});
+new Function('document','fetch','setInterval','MutationObserver',rank+'\n'+html.slice(ns,ne)+'\nkickGiftRankWidget143();kickGiftNewsWidget144();')(document,fakeFetch,()=>{},FixtureMutationObserver);
+assert.equal(observed.length,1);
+assert.equal(observed[0].target,rankRoot);
+assert.equal(observed[0].options.subtree,true);
+assert.equal(observed[0].options.childList,true);
+assert.deepEqual(observed[0].options.attributeFilter,['data-kick-gift-card317','data-kick-gift-bid317']);
 assert.ok(ids.has('kick-gift-rank143'));assert.ok(ids.has('kick-gift-news144'));assert.equal(ids.has('kick-rank-placeholder172'),false);assert.equal(ids.has('kick-news-placeholder172'),false);
 const es=html.indexOf('(function kickEventWidget143(){'),ee=html.indexOf('})();</script>',es);
 new Function('document','fetch','setInterval',html.slice(es,ee+5))(document,fakeFetch,()=>{});
