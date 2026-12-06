@@ -141,7 +141,7 @@ const unknown=detailMetricData('kick',{...rateRow,chatWindowSeconds:30,chatParti
 console.log('Detailed metric panels: actual sample ages, per-minute viewer rate, independent windows, partial gift receipts and missing vs zero passed');
 
 for(const [label,key] of [['同時視聴者（推定）','eye'],['来場者','person'],['コメント','chat'],['アクティブ（10分）','group'],['広告（累計）','ad'],['ギフト（累計）','gift'],['ギフト収益（試算）','yen'],['配信時間','clock'],['KICKs（24時間）','bolt'],['有効ギフトサブスク','sub'],['視聴者増減／分','trend']]){assert.equal(cardSymbolKey(label),key);assert.ok(CARD_SYMBOLS[key]);}
-assert.deepEqual(compactCardMetrics([{cells:nMetric}],'nico').map(x=>x.value),[288,3420,1659,26,1089300,51760]);assert.deepEqual(compactCardMetrics(km,'kick').map(x=>x.value),[4209,100,31,175,1502,null]);assert.ok(html.includes('aria-label'));assert.ok(html.includes('cardIconLegend'));console.log('Monochrome icon mapping, compact metrics, missing values and legend passed');
+assert.deepEqual(compactCardMetrics([{cells:nMetric}],'nico').map(x=>x.value),[288,26,1659,3420,1089300,51760,'01:11:03']);assert.deepEqual(compactCardMetrics(km,'kick').map(x=>x.value),[4209,175,31,100,1502,null,'01:00:00']);assert.ok(html.includes('aria-label'));assert.ok(html.includes('cardIconLegend'));console.log('Monochrome icon mapping, compact metrics, missing values and legend passed');
 
 assert.ok(html.includes('<section class="card-icon-legend" aria-labelledby="cardIconLegendTitle">'));assert.ok(!html.includes('<details class="card-icon-legend">'));assert.ok(html.includes('記号の説明（共通）'));assert.ok(html.includes('—＝未取得'));assert.ok(html.includes('0＝取得済みのゼロ'));assert.ok(html.includes('収益は試算・実収益ではありません'));console.log('Always-visible shared icon legend and data-state explanation passed');
 
@@ -160,3 +160,5 @@ assert.equal(cardEventMemberships('kick',{id:'other'},[],null,liveEvent,now).len
 assert.equal(cardEventMemberships('kick',{id:'testkick'},[],null,liveEvent,now+180001).length,0);
 assert.equal(cardEventMemberships('kick',{id:'testkick'},[],null,liveEvent,now)[0].rank,null);
 assert.ok(html.includes('card-event-memberships'));console.log('Card event participation: exact ID, official fallback, multiple events, ended exclusion and confirmed domestic Kick live channels passed');
+
+assert.deepEqual(compactCardMetrics([{cells:nMetric}],'nico').map(x=>x.label),['同時視聴者（推定）','アクティブ（独自推定）','コメント','来場者','広告（累計）','ギフト（累計）','配信時間']);assert.equal(compactCardMetrics(km,'kick').at(-1).label,'配信時間');assert.equal(compactCardMetrics(km,'kick').length,7);
