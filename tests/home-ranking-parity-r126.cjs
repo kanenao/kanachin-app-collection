@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),w=fs.readFileSync("worker.js","utf8"),h=fs.readFileSync("rankings/index.html","utf8");
-const f=new Function(w.slice(w.indexOf("function enhancedHomeFrames("),w.indexOf("function homeThumbnailTarget("))+";return enhancedHomeFrames")();
+const f=new Function(w.slice(w.indexOf("function safeNextProfile("),w.indexOf("function homeThumbnailTarget("))+";return enhancedHomeFrames")();
 const now=Date.parse("2026-11-28T11:24:24Z"),stamp=new Date(now).toISOString(),old=new Date(now-300000).toISOString();
 const n={id:"lv351886366",name:"fixture",momentumScore:96.3,momentum:963,momentumDelta:-6,scoreUsed:3,scoreTotal:5,scoreConfidence:65,visitors:10427,comments:12815,advertising:null,gift:13245,active10m:0,activitySampleEnd:Math.floor(now/1000)-300,previousRank:1,thumbnail:"https://img.cdn.nimg.jp/live/fixture.jpg",recentRankHistory:[{at:now-2000,rank:1}]};
 const k={id:"fixture",momentumScore:40,scoreUsed:4,scoreTotal:7,scoreConfidence:50,viewers:100,receivedComments:12,chatWindowSeconds:60,chatSampledAt:old,activeUsers:3,activeWindowSeconds:600,activeSampledAt:old,webhookChatReceived:0,webhookChatSampledAt:old};
