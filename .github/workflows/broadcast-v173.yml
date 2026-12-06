@@ -5,6 +5,7 @@ on:
       - 'live-ranking-updates/v0.5.173-candidate.json'
       - 'tests/kick-runtime-v173.cjs'
       - 'tests/broadcast-v173.cjs'
+      - 'tests/rank-design-v173.cjs'
       - '.github/workflows/broadcast-v173.yml'
 concurrency:
   group: tv-ranking-v173-${{ github.event.pull_request.number }}
@@ -46,3 +47,4 @@ jobs:
           "$RUNNER_TEMP/v173-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/v173-browser/node_modules" node tests/official-event-race-244.cjs "$RUNNER_TEMP/dashboard-v173.html"
           NODE_PATH="$RUNNER_TEMP/v173-browser/node_modules" node tests/broadcast-v173.cjs "$RUNNER_TEMP/broadcast-v173.html"
+          NODE_PATH="$RUNNER_TEMP/v173-browser/node_modules" node tests/rank-design-v173.cjs "$RUNNER_TEMP/dashboard-v173.html"
