@@ -1,10 +1,10 @@
 name: Next ranking UI validation
 on:
   pull_request:
-    paths: ['rankings/next.html', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
+    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/reviewed-ai-public.mjs', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
   push:
     branches: [main]
-    paths: ['rankings/next.html', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
+    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/reviewed-ai-public.mjs', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
 permissions:
   contents: read
 jobs:
