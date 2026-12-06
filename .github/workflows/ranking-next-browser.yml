@@ -1,0 +1,21 @@
+name: v0.6.0 ranking browser integration
+on:
+  pull_request:
+    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/ranking-next-browser.cjs', '.github/workflows/ranking-next-browser.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/ranking-next-browser.cjs', '.github/workflows/ranking-next-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/ranking-next-browser --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/ranking-next-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/ranking-next-browser/node_modules node tests/ranking-next-browser.cjs
