@@ -37,3 +37,7 @@ Windows PowerShellで `LIVE_AI_ENABLED=1`（環境変数）、`LIVE_AI_HOME_PORT
 ## 第6段階：公開用の承認済みデータ変換（未公開）
 
 `node tools/live-ai-approved-export.cjs list` で現在の比較可能な下書きと内容ハッシュを確認し、管理者が事実と表現を検証した後、`node tools/live-ai-approved-export.cjs approve <digest>` でその内容だけ承認する。`export` で非公開ディレクトリ内に `live-ai-approved-export.json` を作成する。最新の取得状態、同一配信枠、採点内訳、資料範囲、承認内容の一致を検査。新しい分析は再承認が必要。観測5分・取得状態90秒の期限、出力全体の有効期限を持つ。公開側では期限・最新の枠を再照合する必要がある。`revoke-all` でローカル承認と出力を空にする。本文の真実性は管理者の確認が必要。ネットワーク送信・自動公開・公開APIは未実装。非公開ディレクトリとトークンは公開領域に置かない。承認・エクスポート操作は同時実行しない。
+
+## 第7段階：明示的な公開・解除コマンド
+
+PR #222 の公開APIが本番へ導入・検証され、管理者が有効化した後に限り、PowerShell環境変数 `LIVE_AI_PUBLISH_TOKEN` をWorkerの秘密値と同じ値に設定し、`node tools/live-ai-approved-export.cjs publish` を実行する。公開先は既存CloudflareサイトのHTTPS固定URL。現在有効な承認だけを変換・送信する。承認がない場合は送信しない。 `unpublish` はローカルの承認を解除し、空の新しい公開データを送信する。送信失敗時は非ゼロ終了し、公開解除完了と表示しない。トークンはGitHubやログに記録しない。定期自動送信はしない。実サイトへの送信・公開確認は未実施。
