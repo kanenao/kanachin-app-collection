@@ -816,5 +816,23 @@ const d=require(path.join(dir,'details.cjs'));
  try{await d.runKickEventTranslation161(model170,async(url,opts)=>{assert.equal(url,'http://127.0.0.1:11434/api/generate');assert.equal(JSON.parse(opts.body).model,'fixture-model');return new Response(JSON.stringify({response:JSON.stringify({title:'テスト企画',description:'日本語の説明'})}));});const translated170=d.kickEventListDisplay161(model170).live.rows[0];assert.equal(translated170.titleJa161,'テスト企画');assert.equal(translated170.descriptionJa161,'日本語の説明');}finally{process.env.RANKING_OFFLINE_TEST=oldEnv170;if(oldModel170===undefined)delete process.env.KICK_TRANSLATION_MODEL;else process.env.KICK_TRANSLATION_MODEL=oldModel170;}
  console.log('Kick event Next Flight official stream roster (3), partial, stale, identity, live translation passed');
 
+
+ assert.deepEqual(d.kickTags155({livestream:{custom_tags:[{name:'#特別タグ'},{tag:'別タグ'}]}}),['特別タグ','別タグ']);
+ assert.deepEqual(d.kickTags155({custom_tags:[],channel:{custom_tags:['old']}}),[]);
+ const tag170={id:'fixture-new',name:'新規参加',startedAt:now170-60000,kickCustomTags155:['#Fixture event'],viewers:42};
+ const frame170={source:'Kick公式API',at:now170,rows:[tag170,{...tag170,id:'fixture-a'}]};
+ const tagged170=d.kickEventMembers155(model170,frame170,now170).live.rows[0];
+ assert.equal(tagged170.participants155.length,4);
+ assert.equal(tagged170.participants155.find(p=>p.id==='fixture-new').match,'tag');
+ assert.equal(tagged170.participants155.find(p=>p.id==='fixture-a').match,'official');
+ assert.equal(tagged170.participants155.find(p=>p.id==='fixture-a').tag,'#Fixture event');
+ const removed170=d.kickEventMembers155(model170,{...frame170,at:now170+1000,rows:frame170.rows.map(r=>({...r,kickCustomTags155:[]}))},now170+1000).live.rows[0];
+ assert.equal(removed170.participants155.length,3);assert.equal(removed170.participants155.find(p=>p.id==='fixture-a').tag,undefined);
+ assert.equal(d.kickEventMembers155(model170,frame170,now170+91000).live.rows[0].participants155.some(p=>p.id==='fixture-new'),false);
+ const ended170={live:{...model170.live,rows:[{...official170,endsAt170:now170}]}};
+ assert.equal(d.kickEventMembers155(ended170,frame170,now170).live.rows[0].participants155.length,0);
+ const cards170=[{...tag170}];d.attachKickEventTags155(cards170,frame170,now170,false,model170);assert.equal(cards170[0].kickEventMatches155[0].expiresAt,now170+90000);
+ console.log('Automatic tag join/removal, official deduplication, independent expiry and event end passed');
+
  console.log('Stable inheritance, official event list, stale expiry and offline server passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
