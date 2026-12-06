@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('rankings/next.html','utf8'),worker=fs.readFileSync('worker.js','utf8');
 const core=html.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1],ui=html.match(/<script id="ranking-next-ui">([^]*?)<\/script>/)[1];
 new Function(ui);
-const {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups}=new Function(core+';return {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups};')();
+const {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups,aiEditorial}=new Function(core+';return {rankRows,validFrame,staleFrame,thumbnailUrl,localAiGroups,extraData,publicAiGroups,aiEditorial};')();
 const now=Date.parse('2026-12-06T07:30:00Z'),f={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',overallScore:20,rankChange:2,gift:0,advertising:null,nicoConcurrentEstimate:{value:35,at:now},activeEstimate:12,activeEstimateAt:now},{id:'lv123457',overallScore:30,rankChange:-2,gift:null,nicoConcurrentEstimate:{value:999,at:now-180001}},{id:'lv123456',overallScore:999},{id:'bad',overallScore:999}]};
 assert.equal(validFrame(f,now),true);assert.equal(staleFrame(f,now),false);assert.deepEqual(rankRows(f,'nico','ai',now).map(x=>x.r.id),['lv123457','lv123456']);assert.deepEqual(rankRows(f,'nico','gift',now).map(x=>x.v),[0]);assert.deepEqual(rankRows(f,'nico','viewers',now).map(x=>x.v),[35]);assert.deepEqual(rankRows(f,'nico','active',now).map(x=>x.v),[12]);assert.deepEqual(rankRows(f,'nico','hot',now).map(x=>x.v),[2]);assert.equal(rankRows({...f,stale:true},'nico','hot',now).length,0);assert.equal(rankRows(f,'nico','ai',now+900001).length,0);
 const k={...f,entries:[{id:'channel1',viewers:0,activeUsers:0,activeWindowSeconds:600},{id:'channel2',viewers:null,activeUsers:99,activePartial:true,activeWindowSeconds:600},{id:'channel3',activeUsers:98,activeWindowSeconds:60}]};
@@ -48,3 +48,17 @@ assert.equal(publicAiGroups(publicDoc,{...live,home:false},'nico',now).length,0)
 assert.equal(publicAiGroups({...publicDoc,publication:'review-required'},live,'nico',now).length,0);
 assert.ok(worker.includes('"/api/live-ai-reviewed"'));
 console.log('Public AI UI: reviewed only, current home session, model and expiry checks passed');
+
+const editorial=aiEditorial({...publicDoc,rows:[{...a,title:'番組A',references:[{field:'commentDelta',source:'取得数値'}],approvedAt:now,expiresAt:now+300000},{...b,title:'番組B',approvedAt:now,expiresAt:now+300000}]},live,'nico',now);
+assert.equal(editorial.total,2);assert.equal(editorial.recommendations.length,1);assert.deepEqual(editorial.recommendations[0].items.map(x=>x.id),[b.id,a.id]);assert.equal(editorial.articles[0].url,'https://live.nicovideo.jp/watch/'+a.id);
+assert.deepEqual(editorial.articles[0].references,['commentDelta']);
+assert.equal(aiEditorial({...publicDoc,publication:'review-required'},live,'nico',now).total,0);
+assert.equal(aiEditorial(publicDoc,live,'nico',now+90000).total,0);
+assert.equal(aiEditorial(publicDoc,{...live,stale:true},'nico',now).total,0);
+assert.equal(aiEditorial(publicDoc,{...live,entries:[]},'nico',now).total,0);
+assert.equal(aiEditorial(publicDoc,live,'kick',now).total,0);
+const separate={...publicDoc,rows:[{...a,approvedAt:now,expiresAt:now+300000},{...b,model:'other',approvedAt:now,expiresAt:now+300000}]};
+assert.equal(aiEditorial(separate,live,'nico',now).recommendations.length,2);
+assert.equal(aiEditorial({...separate,rows:[separate.rows[0],{...separate.rows[0],model:'other'}]},live,'nico',now).total,0);
+assert.ok(html.includes('AIニュース速報'));assert.ok(html.includes('独立取材ではなくAI要約'));
+console.log('Reviewed editorial views: grouped recommendations, article links, expiry, source, duplicate and platform checks passed');
