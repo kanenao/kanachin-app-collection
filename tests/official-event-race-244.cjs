@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true});try{
-for(const file of ['index.html','rankings/index.html','/tmp/safe-gift-home184.html']){
+for(const file of (process.argv.length>2?process.argv.slice(2):['index.html','rankings/index.html','/tmp/safe-gift-home184.html'])){
  const html=fs.readFileSync(file,'utf8'),script=[...html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi)].map(m=>m[1]).find(x=>x.includes('function gnEventNews188'));assert.ok(script,file);
  const css=[...html.matchAll(/<style[^>]*>([^]*?)<[/]style>/gi)].map(m=>m[1]).join('\n');
  const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
