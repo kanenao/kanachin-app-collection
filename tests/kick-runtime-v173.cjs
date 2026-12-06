@@ -491,6 +491,7 @@ const d=require(path.join(dir,'details.cjs'));
 
   const giftScript170=[...html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi)].map(m=>m[1]).find(s=>s.includes('function gnEventNews188'));
   assert.ok(giftScript170,'gift ranking script must exist');assert.match(giftScript170,/function gnEndedGift169\(/,'ended gift helper must be declared in the same script as the event board');
+  assert.match(html,/id="rank-redesign173"/);assert.match(html,/rank-tv-launch173/);assert.ok(html.includes("localStorage.getItem(key)==='card'?'card':'list'"));assert.match(html,/横型・コンパクト/);assert.match(html,/縦型・情報たっぷり/);
   if(process.env.RANKING_V173_DASHBOARD)fs.writeFileSync(process.env.RANKING_V173_DASHBOARD,html);
   assert.match(html,/kick-event-members155/);assert.match(html,/開催中・イベントタグ一致/);assert.match(html,/更新待ち・前回取得速報/);
   const startResponse155=await(await fetch('http://127.0.0.1:31993/api/rankings')).json();assert.ok(startResponse155.liveStartNews266?.kick);assert.ok(startResponse155.liveStartNews266?.niconico);
