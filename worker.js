@@ -2414,6 +2414,17 @@ function officialEventUrl120(value){
  const campaign=campaignType124(value);if(campaign)return campaign.url;
  try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash)return "";if(u.hostname==="audition.nicovideo.jp"&&u.pathname==="/embedded/ranking"&&/^[a-z0-9_-]{2,101}$/i.test(u.searchParams.get("key")||"")&&!/^202611-kohaku-(?:aka|shiro)$/i.test(u.searchParams.get("key")||""))return u.href;if(u.hostname==="blog.nicovideo.jp"&&/^\/niconews\/\d{1,12}(?:\.html)?\/?$/.test(u.pathname))return u.href;if(u.hostname==="koken.nicovideo.jp"&&/^\/campaign\/event\/[a-z0-9_-]{2,101}\/?$/i.test(u.pathname))return u.href;}catch{}return "";
 }
+// Event artwork must originate from the official event record or the event's own official page.
+function officialEventBannerUrl(v,base){
+ if(typeof v!=="string"||v.length>2048)return null;
+ try{const u=new URL(v.replace(/&amp;/g,"&"),base);if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash||!/(^|\.)(nimg\.jp|simg\.jp|nicovideo\.jp)$/.test(u.hostname)||! /\.(?:png|jpe?g|webp|gif)$/i.test(u.pathname)||/\/(?:[^/]*placeholder[^/]*|[^/]*default[^/]*|[^/]*logo[^/]*|[^/]*usericon[^/]*)\.(?:png|jpe?g|webp|gif)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
+}
+function officialEventPageBanner(html,url){
+ if(!officialEventUrl120(url)||!/^https:\/\/(?:blog|koken)\.nicovideo\.jp\//.test(url))return null;
+ const tags=[...String(html||"").slice(0,2097152).matchAll(/<meta\b[^>]*>/gi)].slice(0,300).map(m=>Object.fromEntries([...m[0].matchAll(/\b([a-zA-Z][\w:-]*)\s*=\s*(["'])(.*?)\2/g)].map(a=>[a[1].toLowerCase(),a[3]])));
+ for(const key of ["og:image:secure_url","og:image","twitter:image"]){const v=tags.find(t=>(t.property||t.name)===key)?.content,img=officialEventBannerUrl(v,url);if(img)return img;}
+ return null;
+}
 function safeHomeGiftEvents120(raw){
  const str=(v,n)=>typeof v==="string"?v.slice(0,n):"",time=v=>Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
  if(!raw||!Array.isArray(raw.events))return {status:"unavailable",events:[],checkedAt:null};
@@ -2421,7 +2432,8 @@ function safeHomeGiftEvents120(raw){
  for(const e of raw.events.slice(0,100)){const url=officialEventUrl120(e?.url);if(!url)continue;
  const category=campaignType124(url)?.type||(url.startsWith("https://blog.nicovideo.jp/")?"article":"ranking");
  const rows=(Array.isArray(e.rows)&&e.status==="ok"&&category==="ranking"?e.rows:[]).slice(0,25).filter(r=>Number.isSafeInteger(r?.rank)&&r.rank>0&&r.rank<=100000&&Number.isSafeInteger(r.points)&&r.points>=0&&/^[1-9]\d{0,14}$/.test(String(r.userId||""))).map(r=>({rank:r.rank,points:r.points,userId:String(r.userId),name:str(r.name,100)}));
- events.push({key:str(e.key,150)||url,title:str(e.title,180)||"公式イベント",url,category,final:e.final===true,status:e.status==="ok"&&rows.length?"ok":e.status==="link-only"||["ad-campaign","free-gift"].includes(category)?"link-only":"unparsed",fetchedAt:rows.length?time(e.fetchedAt):null,rows});
+ const banner=officialEventBannerUrl(e.bannerUrl||e.imageUrl||e.thumbnailUrl||e.banner,url),period=["active","upcoming","entry","ended","unknown"].includes(e.period)?e.period:null;
+ events.push({key:str(e.key,150)||url,title:str(e.title,180)||"公式イベント",url,category,...(banner?{bannerUrl:banner}:{}),...(period?{period}:{}),...(time(e.start??e.startAt)?{start:time(e.start??e.startAt)}:{}),...(time(e.end??e.endAt)?{end:time(e.end??e.endAt)}:{}),final:e.final===true,status:e.status==="ok"&&rows.length?"ok":e.status==="link-only"||["ad-campaign","free-gift"].includes(category)?"link-only":"unparsed",fetchedAt:rows.length?time(e.fetchedAt):null,rows});
  }
  return {status:events.some(e=>e.status==="ok")?"ok":events.length?"partial":"pending",checkedAt:time(raw.checkedAt),events};
 }
@@ -2640,14 +2652,14 @@ async function cfCollectGiftEvents121(read,configured="",previous=null,now=Date.
  const diagnostics=[],paused=new Set(),items=new Map(),found=new Map(),assetCache=new Map();
  const get=async u=>{const host=new URL(u).hostname;if(paused.has(host))return null;try{return await read(u);}catch(e){const error=/^HTTP \d{3}$/.test(e?.message||"")?e.message:"通信・形式エラー";if(/^HTTP (403|429)$/.test(error))paused.add(host);diagnostics.push({source:u,error});return null;}};
  const add=x=>{if(x&&!items.has(x.url))items.set(x.url,x);};
- const put=(x,title)=>{if(!found.has(x.url))found.set(x.url,{...x,key:x.key||x.url,title:title||x.title||"公式ギフトイベント"});};
+ const put=(x,title)=>{const old=found.get(x.url);if(!old)found.set(x.url,{...x,key:x.key||x.url,title:title||x.title||"公式ギフトイベント"});else if(x.bannerUrl&&!old.bannerUrl)old.bannerUrl=x.bannerUrl;};
  const kohaku=officialKohaku134(now),roots=["https://koken.nicovideo.jp/campaign","https://live.nicovideo.jp/",...(!kohaku?["https://blog.nicovideo.jp/niconews/"]:[])];
  for(const x of String(configured||"").split(/[\s,;]+/).map(v=>cfNicoEventLink121(v)).filter(Boolean).slice(0,4))add(x);
  const rootLists=await Promise.all(roots.map(async u=>{const raw=await get(u);if(raw==null)return [];const list=u==="https://koken.nicovideo.jp/campaign"?campaignCatalogLinks123(raw,u,cfNicoEventLink121,clean):cfNicoEventLinks121(raw,false,u);diagnostics.push({source:new URL(u).hostname,count:list.length});return list;}));for(const list of rootLists)for(const x of list)add(x);for(const [url,title] of giftHints129(now))add({...cfNicoEventLink121(url),title,hint:true});for(const [url,title] of giftTeamHints132(now)){const existing=items.get(url);items.set(url,{...(existing||{...cfNicoEventLink121(url),hint:true}),title,team:true});}
  for(const x of items.values())if(["ranking","free-gift","ad-campaign"].includes(x.type))put(x,x.title);
  const checked=new Set();
  async function inspect(x){checked.add(x.url);const raw=await get(x.url);if(raw==null){if(!x.hint)put(x,x.title);return;}const title=x.team?x.title:clean(raw.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1],150)||x.title||"";
- const links=cfNicoEventLinks121(raw,true,x.url),ranks=[...new Map([...links.filter(y=>y.type==="ranking"),...extraRankingLinks129(raw,cfNicoEventLink121,x.url)].map(y=>[y.url,y])).values()];for(const r of ranks)put(r,title);if(x.type==='campaign'){let keys=officialComponentKeys137(raw),asset=officialAsset137(raw);if(asset&&!keys.has(x.key)){if(!assetCache.has(asset))assetCache.set(asset,get(asset).catch(()=>''));keys=officialComponentKeys137(await assetCache.get(asset));diagnostics.push({source:asset,count:keys.size});}const candidate=officialComponentCandidate137({...x,title},keys,cfNicoEventLink121);if(candidate)put(candidate,candidate.title);}for(const y of links.filter(y=>y.type==="campaign"||y.type==="article"))add(y);if(!ranks.length&&!x.hint)put(x,title);}
+ const bannerUrl=officialEventPageBanner(raw,x.url);if(bannerUrl)x={...x,bannerUrl};const links=cfNicoEventLinks121(raw,true,x.url),ranks=[...new Map([...links.filter(y=>y.type==="ranking"),...extraRankingLinks129(raw,cfNicoEventLink121,x.url)].map(y=>[y.url,y])).values()];for(const r of ranks)put({...r,...(bannerUrl?{bannerUrl}:{})},title);if(x.type==='campaign'){let keys=officialComponentKeys137(raw),asset=officialAsset137(raw);if(asset&&!keys.has(x.key)){if(!assetCache.has(asset))assetCache.set(asset,get(asset).catch(()=>''));keys=officialComponentKeys137(await assetCache.get(asset));diagnostics.push({source:asset,count:keys.size});}const candidate=officialComponentCandidate137({...x,title},keys,cfNicoEventLink121);if(candidate)put({...candidate,...(bannerUrl?{bannerUrl}:{})},candidate.title);}for(const y of links.filter(y=>y.type==="campaign"||y.type==="article"))add(y);if(!ranks.length&&!x.hint)put(x,title);}
  for(const x of [...items.values()].filter(x=>x.team))await inspect(x);
  if(kohaku&&!checked.has(kohaku[0]))await inspect({...cfNicoEventLink121(kohaku[0]),title:kohaku[1],hint:true});
  await Promise.all([...items.values()].filter(x=>!checked.has(x.url)&&["article","campaign"].includes(x.type)).slice(0,4).map(inspect));
@@ -2702,9 +2714,19 @@ async function warmCloudGift122(hub,clock=Date.now,collect=cfCollectGiftEvents12
  const previous=await hub.ctx.storage.get("nico-gift-state"),state=await collect(cfNicoPublicRead121,hub.env.NICO_GIFT_EVENT_URLS||"",previous,now);await hub.ctx.storage.put("nico-gift-state",state);
  }finally{hub.nicoGiftBusy121=false;}
 }
+function attachOfficialEventBanners(doc,cached,now){
+ if(!Array.isArray(doc?.events)||!cached||!Number.isFinite(cached.at)||cached.at>now||now-cached.at>86400000)return doc;
+ return {...doc,events:doc.events.map(e=>{const banner=officialEventBannerUrl(cached.images?.[e.url],e.url);return !e.bannerUrl&&banner?{...e,bannerUrl:banner}:e;})};
+}
+async function warmOfficialEventBanners(hub,doc,now,read=cfNicoPublicRead121){
+ const old=await hub.ctx.storage.get("nico-event-banners-v1");if(old&&now-old.at<1800000)return;
+ const candidates=(doc.events||[]).filter(e=>!e.bannerUrl&&e.period!=="ended"&&e.final!==true&&/^https:\/\/(?:blog|koken)\.nicovideo\.jp\//.test(e.url)&&officialEventUrl120(e.url)).sort((a,b)=>Number(b.period==="active")-Number(a.period==="active")).slice(0,4);
+ const images=Object.create(null);for(const e of candidates){try{const banner=officialEventPageBanner(await read(e.url),e.url);if(banner)images[e.url]=banner;}catch{}}
+ await hub.ctx.storage.put("nico-event-banners-v1",{at:now,images});
+}
 async function hybridGiftState122(hub,{warm=false,read=readHomeGift122,clock=Date.now,collect=cfCollectGiftEvents121}={}){
  const probe=await probeHomeGift122(hub,read,clock);
- if(probe.data)return probe.data;
+ if(probe.data){if(warm)await warmOfficialEventBanners(hub,probe.data,clock()).catch(()=>{});const cached=await hub.ctx.storage.get("nico-event-banners-v1").catch(()=>null);return attachOfficialEventBanners(probe.data,cached,clock());}
  // Only the dedicated standby collector contacts official sites after primary failure.
  const refresh=warmCloudGift122(hub,clock,collect).catch(()=>{});
  if(warm)await refresh;else hub.ctx.waitUntil(refresh);
