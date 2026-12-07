@@ -2244,7 +2244,7 @@ function enhancedHomeFrames(d,now=Date.now()){
    for(const key of ["chatStage","activeStage","statisticsStage","giftedSubscriptionsStage","kicksGiftStage"])row[key]=text(r[key],160);
    if(type==="nico"&&d.niconicoStale===false){
     const fresh=t=>Number.isFinite(t)&&t<=now+30000&&now-t<=180000;
-    if(row.active10m===null&&num(r.activeEstimate)!==null&&fresh(r.activeEstimateAt)){row.activeEstimate=r.activeEstimate;row.activeEstimateAt=r.activeEstimateAt;row.activeEstimateMethod=text(r.activeEstimateMethod,160);row.activeEstimateSeconds=num(r.activeEstimateSeconds);row.activeEstimateConfidence=r.activeEstimateConfidence==="medium"?"medium":"low";}
+    if(num(r.activeEstimate)!==null&&fresh(r.activeEstimateAt)){row.activeEstimate=r.activeEstimate;row.activeEstimateAt=r.activeEstimateAt;row.activeEstimateMethod=text(r.activeEstimateMethod,160);row.activeEstimateSeconds=num(r.activeEstimateSeconds);row.activeEstimateConfidence=r.activeEstimateConfidence==="medium"?"medium":"low";}
     const cv=r.nicoConcurrentEstimate;if(cv?.model==="arrival-stay-3-5-10-v1"&&fresh(cv.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high)row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:cv.model};
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
@@ -2258,7 +2258,7 @@ function enhancedHomeFrames(d,now=Date.now()){
     row.chatWindowSeconds=Number.isSafeInteger(sec)&&sec>0&&sec<=600?sec:null;
     row.chatPartial=!(row.chatWindowSeconds&&num(r.receivedComments)!==null);
     row.chatCounts=row.chatPartial?{}:{[sec]:r.receivedComments};
-    row.activePartial=!(r.activeWindowSeconds===600&&num(r.activeUsers)!==null);
+    row.activePartial=r.activePartial===true||!(r.activeWindowSeconds===600&&num(r.activeUsers)!==null);
     row.activeUsers=row.activePartial?null:r.activeUsers;
    }
    // Active10m is already freshness-checked by the home server; do not independently expire it in the adapter.
@@ -2268,7 +2268,7 @@ function enhancedHomeFrames(d,now=Date.now()){
   }
   frames[type]={home:true,status:"ok",stale:d[kind+"Stale"]!==false,source:"自宅サーバー / "+text(d[kind+"Source"],100),metric:"自宅サーバー総合勢い",fetchedAt:new Date(at).toISOString(),snapshotAt:text(d.updatedAt,50),overallUsed:new Set(used).size,overallTotal:total,entries};
  }
- return Object.keys(frames).length===2?{status:"ok",frames,checkedAt:now,snapshotAt:text(d.updatedAt,50)}:null;
+ return Object.keys(frames).length?{status:"ok",frames,partial:Object.keys(frames).length!==2,checkedAt:now,snapshotAt:text(d.updatedAt,50)}:null;
 }
 
 function homeThumbnailTarget(service,id){
