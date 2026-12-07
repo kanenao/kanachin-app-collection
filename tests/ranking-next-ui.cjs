@@ -484,16 +484,14 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
 }
 
 {
- const pick=new Function(core+';return featuredLiveRow')(),at=new Date(now).toISOString(),entry=(id,score,extra={})=>({id,overallScore:score,...extra});
- const frame={status:'ok',home:true,stale:false,fetchedAt:at,entries:[entry('lv123456',20,{held:true}),entry('lv123457',19,{scoreProvisional:true}),entry('lv123458',10)]};
- assert.equal(pick(frame,'nico',now).id,'lv123458');
- assert.equal(pick({...frame,entries:frame.entries.slice(0,2)},'nico',now),null);
- assert.equal(pick({...frame,status:'unavailable'},'nico',now),null);
- assert.equal(pick({...frame,entries:[entry('test',30)]},'kick',now).id,'test');
- for(const id of ['featuredLive','featuredThumb','featuredIdentity','featuredTitle','featuredEvents','featuredMetrics','featuredSource','thumbWatch','thumbElapsed'])assert.ok(html.includes('id="'+id+'"'));
- assert.ok(html.includes('LIVE 順位速報'));assert.ok(html.includes('paintFeatured(f,now)'));assert.ok(html.includes('event-tag-label'));assert.ok(html.includes('repeat(5,minmax(0,1fr))'));
+ assert.ok(html.includes('<div class="wrap"><section class="panel ai-top"'));
+ assert.ok(html.includes('grid-template-columns:180px minmax(0,1fr)'));
+ assert.ok(!html.includes('preview-design'));assert.ok(!html.includes('id="featuredLive"'));
+ assert.ok(html.includes('Nico-inspired light edition'));assert.ok(html.includes('id="liveBulletins"'));
+ assert.ok(html.includes('id="followerMovementPanel"'));assert.ok(html.includes('id="supportPeriodPanel"'));
+ assert.ok(html.includes('id="periodAiRows"'));assert.ok(html.includes('periodTrendNode(r)'));
  assert.ok(html.includes('保存総数は未確認'));assert.ok(html.includes('/api/thumb-history?'));
- console.log('Approved preview integration: real featured ranking selection, retained renderers, event badges and thumbnail dialog layout passed');
+ console.log('v9 visual restoration: three columns, no featured banner, current history and ranking functions retained');
 }
 
 {
