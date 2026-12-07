@@ -495,3 +495,12 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('保存総数は未確認'));assert.ok(html.includes('/api/thumb-history?'));
  console.log('Approved preview integration: real featured ranking selection, retained renderers, event badges and thumbnail dialog layout passed');
 }
+
+{
+ const membership=new Function(core+';return cardEventMemberships')(),r={id:'lv123456',userId:'123'},event={key:'gift-test',source:'official-api',scope:'event',title:'ギフト試験',rank:3,points:500,checkedAt:new Date(now).toISOString()},news={status:'ok',checkedAt:now,rows:[{id:r.id,userId:r.userId,eventRanks:[event]}]};
+ assert.equal(membership('nico',r,[],{...news,eventNews:{events:[{key:'gift-test',period:'active'}]}},null,now)[0].period,'active');
+ assert.equal(membership('nico',r,[],{...news,eventNews:{events:[{key:'other',period:'active'}]}},null,now).length,0);
+ assert.equal(membership('nico',r,[],{...news,eventNews:{events:[{key:'gift-test',period:'upcoming'}]}},null,now).length,0);
+ assert.equal(membership('nico',r,[],{...news,rows:[{...news.rows[0],eventRanks:[{...event,period:'ended'}]}]},null,now).length,0);
+ console.log('Legacy event catalog guard: active confirmation, unknown, upcoming and ended tags passed');
+}
