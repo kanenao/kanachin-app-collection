@@ -2786,12 +2786,12 @@ function serverPeriodAggregate(snapshots,p,m,hours,now){
  }return rows.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,50).map((r,i)=>({...r,rank:i+1}));
 }
 async function collectServerPeriod(storage,now,read){
- const bucket=Math.floor(now/SERVER_PERIOD_BUCKET)*SERVER_PERIOD_BUCKET,attempt="period-attempt:"+bucket;
- const claimed=await storage.transaction(async txn=>{if(await txn.get(attempt))return false;await txn.put(attempt,true);return true;});
+ const bucket=Math.floor(now/SERVER_PERIOD_BUCKET)*SERVER_PERIOD_BUCKET,attempt="period-last-attempt-v1";
+ const claimed=await storage.transaction(async txn=>{const last=await txn.get(attempt);if(Number.isFinite(last)&&last>=bucket)return false;await txn.put(attempt,bucket);return true;});
  if(!claimed)return;
- try{const frames=await read();const values={};for(const p of ["nico","kick"]){const frame=serverPeriodRows(frames?.[p],p,now);if(frame)values["period:"+p+":"+bucket]=frame;}if(Object.keys(values).length)await storage.put(values);}finally{
-  const expired=bucket-SERVER_PERIOD_RETENTION-SERVER_PERIOD_BUCKET;
-  const keys=["period-attempt:"+expired,"period:nico:"+expired,"period:kick:"+expired];await storage.delete(keys);
+ try{const frames=await read();const values={};for(const p of ["nico","kick"]){const frame=serverPeriodRows(frames?.[p],p,Math.max(now,Date.now()));if(frame)values["period:"+p+":"+bucket]=frame;}if(Object.keys(values).length)await storage.put(values);}finally{
+  const cutoff=bucket-SERVER_PERIOD_RETENTION;
+  for(const p of ["nico","kick"]){const prefix="period:"+p+":";const expired=await storage.list({prefix,end:prefix+cutoff,limit:150});if(expired.size)await storage.delete([...expired.keys()]);}
  }
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));if(serverPeriodEnabled(env))jobs.push(ns.get(ns.idFromName("period-history-v1")).fetch(new Request("https://internal/period-history-warm",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
