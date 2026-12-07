@@ -341,3 +341,26 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('kanachin-follower-period-v1'));
  console.log('Follower period rankings: one/six/24-hour observations, source isolation, stale exclusion and persistent controls passed');
 }
+
+{
+ const {observePeriodFrame:observe,periodRankings:rank,savePeriodHistory:save,restorePeriodHistory:restore,periodMetricAvailable:available,normalizeRankingPeriod:normalize}=new Function(core+';return {observePeriodFrame,periodRankings,savePeriodHistory,restorePeriodHistory,periodMetricAvailable,normalizeRankingPeriod}')();
+ const s=new Map(),start=now-7200000;
+ const frame=(at,gift,score,place,more={})=>({status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:[{id:'lv123456',name:'試験',startedAt:new Date(start).toISOString(),gift,advertising:gift*2,overallScore:score,rank:place,nicoConcurrentEstimate:{at,value:score*10},activeEstimate:score,activeEstimateAt:at,...more}]});
+ observe(s,frame(now-5400000,100,50,5),'nico',now-5400000);
+ observe(s,frame(now-1200000,170,80,3),'nico',now-1200000);
+ observe(s,frame(now,200,60,2),'nico',now);
+ assert.equal(rank(s,'nico','gift',1,now)[0].score,30);assert.equal(rank(s,'nico','gift',6,now)[0].score,100);assert.equal(rank(s,'nico','ad',24,now)[0].score,200);
+ assert.equal(rank(s,'nico','momentum',1,now)[0].score,80);assert.equal(rank(s,'nico','viewers',1,now)[0].score,800);assert.equal(rank(s,'nico','active',1,now)[0].score,80);
+ assert.equal(rank(s,'nico','hot',1,now)[0].score,1);assert.equal(rank(s,'nico','hot',6,now)[0].score,3);
+ const loaded=restore(JSON.parse(JSON.stringify(save(s,now))),now);assert.deepEqual(rank(loaded,'nico','gift',24,now),rank(s,'nico','gift',24,now));
+ observe(loaded,frame(now-1000,99999,99999,1),'nico',now);assert.equal(rank(loaded,'nico','gift',24,now)[0].score,100);
+ observe(loaded,{...frame(now+1000,5,90,1),stale:true},'nico',now+1000);assert.equal(rank(loaded,'nico','gift',24,now+1000)[0].score,100);
+ observe(loaded,frame(now+2000,5,90,1),'nico',now+2000);assert.equal(rank(loaded,'nico','gift',24,now+2000).length,0);
+ observe(loaded,frame(now+3000,20,30,1,{startedAt:new Date(now+2000).toISOString()}),'nico',now+3000);assert.equal(rank(loaded,'nico','gift',1,now+3000).length,0);
+ const other=restore(save(s,now),now);observe(other,{...frame(now+1000,500,99,1),home:false},'nico',now+1000);assert.equal(rank(other,'nico','gift',24,now+1000).length,0);
+ assert.equal(rank(s,'kick','viewers',24,now).length,0);assert.equal(available('kick','gift'),false);assert.equal(available('nico','ai'),false);assert.equal(normalize('6'),6);assert.equal(normalize('invalid'),0);
+ assert.equal(restore(save(s,now),now+86400001).size,0);assert.equal(restore({schema:0},now).size,0);
+ for(const p of [0,1,6,24])assert.ok(html.includes('data-ranking-period="'+p+'"'));
+ assert.ok(html.includes('id="periodRankingRows"'));
+ console.log('Observed period rankings: windows, maxima, deltas, rank gains, source/session isolation, stale and reset safeguards passed');
+}
