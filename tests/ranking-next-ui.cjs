@@ -534,3 +534,13 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('id="eventRankingPanel"'));assert.ok(html.includes('id="eventRankingSelect"'));assert.ok(html.includes('openEventRanking(e.key)'));assert.ok(html.includes("x.key===g.key"));assert.ok(html.includes('公式イベント順位ではありません'));
  console.log('Dedicated event rankings: distinct event participants, official positions, Kick domestic scope, ties, freshness and upcoming safeguards passed');
 }
+
+{
+ const kind=new Function(core+';return supportReferenceKind')();
+ assert.deepEqual(['gift','ad','revenue','adTotal'].map(m=>kind('nico',m)),['gift','nicoAd','revenue','adTotal']);
+ assert.equal(kind('kick','gift'),null);assert.equal(kind('kick','ad'),null);assert.equal(kind('kick','revenue'),'revenue');assert.equal(kind('kick','adTotal'),null);assert.equal(kind('nico','momentum'),null);
+ assert.ok(html.includes('id="supportReferencePanel"'));assert.ok(html.includes('paintSavedLedgers(now,host,kind)'));assert.ok(html.includes('paintGiftMovement(now,host)'));
+ assert.ok(html.includes('latestBulletinEntries(platform,publicBulletins(platform,cached?.doc,now),kind)'));
+ assert.ok(html.includes('panel.hidden=!kind||rankingPeriod>0'));
+ console.log('Support reference views: four Nico menu mappings, Kick applicability, shared sidebar renderers and period separation passed');
+}
