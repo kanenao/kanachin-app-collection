@@ -287,3 +287,24 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.equal(profFn('kick',{kickFollowers161:{source:'unknown',value:100,checkedAt:now}},now).followersCheckedAt,null);
  console.log('Follower ranking: independent platforms, reference source, identity, freshness, zero and missing checks passed');
 }
+
+{
+ const board=new Function(core+';return followerBoard')(),store=new Map();
+ const baseTime=now-3000,n=(id,count,at,program='lv12345'+id)=>({id:program,userId:String(id),name:'配信者'+id,publicProfile:{id:String(id),followers:count,checkedAt:at}});
+ const frame=(at,entries,extra={})=>({status:'ok',home:true,stale:false,fetchedAt:new Date(at).toISOString(),entries,...extra});
+ const a=frame(baseTime,[n(1,100,baseTime),n(2,98,baseTime),n(3,80,baseTime),n(1,100,baseTime,'lv987654')]);
+ const initial=board(a,'nico',now,store);assert.equal(initial.known,3);assert.ok(initial.rows.every(r=>r.change===null&&r.move==='—'));
+ const b=frame(now-2000,[n(1,99,now-2000),n(2,103,now-2000),n(3,80,now-2000)]);
+ const updated=board(b,'nico',now,store);assert.deepEqual(updated.rows.map(r=>[r.id,r.change,r.move]),[['2',5,'▲ UP 2位→1位'],['1',-1,'▽ DOWN 1位→2位'],['3',0,'KEEP 3位→3位']]);
+ assert.deepEqual(board(b,'nico',now,store).rows,updated.rows);
+ assert.deepEqual(board({...b,fetchedAt:new Date(now-1000).toISOString()},'nico',now,store).rows,updated.rows);
+ const sameSample=board(frame(now-500,[n(1,99,now-2000),n(2,103,now-2000),n(3,80,now-2000)]),'nico',now,store);assert.equal(sameSample.rows[0].change,5);
+ const late=board(frame(now,[n(1,99,now-2000),n(2,80,baseTime),n(3,80,now-2000)]),'nico',now,store);assert.equal(late.rows[0].count,103);assert.equal(late.rows[0].retained,true);assert.equal(late.rows[0].change,null);
+ const stale=board({...b,stale:true},'nico',now,store);assert.equal(stale.fresh,false);assert.ok(stale.rows.every(r=>r.change===null&&r.move==='—'));
+ const kick=board(frame(now,[{id:'channel1',name:'Kick test',publicProfile:{followers:500,followersReference:true,followersCheckedAt:now}}]),'kick',now,store);assert.equal(kick.rows[0].change,null);assert.equal(kick.rows[0].rank,1);
+ const ties=board(frame(now,[n(1,50,now),n(2,50,now),n(3,30,now)]),'nico',now,new Map());assert.deepEqual(ties.rows.map(r=>r.rank),[1,1,3]);
+ const conflict=board(frame(now,[n(1,50,now),n(1,51,now,'lv987654')]),'nico',now,new Map());assert.equal(conflict.known,0);
+ const sourceSwitch=board(frame(now,[n(1,50,now)],{home:false}),'nico',now,store);assert.equal(sourceSwitch.rows[0].change,null);assert.equal(sourceSwitch.rows[0].move,'—');
+ assert.ok(html.includes('id="followerMovementRows"'));assert.ok(html.includes('paintFollowerMovement(now);paintGiftMovement(now)'));
+ console.log('Follower sidebar: unique accounts, changes, UP/DOWN/KEEP, repeated and older samples, stale frames, ties and platform isolation passed');
+}
