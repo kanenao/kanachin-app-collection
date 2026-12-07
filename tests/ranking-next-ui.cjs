@@ -253,3 +253,18 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.equal(merge('nico','revenue',ledger,{status:'ok',checkedAt:now,revenueRankings:[]},now).doc.revenueRankings.length,0);
  console.log('Independent Kick event phases and Nico ledgers: partial, late, expired, valid empty, and recovery checks passed');
 }
+
+{
+ const evt={key:'fresh-test',title:'公式試験',url:'https://koken.nicovideo.jp/campaign/event/fresh-test',status:'ok',period:'active',fetchedAt:new Date(now-200000).toISOString(),rows:[{rank:1,userId:'123',name:'旧首位',points:100}]},base={status:'ok',events:[evt]};
+ const r={key:evt.key,scope:'event',metric:'gift',period:'active',at:now,userId:'456',rank:1,points:200,name:'新首位',title:evt.title};
+ const news=eventNews=>({status:'ok',checkedAt:now,eventNews});
+ const full=officialEventGroups(base,news({latestStandings:[r,{...r,userId:'789',name:'同率首位'}]}),now);
+ assert.deepEqual(full.groups[0].rows.map(x=>[x.id,x.rank]),[['456',1],['789',1]]);
+ assert.equal(full.groups[0].at,now);assert.equal(full.groups[0].url,evt.url);
+ const changeOnly=officialEventGroups(base,news({changes:[r]}),now);assert.equal(changeOnly.groups[0].rows[0].id,'123');assert.match(changeOnly.groups[0].note,/前回取得/);
+ const wider={...base,events:[{...evt,rows:[...evt.rows,{rank:2,userId:'321',name:'旧二位',points:50}]}]};
+ assert.equal(officialEventGroups(wider,news({latestStandings:[r]}),now).groups[0].rows.length,2);
+ assert.equal(officialEventGroups(base,news({latestStandings:[{...r,stale:true}]}),now).groups[0].rows[0].id,'123');
+ const final={...base,events:[{...evt,final:true,period:'ended'}]};assert.equal(officialEventGroups(final,news({latestStandings:[r]}),now).groups[0].rows[0].id,'123');assert.doesNotMatch(officialEventGroups(final,null,now).groups[0].note,/前回取得/);
+ console.log('Official event freshness, equal ranks, change-only safety and final results passed');
+}
