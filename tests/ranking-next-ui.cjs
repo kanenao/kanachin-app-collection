@@ -436,3 +436,21 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('periodMoveLabel(r)'));assert.ok(html.includes('signedFmt(r.observedChange)'));
  console.log('Shared period moves: UP/DOWN/KEEP, signed changes, repeats, periods, platforms, sessions, sources and ledger epochs passed');
 }
+
+{
+ const trend=new Function(core+';return periodTrend')();
+ const sample=[[now-3600000,100],[now-1200000,120],[now-600000,110],[now,110]];
+ const delta=trend(sample,'delta',1,now);
+ assert.deepEqual(delta.points.map(x=>x.value),[0,20,10,10]);
+ assert.deepEqual(delta.segments.map(x=>x.move),['down','keep']);
+ assert.equal(delta.min,0);assert.equal(delta.max,20);
+ assert.equal(delta.points[0].x,4);assert.equal(delta.points.at(-1).x,116);
+ assert.deepEqual(trend([[now-2000,3],[now-1000,1],[now,2]],'rank',1,now).segments.map(x=>x.move),['up','down']);
+ assert.deepEqual(trend([[now-1000,7],[now,7]],'value',1,now).points.map(x=>x.y),[14,14]);
+ assert.equal(trend([[now-3600001,50],[now,10]],'value',1,now).points.length,0);
+ assert.equal(trend([[now-1000,null],[now,10]],'value',1,now).points.length,0);
+ assert.equal(trend([[now-1000,10],[now-1000,20],[now,30],[now+1,50]],'value',1,now).points.length,2);
+ assert.equal(trend(sample,'value',0,now).points.length,0);
+ assert.ok(html.includes('periodTrendNode(r)'));assert.ok(html.includes('観測間隔が長い箇所は線を接続しません'));
+ console.log('Period sparklines: observed values, cumulative changes, rank direction, gaps, flat lines, cutoff and malformed samples passed');
+}
