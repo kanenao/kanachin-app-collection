@@ -2748,7 +2748,53 @@ async function enhancedHomeRanking(request,ctx,env){
  return deliver(result);
 }
 
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+// Independent, bounded history store. No visitor-triggered upstream requests.
+const SERVER_PERIOD_BUCKET=600000,SERVER_PERIOD_RETENTION=86400000;
+const SERVER_PERIOD_METRICS=["momentum","hot","viewers","active","gift","ad","followers"];
+function serverPeriodEnabled(env){return env?.RANKING_PERIOD_HISTORY_ENABLED==="1";}
+function serverPeriodRows(frame,p,now){
+ const at=Date.parse(frame?.fetchedAt),limit=p==="nico"?100:50;
+ if(frame?.status!=="ok"||frame.home!==true||frame.stale!==false||!Number.isSafeInteger(at)||at>now||now-at>90000||!Array.isArray(frame.entries)||frame.entries.length>limit)return null;
+ const num=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER?v:null;
+ const recent=t=>Number.isSafeInteger(t)&&t<=now&&now-t<=180000;
+ const idValid=id=>typeof id==="string"&&(p==="nico"?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(id);
+ const counts=new Map();for(const r of frame.entries)if(idValid(r?.id))counts.set(r.id,(counts.get(r.id)||0)+1);
+ const rows=[];
+ for(const r of frame.entries){const started=Date.parse(r?.startedAt);if(!idValid(r?.id)||counts.get(r.id)!==1||r.held===true||!Number.isSafeInteger(started)||started<=0||started>at)continue;
+  const profile=r.publicProfile,checked=p==="nico"?profile?.checkedAt:profile?.followersCheckedAt,followers=Number.isSafeInteger(checked)&&checked<=now&&now-checked<=86400000&&(p==="nico"?profile?.stale!==true&&/^[1-9][0-9]{0,14}$/.test(String(r.userId||""))&&String(profile?.id)===String(r.userId):profile?.followersReference===true)?num(profile.followers):null;
+  const viewer=p==="kick"?num(r.viewers):recent(r.nicoConcurrentEstimate?.at)?num(r.nicoConcurrentEstimate.value):null,active=p==="kick"?r.activePartial!==true&&r.activeWindowSeconds===600?num(r.activeUsers):null:recent(r.activeEstimateAt)?num(r.activeEstimate):null;
+  const score=r.scoreProvisional===true?null:num(r.overallScore),rank=r.scoreProvisional!==true&&Number.isSafeInteger(r.rank)&&r.rank>=1&&r.rank<=limit?r.rank:null;
+  const vals=[score,rank,viewer,active,p==="nico"&&recent(r.giftAt)?num(r.gift):null,p==="nico"&&recent(r.advertisingAt)?num(r.advertising):null,followers];
+  if(vals.every(v=>v===null))continue;
+  rows.push({id:r.id,startedAt:started,name:typeof r.name==="string"?r.name.slice(0,100):r.id,values:vals,followersAt:followers===null?null:checked,model:typeof r.scoreModel==="string"?r.scoreModel.slice(0,50):""});
+ }return {at,rows};
+}
+function serverPeriodAggregate(snapshots,p,m,hours,now){
+ const idx=SERVER_PERIOD_METRICS.indexOf(m);if(idx<0||![1,6,24].includes(hours)||p==="kick"&&["gift","ad"].includes(m))return [];
+ const bySession=new Map(),cut=now-hours*3600000;
+ for(const s of [...snapshots].sort((a,b)=>a.at-b.at)){if(!Number.isSafeInteger(s?.at)||s.at<cut||s.at>now||!Array.isArray(s.rows))continue;
+  for(const r of s.rows){if(!Array.isArray(r?.values)||r.values.length!==7)continue;const key=JSON.stringify([r.id,r.startedAt,["momentum","hot"].includes(m)?r.model:""]),v=r.values[idx],old=bySession.get(key)||{id:r.id,startedAt:r.startedAt,name:r.name,points:[],lastStamp:0,invalid:false};
+   if(s.at<=old.lastStamp)continue;old.lastStamp=s.at;
+   if(v===null||typeof v!=="number"||!Number.isFinite(v)||v<0){if(["gift","ad","followers"].includes(m))old.invalid=true;bySession.set(key,old);continue;}
+   const at=m==="followers"?r.followersAt:s.at;if(!Number.isSafeInteger(at)||at<cut||at>now||old.points.length&&at<=old.points.at(-1)[0]){bySession.set(key,old);continue;}
+   if(["gift","ad"].includes(m)&&old.points.length&&v<old.points.at(-1)[1])old.invalid=true;
+   old.points.push([at,v]);old.name=r.name;bySession.set(key,old);
+  }
+ }
+ const rows=[];for(const r of bySession.values()){if(r.invalid||r.points.length<2)continue;const first=r.points[0],last=r.points.at(-1),score=["gift","ad","followers"].includes(m)?last[1]-first[1]:m==="hot"?first[1]-last[1]:Math.max(...r.points.map(x=>x[1]));if(m==="hot"&&score<=0)continue;
+  rows.push({id:r.id,startedAt:r.startedAt,name:r.name,score,since:first[0],until:last[0],samples:r.points.length,points:r.points.slice(-144)});
+ }return rows.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,50).map((r,i)=>({...r,rank:i+1}));
+}
+async function collectServerPeriod(storage,now,read){
+ const bucket=Math.floor(now/SERVER_PERIOD_BUCKET)*SERVER_PERIOD_BUCKET,attempt="period-attempt:"+bucket;
+ const claimed=await storage.transaction(async txn=>{if(await txn.get(attempt))return false;await txn.put(attempt,true);return true;});
+ if(!claimed)return;
+ try{const frames=await read();const values={};for(const p of ["nico","kick"]){const frame=serverPeriodRows(frames?.[p],p,now);if(frame)values["period:"+p+":"+bucket]=frame;}if(Object.keys(values).length)await storage.put(values);}finally{
+  const expired=bucket-SERVER_PERIOD_RETENTION-SERVER_PERIOD_BUCKET;
+  const keys=["period-attempt:"+expired,"period:nico:"+expired,"period:kick:"+expired];await storage.delete(keys);
+ }
+}
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));if(serverPeriodEnabled(env))jobs.push(ns.get(ns.idFromName("period-history-v1")).fetch(new Request("https://internal/period-history-warm",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
@@ -2766,6 +2812,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
  if(url.pathname==="/api/live-ai-reviewed")return reviewedAiRoute(request,env,{readFrames:async()=>{const source=new Request(new URL("/api/home-ranking-data",request.url));const result=await enhancedHomeRanking(source,ctx,env);const data=await result.json();return data.status==="ok"?data.frames:null;}});
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
+ if(url.pathname==="/api/ranking-period-history"&&request.method==="GET"){if(!serverPeriodEnabled(env))return json({status:"disabled",rows:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("period-history-v1")).fetch("https://internal/period-history"+url.search);}catch{return json({status:"unavailable",rows:[]},503,"no-store");}}
  if(url.pathname==="/api/home-ranking-status")return request.method==="GET"?json(await homeRankingStatus(request)):json({status:"error"},405);
  if(url.pathname==="/home-ranking")return request.method==="GET"||request.method==="HEAD"?new Response(null,{status:302,headers:{location:"/api/ranking-page","cache-control":"no-store"}}):json({status:"error"},405);
  if(url.pathname==="/api/health")return json({status:"ok",revision:SITE_REVISION,rankingPage:"/api/ranking-page",rankingPageReady:typeof rankingPageHtml==="string"&&rankingPageHtml.includes("ranking-title")});
@@ -3056,7 +3103,9 @@ export class RankingLiveHub extends DurableObject{
   if(internal.hostname==="internal"&&internal.pathname==="/home-gift-sync"&&request.method==="POST"){await syncHomeGiftSubscriptions(this);return new Response(null,{status:204});}
   if(internal.hostname==="internal"&&internal.pathname==="/home-gift-data"&&request.method==="GET")return json(await homeGiftData(this),200,"no-store");
   if(internal.hostname==="internal"&&internal.pathname==="/ranking-error-log"){const key="ranking-error-log-v1";if(request.method==="GET")return json({retentionDays:7,entries:nextErrorLog191(await this.ctx.storage.get(key),null).rows},200,"no-store");if(request.method!=="POST")return new Response(null,{status:405});let entry;try{entry=await request.json();}catch{return new Response(null,{status:400});}await this.ctx.storage.transaction(async txn=>{const next=nextErrorLog191(await txn.get(key),entry);if(next.changed)await txn.put(key,next.rows);});return new Response(null,{status:204});}
-  if(internal.hostname==="internal"&&internal.pathname==="/admin-budget"&&request.method==="GET")return json(rankingBudgetView(await this.ctx.storage.get("budget"),Date.now(),!this.clients().length,this.running),200,"no-store");
+  if(internal.hostname==="internal"&&internal.pathname==="/period-history-warm"&&request.method==="POST"){if(!serverPeriodEnabled(this.env))return new Response(null,{status:204});try{await collectServerPeriod(this.ctx.storage,Date.now(),async()=>{const home=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+"/api/rankings/compact",{headers:{accept:"application/json"}},2097152));return enhancedHomeFrames(home)?.frames;});return new Response(null,{status:204});}catch{return new Response(null,{status:503});}}
+   if(internal.hostname==="internal"&&internal.pathname==="/period-history"&&request.method==="GET"){const p=internal.searchParams.get("platform"),m=internal.searchParams.get("metric"),hours=Number(internal.searchParams.get("hours")),now=Date.now();if(!serverPeriodEnabled(this.env))return json({status:"disabled",rows:[]},200,"no-store");if(!["nico","kick"].includes(p)||!SERVER_PERIOD_METRICS.includes(m)||![1,6,24].includes(hours)||p==="kick"&&["gift","ad"].includes(m))return json({status:"invalid",rows:[]},400,"no-store");const prefix="period:"+p+":",start=prefix+Math.floor((now-hours*3600000)/SERVER_PERIOD_BUCKET)*SERVER_PERIOD_BUCKET;const saved=await this.ctx.storage.list({prefix,start,limit:146});const frames=[...saved.values()],rows=serverPeriodAggregate(frames,p,m,hours,now);return json({status:rows.length?"ok":"pending",source:"home-server-observations",platform:p,metric:m,hours,checkedAt:now,latestAt:frames.length?Math.max(...frames.map(s=>s.at)):null,rows},200,"public, max-age=60");}
+   if(internal.hostname==="internal"&&internal.pathname==="/admin-budget"&&request.method==="GET")return json(rankingBudgetView(await this.ctx.storage.get("budget"),Date.now(),!this.clients().length,this.running),200,"no-store");
   if(internal.hostname==="internal"&&["/rankings-warm","/nico-warm"].includes(internal.pathname)&&request.method==="POST"){const now=Date.now(),b=liveBudget(await this.ctx.storage.get("budget"),now),last=await this.ctx.storage.get("lastStart")||0;if(!this.running){await this.updateBudgetNotice(b,!this.clients().length);if(this.clients().length&&b.allowed)await this.schedule(nextLiveStart(last,now));else if(idleBudgetAllowed(b))await this.schedule(idleNextStart(last,now));}return new Response(null,{status:204});}
   if(internal.hostname==="internal"&&["/nico-snapshot","/rankings-snapshot"].includes(internal.pathname)&&request.method==="GET"){const saved=await this.ctx.storage.get("snapshot"),stats=this.stats.size?[...this.stats.values()]:saved?.stats||[],now=Date.now();const nico=rankingSnapshot(this.latest.get("nico")||saved?.nico,"nico",stats,now),kick=rankingSnapshot(this.latest.get("kick")||saved?.kick,"kick",[],now);for(const [kind,frame] of [["nico",nico],["kick",kick]])if(frame)frame.sharedTrend=this.trends.get(kind)||saved?.trends?.[kind]||null;return json(internal.pathname==="/nico-snapshot"?(nico||{status:"pending",entries:[]}):{status:nico||kick?"ok":"pending",nico,kick,checkedAt:now},200,"no-store");}
   if(internal.hostname==="internal"&&internal.pathname==="/ranking-notices"&&request.method==="GET"){const b=liveBudget(await this.ctx.storage.get("budget"),Date.now());if(!this.running)await this.updateBudgetNotice(b,!this.clients().length);return json({status:"ok",notices:await this.notices()},200,"no-store");}
