@@ -364,3 +364,33 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('id="periodRankingRows"'));
  console.log('Observed period rankings: windows, maxima, deltas, rank gains, source/session isolation, stale and reset safeguards passed');
 }
+
+{
+ const {observeSupportPeriod:observe,supportPeriodGroups:groups,restoreSupportPeriod:restore,supportPeriodAvailable:available}=new Function(core+';return {observeSupportPeriod,supportPeriodGroups,restoreSupportPeriod,supportPeriodAvailable}')();
+ const s=new Map(),epoch=now-86400000;
+ const ledger=(at,gift,ad)=>({doc:{status:'ok',checkedAt:at,revenueRankings:[{owner:'user:123',rank:1,name:'試験',since:epoch,points:gift}],adRankings:[{owner:'user:123',rank:1,name:'試験',since:epoch,points:ad}]}});
+ const sample=(at,gift,ad)=>{for(const m of ['revenue','adTotal'])observe(s,'nico',m,ledger(at,gift,ad),at);};
+ sample(now-7200000,100,200);sample(now-1800000,170,250);sample(now,220,350);
+ assert.equal(groups(s,'nico','revenue',1,now)[0].rows[0].score,50);
+ assert.equal(groups(s,'nico','revenue',6,now)[0].rows[0].score,120);
+ assert.equal(groups(s,'nico','adTotal',24,now)[0].rows[0].score,150);
+ const event=(at,points,extra={})=>({doc:{status:'ok',events:[{key:'event-test',title:'試験イベント',period:'active',status:'ok',fetchedAt:at,start:epoch,rows:[{rank:1,userId:'123',name:'試験',points}],...extra}]}});
+ observe(s,'nico','events',event(now-1800000,100),now-1800000);observe(s,'nico','events',event(now,300),now);
+ assert.equal(groups(s,'nico','events',1,now)[0].rows[0].score,200);
+ observe(s,'nico','events',event(now+1000,900,{final:true}),now+1000);
+ assert.equal(groups(s,'nico','events',1,now+1000)[0].rows[0].score,200);
+ const kick=(at,kicks,subscriptions,yen)=>({doc:{status:'ok',rows:[{id:'123',slug:'test',rank:1,since:epoch,lastAt:at,kicks,subscriptions,yen}]}});
+ observe(s,'kick','revenue',kick(now-1800000,100,3,100),now-1800000);observe(s,'kick','revenue',kick(now,120,5,180),now);
+ assert.deepEqual(groups(s,'kick','revenue',24,now).map(g=>[g.unit,g.rows[0].score]),[['KICKs',20],['件',2],['円',80]]);
+ assert.equal(groups(s,'kick','events',24,now).length,0);assert.equal(available('kick','events'),false);
+ const restored=restore(JSON.parse(JSON.stringify({schema:1,rows:[...s.values()]})),now);
+ assert.deepEqual(groups(restored,'nico','revenue',24,now),groups(s,'nico','revenue',24,now));
+ observe(restored,'nico','revenue',{...ledger(now+1000,999,0),failed:true},now+1000);assert.equal(groups(restored,'nico','revenue',24,now+1000)[0].rows[0].score,120);
+ observe(restored,'nico','revenue',ledger(now-1000,999,0),now);assert.equal(groups(restored,'nico','revenue',24,now)[0].rows[0].score,120);
+ observe(restored,'nico','revenue',ledger(now+2000,5,0),now+2000);assert.equal(groups(restored,'nico','revenue',24,now+2000).length,0);
+ observe(restored,'nico','revenue',{doc:{status:'ok',checkedAt:now+3000,revenueRankings:[{owner:'user:123',rank:1,name:'試験',since:now+2000,points:10}]}},now+3000);assert.equal(groups(restored,'nico','revenue',24,now+3000).length,0);
+ assert.equal(restore({schema:1,rows:[...s.values()]},now+86400001).size,0);
+ assert.ok(html.includes('id="supportPeriodRows"'));assert.ok(html.includes('id="periodSupportRows"'));
+ for(const p of [1,6,24])assert.ok(html.includes('data-support-period="'+p+'"'));
+ console.log('Support period rankings: observed increments, official final preservation, Kick units, reset, reload, failures and expiry passed');
+}
