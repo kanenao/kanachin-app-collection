@@ -85,7 +85,7 @@ assert.equal(movementNews(moveFrame,'nico',now+180001).length,0);
 assert.equal(movementNews({...moveFrame,entries:[moveFrame.entries[0],moveFrame.entries[0]]},'nico',now).length,0);
 assert.equal(movementNews({...moveFrame,entries:[moveFrame.entries[0],{...moveFrame.entries[1],rank:1}]},'nico',now).length,0);
 assert.equal(movementNews({...moveFrame,entries:[{id:'testkick',rank:2,rankChange:-1,overallScore:42}]},'kick',now)[0].points,42);
-assert.ok(html.includes('前回 → 現在順位・公式累計pt'));
+assert.ok(!html.includes('id="officialMovementPanel"')); // Movement is shown in the consolidated bulletin lanes.
 assert.equal(movementNews({...moveFrame,entries:[{id:'testkick',rank:1,previousRank:1,rankChange:0,overallScore:90}]},'kick',now)[0].change,0);
 assert.equal(movementNews({...moveFrame,entries:[{id:'testkick',rank:1,rankChange:null,overallScore:90}]},'kick',now).length,0);
 console.log('Movement news: actual source ranks, individual current points, up/down, zero/missing, stale and duplicate protection passed');
