@@ -504,14 +504,14 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
 }
 
 {
- const banners=new Function(core+';return officialBannerRows')(),url='https://koken.nicovideo.jp/campaign/event/giftevent-test',image='https://secure-dcdn.cdn.nimg.jp/event/banner-test.png';
+ const banners=new Function('URL',core+';return officialBannerRows')(URL),url='https://koken.nicovideo.jp/campaign/event/giftevent-test',image='https://secure-dcdn.cdn.nimg.jp/event/banner-test.png';
  const active={key:'test',title:'公式ギフトイベント',url,period:'active',bannerUrl:image,start:now-3600000,end:now+3600000};
  const rows=banners({status:'ok',events:[{...active,key:'future',period:'upcoming',start:now+1000},{...active,key:'ended',period:'ended'},{...active,key:'expired',end:now-1000},{...active,key:'wrong',url:'https://example.org/event'},{...active,key:'missing',bannerUrl:'https://example.org/banner.png'},active]},now);
  assert.deepEqual(rows.map(x=>x.key),['test','missing','future']);assert.equal(rows[0].image,image);assert.equal(rows[1].image,null);
  assert.equal(rows[2].period,'upcoming');assert.equal(banners({status:'unavailable',events:[active]},now).length,0);
  assert.ok(html.includes('<aside class="side"><section id="officialBannerPanel"'));assert.ok(html.includes("panel.hidden=platform!=='nico'"));
  const start=worker.indexOf('function officialEventBannerUrl('),end=worker.indexOf('function safeHomeGiftEvents120(',start);
- const {officialEventBannerUrl:valid,officialEventPageBanner:read}=new Function('const officialEventUrl120=u=>u;'+worker.slice(start,end)+';return {officialEventBannerUrl,officialEventPageBanner}')();
+ const {officialEventBannerUrl:valid,officialEventPageBanner:read}=new Function('URL','const officialEventUrl120=u=>u;'+worker.slice(start,end)+';return {officialEventBannerUrl,officialEventPageBanner}')(URL);
  assert.equal(valid(image,url),image);assert.equal(valid('https://example.org/banner.png',url),null);assert.equal(valid('https://secure-dcdn.cdn.nimg.jp/default.png',url),null);
  assert.equal(read('<meta property="og:image" content="'+image+'">',url),image);assert.equal(read('<meta property="og:image" content="'+image+'">','https://audition.nicovideo.jp/embedded/ranking?key=test'),null);
  console.log('Official event banner: sidebar, verified hosts, event periods, missing images, official page metadata passed');
