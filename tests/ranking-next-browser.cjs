@@ -22,17 +22,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  // Search must preserve the original AI rank, and favorites survive a reload.
  await page.locator('#discoveryQuery').fill('第二試験');
  assert.equal(await page.locator('#aiRows li').count(),1);
- assert.equal(await page.locator('#aiRows .rank').innerText(),'2位');
+ assert.equal(await page.locator('#aiRows .rank .podium-badge').innerText(),'2位');
  await page.locator('#aiRows button.favorite').click();
  assert.equal(await page.locator('#aiRows button.favorite').getAttribute('aria-pressed'),'true');
  await page.locator('#discoveryClear').click();
  await page.locator('#favoritesOnly').check();
  assert.equal(await page.locator('#aiRows li').count(),1);
- assert.equal(await page.locator('#aiRows .rank').innerText(),'2位');
+ assert.equal(await page.locator('#aiRows .rank .podium-badge').innerText(),'2位');
  await page.reload();await page.locator('#aiRows').getByText('第二試験のAI要約',{exact:true}).waitFor();
  await page.locator('#favoritesOnly').check();
  assert.equal(await page.locator('#aiRows li').count(),1);
- assert.equal(await page.locator('#aiRows .rank').innerText(),'2位');
+ assert.equal(await page.locator('#aiRows .rank .podium-badge').innerText(),'2位');
  await page.locator('#aiRows button.favorite').click();
  assert.equal(await page.locator('#aiRows li').count(),0);
  await page.locator('#discoveryClear').click();
