@@ -415,7 +415,7 @@ function observeSupportPeriod(store,p,m,entry,now){
 function supportPeriodGroups(store,p,m,period,now){
  const cutoff=now-normalizeFollowerPeriod(period)*3600000,groups=new Map();
  for(const r of store.values()){if(r.p!==p||r.m!==m)continue;const points=r.points.filter(x=>x[0]>=cutoff&&x[0]<=now);if(points.length<2)continue;const first=points[0],last=points.at(-1),score=last[1]-first[1];if(score<0)continue;
- const group=groups.get(r.group)||{key:r.group,title:r.title,unit:r.unit,rows:[]};group.rows.push({id:r.id,name:r.name,score,since:first[0],until:last[0],samples:points.length});groups.set(r.group,group);}
+ const group=groups.get(r.group)||{key:r.group,title:r.title,unit:r.unit,rows:[]};group.rows.push({id:r.id,name:r.name,epoch:r.epoch,score,since:first[0],until:last[0],samples:points.length});groups.set(r.group,group);}
  return [...groups.values()].map(g=>({...g,rows:g.rows.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,50).map((r,i)=>({...r,rank:i+1}))}));
 }
 function restoreSupportPeriod(raw,now){const store=new Map();if(raw?.schema!==1||!Array.isArray(raw.rows))return store;
@@ -624,7 +624,7 @@ function rankTransition(before,after){if(!positive(before)||!positive(after))ret
 function periodMovementRows(store,key,rows,source,now){
  const old=store.get(key),sameSource=old?.source===source;
  const clean=rows.filter(r=>typeof r.id==='string'&&Number.isSafeInteger(r.rank)&&r.rank>0&&Number.isFinite(r.score)&&Number.isSafeInteger(r.until)&&r.until<=now);
- const identity=r=>JSON.stringify([r.id,r.startedAt??null]),signature=JSON.stringify(clean.map(r=>[identity(r),r.rank,r.score,r.until,r.since??null]));
+ const identity=r=>JSON.stringify([r.id,r.startedAt??r.epoch??null]),signature=JSON.stringify(clean.map(r=>[identity(r),r.rank,r.score,r.until,r.since??null]));
  if(sameSource&&old.signature===signature)return rows.map(r=>({...r,...(old.moves.get(identity(r))||{move:'—',scoreChange:null})}));
  const current=new Map(),moves=new Map();for(const r of clean){const id=identity(r),prev=sameSource?old.rows.get(id):null;
   const comparable=prev&&r.until>=prev.until&&r.since>=prev.since;
@@ -682,7 +682,7 @@ function reviewedAiPeriodGroups(store,doc,frame,p,period,now){
    const key=JSON.stringify([p,g.model,g.scope,g.keys,x.d.id,x.d.startedAt]),saved=store.get(key);
    if(!saved||saved.at!==x.d.observedAt)return [];
    const points=saved.points.filter(t=>t[0]>=cutoff&&t[0]<=now);if(points.length<2)return [];
-   return [{id:x.d.id,name:safeText(x.r.name,100)||x.d.id,title:safeText(x.r.title,180)||safeText(x.d.title,180),score:Math.max(...points.map(t=>t[1])),max:x.max,samples:points.length,since:points[0][0],until:points.at(-1)[0]}];
+   return [{id:x.d.id,startedAt:x.d.startedAt,name:safeText(x.r.name,100)||x.d.id,title:safeText(x.r.title,180)||safeText(x.d.title,180),score:Math.max(...points.map(t=>t[1])),max:x.max,samples:points.length,since:points[0][0],until:points.at(-1)[0]}];
   }).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,50).map((r,i)=>({...r,rank:i+1}));
   return {key:g.key,model:g.model,scope:g.scope,keys:g.keys,rows};
  }).filter(g=>g.rows.length);
@@ -870,7 +870,7 @@ function paintPeriodRanking(now){
  if(!active)return;
  by('rows').hidden=true;by('empty').hidden=true;by('broadcastCardLink').hidden=true;
  if(ai){const target=by('periodAiRows');by('aiLocal').hidden=true;by('aiEditorial').hidden=true;by('title').textContent=(metric==='ai'?'AI総合参考ランキング':'AIおすすめ配信・参考ランキング')+'｜'+rankingPeriod+'時間';by('notice').hidden=true;by('source').textContent='管理者確認済みAI評価 ／ 観測最大値';by('periodRankingStatus').textContent='同じAIモデル・評価項目・資料範囲・配信枠で2回以上観測した参考評価のみ。閲覧中の履歴を使用し、最新承認が確認できない配信は除外します。';const groups=reviewedAiPeriodGroups(aiPeriodHistory,publicAi,frames[platform],platform,rankingPeriod,now).map(g=>({...g,rows:periodMoves('ai|'+platform+'|'+g.key+'|'+rankingPeriod,g.rows,g.model,now)})),sig=JSON.stringify([platform,metric,rankingPeriod,groups,query,favoritesOnly,[...favorites],sideAvatarSig]);if(target.dataset.signature!==sig){target.dataset.signature=sig;target.replaceChildren();for(const g of groups){const rows=g.rows.filter(r=>discoveryFilter(r,platform,query,favoritesOnly,favorites));if(!rows.length)continue;const section=el('section',null,'saved-ledger'),list=el('ol',null,'tv-board');section.append(el('h3',g.model+' ／ '+g.keys.map(k=>AI_NAMES[k]).join('・')),el('p',editorialScope(g.scope),'muted'),list);for(const r of rows){const li=el('li',null,'tv-row'),who=el('div',null,'tv-name'),a=el('a',r.name);a.href=(platform==='nico'?'https://live.nicovideo.jp/watch/':'https://kick.com/')+r.id;a.target='_blank';a.rel='noopener noreferrer';who.append(sideIdentity({url:a.href},a),el('small',r.title),el('small',editorialTime(r.since)+'～'+editorialTime(r.until)+' ／ '+r.samples+'観測'));li.append(el('strong',r.rank+'位','tv-position'),who,el('strong',r.score+'/'+r.max,'tv-value'),periodMoveLabel(r));list.append(li);}target.append(section);}if(!target.children.length)target.append(el('p','比較可能な確認済みAI観測がありません。','muted'));}return;}
- if(supplemental){const target=by('periodSupportRows');by('title').textContent=METRICS[metric]+'｜'+rankingPeriod+'時間';by('notice').hidden=true;by('source').textContent='端末内の観測履歴 ／ 公式順位と別集計';by('periodRankingStatus').textContent='期間内の取得差分。実際の期間全体の獲得額とは限りません。';const groups=supportGroupsWithMoves(platform,metric,rankingPeriod,now),sig=JSON.stringify(['support',platform,metric,rankingPeriod,groups,sideAvatarSig]);if(target.dataset.signature!==sig){target.dataset.signature=sig;renderSupportPeriod(target,groups,platform);}return;}
+ if(supplemental){const target=by('periodSupportRows');by('title').textContent=METRICS[metric]+'｜'+rankingPeriod+'時間';by('notice').hidden=true;by('source').textContent='端末内の観測履歴 ／ 公式順位と別集計';by('periodRankingStatus').textContent='期間内の取得差分。実際の期間全体の獲得額とは限りません。順位変動・集計値は前回表示との比較。';const groups=supportGroupsWithMoves(platform,metric,rankingPeriod,now),sig=JSON.stringify(['support',platform,metric,rankingPeriod,groups,sideAvatarSig]);if(target.dataset.signature!==sig){target.dataset.signature=sig;renderSupportPeriod(target,groups,platform);}return;}
  const unit=metric==='gift'||metric==='ad'?' pt':['viewers','active','followers'].includes(metric)?'人':metric==='hot'?'位':'';
  const mode=['gift','ad','followers'].includes(metric)?'観測増減':metric==='hot'?'総合順位上昇':'観測最大値';
  by('title').textContent=METRICS[metric]+'ランキング｜'+rankingPeriod+'時間';
