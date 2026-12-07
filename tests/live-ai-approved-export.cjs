@@ -25,6 +25,7 @@ assert.equal(reviewCandidates({...view,drafts:[{...a,id:'bad',key:'nico|bad|'+a.
 assert.equal(exportApproved({...view,checkedAt:now-80000,lastGood:now-85000},approval,now).expiresAt,now+5000);
 assert.equal(exportApproved({...view,lastGood:now-90000},approval,now).rows.length,0);
 assert.equal(exportApproved(view,approval,now+90000).rows.length,0);
+const press={coverage:['comments','audio','video'],intervals:Object.fromEntries(['comments','audio','video'].map(k=>[k,{from:now-60000,to:now}])),newspaper:{headline:'新聞',body:'本文'},news:{category:'視聴者の反応',headline:'速報',body:'速報本文',reason:'観測',references:['comments']}};const pressView={...view,drafts:[{...a,journalism:press}]};const pressCandidate=reviewCandidates(pressView,now)[0];assert.ok(pressCandidate.journalism.newspaper);const pressApproval={schema:1,approvals:[{digest:pressCandidate.digest,approvedAt:now}]};assert.equal(exportApproved(pressView,pressApproval,now).rows.length,1);assert.equal(exportApproved({...pressView,drafts:[{...a,journalism:{...press,newspaper:{...press.newspaper,body:'変更後'}}}]},pressApproval,now).rows.length,0);
 console.log('Reviewed AI export: exact approval digest, session, scores, expiry, source failure and private fields passed');
 
 (async()=>{
