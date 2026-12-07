@@ -213,3 +213,25 @@ const sceneFn=new Function(core+';return paperSceneFrames;')();const sceneStart=
 const timelineFn=new Function(core+';return pressTimeline;')();const keyFn=new Function(core+';return pressArticleKey;')();const testPress={id:'lv123456',context:{startedAt:started},at:now,approvedAt:now,headline:'記事',body:'本文',evidence:[{key:'comments',label:'コメント',from:started,to:now},{key:'audio',label:'音声',from:started-1,to:now},{key:'video',label:'映像',from:started,to:now+1}]};assert.deepEqual(timelineFn(testPress),[{at:started,labels:['放送開始','コメント観測開始']},{at:now,labels:['記事の観測時点','コメント観測終了']}]);assert.notEqual(keyFn(testPress,'nico','paper'),keyFn(testPress,'kick','paper'));assert.notEqual(keyFn(testPress,'nico','paper'),keyFn({...testPress,body:'別記事'},'nico','paper'));console.log('Press timeline and session-specific state keys passed');
 
 const independentAdapter=new Function(worker.slice(worker.indexOf('function safeNextProfile('),worker.indexOf('function homeThumbnailTarget('))+';return enhancedHomeFrames;')();const independentStamp=new Date(now).toISOString(),independentBase={server:'LIVE Ranking Server',mode:'hybrid-v0.5.172',status:'partial',updatedAt:independentStamp,niconicoSource:'ニコニコ生放送・公式直接取得',niconicoFetchedAt:independentStamp,niconicoStale:false,kickFetchedAt:independentStamp,kickStale:false,niconico:[{id:'lv123456',active10m:99,activeEstimate:12,activeEstimateAt:now}],kick:[{id:'channel1',viewers:50,activeUsers:20,activeWindowSeconds:600,activePartial:true}]};const bothIndependent=independentAdapter(independentBase,now);assert.equal(bothIndependent.frames.nico.entries[0].activeEstimate,12);assert.equal(bothIndependent.frames.kick.entries[0].activeUsers,null);assert.equal(bothIndependent.partial,false);const nicoOnly=independentAdapter({...independentBase,kick:undefined},now);assert.equal(nicoOnly.partial,true);assert.equal(nicoOnly.frames.nico.entries.length,1);assert.equal(nicoOnly.frames.kick,undefined);const kickOnly=independentAdapter({...independentBase,niconicoSource:'未取得'},now);assert.equal(kickOnly.partial,true);assert.equal(kickOnly.frames.kick.entries.length,1);assert.equal(kickOnly.frames.nico,undefined);assert.equal(independentAdapter({...independentBase,niconico:undefined,kick:undefined},now),null);assert.deepEqual(rankRows({...f,entries:[{id:'lv123456',rankChange:5,held:true},{id:'lv123457',rankChange:4,scoreProvisional:true},{id:'lv123458',rankChange:3}]},'nico','hot',now).map(x=>x.r.id),['lv123458']);console.log('Independent home platform failover, Nico estimate and provisional hot rank passed');
+
+
+{
+ const {extraResponseUsable:usable,extraFor:read}=new Function(core+';return {extraResponseUsable,extraFor}')();
+ const kick={status:'ok',rows:[{id:'12',rank:1,slug:'test',since:now-10000,lastAt:now,kicks:10,subscriptions:0,yen:100}]};
+ assert.equal(usable('kick','revenue',kick,now),true);
+ assert.equal(usable('kick','revenue',{status:'unavailable',rows:[]},now),false);
+ assert.equal(usable('kick','revenue',{status:'ok'},now),false);
+ assert.equal(usable('kick','revenue',{status:'ok',rows:[]},now),true);
+ assert.equal(usable('nico','events',{status:'pending',events:[]},now),false);
+ assert.equal(usable('nico','events',{status:'partial',events:[]},now),true);
+ assert.equal(usable('nico','revenue',{status:'ok',checkedAt:now,revenueRankings:[]},now),true);
+ assert.equal(usable('nico','adTotal',{status:'ok',checkedAt:now},now),false);
+ assert.equal(usable('kick','events',{live:{status:'unavailable',rows:[]},upcoming:{status:'unavailable',rows:[]}},now),false);
+ assert.equal(usable('kick','events',{live:{status:'ok',checkedAt:now,rows:[]}},now),true);
+ const cache=new Map([['kick|revenue',{doc:kick,failed:true}]]);
+ const retained=read('kick','revenue',cache,null,now);
+ assert.equal(retained.groups[0].rows[0].rank,1);
+ assert.match(retained.groups[0].note,/前回取得.*再接続待ち/);
+ assert.doesNotMatch(read('kick','revenue',new Map([['kick|revenue',{doc:kick}]]),null,now).groups[0].note,/再接続待ち/);
+ console.log('Supplemental ranking API failure: previous rows, explicit stale state, valid empty and malformed data checks passed');
+}
