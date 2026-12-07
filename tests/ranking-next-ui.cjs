@@ -268,3 +268,22 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  const final={...base,events:[{...evt,final:true,period:'ended'}]};assert.equal(officialEventGroups(final,news({latestStandings:[r]}),now).groups[0].rows[0].id,'123');assert.doesNotMatch(officialEventGroups(final,null,now).groups[0].note,/前回取得/);
  console.log('Official event freshness, equal ranks, change-only safety and final results passed');
 }
+
+{
+ const {followerValue:fv}=new Function(core+';return {followerValue}')();
+ const nico={id:'lv123456',userId:'123',publicProfile:{id:'123',checkedAt:now-1000,followers:120}};
+ const kick={id:'testkick',publicProfile:{followers:300,followersReference:true,followersCheckedAt:now-1000}};
+ assert.equal(fv('nico',nico,now),120);assert.equal(fv('kick',kick,now),300);
+ assert.equal(fv('nico',{...nico,publicProfile:{...nico.publicProfile,followers:0}},now),0);
+ assert.equal(fv('nico',{...nico,publicProfile:{...nico.publicProfile,id:'456'}},now),null);
+ assert.equal(fv('nico',{...nico,publicProfile:{...nico.publicProfile,stale:true}},now),null);
+ assert.equal(fv('nico',{...nico,publicProfile:{...nico.publicProfile,checkedAt:now+1}},now),null);
+ assert.equal(fv('kick',{...kick,publicProfile:{...kick.publicProfile,followersCheckedAt:now-86400001}},now),null);
+ assert.equal(fv('kick',{...kick,publicProfile:{...kick.publicProfile,followersReference:false}},now),null);
+ assert.equal(fv('kick',{...kick,publicProfile:{...kick.publicProfile,followers:null}},now),null);
+ assert.deepEqual(rankRows({...f,entries:[nico,{...nico,id:'lv123457',userId:'456',publicProfile:{id:'456',followers:200,checkedAt:now}},{id:'lv123458'}]},'nico','followers',now).map(x=>[x.r.id,x.v]),[['lv123457',200],['lv123456',120]]);
+ assert.deepEqual(rankRows({...f,entries:[kick,{id:'missing'}]},'kick','followers',now).map(x=>x.v),[300]);
+ assert.equal(profFn('kick',{kickFollowers161:{source:'KickTrends JP',value:100,checkedAt:now}},now).followersCheckedAt,now);
+ assert.equal(profFn('kick',{kickFollowers161:{source:'unknown',value:100,checkedAt:now}},now).followersCheckedAt,null);
+ console.log('Follower ranking: independent platforms, reference source, identity, freshness, zero and missing checks passed');
+}
