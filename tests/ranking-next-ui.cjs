@@ -454,3 +454,31 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('periodTrendNode(r)'));assert.ok(html.includes('観測間隔が長い箇所は線を接続しません'));
  console.log('Period sparklines: observed values, cumulative changes, rank direction, gaps, flat lines, cutoff and malformed samples passed');
 }
+
+{
+ const begin=worker.indexOf('const SERVER_PERIOD_BUCKET='),end=worker.indexOf('export default {async scheduled',begin);
+ const {serverPeriodEnabled:enabled,serverPeriodRows:sample,serverPeriodAggregate:aggregate}=new Function(worker.slice(begin,end)+';return {serverPeriodEnabled,serverPeriodRows,serverPeriodAggregate}')();
+ const start=now-3600000;
+ const frame=(at,gift,score,rank,more={})=>({status:'ok',home:true,stale:false,fetchedAt:new Date(at).toISOString(),entries:[{id:'lv123456',startedAt:new Date(start).toISOString(),name:'A',overallScore:score,rank,gift,giftAt:at,advertising:gift*2,advertisingAt:at,nicoConcurrentEstimate:{at,value:score*10},activeEstimateAt:at,activeEstimate:score,userId:'123',publicProfile:{id:'123',followers:100+gift,checkedAt:at},...more}]});
+ const a=sample(frame(now-1800000,100,10,3),'nico',now-1800000),b=sample(frame(now,180,20,1),'nico',now);
+ assert.equal(enabled({}),false);assert.equal(enabled({RANKING_PERIOD_HISTORY_ENABLED:'1'}),true);
+ assert.equal(sample({...frame(now,1,1,1),stale:true},'nico',now),null);
+ assert.equal(sample({...frame(now,1,1,1),home:false},'nico',now),null);
+ assert.equal(sample(frame(now-90001,1,1,1),'nico',now),null);
+ assert.equal(sample(frame(now,1,1,1,{giftAt:now-180001}),'nico',now).rows[0].values[4],null);
+ assert.equal(aggregate([a,b],'nico','gift',1,now)[0].score,80);
+ assert.equal(aggregate([a,b],'nico','ad',1,now)[0].score,160);
+ assert.equal(aggregate([a,b],'nico','momentum',1,now)[0].score,20);
+ assert.equal(aggregate([a,b],'nico','viewers',1,now)[0].score,200);
+ assert.equal(aggregate([a,b],'nico','active',1,now)[0].score,20);
+ assert.equal(aggregate([a,b],'nico','hot',1,now)[0].score,2);
+ assert.equal(aggregate([a,b],'nico','followers',1,now)[0].score,80);
+ assert.equal(aggregate([a,a],'nico','gift',1,now).length,0);
+ assert.equal(aggregate([a,sample(frame(now,20,20,1),'nico',now)],'nico','gift',1,now).length,0);
+ assert.equal(aggregate([a,sample(frame(now,180,20,1,{startedAt:new Date(now-10000).toISOString()}),'nico',now)],'nico','gift',1,now).length,0);
+ assert.equal(aggregate([a,sample(frame(now,180,20,1,{scoreModel:'changed'}),'nico',now)],'nico','momentum',1,now).length,0);
+ assert.equal(aggregate([a,b],'kick','gift',1,now).length,0);
+ assert.equal(aggregate([a,b],'nico','gift',2,now).length,0);
+ assert.ok(worker.includes('/api/ranking-period-history'));assert.ok(worker.includes('/period-history-warm'));assert.ok(worker.includes('period-last-attempt-v1'));
+ console.log('Server period history: freshness, all seven live metrics, duplicate, counter reset, session/model separation and opt-in safeguards passed');
+}
