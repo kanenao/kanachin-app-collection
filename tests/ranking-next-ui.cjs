@@ -415,3 +415,24 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('id="periodAiRows"'));assert.ok(html.includes('observeReviewedAiPeriod(aiPeriodHistory,publicAi'));
  console.log('Reviewed AI periods: evidence/model separation, repeated observations, revoked/expired approval and platform isolation passed');
 }
+
+{
+ const moves=new Function(core+';return periodMovementRows')(),s=new Map();
+ const r=(id,rank,score,until=now,since=now-5000,startedAt=now-60000)=>({id,rank,score,until,since,startedAt});
+ const first=moves(s,'nico|1',[r('a',1,20,now-2000),r('b',2,10,now-2000),r('c',3,5,now-2000)],'home',now);assert.ok(first.every(x=>x.move==='—'&&x.scoreChange===null));
+ const next=[r('b',1,30),r('a',2,15),r('c',3,5)];
+ const second=moves(s,'nico|1',next,'home',now);
+ assert.deepEqual(second.map(x=>[x.move,x.scoreChange]),[['▲ UP 2位→1位',20],['▽ DOWN 1位→2位',-5],['KEEP 3位→3位',0]]);
+ assert.deepEqual(moves(s,'nico|1',next,'home',now),second);
+ assert.ok(moves(s,'nico|6',next,'home',now).every(x=>x.move==='—'));
+ assert.ok(moves(s,'kick|1',next,'home',now).every(x=>x.scoreChange===null));
+ assert.equal(moves(s,'nico|1',[r('b',1,30,now,now-5000,now-1000)],'home',now)[0].scoreChange,null);
+ assert.equal(moves(s,'nico|1',[r('b',1,30,now,now-5000,now-1000)],'backup',now)[0].move,'—');
+ moves(s,'nico|1',[],'backup',now);assert.equal(moves(s,'nico|1',next,'backup',now)[0].scoreChange,null);
+ const epoch1={id:'user:123',rank:1,score:10,until:now-1000,since:now-5000,epoch:now-86400000};
+ moves(s,'ledger',[epoch1],'observed',now);
+ assert.equal(moves(s,'ledger',[{...epoch1,epoch:now-1000,until:now,score:100}],'observed',now)[0].scoreChange,null);
+ assert.equal(moves(s,'ledger',[{...epoch1,epoch:now-1000,until:now-500,score:200}],'observed',now)[0].scoreChange,null);
+ assert.ok(html.includes('periodMoveLabel(r)'));assert.ok(html.includes('signedFmt(r.observedChange)'));
+ console.log('Shared period moves: UP/DOWN/KEEP, signed changes, repeats, periods, platforms, sessions, sources and ledger epochs passed');
+}
