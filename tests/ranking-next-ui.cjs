@@ -305,6 +305,23 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  const ties=board(frame(now,[n(1,50,now),n(2,50,now),n(3,30,now)]),'nico',now,new Map());assert.deepEqual(ties.rows.map(r=>r.rank),[1,1,3]);
  const conflict=board(frame(now,[n(1,50,now),n(1,51,now,'lv987654')]),'nico',now,new Map());assert.equal(conflict.known,0);
  const sourceSwitch=board(frame(now,[n(1,50,now)],{home:false}),'nico',now,store);assert.equal(sourceSwitch.rows[0].change,null);assert.equal(sourceSwitch.rows[0].move,'—');
- assert.ok(html.includes('id="followerMovementRows"'));assert.ok(html.includes('paintFollowerMovement(now);paintGiftMovement(now)'));
+ assert.ok(html.includes('id="followerMovementRows"'));assert.ok(html.includes('paintFollowerMovement(now);paintFollowerHistory(now);paintGiftMovement(now)'));
  console.log('Follower sidebar: unique accounts, changes, UP/DOWN/KEEP, repeated and older samples, stale frames, ties and platform isolation passed');
+}
+
+{
+ const {followerBoard:board,restoreFollowerHistory:restore,encodeFollowerHistory:encode,followerHistoryRows:history}=new Function(core+';return {followerBoard,restoreFollowerHistory,encodeFollowerHistory,followerHistoryRows}')();
+ const n=(at,count)=>({status:'ok',home:true,stale:false,fetchedAt:new Date(at).toISOString(),entries:[{id:'lv123456',userId:'123',publicProfile:{id:'123',followers:count,checkedAt:at}}]});
+ const first=new Map();board(n(now-3000,100),'nico',now,first);
+ const loaded=restore(JSON.parse(JSON.stringify(encode(first,now))),now);assert.equal(loaded.get('nico').rows.get('123').count,100);
+ const next=board(n(now-2000,120),'nico',now,loaded);assert.equal(next.rows[0].change,20);assert.equal(next.rows[0].points.length,2);
+ const repeat=board(n(now-1000,120),'nico',now,loaded);assert.equal(repeat.rows[0].change,0);assert.equal(history(repeat,loaded,'nico',now)[0].observedChange,20);
+ assert.equal(history(repeat,loaded,'nico',now)[0].since,now-3000);
+ const refreshed=restore(JSON.parse(JSON.stringify(encode(loaded,now))),now);const end=board(n(now,110),'nico',now,refreshed);assert.equal(end.rows[0].change,-10);assert.equal(history(end,refreshed,'nico',now)[0].observedChange,10);
+ assert.equal(history({...end,fresh:false},refreshed,'nico',now).length,0);assert.equal(restore(encode(refreshed,now),now+86400001).size,0);
+ assert.equal(restore({schema:1,platforms:[{p:'nico',source:'true',stamp:now,rows:[{id:'invalid',count:20,at:now,rank:1}]}]},now).size,0);
+ assert.equal(restore({schema:0},now).size,0);
+ assert.equal(board({...n(now,100),home:false},'nico',now,refreshed).rows[0].points.length,1);
+ assert.ok(html.includes('kanachin-follower-history-v1'));assert.ok(html.includes('id="followerHistoryRows"'));
+ console.log('Follower local history: reload continuity, net observed change, bounded expiry, source isolation and malformed storage guards passed');
 }
