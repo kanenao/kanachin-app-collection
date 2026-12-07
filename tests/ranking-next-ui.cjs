@@ -325,3 +325,19 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('kanachin-follower-history-v1'));assert.ok(html.includes('id="followerHistoryRows"'));
  console.log('Follower local history: reload continuity, net observed change, bounded expiry, source isolation and malformed storage guards passed');
 }
+
+{
+ const {followerHistoryRows:history,normalizeFollowerPeriod:period}=new Function(core+';return {followerHistoryRows,normalizeFollowerPeriod}')();
+ const row={id:'123',rank:1,count:200,at:now},data={fresh:true,rows:[row]};
+ const store=new Map([['nico',{rows:new Map([['123',{points:[[now-72000000,100],[now-18000000,140],[now-1800000,180],[now,200]]}]])}]]);
+ assert.deepEqual([1,6,24].map(p=>history(data,store,'nico',now,p)[0].observedChange),[20,60,100]);
+ assert.deepEqual([1,6,24].map(p=>history(data,store,'nico',now,p)[0].samples),[2,3,4]);
+ assert.equal(history(data,store,'nico',now,1)[0].since,now-1800000);
+ assert.equal(history(data,store,'kick',now,24).length,0);
+ assert.equal(history({...data,rows:[{...row,retained:true}]},store,'nico',now,24).length,0);
+ assert.equal(history({...data,fresh:false},store,'nico',now,24).length,0);
+ assert.equal(period('6'),6);assert.equal(period(null),24);assert.equal(period('invalid'),24);
+ for(const p of [1,6,24])assert.ok(html.includes('data-follower-period="'+p+'"'));
+ assert.ok(html.includes('kanachin-follower-period-v1'));
+ console.log('Follower period rankings: one/six/24-hour observations, source isolation, stale exclusion and persistent controls passed');
+}
