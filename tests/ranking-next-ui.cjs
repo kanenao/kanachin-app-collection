@@ -482,3 +482,16 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(worker.includes('/api/ranking-period-history'));assert.ok(worker.includes('/period-history-warm'));assert.ok(worker.includes('period-last-attempt-v1'));
  console.log('Server period history: freshness, all seven live metrics, duplicate, counter reset, session/model separation and opt-in safeguards passed');
 }
+
+{
+ const pick=new Function(core+';return featuredLiveRow')(),at=new Date(now).toISOString(),entry=(id,score,extra={})=>({id,overallScore:score,...extra});
+ const frame={status:'ok',home:true,stale:false,fetchedAt:at,entries:[entry('lv123456',20,{held:true}),entry('lv123457',19,{scoreProvisional:true}),entry('lv123458',10)]};
+ assert.equal(pick(frame,'nico',now).id,'lv123458');
+ assert.equal(pick({...frame,entries:frame.entries.slice(0,2)},'nico',now),null);
+ assert.equal(pick({...frame,status:'unavailable'},'nico',now),null);
+ assert.equal(pick({...frame,entries:[entry('test',30)]},'kick',now).id,'test');
+ for(const id of ['featuredLive','featuredThumb','featuredIdentity','featuredTitle','featuredEvents','featuredMetrics','featuredSource','thumbWatch','thumbElapsed'])assert.ok(html.includes('id="'+id+'"'));
+ assert.ok(html.includes('LIVE 順位速報'));assert.ok(html.includes('paintFeatured(f,now)'));assert.ok(html.includes('event-tag-label'));assert.ok(html.includes('repeat(5,minmax(0,1fr))'));
+ assert.ok(html.includes('保存総数は未確認'));assert.ok(html.includes('/api/thumb-history?'));
+ console.log('Approved preview integration: real featured ranking selection, retained renderers, event badges and thumbnail dialog layout passed');
+}
