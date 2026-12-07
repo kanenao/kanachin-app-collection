@@ -516,3 +516,21 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.equal(read('<meta property="og:image" content="'+image+'">',url),image);assert.equal(read('<meta property="og:image" content="'+image+'">','https://audition.nicovideo.jp/embedded/ranking?key=test'),null);
  console.log('Official event banner: sidebar, verified hosts, event periods, missing images, official page metadata passed');
 }
+
+{
+ const {eventRankingChoices:choices,kickEventRanking:rank}=new Function(core+';return {eventRankingChoices,kickEventRanking}')();
+ const frame={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:'a',name:'A',viewers:10,overallScore:100,activeUsers:3,activeWindowSeconds:600},{id:'b',name:'B',viewers:20,overallScore:50,activeUsers:4,activeWindowSeconds:600},{id:'outside',name:'Outside',viewers:1000,overallScore:10000},{id:'c',name:'C',viewers:20,overallScore:70,held:true}]};
+ const event=(key,channels,extra={})=>({phase:'live',japanDomestic:true,title:key,url:'https://kick.com/events/'+key,liveChannels:channels,...extra});
+ const cache=new Map([['kick|events',{doc:{live:{status:'ok',checkedAt:now,rows:[event('one',['a','b','c','a']),event('two',['outside']),event('foreign',['a'],{japanDomestic:false})]},upcoming:{status:'ok',checkedAt:now,rows:[event('future',['a'],{phase:'upcoming'})]}}}]]);
+ const opts=choices('kick',cache,null,now);assert.equal(opts.length,3);assert.equal(opts[0].key,'https://kick.com/events/one');
+ assert.deepEqual(rank(opts[0],frame,'viewers',now).map(r=>[r.id,r.rank,r.value]),[['b',1,20],['a',2,10]]);
+ assert.deepEqual(rank(opts[0],frame,'momentum',now).map(r=>r.id),['a','b']);
+ assert.deepEqual(rank(opts[1],frame,'viewers',now).map(r=>r.id),['outside']);
+ assert.equal(rank(opts[2],frame,'viewers',now).length,0);assert.equal(rank({...opts[0],stale:true},frame,'viewers',now).length,0);
+ assert.equal(rank(opts[0],{...frame,stale:true},'viewers',now).length,0);
+ assert.deepEqual(rank(opts[0],{...frame,entries:frame.entries.map(r=>({...r,viewers:20}))},'viewers',now).map(r=>r.rank),[1,1]);
+ const nico=new Map([['nico|events',{doc:{status:'ok',events:[{key:'gift',title:'ギフト',period:'active',url:'https://koken.nicovideo.jp/campaign/event/gift',status:'ok',fetchedAt:new Date(now).toISOString(),rows:[{userId:'123',name:'A',rank:7,points:500}]},{key:'ad',title:'広告',period:'active',category:'ad-campaign',url:'https://koken.nicovideo.jp/campaign/event/ad',status:'ok',fetchedAt:new Date(now).toISOString(),rows:[{userId:'456',name:'B',rank:4,points:800}]}]}}]]);
+ const n=choices('nico',nico,null,now);assert.equal(n.length,2);assert.equal(n[0].rows[0].rank,7);assert.equal(n[1].rows[0].id,'456');
+ assert.ok(html.includes('id="eventRankingPanel"'));assert.ok(html.includes('id="eventRankingSelect"'));assert.ok(html.includes('openEventRanking(e.key)'));assert.ok(html.includes("x.key===g.key"));assert.ok(html.includes('公式イベント順位ではありません'));
+ console.log('Dedicated event rankings: distinct event participants, official positions, Kick domestic scope, ties, freshness and upcoming safeguards passed');
+}
