@@ -235,3 +235,21 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.doesNotMatch(read('kick','revenue',new Map([['kick|revenue',{doc:kick}]]),null,now).groups[0].note,/再接続待ち/);
  console.log('Supplemental ranking API failure: previous rows, explicit stale state, valid empty and malformed data checks passed');
 }
+
+{
+ const {mergeExtraEntry:merge,extraFor:read}=new Function(core+';return {mergeExtraEntry,extraFor}')();
+ const live={status:'ok',checkedAt:now-1000,rows:[{phase:'live',japanDomestic:true,title:'開催中試験',url:'https://kick.com/events/live-test'}]},upcoming={status:'ok',checkedAt:now-2000,rows:[{phase:'upcoming',japanDomestic:true,title:'開催予定試験',url:'https://kick.com/events/upcoming-test'}]};
+ const previous={doc:{live,upcoming}},partial=merge('kick','events',previous,{live:{...live,checkedAt:now},upcoming:{status:'unavailable',rows:[]}},now);
+ assert.equal(partial.partial,true);assert.equal(partial.doc.live.status,'ok');assert.equal(partial.doc.upcoming.status,'stale');assert.equal(partial.doc.upcoming.checkedAt,upcoming.checkedAt);
+ const groups=read('kick','events',new Map([['kick|events',partial]]),null,now);assert.equal(groups.groups.length,2);assert.equal(groups.groups[1].rows[0].name,'開催予定試験');assert.match(groups.groups[1].note,/前回取得/);assert.match(groups.note,/一部イベント再取得待ち/);
+ const empty=merge('kick','events',partial,{live:{status:'ok',checkedAt:now,rows:[]},upcoming:{status:'ok',checkedAt:now,rows:[]}},now);assert.equal(empty.partial,false);assert.equal(empty.doc.upcoming.rows.length,0);
+ const older=merge('kick','events',previous,{live:{status:'ok',checkedAt:now-5000,rows:[]}},now);assert.equal(older.doc.live.rows.length,1);
+ const expired=merge('kick','events',previous,null,now+3600000);assert.equal(Object.keys(expired.doc).length,0);
+ const ledger={doc:{status:'ok',checkedAt:now-1000,revenueRankings:[{owner:'user:123',rank:1,name:'配信者',points:100}],adRankings:[]}};
+ const incoming={status:'ok',checkedAt:now,adRankings:[]};
+ const retained=merge('nico','revenue',ledger,incoming,now);assert.equal(retained.failed,true);assert.equal(retained.doc.revenueRankings[0].points,100);
+ assert.equal(merge('nico','adTotal',ledger,incoming,now).failed,undefined);
+ assert.equal(merge('nico','revenue',ledger,{status:'ok',checkedAt:now-2000,revenueRankings:[]},now).doc.revenueRankings.length,1);
+ assert.equal(merge('nico','revenue',ledger,{status:'ok',checkedAt:now,revenueRankings:[]},now).doc.revenueRankings.length,0);
+ console.log('Independent Kick event phases and Nico ledgers: partial, late, expired, valid empty, and recovery checks passed');
+}
