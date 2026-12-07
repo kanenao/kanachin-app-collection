@@ -394,3 +394,24 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  for(const p of [1,6,24])assert.ok(html.includes('data-support-period="'+p+'"'));
  console.log('Support period rankings: observed increments, official final preservation, Kick units, reset, reload, failures and expiry passed');
 }
+
+{
+ const {observeReviewedAiPeriod:observe,reviewedAiPeriodGroups:groups,aiPeriodAvailable:available}=new Function(core+';return {observeReviewedAiPeriod,reviewedAiPeriodGroups,aiPeriodAvailable}')();
+ const history=new Map(),frameAt=at=>({...live,home:true,stale:false,fetchedAt:new Date(at).toISOString()});
+ const reviewed=(at,points,model='test',row=a)=>({schema:1,status:'ok',publication:'human-reviewed',generatedAt:at,expiresAt:at+90000,rows:[{...row,model,observedAt:at,generatedAt:at,approvedAt:at,expiresAt:at+300000,points,scores:{...row.scores,comments:points}}]});
+ const old=now-30000,one=reviewed(old,18),two=reviewed(now,12);
+ observe(history,one,frameAt(old),'nico',old);assert.equal(groups(history,one,frameAt(old),'nico',1,old).length,0);
+ observe(history,two,frameAt(now),'nico',now);
+ const result=groups(history,two,frameAt(now),'nico',1,now);assert.equal(result[0].rows[0].score,18);assert.equal(result[0].rows[0].max,20);assert.equal(result[0].rows[0].samples,2);
+ observe(history,two,frameAt(now),'nico',now);assert.equal(groups(history,two,frameAt(now),'nico',6,now)[0].rows[0].samples,2);
+ const other=reviewed(now,15,'other-model');observe(history,other,frameAt(now),'nico',now);assert.equal(groups(history,other,frameAt(now),'nico',24,now).length,0);
+ assert.equal(groups(history,{...two,rows:[]},frameAt(now),'nico',24,now).length,0);
+ assert.equal(groups(history,two,{...frameAt(now),home:false},'nico',24,now).length,0);
+ assert.equal(groups(history,two,frameAt(now),'kick',24,now).length,0);
+ assert.equal(groups(history,two,frameAt(now),'nico',24,now+90000).length,0);
+ assert.equal(groups(history,{...two,publication:'review-required'},frameAt(now),'nico',24,now).length,0);
+ assert.equal(groups(history,two,frameAt(now),'nico',0,now).length,0);
+ assert.equal(available('ai'),true);assert.equal(available('recommend'),true);assert.equal(available('aiNews'),false);
+ assert.ok(html.includes('id="periodAiRows"'));assert.ok(html.includes('observeReviewedAiPeriod(aiPeriodHistory,publicAi'));
+ console.log('Reviewed AI periods: evidence/model separation, repeated observations, revoked/expired approval and platform isolation passed');
+}
