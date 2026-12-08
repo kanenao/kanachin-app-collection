@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "source": "https://flowers-kick.wixsite.com/members",
+  "sourceType": "self-described unofficial project",
+  "automaticSync": false,
+  "officialMembershipConfirmed": false,
+  "reviewRequired": true,
+  "groups": {
+    "フラワーズ": [
+      "goriraimo",
+      "kase10_4",
+      "xxmaronchanxx",
+      "himawari_sunflower",
+      "dekamomochan1",
+      "kanekoneko",
+      "tajimahalkobayashi",
+      "ooki2525",
+      "momo_nico32",
+      "mocch",
+      "b_nasu_okamaru",
+      "kireta_knife",
+      "karuki",
+      "robert2525",
+      "sherikofu25"
+    ],
+    "ドライフラワーズ": [
+      "amedamanko83",
+      "nabechannoo",
+      "knifemama",
+      "shuutaso",
+      "rifa-hiragi",
+      "kyupa98",
+      "umyon39",
+      "usi-2929"
+    ]
+  },
+  "notes": [
+    "User-provided rendered HTML; source explicitly identifies itself as unofficial.",
+    "Reference only. Do not import into verified roster or infer membership changes.",
+    "Duplicate umyon39 removed; entries without Kick URLs excluded."
+  ]
+}
