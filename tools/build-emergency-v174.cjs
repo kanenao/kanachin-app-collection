@@ -10,6 +10,16 @@ function reserveExternal174(key,period,now=Date.now(),dir=process.env.RANKING_DA
  fs.writeFileSync(file+'.tmp',JSON.stringify({schema:1,at:now}),{mode:0o600});fs.renameSync(file+'.tmp',file);return true;
  }catch{return false;}finally{try{fs.rmdirSync(lock);}catch{}}
 }
+function patchExternal174(source){
+ function once(a,b){if(source.split(a).length!==2)throw Error('external gate anchor: '+a.slice(0,100));source=source.replace(a,()=>b);}
+ const old="const interval=90*60000;if(process.env.RANKING_OFFLINE_TEST==='1'||process.env.KICK_TEAM_REFERENCE_SYNC==='0')return interval;";
+ once(old,"const interval=90*60000;if(process.env.RANKING_OFFLINE_TEST==='1'||process.env.KICK_TEAM_REFERENCE_SYNC!=='1')return interval;");
+ const marker="const state=kickTeamState164(),team=KICK_TEAM_CATALOG_163[state.cursor],now=Date.now(),{month}=kickTeamMonth164(now);";
+ once(marker,"if(!require('./details.cjs').reserveExternal174('shobon-team',7*86400000))return interval;"+marker);
+ const off="const state=officialRosterState166(),source=officialRosterSources166[state.cursor];state.cursor=(state.cursor+1)%officialRosterSources166.length;";
+ once(off,off+"\n if(!require('./details.cjs').reserveExternal174('official-'+source.kind,7*86400000))return delay;");
+ return source;
+}
 function buildEmergency174(bundle){
  if(bundle.schema!==1||bundle.version!=='0.5.172')throw Error('wrong stable base');
  const files={...bundle.files};
@@ -18,15 +28,9 @@ function buildEmergency174(bundle){
  const d='function runKickReference161(rows,events){\n if(process.env.RANKING_OFFLINE_TEST===\'1\'||process.env.KICK_REFERENCE_SYNC===\'0\')return 15000;';
  files['details.cjs']=once(files['details.cjs'],d,reserveExternal174.toString()+"\nfunction runKickReference161(rows,events){\n if(process.env.RANKING_OFFLINE_TEST==='1'||process.env.KICK_REFERENCE_SYNC!=='1')return 3600000;\n if(!reserveExternal174('kicktrends',30*86400000))return 3600000;");
  files['details.cjs']+="\nmodule.exports.reserveExternal174=reserveExternal174;\n";
+ files['details.cjs']+="\n"+patchExternal174.toString()+"\nmodule.exports.patchExternal174=patchExternal174;\n";
  let s=files['server.cjs'];
- // Existing compiled server is an escaped source patch. Stop third-party roster polling; retain cache and old parser.
- const old="const interval=90*60000;if(process.env.RANKING_OFFLINE_TEST==='1'||process.env.KICK_TEAM_REFERENCE_SYNC==='0')return interval;";
- s=once(s,old,"const interval=90*60000;if(process.env.RANKING_OFFLINE_TEST==='1'||process.env.KICK_TEAM_REFERENCE_SYNC!=='1')return interval;"); 
- // Weekly even if explicitly enabled, on the entire third-party host. No opt-in by default.
- const marker="const state=kickTeamState164(),team=KICK_TEAM_CATALOG_163[state.cursor],now=Date.now(),{month}=kickTeamMonth164(now);";
- s=once(s,marker,"if(!require('./details.cjs').reserveExternal174('shobon-team',7*86400000))return interval;"+marker);
- const off="const state=officialRosterState166(),source=officialRosterSources166[state.cursor];state.cursor=(state.cursor+1)%officialRosterSources166.length;";
- s=once(s,off,off+"\\n if(!require('./details.cjs').reserveExternal174('official-'+source.kind,7*86400000))return delay;");
+ s=once(s,"module._compile(source0,__filename);","source0=require('./details.cjs').patchExternal174(source0);module._compile(source0,__filename);");
  // Existing switch still disables all team sources when set to 0.
  s=s.replaceAll('0.5.172','0.5.174');
  files['server.cjs']=s;
