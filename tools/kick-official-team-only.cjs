@@ -19,7 +19,7 @@ function officialOnlyRuntime(source){
  if(a<0||b<0)throw Error('official roster apply anchor');
  source=source.slice(0,a)+`function officialRosterApply166(reference,slug,state,now=Date.now()){
  const verified=[];if(typeof slug!=='string'||!/^[a-z0-9_-]{1,40}$/i.test(slug))return {teams:[],verified};slug=slug.toLowerCase();
- for(const source of officialRosterSources166)for(const name of source.teams){const v=state?.teams?.[name];if(v&&Number.isFinite(v.checkedAt)&&v.checkedAt<=now&&now-v.checkedAt<=7*86400000&&Array.isArray(v.active)&&v.active.includes(slug))verified.push(name);}
+ for(const source of officialRosterSources166)for(const name of source.teams){const v=state?.teams?.[name];if(v&&Number.isFinite(v.checkedAt)&&v.checkedAt<=now&&now-v.checkedAt<=21*86400000&&Array.isArray(v.active)&&v.active.includes(slug))verified.push(name);}
  return {teams:[...new Set(verified)],verified:[...new Set(verified)]};
 }
 `+source.slice(b);
@@ -37,8 +37,13 @@ function officialOnlyRuntime(source){
   }return ids.size>=3&&ids.size<=50?{'アスッカーズ':[...ids].sort()}:null;
  }
  if(kind==='rhap'&&title.includes('ラプッカーズ'))`);
+
+ // Weekly per-source reservations are written BEFORE any request (including failures), survive restarts.
+ edit("async function updateOfficialRoster166(){","function weeklyRosterPlan(sources,ledger,teams,now){\n const week=7*86400000,gap=8*3600000;\n if(!Number.isSafeInteger(now)||!ledger||ledger.schema!==1||!Number.isSafeInteger(ledger.next)||!ledger.bySource||typeof ledger.bySource!=='object'||Array.isArray(ledger.bySource))return null;\n if(now<ledger.next)return null;\n const due=[];for(const src of sources){const stored=ledger.bySource[src.kind]??0;if(!Number.isSafeInteger(stored)||stored<0)return null;const last=Math.max(0,...src.teams.map(n=>Number.isSafeInteger(teams[n]?.checkedAt)?teams[n].checkedAt:0));const until=Math.max(stored,last?last+week:0);if(now>=until)due.push({src,until});}\n due.sort((a,b)=>a.until-b.until||a.src.kind.localeCompare(b.src.kind));const src=due[0]?.src;if(!src)return null;\n return {source:src,ledger:{schema:1,next:now+gap,bySource:{...ledger.bySource,[src.kind]:now+week}}};\n}\nfunction weeklyRosterReserve166(state,now=Date.now()){\n const fs=require('node:fs'),path=require('node:path'),file=path.join(DATA,'kick-official-roster-weekly-v1.json');\n let ledger={schema:1,next:0,bySource:{}};try{if(fs.statSync(file).size>20000)return null;ledger=JSON.parse(fs.readFileSync(file,'utf8'));}catch(e){if(e.code!=='ENOENT')return null;}\n const plan=weeklyRosterPlan(officialRosterSources166,ledger,state.teams,now);if(!plan)return null;\n try{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',JSON.stringify(plan.ledger));fs.renameSync(file+'.tmp',file);}catch{return null;}\n return plan.source;\n}\nfunction weeklyRosterPostpone166(source,until){\n const fs=require('node:fs'),path=require('node:path'),file=path.join(DATA,'kick-official-roster-weekly-v1.json');try{const ledger=JSON.parse(fs.readFileSync(file,'utf8'));if(ledger.schema!==1||!Number.isSafeInteger(ledger.bySource?.[source.kind]))return;ledger.bySource[source.kind]=Math.max(ledger.bySource[source.kind],until);fs.writeFileSync(file+'.tmp',JSON.stringify(ledger));fs.renameSync(file+'.tmp',file);}catch(e){console.warn('[kick-official-roster] pause persistence failed');}\n}\nasync function updateOfficialRoster166(){");
+ edit("const state=officialRosterState166(),source=officialRosterSources166[state.cursor];state.cursor=(state.cursor+1)%officialRosterSources166.length;","const state=officialRosterState166(),source=weeklyRosterReserve166(state);if(!source)return delay;");
+ edit("schedule('kick-official-roster',updateOfficialRoster166,10800000);","schedule('kick-official-roster',updateOfficialRoster166,28800000);");
  // Avoid rapid retry after permission or rate-limit responses; keep cache.
- edit("if(!r.ok)throw Error('HTTP '+r.status);const reader=r.body?.getReader();","if(!r.ok){if([403,429].includes(r.status)){await r.body?.cancel();const ra=r.headers.get('retry-after'),n=ra&&/^\\d+$/.test(ra)?Number(ra)*1000:ra?Date.parse(ra)-Date.now():0;return Math.max(24*3600000,Number.isFinite(n)?n:0);}throw Error('HTTP '+r.status);}const reader=r.body?.getReader();");
+ edit("if(!r.ok)throw Error('HTTP '+r.status);const reader=r.body?.getReader();","if(!r.ok){if([403,429].includes(r.status)){await r.body?.cancel();const ra=r.headers.get('retry-after'),n=ra&&/^\\d+$/.test(ra)?Number(ra)*1000:ra?Date.parse(ra)-Date.now():0;const wait=Math.max(7*86400000,Number.isFinite(n)?n:0);weeklyRosterPostpone166(source,Date.now()+wait);return delay;}throw Error('HTTP '+r.status);}const reader=r.body?.getReader();");
  return source;
 }
 function patchBundleServer(source){
