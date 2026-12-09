@@ -1,5 +1,5 @@
 'use strict';
-const a=require('node:assert/strict'),core=require('../tools/live-ai-analysis.cjs'),{createAnalysisQueue:make}=require('../tools/live-ai-queue.cjs'),{createHomeEvidenceAdapter}=require('../tools/live-ai-home-evidence.cjs');
+const a=require('node:assert/strict'),core=require('../tools/live-ai-analysis.cjs'),{createAnalysisQueue:make}=require('../tools/live-ai-queue.cjs'),{createHomeEvidenceAdapter,attachCommentEvidence}=require('../tools/live-ai-home-evidence.cjs');
 let t=1800000000000;const start=t-60000;
 const input=(platform,id)=>({platform,id,title:'テスト',observedAt:t,startedAt:start,stale:false,metrics:{commentDelta:12}});
 const raw={summary:'取得値の要約',reason:'コメント観測',scores:{content:null,comments:12,interaction:null,viewers:null,change:null,support:null},references:['commentDelta']};
@@ -31,5 +31,14 @@ const response=i=>({status:'draft',draft:core.validateDraft(raw,core.evidence(i,
  a.equal(adapter.convert({...snapshot(base+120000,140,120),kickStale:true},base+120000).inputs.some(i=>i.platform==='kick'),false);
  const changed=snapshot(base+180000,150,130);changed.kick[0].startedAt=base+150000;
  a.equal(adapter.convert(changed,base+180000).inputs.find(i=>i.platform==='kick').metrics.viewerDelta,undefined);
+ const sample=input('kick','a'),summary={platform:'kick',id:'a',startedAt:sample.startedAt,observedAt:t,public:true,permitted:true,sanitized:true,summary:'企画への応援が見られる'};
+ const doc={schema:1,source:'local-public-comment-summary',generatedAt:t,rows:[summary]};
+ const enriched=attachCommentEvidence([sample],doc,t)[0];a.equal(enriched.excerptKind,'public-comment-summary');
+ const ev=core.evidence(enriched,t);a.equal(ev.allowed.content,false);a.equal(ev.allowed.change,false);a.equal(ev.allowed.comments,true);
+ a.equal(core.validateDraft({...raw,scores:{...raw.scores,content:10},references:['excerpt','commentDelta']},ev,'test',t),null);
+ for(const changed of [{permitted:false},{sanitized:false},{public:false},{platform:'nico'},{startedAt:sample.startedAt-1},{observedAt:t+1},{summary:'https://example.com'},{summary:'name@example.com'}])a.equal(attachCommentEvidence([sample],{...doc,rows:[{...summary,...changed}]},t)[0].contentExcerpt,undefined);
+ a.equal(attachCommentEvidence([sample],{...doc,rows:[summary,summary]},t)[0].contentExcerpt,undefined);
+ a.equal(attachCommentEvidence([sample],doc,t+90001)[0].contentExcerpt,undefined);
+ a.equal(attachCommentEvidence([sample],null,t)[0].contentExcerpt,undefined);
  console.log('AI queue and home evidence: rotation, single worker, backoff, expiry, stream changes, duplicate sampling, source and read-only outputs passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
