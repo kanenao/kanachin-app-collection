@@ -3,6 +3,25 @@
 const {evidence}=require('./live-ai-analysis.cjs');
 const stamp=v=>typeof v==='number'?v:typeof v==='string'?Date.parse(v):NaN;
 const count=v=>Number.isSafeInteger(v)&&v>=0;
+// Optional trusted local collector input. Only pre-sanitized comment summaries,
+// never raw chat, user identities, or arbitrary URLs.
+function attachCommentEvidence(inputs,doc,now=Date.now()){
+ if(doc?.schema!==1||doc.source!=='local-public-comment-summary'||!Number.isSafeInteger(doc.generatedAt)||doc.generatedAt>now||now-doc.generatedAt>90000||!Array.isArray(doc.rows)||doc.rows.length>150)return inputs;
+ const matches=new Map(),duplicates=new Set();
+ for(const row of doc.rows){
+  if(!row||!['nico','kick'].includes(row.platform)||typeof row.id!=='string'||!Number.isSafeInteger(row.startedAt))continue;
+  const key=row.platform+'|'+row.id+'|'+row.startedAt;
+  if(matches.has(key))duplicates.add(key);else matches.set(key,row);
+ }
+ return inputs.map(input=>{
+  const key=input.platform+'|'+input.id+'|'+input.startedAt,row=matches.get(key);
+  if(!row||duplicates.has(key)||row.public!==true||row.permitted!==true||row.sanitized!==true||!Number.isSafeInteger(row.observedAt)||row.observedAt<input.startedAt||row.observedAt>doc.generatedAt||row.observedAt>input.observedAt||input.observedAt-row.observedAt>90000||now-row.observedAt>90000)return input;
+  const summary=row.summary;
+  if(typeof summary!=='string'||!summary.trim()||summary.length>900||/[\\u0000-\\u001f\\u007f<>]/u.test(summary)||/https?:|www\\.|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/i.test(summary))return input;
+  const enriched={...input,excerptOptIn:true,contentExcerpt:'視聴者コメントの要約（配信内容の事実確認ではない）：'+summary.trim(),excerptKind:'public-comment-summary'};
+  return evidence(enriched,now)?enriched:input;
+ });
+}
 function createHomeEvidenceAdapter(){
  let previous=new Map(),lastAt=null;
  function convert(snapshot,now=Date.now()){
@@ -44,4 +63,4 @@ function createHomeEvidenceAdapter(){
  }
  return {convert};
 }
-module.exports={createHomeEvidenceAdapter};
+module.exports={createHomeEvidenceAdapter,attachCommentEvidence};
