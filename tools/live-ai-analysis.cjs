@@ -44,7 +44,7 @@ function validateDraft(raw,e,model,now=Date.now()){
  const coverage=Object.keys(AXES).filter(k=>scores[k]!==null);
  // Different evidence coverage is not comparable; never inflate to 100.
  const maxPoints=coverage.reduce((n,k)=>n+AXES[k],0);
- return {schema:1,kind:'ai-draft',publication:'review-required',key:e.key,platform:e.platform,id:e.id,title:e.title,startedAt:e.startedAt,observedAt:e.observedAt,generatedAt:now,model,scope:e.scope,summary:raw.summary.trim(),reason:raw.reason.trim(),scores,coverage,points:maxPoints?coverage.reduce((n,k)=>n+scores[k],0):null,maxPoints,references:raw.references.map(k=>({field:k,source:e.sources[k]}))};
+ return {schema:1,kind:'ai-draft',publication:'review-required',key:e.key,platform:e.platform,id:e.id,title:e.title,startedAt:e.startedAt,observedAt:e.observedAt,generatedAt:now,model,scope:e.scope,summary:raw.summary.trim(),reason:raw.reason.trim(),scores,coverage,points:maxPoints?coverage.reduce((n,k)=>n+scores[k],0):null,maxPoints,references:raw.references.map(k=>({field:k,source:e.sources[k]})),observations:Object.fromEntries(raw.references.filter(k=>Object.hasOwn(e.metrics,k)).map(k=>[k,e.metrics[k]]))};
 }
 async function analyze(input,{enabled=false,model,fetcher=globalThis.fetch,clock=Date.now}={}){
  if(!enabled)return {status:'disabled'};
@@ -69,8 +69,22 @@ function rankDrafts(drafts,{platform,model,coverage,now=Date.now()}={}){
  }
  return [...fresh.values()].sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id)).map((d,i)=>({...d,aiRank:i+1}));
 }
+const FACT_LABELS={viewers:'同時視聴者',visitors:'来場者',commentDelta:'コメント観測差分',viewerDelta:'視聴者観測差分',giftDelta:'ギフト観測差分',adDelta:'ニコニ広告観測差分',activeUsers:'アクティブ'};
 function newspaperDraft(draft,now=Date.now()){
- if(draft?.kind!=='ai-draft'||draft.publication!=='review-required'||!num(draft.observedAt)||draft.observedAt>now||now-draft.observedAt>TTL)return null;
- return {kind:'ai-news-draft',publication:'review-required',source:draft.platform==='nico'?'https://live.nicovideo.jp/watch/'+draft.id:'https://kick.com/'+draft.id,observedAt:draft.observedAt,generatedAt:draft.generatedAt,headline:'番組分析｜'+draft.title,body:draft.summary,analysisReason:draft.reason,scope:draft.scope,model:draft.model,references:draft.references};
+ if(draft?.kind!=='ai-draft'||draft.publication!=='review-required'||!num(draft.observedAt)||draft.observedAt>now||now-draft.observedAt>TTL||!num(draft.generatedAt)||draft.generatedAt<draft.observedAt||draft.generatedAt>now||!['nico','kick'].includes(draft.platform)||typeof draft.id!=='string'||!(draft.platform==='nico'?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(draft.id)||!text(draft.title,250)||!text(draft.summary,240)||!text(draft.reason,180)||!['metadata-only','content-excerpt'].includes(draft.scope))return null;
+ const refs=new Set(Array.isArray(draft.references)?draft.references.map(r=>r?.field):[]);
+ const facts=[];
+ for(const [field,label] of Object.entries(FACT_LABELS)){
+  if(!refs.has(field)||(field==='adDelta'&&draft.platform!=='nico')||(field==='viewers'&&draft.platform==='nico'))continue;
+  const value=draft.observations?.[field];if(!num(value)||(field!=='viewerDelta'&&value<0))continue;
+  facts.push({field,label,value,observedAt:draft.observedAt});
+ }
+ const v=field=>facts.find(f=>f.field===field)?.value;
+ const categories=[];
+ if((v('giftDelta')??0)>0||(v('adDelta')??0)>0)categories.push('応援');
+ if((v('viewerDelta')??0)!==0)categories.push('視聴者増減');
+ if((v('commentDelta')??0)>0)categories.push('コメント');
+ if(!categories.length)categories.push('番組情報');
+ return {kind:'ai-news-draft',publication:'review-required',platform:draft.platform,id:draft.id,source:draft.platform==='nico'?'https://live.nicovideo.jp/watch/'+draft.id:'https://kick.com/'+draft.id,observedAt:draft.observedAt,generatedAt:draft.generatedAt,headline:'番組分析｜'+draft.title,body:draft.summary,analysisReason:draft.reason,scope:draft.scope,model:draft.model,references:draft.references,categories,facts};
 }
 module.exports={AXES,scoreReferences,evidence,validateDraft,analyze,rankDrafts,newspaperDraft};
