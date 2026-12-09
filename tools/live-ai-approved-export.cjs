@@ -1,7 +1,7 @@
 'use strict';
 // Explicit human review export. No network requests, no automatic publication.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {AXES}=require('./live-ai-analysis.cjs');
+const {AXES,scoreReferences}=require('./live-ai-analysis.cjs');
 const TTL=300000,VIEW_TTL=90000,MAX_ROWS=150,MAX_BYTES=8*1024*1024;
 const int=Number.isSafeInteger;
 const clean=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/u.test(v)?v.trim():null;
@@ -16,6 +16,7 @@ function eligibleDraft(d,model,now){
  if(d.points!==points||d.maxPoints!==maxPoints||!Array.isArray(d.references)||!d.references.length||d.references.length>8)return null;
  const fields=['title','viewers','visitors','commentDelta','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'],references=d.references.map(r=>({field:r?.field,source:clean(r?.source,100)}));
  if(references.some(r=>!fields.includes(r.field)||!r.source||r.field==='excerpt'&&d.scope!=='content-excerpt')||new Set(references.map(r=>r.field)).size!==references.length)return null;
+ if(!scoreReferences(scores,references.map(r=>r.field),d.platform))return null;
  return {platform:d.platform,id:d.id,key:d.key,startedAt:d.startedAt,observedAt:d.observedAt,generatedAt:d.generatedAt,model,scope:d.scope,title:clean(d.title,250),summary:clean(d.summary,240),reason:clean(d.reason,180),scores,coverage,points,maxPoints,references};
 }
 function reviewCandidates(view,now=Date.now()){
