@@ -19,6 +19,7 @@ assert.equal(reviewCandidates({...view,drafts:[a,a]},now).length,0);
 assert.equal(reviewCandidates({...view,drafts:[{...a,points:100}]},now).length,0);
 assert.equal(reviewCandidates({...view,drafts:[{...a,summary:'<script>'}]},now).length,0);
 assert.equal(reviewCandidates({...view,drafts:[{...a,references:[{field:'excerpt',source:'test'}]}]},now).length,0);
+assert.equal(reviewCandidates({...view,drafts:[{...a,references:[{field:'title',source:'取得済み番組タイトル'}]}]},now).length,0);
 assert.equal(reviewCandidates({...view,drafts:[{...a,coverage:['content'],scores:{...a.scores,content:20,comments:null},points:20,maxPoints:25}]},now).length,0);
 assert.equal(exportApproved(view,approval,now-1).rows.length,0);
 assert.equal(reviewCandidates({...view,drafts:[{...a,id:'bad',key:'nico|bad|'+a.startedAt}]},now).length,0);
