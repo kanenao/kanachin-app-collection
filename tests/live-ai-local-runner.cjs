@@ -33,7 +33,7 @@ const {evidence,validateDraft}=require('../tools/live-ai-analysis.cjs');
  const h=buildPreview(data,now);
  assert.ok(h.indexOf('番組 first')<h.indexOf('番組 second'));
  assert.ok(h.includes('比較可能 2件'));assert.ok(h.includes('比較可能 1件'));assert.ok(h.includes('18<small>/20'));
- assert.ok(h.includes('未承認'));assert.ok(!buildPreview({...data,sourceStatus:'unavailable'},now).includes('番組 first'));
+ assert.ok(h.includes('未承認'));assert.ok(h.includes('Kick｜AIニュース・新聞の下書き'));assert.ok(h.includes('コメント観測差分 10'));assert.ok(h.includes('同時視聴者 100'));assert.ok(!buildPreview(data,now+90001).includes('コメント観測差分 10'));assert.ok(!buildPreview({...data,sourceStatus:'unavailable'},now).includes('番組 first'));
  assert.ok(!buildPreview(data,now+90001).includes('番組 first'));
  assert.ok(!buildPreview({...data,drafts:[{...x,id:'javascript:alert(1)'}]},now).includes('javascript:'));
  assert.ok(buildPreview({...data,drafts:[{...x,title:'<img src=x onerror=alert(1)>'}]},now).includes('&lt;img'));
