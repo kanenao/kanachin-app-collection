@@ -17,7 +17,7 @@ function attachCommentEvidence(inputs,doc,now=Date.now()){
   const key=input.platform+'|'+input.id+'|'+input.startedAt,row=matches.get(key);
   if(!row||duplicates.has(key)||row.public!==true||row.permitted!==true||row.sanitized!==true||!Number.isSafeInteger(row.observedAt)||row.observedAt<input.startedAt||row.observedAt>doc.generatedAt||row.observedAt>input.observedAt||input.observedAt-row.observedAt>90000||now-row.observedAt>90000)return input;
   const summary=row.summary;
-  if(typeof summary!=='string'||!summary.trim()||summary.length>900||/[\\u0000-\\u001f\\u007f<>]/u.test(summary)||/https?:|www\\.|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/i.test(summary))return input;
+  if(typeof summary!=='string'||!summary.trim()||summary.length>900||/[\u0000-\u001f\u007f<>]/u.test(summary)||/https?:|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(summary))return input;
   const enriched={...input,excerptOptIn:true,contentExcerpt:'視聴者コメントの要約（配信内容の事実確認ではない）：'+summary.trim(),excerptKind:'public-comment-summary'};
   return evidence(enriched,now)?enriched:input;
  });
