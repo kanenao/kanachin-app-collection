@@ -1,11 +1,17 @@
 'use strict';
 const a=require('node:assert/strict'),{evidence,validateDraft,analyze,rankDrafts,newspaperDraft}=require('../tools/live-ai-analysis.cjs');
 const t=1800000000000,input={platform:'kick',id:'fixture',title:'テスト番組',observedAt:t,startedAt:t-60000,stale:false,metrics:{viewers:100,viewerDelta:20,commentDelta:12}},e=evidence(input,t);
-const raw={summary:'タイトルと取得数値に基づく分析です。',reason:'コメントと視聴者の変動',scores:{content:null,comments:12,interaction:null,viewers:10,change:null,support:null},references:['title','commentDelta','viewerDelta']};
+const raw={summary:'タイトルと取得数値に基づく分析です。',reason:'コメントと視聴者の変動',scores:{content:null,comments:12,interaction:null,viewers:10,change:null,support:null},references:['title','commentDelta','viewerDelta','viewers']};
 const d=validateDraft(raw,e,'test',t);a.equal(d.points,22);a.equal(d.maxPoints,35);a.equal(d.scope,'metadata-only');a.equal(d.publication,'review-required');
 a.equal(validateDraft({...raw,scores:{...raw.scores,content:25}},e,'test',t),null);
 a.equal(validateDraft({...raw,scores:{...raw.scores,comments:21}},e,'test',t),null);
 a.equal(validateDraft({...raw,references:['invented']},e,'test',t),null);
+a.equal(validateDraft({...raw,references:['title','commentDelta','viewerDelta']},e,'test',t),null);
+a.equal(validateDraft({...raw,references:['title','viewers','viewerDelta']},e,'test',t),null);
+const rich=evidence({...input,excerptOptIn:true,contentExcerpt:'公開資料の試験抜粋',metrics:{...input.metrics,activeUsers:3,giftDelta:4}},t);
+const all={...raw,scores:{content:1,comments:2,interaction:3,viewers:4,change:5,support:6},references:['excerpt','commentDelta','activeUsers','viewers','viewerDelta','giftDelta']};
+a.equal(validateDraft(all,rich,'test',t).points,21);
+for(const field of all.references)a.equal(validateDraft({...all,references:all.references.filter(k=>k!==field)},rich,'test',t),null);
 a.equal(evidence({...input,stale:true},t),null);a.equal(evidence(input,t+300001),null);
 a.equal(evidence({...input,contentExcerpt:'not opted in'},t).excerpt,null);
 a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['comments','viewers'],now:t})[0].aiRank,1);
