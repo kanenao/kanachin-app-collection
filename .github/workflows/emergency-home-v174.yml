@@ -1,0 +1,51 @@
+name: Emergency home v174 validation
+on:
+  push:
+    branches: [fix/legacy-kicktrends-throttle-20261209]
+    paths:
+      - 'tools/build-emergency-v174.cjs'
+      - '.github/workflows/emergency-home-v174.yml'
+  pull_request:
+    paths:
+      - 'tools/build-emergency-v174.cjs'
+      - '.github/workflows/emergency-home-v174.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/build-emergency-v174.cjs
+      - name: Validate actual server bundle offline
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base.zip'
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String((Get-Content -Raw 'live-ranking-updates/validation/v0.4.7.zip.b64')))
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085') { throw 'base checksum mismatch' }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+          $root = Join-Path $env:RUNNER_TEMP 'live-ranking-server-v0.4.7'
+          $env:RANKING_OFFLINE_TEST = '1'
+          $env:RANKING_DATA_DIR = Join-Path $env:RUNNER_TEMP 'offline-v174-data'
+          node -e "const fs=require('fs'),path=require('path'),root=process.argv[1],u=require(path.join(root,'updater.cjs')),raw=fs.readFileSync('live-ranking-updates/v0.5.174-candidate.json'),dir=path.join(root,'.updates','emergency-v174');fs.mkdirSync(dir,{recursive:true});for(const [k,v] of Object.entries(u.unpack(raw,u.manifest({schema:1,channel:'stable',version:'0.5.174',bundle:'v0.5.174.json',sha256:u.sha(raw)}))))fs.writeFileSync(path.join(dir,k),v);" "$root"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dir = Join-Path $root '.updates/emergency-v174'
+          Push-Location $dir
+          try {
+            foreach ($file in @('test.cjs','thumbnail-test.cjs','regression-test.cjs','snapshot-test.cjs','details-test.cjs','live-stats-test.cjs')) {
+              node $file
+              if ($LASTEXITCODE -ne 0) { throw "$file failed" }
+            }
+          } finally { Pop-Location }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-v174-candidate-${{ matrix.os }}
+          path: live-ranking-updates/v0.5.174-candidate.json
