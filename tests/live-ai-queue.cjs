@@ -37,6 +37,17 @@ const response=i=>({status:'draft',draft:core.validateDraft(raw,core.evidence(i,
  a.equal(adapter.convert({...snapshot(base+120000,140,120),kickStale:true},base+120000).inputs.some(i=>i.platform==='kick'),false);
  const changed=snapshot(base+180000,150,130);changed.kick[0].startedAt=base+150000;
  a.equal(adapter.convert(changed,base+180000).inputs.find(i=>i.platform==='kick').metrics.viewerDelta,undefined);
+ const consistent=createHomeEvidenceAdapter();
+ consistent.convert(snapshot(base,100,100),base);
+ consistent.convert(snapshot(base+60000,130,115),base+60000);
+ const conflict=consistent.convert(snapshot(base+60000,999,999),base+60001);
+ a.equal(conflict.inputs[1].metrics.viewers,undefined);a.equal(conflict.inputs[1].metrics.viewerDelta,undefined);a.equal(conflict.inputs[0].metrics.commentDelta,undefined);
+ const backwards=snapshot(base+90000,140,110);backwards.niconico[0].commentsAt=base+30000;
+ a.equal(consistent.convert(backwards,base+90000).inputs[0].metrics.commentDelta,undefined);
+ const resumed=consistent.convert(snapshot(base+120000,160,130),base+120000);
+ a.equal(resumed.inputs[0].metrics.commentDelta,15);
+ const invalidTime=snapshot(base+180000,170,140);invalidTime.niconico[0].commentsAt=base-120000;
+ a.equal(consistent.convert(invalidTime,base+180000).inputs[0].metrics.commentDelta,undefined);
  const sample=input('kick','a'),summary={platform:'kick',id:'a',startedAt:sample.startedAt,observedAt:t,public:true,permitted:true,sanitized:true,summary:'企画への応援が見られる'};
  const doc={schema:1,source:'local-public-comment-summary',generatedAt:t,rows:[summary]};
  const enriched=attachCommentEvidence([sample],doc,t)[0];a.equal(enriched.excerptKind,'public-comment-summary');
