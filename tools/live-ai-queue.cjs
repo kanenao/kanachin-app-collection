@@ -19,6 +19,14 @@ function createAnalysisQueue({enabled=false,model,run=analyze,clock=Date.now,min
    if(old&&old.observedAt>e.observedAt)return false;
    next.set(e.key,{input:copy(input),observedAt:e.observedAt,platform:e.platform});
   }
+  // Revoke previously supplied excerpt evidence immediately when it disappears
+  // or changes source type. Also invalidate in-flight analysis of that source.
+  for(const [k,v] of next){
+   const old=active.get(k)?.input;
+   if(old?.excerptOptIn===true&&old.contentExcerpt&&(v.input.excerptOptIn!==true||!v.input.contentExcerpt||old.excerptKind!==v.input.excerptKind)){
+    drafts.delete(k);attempts.delete(k);
+   }
+  }
   active.clear();for(const [k,v] of next)active.set(k,v);
   for(const k of drafts.keys())if(!active.has(k))drafts.delete(k);
   for(const k of attempts.keys())if(!active.has(k))attempts.delete(k);
