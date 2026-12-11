@@ -18,6 +18,12 @@ const response=i=>({status:'draft',draft:core.validateDraft(raw,core.evidence(i,
  let release,called=0;const pending=make({enabled:true,model:'test',clock:()=>t,run:i=>{called++;return new Promise(resolve=>{release=()=>resolve(response(i));});}});
  const row=input('kick','a');pending.replace([row],t);const task=pending.tick();a.equal((await pending.tick()).status,'busy');a.equal(called,1);
  pending.replace([],t);pending.replace([row],t);release();a.equal((await task).status,'superseded');a.equal(pending.view().drafts.length,0);
+ const consentRow={...input('kick','consent'),excerptOptIn:true,contentExcerpt:'許可済み反応',excerptKind:'public-comment-summary'};
+ const consent=make({enabled:true,model:'test',clock:()=>t,run:async i=>response(i)});
+ consent.replace([consentRow],t);a.equal((await consent.tick()).status,'draft');a.equal(consent.view().drafts.length,1);
+ consent.replace([input('kick','consent')],t);a.equal(consent.view().drafts.length,0);a.equal(consent.view().news.length,0);
+ let resolveConsent;const inFlight=make({enabled:true,model:'test',clock:()=>t,run:i=>new Promise(resolve=>{resolveConsent=()=>resolve(response(i));})});
+ inFlight.replace([consentRow],t);const consentTask=inFlight.tick();inFlight.replace([input('kick','consent')],t);resolveConsent();a.equal((await consentTask).status,'superseded');a.equal(inFlight.view().drafts.length,0);
  const retry=make({enabled:true,model:'test',clock:()=>t,run:async()=>({status:'unavailable'})});retry.replace([row],t);a.equal((await retry.tick()).status,'retry');
  t+=15000;retry.replace([input('kick','a')],t);a.equal((await retry.tick()).status,'deferred');
  t+=45000;retry.replace([input('kick','a')],t);a.equal((await retry.tick()).status,'retry');
