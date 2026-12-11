@@ -137,6 +137,17 @@ assert.ok(html.includes('.support-card{display:none}'));console.log('Detailed br
 
 const nMetric=detailMetricData('nico',{...cardRow,visitors:3420,comments:1659,advertising:1089300,advertisingAt:now-18000,giftAt:now-109000,startedAt:new Date(now-4263000).toISOString(),nicoConcurrentEstimate:{value:288,at:now},activeEstimate:26,activeEstimateAt:now},false,new Date(now).toISOString(),null,null,now)[0].cells;
 assert.deepEqual(nMetric.map(x=>x.value),[288,26,3420,1659,1089300,51760,20704,'01:11:03']);assert.equal(nMetric[4].stamp,now-18000);assert.equal(nMetric[5].stamp,now-109000);assert.equal(nMetric[2].note,'一覧取得時刻');
+const freshness=new Function(core+';return metricFreshness;')();
+assert.equal(freshness(0,now-59999,false,now).live,true);
+assert.equal(freshness(1,now-60000,false,now).live,false);
+assert.equal(freshness(1,now,true,now).live,false);
+assert.equal(freshness(null,now,false,now).label,'未取得');
+assert.equal(freshness(1,now+1,false,now).label,'取得時刻未確認');
+assert.equal(freshness(1,now,false,now,true).label,'● LIVE（推定更新）');
+assert.equal(freshness(1,now,false,now,false,false).live,false);
+const individual=detailMetricData('nico',{...cardRow,visitors:1,visitorsAt:now-120000,comments:2,commentsAt:now-5000},false,new Date(now).toISOString(),null,null,now)[0].cells;
+assert.equal(individual[2].stamp,now-120000);assert.equal(individual[3].stamp,now-5000);
+
 const nStale=detailMetricData('nico',{...cardRow,visitors:0,advertising:0},true,new Date(now).toISOString(),null,null,now)[0].cells;assert.equal(nStale[0].value,null);assert.equal(nStale[2].value,0);assert.equal(nStale[2].previous,true);assert.equal(nStale[6].value,null);
 const rateRow={id:'testkick',startedAt:new Date(now-3600000).toISOString(),viewers:4209,channelId:'123'};
 const firstSample=viewerRateSample(null,{...rateRow,viewers:4109},now-60000);const rate=viewerRateSample(firstSample,rateRow,now);assert.equal(rate.rate,100);assert.equal(viewerRateSample(rate,rateRow,now).rate,100);assert.equal(viewerRateSample(rate,{...rateRow,startedAt:new Date(now-1000).toISOString()},now+10000).rate,null);assert.equal(viewerRateSample(rate,rateRow,now+300001).rate,null);
