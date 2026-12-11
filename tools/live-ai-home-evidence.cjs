@@ -37,25 +37,21 @@ function createHomeEvidenceAdapter(){
     const startedAt=stamp(row.startedAt),metrics={};
     const input={platform,id:row.id,title:row.title,startedAt,observedAt,stale:false,metrics};
     const e=evidence(input,now);if(!e)continue;
-    const old=previous.get(e.key),cur={};
-    if(platform==='kick'&&count(row.viewers)){
-     metrics.viewers=row.viewers;cur.viewers={at:observedAt,value:row.viewers};
-     const p=old?.viewers,dt=observedAt-(p?.at??0);
-     if(p&&dt>=45000&&dt<=75000)metrics.viewerDelta=row.viewers-p.value;
+    const old=previous.get(e.key),merged={...old};
+    // Reject time regressions and contradictory readings of the same observation.
+    function observe(k,time,value,deltaName,monotonic=false){
+     const p=old?.[k];if(!Number.isSafeInteger(time)||time<startedAt||time>at||now-time>90000||!count(value))return false;
+     if(p&&(time<p.at||time===p.at&&value!==p.value))return false;
+     if(p&&time===p.at){if(deltaName&&p.delta!==undefined)metrics[deltaName]=p.delta;return true;}
+     const dt=time-(p?.at??0),record={at:time,value};
+     if(deltaName&&p&&dt>=45000&&dt<=75000&&(!monotonic||value>=p.value)){record.delta=value-p.value;metrics[deltaName]=record.delta;}
+     merged[k]=record;return true;
     }
+    if(platform==='kick'&&observe('viewers',observedAt,row.viewers,'viewerDelta'))metrics.viewers=row.viewers;
     if(platform==='nico'){
-     const visitorsAt=stamp(row.visitorsAt);
-     if(row.visitorsSource==='公式リアルタイム統計'&&count(row.visitors)&&visitorsAt<=at&&now-visitorsAt<=90000)metrics.visitors=row.visitors;
-     const commentAt=stamp(row.commentsAt);
-     if(row.commentsSource==='公式リアルタイム統計'&&count(row.comments)&&commentAt<=at&&now-commentAt<=90000){
-      cur.comments={at:commentAt,value:row.comments};const p=old?.comments,dt=commentAt-(p?.at??0);
-      if(p&&dt>=45000&&dt<=75000&&row.comments>=p.value)metrics.commentDelta=row.comments-p.value;
-     }
+     if(row.visitorsSource==='公式リアルタイム統計'&&observe('visitors',stamp(row.visitorsAt),row.visitors,null,true))metrics.visitors=row.visitors;
+     if(row.commentsSource==='公式リアルタイム統計')observe('comments',stamp(row.commentsAt),row.comments,'commentDelta',true);
     }
-    // Preserve the last distinct observation through repeated polling; never
-    // manufacture a zero delta by reading the same frame twice.
-    const merged={};
-    for(const k of Object.keys(cur)){const p=old?.[k];if(p&&cur[k].at<p.at)continue;merged[k]=cur[k];if(p&&cur[k].at===p.at&&cur[k].value===p.value&&p.delta!==undefined){const name=k==='viewers'?'viewerDelta':'commentDelta';metrics[name]=p.delta;merged[k].delta=p.delta;}else{const name=k==='viewers'?'viewerDelta':'commentDelta';if(Object.hasOwn(metrics,name))merged[k].delta=metrics[name];}}
     if(evidence(input,now)){inputs.push(input);next.set(e.key,merged);}
    }
   }
