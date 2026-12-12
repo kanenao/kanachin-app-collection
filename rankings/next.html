@@ -581,7 +581,7 @@ function eventRankingChoices(p,cache,news,now){
 function kickEventRanking(group,frame,m,now){
  if(!group||group.period!=='active'||group.stale||!validFrame(frame,now)||staleFrame(frame,now)||!['viewers','momentum','active'].includes(m))return [];
  const members=new Set(group.channels),seen=new Set(),rows=[];
- for(const r of frame.entries){if(!r||!members.has(r.id)||!validId('kick',r.id)||seen.has(r.id)||r.held===true||m==='momentum'&&r.scoreProvisional===true)continue;seen.add(r.id);const v=value('kick',m,r,now);if(v===null)continue;rows.push({id:r.id,startedAt:r.startedAt,name:safeText(r.name,100)||r.id,url:'https://kick.com/'+r.id,score:v.toLocaleString('ja-JP')+(m==='momentum'?' pt':'人'),value:v,...rankingAvatarFields(r,'kick')});}
+ for(const r of frame.entries){if(!r||!members.has(r.id)||!validId('kick',r.id)||seen.has(r.id)||r.held===true||m==='momentum'&&r.scoreProvisional===true)continue;seen.add(r.id);const v=value('kick',m,r,now,Date.parse(frame.fetchedAt));if(v===null)continue;rows.push({id:r.id,startedAt:r.startedAt,name:safeText(r.name,100)||r.id,url:'https://kick.com/'+r.id,score:v.toLocaleString('ja-JP')+(m==='momentum'?' pt':'人'),value:v,...rankingAvatarFields(r,'kick')});}
  return rows.sort((a,b)=>b.value-a.value||a.id.localeCompare(b.id)).slice(0,50).map((r,i,a)=>({...r,rank:i>0&&r.value===a[i-1].value?a.findIndex(x=>x.value===r.value)+1:i+1}));
 }
 function extraOverview(p,cache,now,news=null){const get=m=>extraFor(p,m,cache,news,now),events=get('events'),revenue=get('revenue'),ad=p==='nico'?get('adTotal'):{groups:[]};return {groups:[...events.groups,...revenue.groups,...ad.groups],note:'公式イベント・保存累計を同時表示。右端は本人の取得値。順位の比較は同じ集計内のみ。'};}
