@@ -2179,25 +2179,68 @@ function rankingHealthPage234(data){
  return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自宅サーバー取得状況</title><main><h1>自宅サーバー取得状況</h1><p>接続：'+(data.status==="online"?"オンライン":"接続未確認")+' ／ 強化ランキング：'+(data.rankingReady?"利用可能":"準備中・取得異常")+'</p><p>バージョン：'+version+' ／ 確認時刻：'+checked+'（JST）</p><p>集計：'+age(d.snapshotAge)+' ／ ニコニコ：'+age(d.nicoAge)+'（'+state(d.nicoStale)+'） ／ Kick：'+age(d.kickAge)+'（'+state(d.kickStale)+'）</p><h2>ニコニコ生放送｜取得番組数</h2><table>'+group(d.nico,[["来場者","visitors"],["コメント","comments"],["ギフト","gift"],["広告","advertising"],["全項目が新鮮またはOFF","allFresh"]])+'</table><h2>Kick｜取得番組数</h2><table>'+group(d.kick,[["公式チャット購読確認","subscribed"],["チャット受信","received"],["10分間受信観測","observed10m"],["公開履歴10分","publicHistory10m"]])+'</table><p>未取得は0件と区別しています。受信観測は全件取得の保証ではありません。集計時点の経過秒数を表示します。CPU・メモリ使用量は現行APIから取得できません。</p><p><a href="/admin/ranking-health">再確認（20秒共有キャッシュ）</a> ／ <a href="/admin">管理画面へ戻る</a></p></main></html>';
 }
 async function homeRankingStatus(request,details=false){
- const key=new Request(new URL("/__cache/home-ranking-health-r241",request.url));
- const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt};
- try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<20000)return present(saved);}}catch{}
- let status="offline",rankingReady=false,diagnostics=null;
- // Older home servers include full event standings in /health. Keep a hard bound,
- // but allow the legacy payload until the lightweight home endpoint is deployed.
- const healthMax=2*1024*1024;
+ const key=new Request(new URL("/__cache/home-ranking-health-r274",request.url));
+ const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt,reason:r.reason,httpStatus:r.httpStatus,transport:r.transport,probes:r.probes};
  try{
-  const response=await fetch(HOME_RANKING_ORIGIN+"/health?summary=1",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
-  if(response.ok&&response.body&&/application\/json/i.test(response.headers.get("content-type")||"")&&Number(response.headers.get("content-length")||0)<=healthMax){
-   const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
-   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>healthMax){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);}finally{reader.releaseLock();}
-  }else await response.body?.cancel();
+  const hit=await caches.default.match(key);
+  if(hit){
+   const saved=await hit.json(),age=Date.now()-saved.checkedAt,ttl=saved.status==="online"?8000:3000;
+   if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(age)&&age>=0&&age<ttl)return present(saved);
+  }
  }catch{}
- const result={status,rankingReady,checkedAt:Date.now(),diagnostics};
- try{await caches.default.put(key,json(result,200,"public, max-age=20"));}catch{}
+ let status="offline",rankingReady=false,diagnostics=null,reason="network",httpStatus=null,transport="none",probes={compact:null,health:null};
+ const maxBytes=2*1024*1024;
+ async function readHomeJson(path,probe){
+  let response;
+  try{
+   response=await fetch(HOME_RANKING_ORIGIN+path,{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
+  }catch(error){
+   const why=error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":"network";
+   probes[probe]={error:why};throw Object.assign(new Error(why),{reason:why});
+  }
+  const fail=why=>Object.assign(new Error(why),{reason:why});
+  const header=(name,max)=>{const value=response.headers.get(name);return typeof value==="string"?value.slice(0,max):null;};
+  probes[probe]={httpStatus:response.status,server:header("server",80),cfRay:header("cf-ray",100),contentType:header("content-type",100)};
+  httpStatus=response.status;
+  if(!response.ok){try{await response.body?.cancel();}catch{}throw fail("http");}
+  if(!response.body||!/application\/json/i.test(response.headers.get("content-type")||"")){try{await response.body?.cancel();}catch{}throw fail("format");}
+  const declared=Number(response.headers.get("content-length")||0);
+  if(Number.isFinite(declared)&&declared>maxBytes){try{await response.body.cancel();}catch{}throw fail("size");}
+  const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
+  try{
+   while(true){
+    const {done,value}=await reader.read();if(done)break;
+    total+=value.byteLength;if(total>maxBytes){await reader.cancel();throw fail("size");}
+    raw+=decoder.decode(value,{stream:true});
+   }
+   raw+=decoder.decode();
+  }finally{reader.releaseLock();}
+  try{return JSON.parse(raw);}catch{throw fail("format");}
+ }
+ const compactFresh=(v,max)=>{const at=Date.parse(v),age=Date.now()-at;return Number.isFinite(age)&&age>=-30000&&age<=max;};
+ const compactReady=d=>compactFresh(d?.updatedAt,45000)&&["niconico","kick"].every((kind)=>d[kind+"Stale"]===false&&Array.isArray(d[kind])&&d[kind].length>0&&d[kind].length<=(kind==="niconico"?100:50)&&compactFresh(d[kind+"FetchedAt"],240000));
+ try{
+  // Probe the exact feed used by the ranking page first. This avoids a false
+  // "connecting" state when the full /health endpoint is oversized or stale.
+  transport="ranking-compact";const home=await readHomeJson("/api/rankings/compact","compact");
+  if(homeRankingPayload(home)!=="online"&&!enhancedHomeFrames(home))throw Object.assign(new Error("invalid-health"),{reason:"invalid-health"});
+  status="online";rankingReady=compactReady(home);diagnostics=rankingHealthSummary234(home);reason=rankingReady?"ready":"warming";
+ }catch(compactError){
+  reason=compactError?.reason||"network";
+  try{
+   // Older home-server builds may not expose the compact ranking endpoint.
+   transport="health-summary";const health=await readHomeJson("/health?summary=1","health");
+   status=homeRankingPayload(health);
+   if(status!=="online")throw Object.assign(new Error("invalid-health"),{reason:"invalid-health"});
+   rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);reason=rankingReady?"ready":"warming";
+  }catch(healthError){
+   status="offline";rankingReady=false;diagnostics=null;reason=healthError?.reason||reason;
+  }
+ }
+ const result={status,rankingReady,checkedAt:Date.now(),reason,httpStatus,transport,probes,diagnostics};
+ try{await caches.default.put(key,json(result,200,status==="online"?"public, max-age=8":"public, max-age=3"));}catch{}
  return present(result);
 }
-
 function directHomeWebhook(d,now=Date.now()){
  const age=now-Date.parse(d?.updatedAt);
  return d?.server==="LIVE Ranking Server"&&/^hybrid-v\d+\.\d+\.\d+$/.test(d.mode||"")&&Number.isFinite(age)&&age>=-30000&&age<=45000&&d.kickHomeWebhook?.enabled===true&&d.kickHomeWebhook?.configured===true;

@@ -8,6 +8,7 @@ on:
       - 'tests/platform-live-start-237.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
       - 'tests/ranking-admin-health-234.cjs'
+      - 'tests/home-ranking-status-fallback-274.cjs'
       - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
   push:
@@ -19,6 +20,7 @@ on:
       - 'tests/platform-live-start-237.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
       - 'tests/ranking-admin-health-234.cjs'
+      - 'tests/home-ranking-status-fallback-274.cjs'
       - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
 permissions:
@@ -36,3 +38,4 @@ jobs:
       - run: node tests/platform-live-start-237.cjs
       - run: node tests/home-ranking-edge-cache-232.cjs
       - run: node tests/ranking-admin-health-234.cjs
+      - run: node tests/home-ranking-status-fallback-274.cjs
