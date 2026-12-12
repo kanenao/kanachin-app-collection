@@ -49,3 +49,5 @@ Kick公式Webhookの公開イベント一覧にはレイド通知が含まれな
 `live-ranking-updates/v0.5.175-candidate.json` に、Kick公式サイトの未公開 `/api/v2/channels/{slug}` を最大50チャンネル・同時3件・15分キャッシュで取得する処理を追加。`followers_count` は非負整数または数字文字列のみ採用し、slug一致を確認。取得失敗・429・不正値は0にせず未取得として5分バックオフする。表示データのsourceは `Kick公式サイト直接取得`。これはKick公式Public APIではなく、Kick公式サイトが内部で使う未公開エンドポイントであるため、仕様変更・アクセス制限の可能性がある。正式manifestは変更せず、候補バンドルの単体テストを追加した段階。
 
 参考：Kick公式Webhookイベント一覧 https://github.com/KickEngineering/KickDevDocs/blob/main/events/event-types.md ／ Kick公式サイトの未公開v2エンドポイントに関する第三者技術メモ https://github.com/AnisAbdellatif/kicksdk/blob/main/docs/KICK.md 。第三者技術メモは公式仕様ではないため、実機で応答・利用条件を確認してから採用する。
+
+運用上の注意：この未公開エンドポイントはKickの公開開発者APIとして保証されたものではなく、第三者技術メモでも利用条件の確認が必要とされている。利用規約・開発者ポリシーを確認できるまでは、v0.5.175は候補扱いとし、正式manifestへ昇格・本番での定期取得を行わない。
