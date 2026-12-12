@@ -65,6 +65,27 @@ const response=i=>({status:'draft',draft:core.validateDraft(raw,core.evidence(i,
  for(const patch of [{activePartial:true},{activePartial:undefined},{activeWindowSeconds:60},{activeSampledAt:activeTime+1},{activeSampledAt:activeTime-90001},{startedAt:activeTime-599999},{activeUsers:null},{activeUsers:-1}])a.equal(activeMetrics(patch).activeUsers,undefined);
  const activeAdapter=createHomeEvidenceAdapter();activeAdapter.convert(activeSnapshot(),activeTime);
  a.equal(activeAdapter.convert(activeSnapshot({activeUsers:13}),activeTime).inputs.find(i=>i.platform==='kick').metrics.activeUsers,undefined);
+ const supportSnapshot=(at,gift,advertising,patch={})=>{const s=snapshot(at,100,100);Object.assign(s.niconico[0],{gift,advertising,giftAt:at,advertisingAt:at,giftSource:'公式リアルタイム統計',advertisingSource:'公式リアルタイム統計',nicoGiftEnabled:true},patch);return s;};
+ const supportMetrics=(ad,s,at)=>ad.convert(s,at).inputs.find(i=>i.platform==='nico').metrics;
+ const support=createHomeEvidenceAdapter();
+ a.equal(supportMetrics(support,supportSnapshot(base,100,500),base).giftDelta,undefined);
+ const supported=supportMetrics(support,supportSnapshot(base+60000,180,700),base+60000);
+ a.equal(supported.giftDelta,80);a.equal(supported.adDelta,200);
+ const supportInput={platform:'nico',id:'lv12345',title:'企画',startedAt:base-60000,observedAt:base+60000,stale:false,metrics:supported};
+ const supportEvidence=core.evidence(supportInput,base+60000);
+ a.equal(supportEvidence.allowed.support,true);
+ const supportDraft=core.validateDraft({summary:'応援の観測',reason:'ギフトと広告の増分',scores:{content:null,comments:null,interaction:null,viewers:null,change:null,support:8},references:['giftDelta','adDelta']},supportEvidence,'test',base+60000);
+ a.ok(supportDraft);a.equal(core.newspaperDraft(supportDraft,base+60000).facts.find(x=>x.field==='giftDelta').value,80);
+ const repeat=supportMetrics(support,supportSnapshot(base+60000,180,700),base+60001);a.equal(repeat.giftDelta,80);
+ const unchanged=supportMetrics(support,supportSnapshot(base+120000,180,700),base+120000);a.equal(unchanged.giftDelta,0);a.equal(unchanged.adDelta,0);
+ const corrected=supportMetrics(support,supportSnapshot(base+180000,150,600),base+180000);a.equal(corrected.giftDelta,undefined);a.equal(corrected.adDelta,undefined);
+ const switched=supportMetrics(support,supportSnapshot(base+240000,300,800,{giftSource:'公式ギフト累計API'}),base+240000);a.equal(switched.giftDelta,undefined);a.equal(switched.adDelta,200);
+ a.equal(supportMetrics(support,supportSnapshot(base+300000,350,900,{giftSource:'公式ギフト累計API'}),base+300000).giftDelta,50);
+ for(const patch of [{nicoGiftEnabled:false},{giftSource:'Cloudflare verified'},{giftAt:base+60001},{giftAt:base-90001},{gift:null},{startedAt:base+1}]){
+  const ad=createHomeEvidenceAdapter();supportMetrics(ad,supportSnapshot(base,100,500),base);
+  a.equal(supportMetrics(ad,supportSnapshot(base+60000,180,700,patch),base+60000).giftDelta,undefined);
+ }
+ const missingSupport=createHomeEvidenceAdapter();supportMetrics(missingSupport,supportSnapshot(base,100,500),base);supportMetrics(missingSupport,supportSnapshot(base+1000,100,500,{giftSource:'未取得',advertisingSource:'未取得'}),base+1000);const afterMissing=supportMetrics(missingSupport,supportSnapshot(base+60000,200,700),base+60000);a.equal(afterMissing.giftDelta,undefined);a.equal(afterMissing.adDelta,undefined);
  const sample=input('kick','a'),summary={platform:'kick',id:'a',startedAt:sample.startedAt,observedAt:t,public:true,permitted:true,sanitized:true,summary:'企画への応援が見られる'};
  const doc={schema:1,source:'local-public-comment-summary',generatedAt:t,rows:[summary]};
  const enriched=attachCommentEvidence([sample],doc,t)[0];a.equal(enriched.excerptKind,'public-comment-summary');
