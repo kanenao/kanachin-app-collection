@@ -303,7 +303,7 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  const {followerValue:fv}=new Function(core+';return {followerValue}')();
  const nico={id:'lv123456',userId:'123',publicProfile:{id:'123',checkedAt:now-1000,followers:120}};
  const kick={id:'testkick',publicProfile:{followers:300,followersReference:true,followersCheckedAt:now-1000}},officialKick={...kick,publicProfile:{followers:300,followersSource:'Kick公式サイト直接取得',followersCheckedAt:now-1000}};
- assert.equal(fv('nico',nico,now),120);assert.equal(fv('kick',kick,now),null);assert.equal(fv('kick',{...kick,publicProfile:{followers:300,followersSource:'Kick公式API',followersCheckedAt:now-1000}},now),300);
+ assert.equal(fv('nico',nico,now),120);assert.equal(fv('kick',kick,now),null);assert.equal(fv('kick',{...kick,publicProfile:{followers:300,followersSource:'Kick公式サイト直接取得',followersCheckedAt:now-1000}},now),300);
  assert.equal(fv('nico',{...nico,publicProfile:{...nico.publicProfile,followers:0}},now),0);
  assert.equal(fv('nico',{...nico,publicProfile:{...nico.publicProfile,id:'456'}},now),null);
  assert.equal(fv('nico',{...nico,publicProfile:{...nico.publicProfile,stale:true}},now),null);
@@ -313,7 +313,7 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.equal(fv('kick',{...kick,publicProfile:{...kick.publicProfile,followers:null}},now),null);
  assert.deepEqual(rankRows({...f,entries:[nico,{...nico,id:'lv123457',userId:'456',publicProfile:{id:'456',followers:200,checkedAt:now}},{id:'lv123458'}]},'nico','followers',now).map(x=>[x.r.id,x.v]),[['lv123457',200],['lv123456',120]]);
  assert.deepEqual(rankRows({...f,entries:[officialKick,{id:'missing'}]},'kick','followers',now).map(x=>x.v),[300]);
- assert.equal(profFn('kick',{kickFollowers161:{source:'KickTrends JP',value:100,checkedAt:now}},now).followersCheckedAt,null);assert.equal(profFn('kick',{kickFollowersOfficial:{source:'Kick公式API',value:100,checkedAt:now}},now).followersCheckedAt,now);
+ assert.equal(profFn('kick',{kickFollowers161:{source:'KickTrends JP',value:100,checkedAt:now}},now).followersCheckedAt,null);assert.equal(profFn('kick',{kickFollowersOfficial:{source:'Kick公式サイト直接取得',value:100,checkedAt:now}},now).followersCheckedAt,now);
  assert.equal(profFn('kick',{kickFollowers161:{source:'unknown',value:100,checkedAt:now}},now).followersCheckedAt,null);
  console.log('Follower ranking: independent platforms, reference source, identity, freshness, zero and missing checks passed');
 }
@@ -331,7 +331,7 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  const sameSample=board(frame(now-500,[n(1,99,now-2000),n(2,103,now-2000),n(3,80,now-2000)]),'nico',now,store);assert.equal(sameSample.rows[0].change,5);
  const late=board(frame(now,[n(1,99,now-2000),n(2,80,baseTime),n(3,80,now-2000)]),'nico',now,store);assert.equal(late.rows[0].count,103);assert.equal(late.rows[0].retained,true);assert.equal(late.rows[0].change,null);
  const stale=board({...b,stale:true},'nico',now,store);assert.equal(stale.fresh,false);assert.ok(stale.rows.every(r=>r.change===null&&r.move==='—'));
- const kick=board(frame(now,[{id:'channel1',name:'Kick test',publicProfile:{followers:500,followersSource:'Kick公式API',followersCheckedAt:now}}]),'kick',now,store);assert.equal(kick.rows[0].change,null);assert.equal(kick.rows[0].rank,1);
+ const kick=board(frame(now,[{id:'channel1',name:'Kick test',publicProfile:{followers:500,followersSource:'Kick公式サイト直接取得',followersCheckedAt:now}}]),'kick',now,store);assert.equal(kick.rows[0].change,null);assert.equal(kick.rows[0].rank,1);
  const ties=board(frame(now,[n(1,50,now),n(2,50,now),n(3,30,now)]),'nico',now,new Map());assert.deepEqual(ties.rows.map(r=>r.rank),[1,1,3]);
  const conflict=board(frame(now,[n(1,50,now),n(1,51,now,'lv987654')]),'nico',now,new Map());assert.equal(conflict.known,0);
  const sourceSwitch=board(frame(now,[n(1,50,now)],{home:false}),'nico',now,store);assert.equal(sourceSwitch.rows[0].change,null);assert.equal(sourceSwitch.rows[0].move,'—');
