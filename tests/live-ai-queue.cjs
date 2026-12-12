@@ -57,6 +57,14 @@ const response=i=>({status:'draft',draft:core.validateDraft(raw,core.evidence(i,
  a.equal(resumed.inputs[0].metrics.commentDelta,15);
  const invalidTime=snapshot(base+180000,170,140);invalidTime.niconico[0].commentsAt=base-120000;
  a.equal(consistent.convert(invalidTime,base+180000).inputs[0].metrics.commentDelta,undefined);
+ const activeTime=base+600000;
+ const activeSnapshot=(patch={})=>{const s=snapshot(activeTime,100,100);Object.assign(s.kick[0],{activeUsers:12,activeWindowSeconds:600,activePartial:false,activeSampledAt:new Date(activeTime).toISOString()},patch);return s;};
+ const activeMetrics=(patch={})=>createHomeEvidenceAdapter().convert(activeSnapshot(patch),activeTime).inputs.find(i=>i.platform==='kick').metrics;
+ a.equal(activeMetrics().activeUsers,12);
+ a.equal(activeMetrics({activeUsers:0}).activeUsers,0);
+ for(const patch of [{activePartial:true},{activePartial:undefined},{activeWindowSeconds:60},{activeSampledAt:activeTime+1},{activeSampledAt:activeTime-90001},{startedAt:activeTime-599999},{activeUsers:null},{activeUsers:-1}])a.equal(activeMetrics(patch).activeUsers,undefined);
+ const activeAdapter=createHomeEvidenceAdapter();activeAdapter.convert(activeSnapshot(),activeTime);
+ a.equal(activeAdapter.convert(activeSnapshot({activeUsers:13}),activeTime).inputs.find(i=>i.platform==='kick').metrics.activeUsers,undefined);
  const sample=input('kick','a'),summary={platform:'kick',id:'a',startedAt:sample.startedAt,observedAt:t,public:true,permitted:true,sanitized:true,summary:'企画への応援が見られる'};
  const doc={schema:1,source:'local-public-comment-summary',generatedAt:t,rows:[summary]};
  const enriched=attachCommentEvidence([sample],doc,t)[0];a.equal(enriched.excerptKind,'public-comment-summary');
