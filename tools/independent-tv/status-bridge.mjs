@@ -3,7 +3,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {validateTvState} from '../../rankings/independent-tv.mjs';
-const LOCAL='http://127.0.0.1:9997/v3/paths/list',INTERVAL=10000,MAX=32768;
+const LOCAL='http://127.0.0.1:9997/v3/paths/list',METRICS='http://127.0.0.1:9998/metrics?type=hls_sessions&path=tv',INTERVAL=10000,MAX=32768;
 export function pathStatus(doc,now){
  if(!doc||!Number.isSafeInteger(doc.itemCount)||doc.itemCount<0||!Number.isSafeInteger(doc.pageCount)||doc.pageCount<0||doc.pageCount>1||!Array.isArray(doc.items)||doc.items.length!==doc.itemCount||doc.items.length>100)return null;
  const rows=doc.items.filter(r=>r?.name==='tv');if(rows.length>1)return null;
@@ -13,11 +13,19 @@ export function pathStatus(doc,now){
  const startedAt=Date.parse(r.onlineTime);if(!Number.isSafeInteger(startedAt)||startedAt<=0||startedAt>now)return null;
  return {live:true,startedAt};
 }
-export function makeTvPayload(status,metadata,now){
+// Aggregate sessions only; never collect or transmit client identifiers.
+export function hlsSessionCount(text){
+ if(typeof text!=='string'||text.length>MAX)return null;
+ const lines=text.split(/\r?\n/).filter(l=>/^hls_sessions\{path="tv"\}(?:\s|$)/.test(l));
+ if(lines.length!==1)return null;
+ const match=/^hls_sessions\{path="tv"\}\s+(\d{1,7})\s*$/.exec(lines[0]);
+ if(!match)return null;const n=Number(match[1]);return Number.isSafeInteger(n)&&n<=1000000?n:null;
+}
+export function makeTvPayload(status,metadata,now,viewerSessions=null){
  if(!status||!metadata||!Array.isArray(metadata.schedule)||metadata.schedule.length>48)return null;
  const schedule=metadata.schedule.filter(p=>p&&Number.isSafeInteger(p.to)&&p.to>now);
  const current=schedule.find(p=>p.from<=now&&now<p.to);
- return validateTvState({schema:1,observedAt:now,live:status.live,startedAt:status.startedAt,title:status.live?(current?.title??metadata.title??'KANACHIN TV'):'放送停止',schedule},now);
+ return validateTvState({schema:1,observedAt:now,live:status.live,startedAt:status.startedAt,title:status.live?(current?.title??metadata.title??'KANACHIN TV'):'放送停止',schedule,viewerSessions},now);
 }
 export function statusEndpoint(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&u.pathname==='/api/independent-tv'?u.href:null;}catch{return null;}
@@ -30,8 +38,24 @@ export async function bridgeTick({fetcher=globalThis.fetch,clock=Date.now,metada
  let payload;
  try{
   const r=await fetcher(LOCAL,{redirect:'error',signal:AbortSignal.timeout(4000),cache:'no-store'});if(!r.ok)return {status:'source-unavailable'};
-  const doc=await boundedJson(r),meta=await metadata(),now=clock();
-  payload=makeTvPayload(pathStatus(doc,now),meta,now);if(!payload)return {status:'source-invalid'};
+  const doc=await boundedJson(r),meta=await metadata();let status=pathStatus(doc,clock()),viewerSessions=null;
+  if(status?.live){
+   try{
+    const mr=await fetcher(METRICS,{redirect:'error',signal:AbortSignal.timeout(2500),cache:'no-store'});
+    const count=mr.ok?hlsSessionCount(await mr.text()):null,observedAt=clock();
+    if(count!==null){
+     // Recheck the publishing session after the metric scrape. Never attach a count to a restarted stream.
+     const rr=await fetcher(LOCAL,{redirect:'error',signal:AbortSignal.timeout(3000),cache:'no-store'});
+     if(!rr.ok)return {status:'source-unavailable'};
+     const current=pathStatus(await boundedJson(rr),clock());
+     if(!current)return {status:'source-invalid'};
+     if(current.live&&current.startedAt===status.startedAt)viewerSessions={source:'mediamtx-hls-sessions',count,observedAt};
+     status=current;
+    }
+   }catch{viewerSessions=null;}
+  }
+  const now=clock();
+  payload=makeTvPayload(status,meta,now,viewerSessions);if(!payload)return {status:'source-invalid'};
  }catch{return {status:'source-unavailable'};}
  if(!publish)return {status:'dry-run',payload};
  try{
