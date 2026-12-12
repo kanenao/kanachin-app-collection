@@ -38,21 +38,28 @@ function fixture(fetcher){
  assert.equal(publicResult.transport,'ranking-compact');assert.equal(publicResult.reason,'ready');
  assert.equal(primary.calls.length,1);assert.ok(primary.calls[0].endsWith('/api/rankings/compact'));
  assert.equal(primary.cacheControl,'public, max-age=8');
- assert.deepEqual(Object.keys(publicResult).sort(),['checkedAt','httpStatus','rankingReady','reason','status','transport']);
+ assert.deepEqual(Object.keys(publicResult).sort(),['checkedAt','httpStatus','probes','rankingReady','reason','status','transport']);
  const cachedDetails=await primary.run(req,true);
  assert.equal(cachedDetails.transport,'ranking-compact');assert.equal(primary.calls.length,1,'online cache should be reused');
  // Older builds and compact-feed failures fall back to the lightweight health response.
  const fallback=fixture(async url=>url.endsWith('/api/rankings/compact')?new Response(null,{status:404}):new Response(JSON.stringify(health()),{headers:{'content-type':'application/json'}}));
  const fallbackResult=await fallback.run(req,true);
  assert.equal(fallbackResult.status,'online');assert.equal(fallbackResult.rankingReady,true);
- assert.equal(fallbackResult.transport,'health-summary');assert.equal(fallback.calls.length,2);
+ assert.equal(fallbackResult.transport,'health-summary');assert.equal(fallbackResult.probes.compact.httpStatus,404);assert.equal(fallbackResult.probes.health.httpStatus,200);assert.equal(fallback.calls.length,2);
  // If both probes fail, report a real HTTP reason and use a short retry cache.
  const offline=fixture(async()=>new Response(null,{status:503}));
  const offlineResult=await offline.run(req,true);
  assert.equal(offlineResult.status,'offline');assert.equal(offlineResult.reason,'http');
- assert.equal(offlineResult.httpStatus,503);assert.equal(offlineResult.transport,'health-summary');
+ assert.equal(offlineResult.httpStatus,503);assert.equal(offlineResult.transport,'health-summary');assert.equal(offlineResult.probes.compact.httpStatus,503);assert.equal(offlineResult.probes.health.httpStatus,503);
  assert.equal(offline.cacheControl,'public, max-age=3');assert.equal(offline.calls.length,2);
  await offline.run(req);assert.equal(offline.calls.length,2,'offline cache should suppress repeated probes briefly');
+ // Preserve both probe results and safe response headers for a 525 TLS failure.
+ const tlsFailure=fixture(async()=>new Response('<html>525 SSL handshake failed</html>',{status:525,headers:{'content-type':'text/html','server':'cloudflare','cf-ray':'abc123-TYO'}}));
+ const tls=await tlsFailure.run(req,true);
+ assert.equal(tls.status,'offline');assert.equal(tls.reason,'http');assert.equal(tls.httpStatus,525);
+ assert.equal(tls.transport,'health-summary');assert.equal(tls.probes.compact.httpStatus,525);assert.equal(tls.probes.health.httpStatus,525);
+ assert.equal(tls.probes.health.server,'cloudflare');assert.equal(tls.probes.health.cfRay,'abc123-TYO');
+ assert.ok(!JSON.stringify(tls).includes('525 SSL handshake failed'),'upstream response bodies must not be exposed');
  // Non-JSON responses must not be mistaken for a live home server.
  const badFormat=fixture(async url=>url.endsWith('/api/rankings/compact')?new Response('<html>login</html>',{headers:{'content-type':'text/html'}}):new Response(null,{status:503}));
  const bad=await badFormat.run(req,true);assert.equal(bad.status,'offline');assert.equal(bad.reason,'http');
