@@ -9,7 +9,7 @@ assert.equal(validFrame(f,now),true);assert.equal(staleFrame(f,now),false);asser
 const k={...f,entries:[{id:'channel1',viewers:0,activeUsers:0,activeWindowSeconds:600},{id:'channel2',viewers:null,activeUsers:99,activePartial:true,activeWindowSeconds:600},{id:'channel3',activeUsers:98,activeWindowSeconds:60}]};
 assert.deepEqual(rankRows(k,'kick','viewers',now).map(x=>x.v),[0]);
 const va=(viewers,inflated,raid,observedAt=now,evidence=['viewer-change','chat-activity','raid-signal'])=>({schema:1,source:'kanachin-ai',status:'estimated',observedAt,baseViewers:viewers,suspectedInflated:inflated,raidAdjustment:raid,confidence:88,model:'viewer-v1',evidence});
-const vr1={id:'channel-a',viewers:1000,viewerAssessment:va(1000,100,100)},vr2={id:'channel-b',viewers:900,viewerAssessment:va(900,0,100,['viewer-change','chat-activity','raid-signal'].length?now:now)};
+const vr1={id:'channel-a',viewers:1000,viewerAssessment:va(1000,100,100)},vr2={id:'channel-b',viewers:900,viewerAssessment:va(900,0,100,now)};
 assert.equal(kickViewerAssessment(vr1,now).realViewers,900);assert.equal(kickViewerAssessment(vr1,now).powerViewers,800);
 assert.equal(kickViewerAssessment(vr2,now).realViewers,900);assert.equal(kickViewerAssessment(vr2,now).powerViewers,800);
 assert.equal(kickViewerAssessment({...vr1,viewerAssessment:{...vr1.viewerAssessment,baseViewers:999}},now),null);
@@ -21,6 +21,11 @@ assert.deepEqual(rankRows({...k,entries:[vr1,vr2]},'kick','realViewers',now).map
 assert.deepEqual(rankRows({...k,entries:[vr1,vr2]},'kick','powerViewers',now).map(x=>x.v),[800,800]);
 assert.equal(rankRows({...k,entries:[{...vr1,viewerAssessment:{...vr1.viewerAssessment,observedAt:now-120001}}]},'kick','realViewers',now).length,0);
 assert.equal(rankRows({...k,entries:[vr1]},'nico','realViewers',now).length,0);
+const assessed=detailMetricData('kick',{id:'channel-a',viewers:1000,startedAt:new Date(now-60000).toISOString(),viewerAssessment:vr1.viewerAssessment},false,new Date(now).toISOString(),null,null,now)[0].cells;
+assert.deepEqual(assessed.slice(0,3).map(x=>x.value),[1000,900,800]);assert.equal(assessed[1].stamp,now);assert.equal(assessed[2].stamp,now);
+assert.equal(kickViewerAssessment({...vr1,viewerAssessment:{...vr1.viewerAssessment,source:'unknown'}},now),null);
+assert.equal(kickViewerAssessment({...vr1,viewerAssessment:{...vr1.viewerAssessment,status:'unconfirmed'}},now),null);
+
 assert.deepEqual(rankRows(k,'kick','active',now).map(x=>x.v),[0]);assert.equal(rankRows(k,'kick','ad',now).length,0);assert.equal(thumbnailUrl('kick',{id:'channel1',home:true}),'/api/home-ranking-thumbnail?service=kick&id=channel1');assert.equal(thumbnailUrl('kick',{thumbnail:'https://kick.com.evil.test/x'}),null);assert.equal(thumbnailUrl('nico',{thumbnail:'javascript:alert(1)'}),null);
 assert.ok(html.includes('従来の総合勢いを参考表示'));assert.ok(html.includes('勢い（AIではない）'));assert.ok(worker.includes('import rankingNextHtml from "./rankings/next.html"'));assert.ok(worker.includes('url.pathname==="/rankings/next"'));assert.ok(fs.readFileSync('index.html','utf8').includes('href="/rankings/next"'));console.log('Next ranking: comparable data, missing/zero, stale, safe images, honest AI fallback and route checks passed');
 
@@ -173,7 +178,7 @@ console.log('Detailed metric panels: actual sample ages, per-minute viewer rate,
 for(const [label,key] of [['同時視聴者（推定）','eye'],['実質視聴者（推定）','eye'],['実力視聴者（推定）','eye'],['来場者','person'],['コメント','chat'],['アクティブ（10分）','group'],['広告（累計）','ad'],['ギフト（累計）','gift'],['ギフト収益（試算）','yen'],['配信時間','clock'],['KICKs（24時間）','bolt'],['有効ギフトサブスク','sub'],['視聴者増減／分','trend']]){assert.equal(cardSymbolKey(label),key);assert.ok(CARD_SYMBOLS[key]);}
 assert.deepEqual(compactCardMetrics([{cells:nMetric}],'nico').map(x=>x.value),[288,26,1659,3420,1089300,51760,'01:11:03']);assert.deepEqual(compactCardMetrics(km,'kick').map(x=>x.value),[4209,null,null,175,31,100,1502,null,'01:00:00']);assert.ok(html.includes('aria-label'));assert.ok(html.includes('cardIconLegend'));console.log('Monochrome icon mapping, compact metrics, missing values and legend passed');
 
-assert.ok(html.includes('<section class="card-icon-legend" aria-labelledby="cardIconLegendTitle">'));assert.ok(!html.includes('<details class="card-icon-legend">'));assert.ok(html.includes('ニコニコ｜記号の説明'));assert.ok(html.includes('renderPlatformLegend(platform)'));assert.ok(html.includes('platformLegendLabels'));assert.ok(!html.includes('✓ 認証済み'));assert.ok(html.includes('—＝未取得'));assert.ok(html.includes('0＝取得済みのゼロ'));assert.ok(html.includes('収益は試算であり、実際の収益ではありません'));console.log('Platform-specific icon legend and data-state explanation passed');
+assert.ok(html.includes('<section class="card-icon-legend" aria-labelledby="cardIconLegendTitle">'));assert.ok(!html.includes('<details class="card-icon-legend">'));assert.ok(html.includes('ニコニコ｜記号の説明'));assert.ok(html.includes('renderPlatformLegend(platform)'));assert.ok(html.includes('platformLegendLabels'));assert.ok(html.includes('data-metric="realViewers"'));assert.ok(html.includes('data-metric="powerViewers"'));assert.equal(html.includes('KickTrends JP'),false);assert.equal(worker.includes('KickTrends JP'),false);assert.ok(!html.includes('✓ 認証済み'));assert.ok(html.includes('—＝未取得'));assert.ok(html.includes('0＝取得済みのゼロ'));assert.ok(html.includes('収益は試算であり、実際の収益ではありません'));console.log('Platform-specific icon legend and data-state explanation passed');
 
 const participant={id:'lv123456',userId:'123',publicProfile:{id:'123'}};
 assert.equal(cardEventMemberships('nico',participant,fromNews.groups,null,null,now)[0].rank,2);
