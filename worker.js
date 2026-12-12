@@ -2214,14 +2214,14 @@ async function homeRankingStatus(request,details=false){
  try{
   // Probe the exact feed used by the ranking page first. This avoids a false
   // "connecting" state when the full /health endpoint is oversized or stale.
-  const home=await readHomeJson("/api/rankings/compact");transport="ranking-compact";
+  transport="ranking-compact";const home=await readHomeJson("/api/rankings/compact");
   if(homeRankingPayload(home)!=="online"&&!enhancedHomeFrames(home))throw Object.assign(new Error("invalid-health"),{reason:"invalid-health"});
   status="online";rankingReady=compactReady(home);diagnostics=rankingHealthSummary234(home);reason=rankingReady?"ready":"warming";
  }catch(compactError){
   reason=compactError?.reason||"network";
   try{
    // Older home-server builds may not expose the compact ranking endpoint.
-   const health=await readHomeJson("/health?summary=1");transport="health-summary";
+   transport="health-summary";const health=await readHomeJson("/health?summary=1");
    status=homeRankingPayload(health);
    if(status!=="online")throw Object.assign(new Error("invalid-health"),{reason:"invalid-health"});
    rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);reason=rankingReady?"ready":"warming";
