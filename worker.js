@@ -2203,7 +2203,7 @@ async function homeRankingStatus(request,details=false){
   probes[probe]={httpStatus:response.status,server:header("server",80),cfRay:header("cf-ray",100),contentType:header("content-type",100)};
   httpStatus=response.status;
   if(!response.ok){try{await response.body?.cancel();}catch{}throw fail("http");}
-  if(!response.body||!/application\\/json/i.test(response.headers.get("content-type")||"")){try{await response.body?.cancel();}catch{}throw fail("format");}
+  if(!response.body||!/application\/json/i.test(response.headers.get("content-type")||"")){try{await response.body?.cancel();}catch{}throw fail("format");}
   const declared=Number(response.headers.get("content-length")||0);
   if(Number.isFinite(declared)&&declared>maxBytes){try{await response.body.cancel();}catch{}throw fail("size");}
   const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
