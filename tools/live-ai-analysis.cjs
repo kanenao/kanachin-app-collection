@@ -13,6 +13,10 @@ function evidence(input,now=Date.now()){
  const title=text(input.title,250);if(!title)return null;
  const metrics={};
  for(const k of METRICS){const v=input.metrics?.[k];if(v==null)continue;if(!num(v)||(k!=='viewerDelta'&&v<0))return null;metrics[k]=v;}
+ // Derived Kick viewer counts must be a complete, ordered pair bounded by the measured count.
+ if(Object.hasOwn(metrics,'realViewers')||Object.hasOwn(metrics,'powerViewers')){
+  if(input.platform!=='kick'||!Object.hasOwn(metrics,'viewers')||!Object.hasOwn(metrics,'realViewers')||!Object.hasOwn(metrics,'powerViewers')||metrics.powerViewers>metrics.realViewers||metrics.realViewers>metrics.viewers)return null;
+ }
  const sources={title:'取得済み番組タイトル',...Object.fromEntries(Object.keys(metrics).map(k=>[k,['realViewers','powerViewers'].includes(k)?'AI推定値（参考）':'取得済み数値']))};
  // Only opt-in, sanitized excerpts supplied by a trusted collector. No chat IDs,
  // account metadata, messages from private sources or raw request headers accepted.
