@@ -13,6 +13,11 @@ assert.ok(kickCandidate);assert.deepEqual(kickCandidate.observations,{realViewer
 assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,references:kickDraft.references.filter(x=>x.field!=='powerViewers')}]},now).length,0);
 assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,observations:{viewerDelta:20}}]},now).length,0);
 
+const chatDraft=validateDraft({summary:'30秒間の受信数',reason:'コメント観測',scores:{content:null,comments:12,interaction:null,viewers:null,change:null,support:null},references:['commentCount30s']},evidence({platform:'kick',id:'kickchat',title:'Kick試験',observedAt:now,startedAt:now-60000,stale:false,metrics:{commentCount30s:14}},now),model,now);
+const chatView={...view,drafts:[chatDraft]},chatCandidate=reviewCandidates(chatView,now)[0];
+assert.ok(chatCandidate);assert.equal(chatCandidate.observations.commentCount30s,14);
+assert.equal(exportApproved(chatView,{schema:1,approvals:[{digest:chatCandidate.digest,approvedAt:now}]},now).rows[0].observations.commentCount30s,14);
+assert.equal(reviewCandidates({...chatView,drafts:[{...chatDraft,observations:{commentCount30s:-1}}]},now).length,0);
 const approval={schema:1,approvals:[{digest:candidates[0].digest,approvedAt:now}]};
 const out=exportApproved(view,approval,now);assert.equal(out.publication,'human-reviewed');assert.equal(out.rows.length,1);assert.equal(out.rows[0].id,a.id);assert.equal(out.rows[0].points,12);assert.equal(out.expiresAt,now+90000);assert.equal(out.rows[0].digest,undefined);assert.equal(out.rows[0].excerpt,undefined);
 assert.equal(exportApproved(view,null,now).rows.length,0);
