@@ -59,6 +59,11 @@ function createHomeEvidenceAdapter(){
      const assessment=kickViewerMetrics(row,observedAt,now);
      if(assessment){metrics.realViewers=assessment.realViewers;metrics.powerViewers=assessment.powerViewers;}
     }
+    if(platform==='kick'&&row.activePartial===false&&row.activeWindowSeconds===600){
+     const activeAt=stamp(row.activeSampledAt);
+     // A full ten-minute window must belong to this stream and not extend past the snapshot.
+     if(Number.isSafeInteger(activeAt)&&activeAt<=observedAt&&activeAt-startedAt>=600000&&observe('activeUsers',activeAt,row.activeUsers,null))metrics.activeUsers=row.activeUsers;
+    }
     if(platform==='nico'){
      if(row.visitorsSource==='公式リアルタイム統計'&&observe('visitors',stamp(row.visitorsAt),row.visitors,null,true))metrics.visitors=row.visitors;
      if(row.commentsSource==='公式リアルタイム統計')observe('comments',stamp(row.commentsAt),row.comments,'commentDelta',true);
