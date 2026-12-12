@@ -46,12 +46,12 @@ function createHomeEvidenceAdapter(){
     const e=evidence(input,now);if(!e)continue;
     const old=previous.get(e.key),merged={...old};
     // Reject time regressions and contradictory readings of the same observation.
-    function observe(k,time,value,deltaName,monotonic=false){
+    function observe(k,time,value,deltaName,monotonic=false,source=null){
      const p=old?.[k];if(!Number.isSafeInteger(time)||time<startedAt||time>at||now-time>90000||!count(value))return false;
-     if(p&&(time<p.at||time===p.at&&value!==p.value))return false;
+     if(p&&(time<p.at||time===p.at&&(value!==p.value||(p.source??null)!==source)))return false;
      if(p&&time===p.at){if(deltaName&&p.delta!==undefined)metrics[deltaName]=p.delta;return true;}
-     const dt=time-(p?.at??0),record={at:time,value};
-     if(deltaName&&p&&dt>=45000&&dt<=75000&&(!monotonic||value>=p.value)){record.delta=value-p.value;metrics[deltaName]=record.delta;}
+     const dt=time-(p?.at??0),record={at:time,value,source};
+     if(deltaName&&p&&(p.source??null)===source&&dt>=45000&&dt<=75000&&(!monotonic||value>=p.value)){record.delta=value-p.value;metrics[deltaName]=record.delta;}
      merged[k]=record;return true;
     }
     if(platform==='kick'&&observe('viewers',observedAt,row.viewers,'viewerDelta')){
@@ -67,6 +67,14 @@ function createHomeEvidenceAdapter(){
     if(platform==='nico'){
      if(row.visitorsSource==='公式リアルタイム統計'&&observe('visitors',stamp(row.visitorsAt),row.visitors,null,true))metrics.visitors=row.visitors;
      if(row.commentsSource==='公式リアルタイム統計')observe('comments',stamp(row.commentsAt),row.comments,'commentDelta',true);
+     // Only compare dated, same-source official cumulative points in the same stream.
+     // Source changes, disabled gifts and missing observations invalidate the baseline.
+     for(const [field,delta,allowed] of [['gift','giftDelta',['公式リアルタイム統計','公式ギフト累計API']],['advertising','adDelta',['公式リアルタイム統計']]]){
+      const source=row[field+'Source'],time=stamp(row[field+'At']);
+      if((field==='gift'&&row.nicoGiftEnabled===false)||!allowed.includes(source)||!Number.isSafeInteger(time)||time>observedAt||!observe(field,time,row[field],delta,true,source)){
+       delete merged[field];
+      }
+     }
     }
     if(evidence(input,now)){inputs.push(input);next.set(e.key,merged);}
    }
