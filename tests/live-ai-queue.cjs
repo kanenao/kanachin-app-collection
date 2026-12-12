@@ -22,6 +22,10 @@ const response=i=>({status:'draft',draft:core.validateDraft(raw,core.evidence(i,
  const consent=make({enabled:true,model:'test',clock:()=>t,run:async i=>response(i)});
  consent.replace([consentRow],t);a.equal((await consent.tick()).status,'draft');a.equal(consent.view().drafts.length,1);
  consent.replace([input('kick','consent')],t);a.equal(consent.view().drafts.length,0);a.equal(consent.view().news.length,0);
+ const changedConsent=make({enabled:true,model:'test',clock:()=>t+20000,run:async i=>response(i)});
+ changedConsent.replace([consentRow],t);a.equal((await changedConsent.tick()).status,'draft');
+ changedConsent.replace([{...consentRow,contentExcerpt:'別の匿名化済み要約'}],t);a.equal(changedConsent.view().drafts.length,0);
+
  let resolveConsent;const inFlight=make({enabled:true,model:'test',clock:()=>t,run:i=>new Promise(resolve=>{resolveConsent=()=>resolve(response(i));})});
  inFlight.replace([consentRow],t);const consentTask=inFlight.tick();inFlight.replace([input('kick','consent')],t);resolveConsent();a.equal((await consentTask).status,'superseded');a.equal(inFlight.view().drafts.length,0);
  const retry=make({enabled:true,model:'test',clock:()=>t,run:async()=>({status:'unavailable'})});retry.replace([row],t);a.equal((await retry.tick()).status,'retry');
