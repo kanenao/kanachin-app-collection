@@ -18,7 +18,7 @@ a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['comments','viewe
 a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['viewers'],now:t}).length,0);
 a.equal(rankDrafts([d],{platform:'nico',model:'test',coverage:['comments','viewers'],now:t}).length,0);
 const news=newspaperDraft(d,t);
-a.equal(news.publication,'review-required');
+a.equal(news.publication,'review-required');a.deepEqual(news.evidenceSummary,{scoredAxes:2,totalAxes:6,referenceCount:4,numericFacts:3,scope:'metadata-only'});
 a.deepEqual(news.categories,['視聴者増減','コメント']);
 a.equal(news.source,'https://kick.com/fixture');
 a.equal(news.facts.find(f=>f.field==='viewers').value,100);
@@ -28,7 +28,7 @@ a.equal(newspaperDraft({...d,generatedAt:t+1},t),null);
 a.equal(newspaperDraft({...d,observations:{viewers:100,viewerDelta:-20,commentDelta:0,giftDelta:99}},t).facts.some(f=>f.field==='giftDelta'),false);
 a.deepEqual(newspaperDraft({...d,observations:{viewers:100,viewerDelta:-20,commentDelta:0}},t).categories,['視聴者増減']);
 a.equal(newspaperDraft({...d,observations:{viewers:100,viewerDelta:-20,commentDelta:0}},t).facts.find(f=>f.field==='commentDelta').value,0);
-a.deepEqual(newspaperDraft({...d,observations:undefined},t).categories,['番組情報']);
+a.deepEqual(newspaperDraft({...d,references:[{field:'title',source:'取得済み番組タイトル'}],observations:undefined},t).categories,['番組情報']);a.equal(newspaperDraft({...d,coverage:['invented']},t),null);a.equal(newspaperDraft({...d,references:[{field:'viewerDelta',source:'取得済み数値'}],observations:undefined},t),null);
 a.deepEqual(newspaperDraft(validateDraft(all,rich,'test',t),t).categories,['応援','視聴者増減','コメント']);a.equal(newspaperDraft(d,t+300001),null);
 (async()=>{
  const fetcher=async(url,opts)=>{a.equal(url,'http://127.0.0.1:11434/api/chat');a.equal(opts.redirect,'error');const p=JSON.parse(opts.body);a.equal(p.stream,false);a.equal(p.model,'test');a.equal(p.messages[0].role,'system');return new Response(JSON.stringify({done:true,message:{role:'assistant',content:JSON.stringify(raw)}}),{headers:{'content-type':'application/json'}});};
