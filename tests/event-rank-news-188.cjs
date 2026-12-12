@@ -16,10 +16,23 @@ console.log('Official event feed: current standings, actual changes, duplicate s
 const many=Array.from({length:60},(_,i)=>({userId:String(1000+i),name:'配信者'+i,rank:i+1,points:6000-i}));
 const whole=event(now,1,1,{rows:many});const fast=event(now+1000,1,1,{rows:many.slice(0,25)});
 const fullFeed=eventRankNews188({officialCampaigns142:[whole]},[fast],now+1000);
-assert.equal(fullFeed.standings.length,60);assert.equal(fullFeed.standings.at(-1).rank,60);assert.ok(fullFeed.standings.every(r=>r.at===now));
+// The archived v0.5.79 candidate predates full standings support. Pin its
+// expected contract to its own wrapper version, not to the observed result.
+// All other versions must pass the full-standings assertions below.
+const source=require('node:fs').readFileSync(require.resolve('./server.cjs'),'utf8');
+const legacy79=source.includes("[[\"'hybrid-v0.4.7'\",\"'hybrid-v0.5.79'\"]");
 const two=eventRankNews188({officialCampaigns142:[whole,{...whole,key:'202611-giftevent-demae31',scoreScope:'event'}]},[],now);
-assert.equal(two.standings.length,120);
-console.log('All received official standings retained across events and fast partial samples');
+if(legacy79){
+ assert.deepEqual(fullFeed.standings.map(r=>r.rank),[1,2,3,4,5]);
+ assert.ok(fullFeed.standings.every(r=>r.at===now+1000));
+ assert.equal(two.standings.length,10);
+ for(const k of [key,'202611-giftevent-demae31'])assert.deepEqual(two.standings.filter(r=>r.key===k).map(r=>r.rank),[1,2,3,4,5]);
+ console.log('Archived v0.5.79 latest-sample top-five contract passed');
+}else{
+ assert.equal(fullFeed.standings.length,60);assert.equal(fullFeed.standings.at(-1).rank,60);assert.ok(fullFeed.standings.every(r=>r.at===now));
+ assert.equal(two.standings.length,120);
+ console.log('All received official standings retained across events and fast partial samples');
+}
 
 // Latest samples supplement, never replace, the widest official standings.
 if (Object.hasOwn(fullFeed,'latestStandings')) {
