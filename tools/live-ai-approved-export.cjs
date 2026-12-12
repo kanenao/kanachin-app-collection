@@ -23,7 +23,7 @@ function eligibleDraft(d,model,now){
  for(const ref of references)if(numericFields.includes(ref.field)){const v=observations[ref.field];if(!int(v)||(ref.field!=='viewerDelta'&&v<0))return null;}
  if(!scoreReferences(scores,references.map(r=>r.field),d.platform,observations))return null;
  const journalism=d.journalism==null?null:validateJournalism(d.journalism,d.observedAt);if(d.journalism!=null&&!journalism)return null;if(journalism&&Object.values(journalism.intervals).some(v=>v.from<d.startedAt))return null;
- return {...(journalism?{journalism}:{}),observations:Object.fromEntries(numericFields.filter(k=>Object.hasOwn(observations,k)).map(k=>[k,observations[k]])),platform:d.platform,id:d.id,key:d.key,startedAt:d.startedAt,observedAt:d.observedAt,generatedAt:d.generatedAt,model,scope:d.scope,title:clean(d.title,250),summary:clean(d.summary,240),reason:clean(d.reason,180),scores,coverage,points,maxPoints,references};
+ return {schema:1,kind:'ai-draft',publication:'review-required',...(journalism?{journalism}:{}),observations:Object.fromEntries(numericFields.filter(k=>Object.hasOwn(observations,k)).map(k=>[k,observations[k]])),platform:d.platform,id:d.id,key:d.key,startedAt:d.startedAt,observedAt:d.observedAt,generatedAt:d.generatedAt,model,scope:d.scope,title:clean(d.title,250),summary:clean(d.summary,240),reason:clean(d.reason,180),scores,coverage,points,maxPoints,references};
 }
 function reviewCandidates(view,now=Date.now()){
  if(view?.schema!==1||view.publication!=='review-required'||view.sourceStatus!=='ok'||!fresh(view.checkedAt,now,VIEW_TTL)||!fresh(view.lastGood,now,VIEW_TTL)||!clean(view.model,80)||!Array.isArray(view.drafts)||view.drafts.length>MAX_ROWS)return [];
