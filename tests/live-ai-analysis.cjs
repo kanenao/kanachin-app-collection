@@ -17,6 +17,13 @@ a.equal(evidence({...input,contentExcerpt:'not opted in'},t).excerpt,null);
 a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['comments','viewers'],now:t})[0].aiRank,1);
 a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['viewers'],now:t}).length,0);
 a.equal(rankDrafts([d],{platform:'nico',model:'test',coverage:['comments','viewers'],now:t}).length,0);
+const estimatedEvidence=evidence({...input,metrics:{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}},t);
+a.equal(estimatedEvidence.allowed.viewers,true);a.equal(estimatedEvidence.sources.realViewers,'AI推定値（参考）');
+const estimatedRaw={summary:'推定視聴者数を含む分析',reason:'取得根拠のある視聴者推定値',scores:{content:null,comments:null,interaction:null,viewers:10,change:null,support:null},references:['title','realViewers','powerViewers','viewerDelta']};
+const estimatedDraft=validateDraft(estimatedRaw,estimatedEvidence,'test',t);a.equal(estimatedDraft.points,10);
+a.equal(validateDraft({...estimatedRaw,references:['title','realViewers','viewerDelta']},estimatedEvidence,'test',t),null);
+const estimatedNews=newspaperDraft(estimatedDraft,t);a.equal(estimatedNews.facts.find(f=>f.field==='realViewers').value,80);a.equal(estimatedNews.facts.find(f=>f.field==='powerViewers').value,70);
+
 const news=newspaperDraft(d,t);
 a.equal(news.publication,'review-required');a.deepEqual(news.evidenceSummary,{scoredAxes:2,totalAxes:6,referenceCount:4,numericFacts:3,scope:'metadata-only'});
 a.deepEqual(news.categories,['視聴者増減','コメント']);
