@@ -7,6 +7,12 @@ const make=(id,points)=>validateDraft({summary:'取得数値の要約',reason:'�
 const a=make('lv12345',12),b=make('lv12346',18);
 const view={schema:1,publication:'review-required',sourceStatus:'ok',checkedAt:now,lastGood:now,model,drafts:[a,b]};
 const candidates=reviewCandidates(view,now);assert.equal(candidates.length,2);assert.match(candidates[0].digest,/^[a-f0-9]{64}$/);
+const kickDraft=validateDraft({summary:'推定値の根拠を確認',reason:'視聴者差分と推定指標',scores:{content:null,comments:null,interaction:null,viewers:10,change:null,support:null},references:['title','realViewers','powerViewers','viewerDelta']},evidence({platform:'kick',id:'kickfixture',title:'Kick試験',observedAt:now,startedAt:now-60000,stale:false,metrics:{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}},now),model,now);
+const kickView={...view,drafts:[kickDraft]},kickCandidate=reviewCandidates(kickView,now)[0];
+assert.ok(kickCandidate);assert.deepEqual(kickCandidate.observations,{realViewers:80,powerViewers:70,viewerDelta:20});
+assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,references:kickDraft.references.filter(x=>x.field!=='powerViewers')}]},now).length,0);
+assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,observations:{viewerDelta:20}}]},now).length,0);
+
 const approval={schema:1,approvals:[{digest:candidates[0].digest,approvedAt:now}]};
 const out=exportApproved(view,approval,now);assert.equal(out.publication,'human-reviewed');assert.equal(out.rows.length,1);assert.equal(out.rows[0].id,a.id);assert.equal(out.rows[0].points,12);assert.equal(out.expiresAt,now+90000);assert.equal(out.rows[0].digest,undefined);assert.equal(out.rows[0].excerpt,undefined);
 assert.equal(exportApproved(view,null,now).rows.length,0);
