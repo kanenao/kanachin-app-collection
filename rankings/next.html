@@ -445,7 +445,7 @@ function kickViewerAssessment(r,now,frameAt=now){
  if(a.raidAdjustment>0&&!a.evidence.includes('raid-signal'))return null;
  return {observedAt:at,baseViewers:base,suspectedInflated:a.suspectedInflated,raidAdjustment:a.raidAdjustment,realViewers:base-a.suspectedInflated,powerViewers:base-a.suspectedInflated-a.raidAdjustment,confidence:a.confidence,model:a.model,evidence:a.evidence};
 }
-function value(p,m,r,now){
+function value(p,m,r,now,frameAt=now){
  if(m==='followers')return followerValue(p,r,now);
  if(m==='ai'||m==='momentum')return number(r.overallScore);
  if(m==='hot')return r.held===true||r.scoreProvisional===true?null:delta(r.rankChange);
