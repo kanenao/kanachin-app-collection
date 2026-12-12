@@ -45,7 +45,12 @@ const response=i=>({status:'draft',draft:core.validateDraft(raw,core.evidence(i,
  consistent.convert(snapshot(base,100,100),base);
  consistent.convert(snapshot(base+60000,130,115),base+60000);
  const conflict=consistent.convert(snapshot(base+60000,999,999),base+60001);
- a.equal(conflict.inputs[1].metrics.viewers,undefined);a.equal(conflict.inputs[1].metrics.viewerDelta,undefined);a.equal(conflict.inputs[0].metrics.commentDelta,undefined);
+ a.equal(conflict.inputs[1].metrics.viewers,undefined);a.equal(conflict.inputs[1].metrics.realViewers,undefined);a.equal(conflict.inputs[1].metrics.powerViewers,undefined);a.equal(conflict.inputs[1].metrics.viewerDelta,undefined);a.equal(conflict.inputs[0].metrics.commentDelta,undefined);
+ const preSession=snapshot(base,100,100);preSession.kick[0].viewerAssessment.observedAt=base-60001;
+ const preSessionMetrics=createHomeEvidenceAdapter().convert(preSession,base).inputs.find(i=>i.platform==='kick').metrics;
+ a.equal(preSessionMetrics.viewers,100);a.equal(preSessionMetrics.realViewers,undefined);a.equal(preSessionMetrics.powerViewers,undefined);
+ const boundary=snapshot(base,100,100);boundary.kick[0].viewerAssessment.observedAt=base-60000;
+ a.equal(createHomeEvidenceAdapter().convert(boundary,base).inputs.find(i=>i.platform==='kick').metrics.realViewers,90);
  const backwards=snapshot(base+90000,140,110);backwards.niconico[0].commentsAt=base+30000;
  a.equal(consistent.convert(backwards,base+90000).inputs[0].metrics.commentDelta,undefined);
  const resumed=consistent.convert(snapshot(base+120000,160,130),base+120000);
