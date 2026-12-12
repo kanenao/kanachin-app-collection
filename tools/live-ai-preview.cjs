@@ -5,11 +5,11 @@ const {AXES,rankDrafts}=require('./live-ai-analysis.cjs');
 const {reviewCandidates}=require('./live-ai-approved-export.cjs');
 const names={content:'内容',comments:'コメント',interaction:'交流',viewers:'視聴者',change:'展開',support:'応援'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const metricLabels={viewers:'同時視聴者',realViewers:'実質視聴者（推定）',powerViewers:'実力視聴者（推定）',visitors:'来場者',commentDelta:'コメント差分',viewerDelta:'視聴者差分',giftDelta:'ギフト差分',adDelta:'ニコニ広告差分',activeUsers:'アクティブ'};
+const metricLabels={viewers:'同時視聴者',realViewers:'実質視聴者（推定）',powerViewers:'実力視聴者（推定）',visitors:'来場者',commentDelta:'コメント差分',commentCount30s:'Kickコメント受信数（30秒）',viewerDelta:'視聴者差分',giftDelta:'ギフト差分',adDelta:'ニコニ広告差分',activeUsers:'アクティブ'};
 const validTime=(v,now,age)=>Number.isSafeInteger(v)&&v<=now&&now-v<=age;
 const safeId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(id);
 function editorialReview(view,now){
- const rows=reviewCandidates(view,now).filter(d=>d.journalism?.news||d.journalism?.newspaper).sort((a,b)=>b.points-a.points||b.generatedAt-a.generatedAt||a.key.localeCompare(b.key)),labels={comments:'コメント',audio:'音声',video:'映像',metrics:'集計数値'},metricLabels={viewers:'同時視聴者',realViewers:'実質視聴者（推定）',powerViewers:'実力視聴者（推定）',visitors:'来場者',commentDelta:'コメント差分',viewerDelta:'視聴者差分',giftDelta:'ギフト差分',adDelta:'ニコニ広告差分',activeUsers:'アクティブ'},time=v=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(v)+' JST';
+ const rows=reviewCandidates(view,now).filter(d=>d.journalism?.news||d.journalism?.newspaper).sort((a,b)=>b.points-a.points||b.generatedAt-a.generatedAt||a.key.localeCompare(b.key)),labels={comments:'コメント',audio:'音声',video:'映像',metrics:'集計数値'},metricLabels={viewers:'同時視聴者',realViewers:'実質視聴者（推定）',powerViewers:'実力視聴者（推定）',visitors:'来場者',commentDelta:'コメント差分',commentCount30s:'Kickコメント受信数（30秒）',viewerDelta:'視聴者差分',giftDelta:'ギフト差分',adDelta:'ニコニ広告差分',activeUsers:'アクティブ'},time=v=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(v)+' JST';
  const section=(title,body)=>'<section class="review-article"><h3>'+esc(title)+'</h3>'+body+'</section>';
  const content=rows.map(d=>{const j=d.journalism,url=d.platform==='nico'?'https://live.nicovideo.jp/watch/'+d.id:'https://kick.com/'+d.id;
  const article=j.newspaper?section('AI新聞・未承認','<h4>'+esc(j.newspaper.headline)+'</h4><p class="review-copy">'+esc(j.newspaper.body)+'</p>'):'';
