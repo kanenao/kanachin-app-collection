@@ -9,6 +9,7 @@ assert.equal(productionDb?.database_id,'a02750be-3819-4c78-9197-290b64d0f686','p
 assert.equal(previewDb?.database_name,'kick-gifts-preview','Worker Preview must use its own D1 database');
 assert.equal(previewDb?.database_id,'efa4bc9d-0143-4132-87b2-3445d1b7b4d6','Worker Preview D1 ID must match the provisioned database');
 assert.notEqual(previewDb.database_id,productionDb.database_id,'Preview must never share the production D1 database');
+assert.equal(wrangler.preview_urls,true,'workers.dev Preview URLs must be enabled for the branch Preview');
 const worker=fs.readFileSync('worker.js','utf8');
 const start=worker.indexOf('async function homeRankingStatus(request,details=false){');
 const end=worker.indexOf('\nfunction directHomeWebhook(',start);
