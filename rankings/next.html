@@ -457,7 +457,7 @@ function value(p,m,r,now,frameAt=now){
  return null;
 }
 function selectSharedFrame(home,backup,previous,now){const fresh=f=>validFrame(f,now)&&!staleFrame(f,now),time=f=>Date.parse(f?.fetchedAt);if(fresh(home)&&home.home===true){if(fresh(previous)&&previous.home===true&&time(previous)>time(home))return previous;return home;}if(fresh(previous)&&previous.home===true)return previous;if(fresh(backup)){if(fresh(previous)&&previous.home!==true&&time(previous)>time(backup))return previous;return backup;}if(fresh(previous))return previous;const candidates=[home,backup,previous].filter(f=>validFrame(f,now)).sort((a,b)=>time(b)-time(a)||Number(b.home===true)-Number(a.home===true));return candidates.length?{...candidates[0],stale:true}:null;}
-function rankRows(frame,p,m,now){if(!validFrame(frame,now))return [];const stale=staleFrame(frame,now),seen=new Set();return frame.entries.filter(r=>r&&validId(p,r.id)&&!seen.has(r.id)&&seen.add(r.id)).map((r,i)=>({r,index:i,v:m==='hot'&&stale?null:value(p,m,r,now)})).filter(x=>x.v!==null&&(m!=='hot'||x.v>0)).sort((a,b)=>b.v-a.v||a.index-b.index).slice(0,50);}
+function rankRows(frame,p,m,now){if(!validFrame(frame,now))return [];const stale=staleFrame(frame,now),seen=new Set();return frame.entries.filter(r=>r&&validId(p,r.id)&&!seen.has(r.id)&&seen.add(r.id)).map((r,i)=>({r,index:i,v:m==='hot'&&stale?null:value(p,m,r,now,Date.parse(f.fetchedAt))})).filter(x=>x.v!==null&&(m!=='hot'||x.v>0)).sort((a,b)=>b.v-a.v||a.index-b.index).slice(0,50);}
 function movementNews(frame,p,now){
  if(!validFrame(frame,now)||staleFrame(frame,now))return [];
  const max=p==='nico'?100:50,ids=new Map(),ranks=new Map();
