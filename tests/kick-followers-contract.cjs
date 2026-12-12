@@ -14,7 +14,7 @@ const literal=script.slice(index+marker.length).match(/^("(?:\\.|[^"\\])*")/);
 assert.ok(literal,'helper source string must be present');
 const helper=JSON.parse(literal[1]);
 const sandboxModule={exports:{createEnricher:()=>({run:async()=>null,get:()=>[]})}};
-vm.runInNewContext(helper,{module:sandboxModule,process:{env:{RANKING_OFFLINE_TEST:'0'}},AbortSignal,fetch,URL,Response});
+vm.runInNewContext(helper,{module:sandboxModule,process:{env:{RANKING_OFFLINE_TEST:'0'}},AbortSignal,fetch,URL,Response,TextDecoder});
 const {createKickFollowers175,parseKickFollowerCount175}=sandboxModule.exports;
 assert.equal(typeof createKickFollowers175,'function');
 assert.equal(parseKickFollowerCount175(0),0);
@@ -44,6 +44,9 @@ assert.equal(parseKickFollowerCount175('NaN'),null);
  let zeroCalls=0;
  const zero=createKickFollowers175(async()=>{zeroCalls++;return new Response(JSON.stringify({slug:'zero',followers_count:0}),{headers:{'content-type':'application/json'}});},()=>now);
  await zero.run([{id:'zero'}]);assert.equal(zero.get('zero',now).value,0,'a real zero count is distinct from unavailable');
+ let largeCalls=0;const large=createKickFollowers175(async()=>{largeCalls++;return new Response('x'.repeat(262145),{headers:{'content-length':'262145'}});},()=>now);
+ await large.run([{id:'large'}]);assert.equal(large.get('large',now),null);assert.equal(largeCalls,1,'oversized response is rejected before parsing');
+
  assert.ok(bundle.files['server.cjs'].includes("thumbs.getFollowers?.(r.id,now)"),'server output must attach the cached follower count');
  console.log('Kick follower direct-source cache, identity, TTL, backoff, zero and server wiring passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
