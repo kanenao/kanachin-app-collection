@@ -2,6 +2,7 @@
 // Local, private, read-only preview. Never serves or publishes draft data.
 const fs=require('node:fs'),path=require('node:path');
 const {AXES,rankDrafts,newspaperDraft}=require('./live-ai-analysis.cjs');
+const {reviewCandidates}=require('./live-ai-approved-export.cjs');
 const names={content:'内容',comments:'コメント',interaction:'交流',viewers:'視聴者',change:'展開',support:'応援'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const validTime=(v,now,age)=>Number.isSafeInteger(v)&&v<=now&&now-v<=age;
@@ -9,7 +10,7 @@ const safeId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/:/^[a-z0-9_
 function buildPreview(view,now=Date.now(),{autoRefresh=false}={}){
  const fresh=view?.publication==='review-required'&&view.sourceStatus==='ok'&&validTime(view.checkedAt,now,90000)&&validTime(view.lastGood,now,90000);
  const model=typeof view?.model==='string'?view.model:'';
- const drafts=fresh&&Array.isArray(view.drafts)?view.drafts.slice(0,150).filter(d=>d&&['nico','kick'].includes(d.platform)&&safeId(d.platform,d.id)&&typeof d.title==='string'&&typeof d.summary==='string'&&typeof d.reason==='string'&&Array.isArray(d.coverage)&&d.coverage.length&&d.coverage.every(k=>Object.hasOwn(AXES,k))&&d.scores&&d.coverage.every(k=>Number.isSafeInteger(d.scores[k])&&d.scores[k]>=0&&d.scores[k]<=AXES[k])&&d.points===d.coverage.reduce((n,k)=>n+d.scores[k],0)):[]; 
+ const drafts=fresh&&Array.isArray(view.drafts)?reviewCandidates(view,now).slice(0,150).filter(d=>d&&['nico','kick'].includes(d.platform)&&safeId(d.platform,d.id)&&typeof d.title==='string'&&typeof d.summary==='string'&&typeof d.reason==='string'&&Array.isArray(d.coverage)&&d.coverage.length&&d.coverage.every(k=>Object.hasOwn(AXES,k))&&d.scores&&d.coverage.every(k=>Number.isSafeInteger(d.scores[k])&&d.scores[k]>=0&&d.scores[k]<=AXES[k])&&d.points===d.coverage.reduce((n,k)=>n+d.scores[k],0)):[]; 
  const time=Number.isFinite(now)?new Date(now).toISOString():'';
  function editorial(platform){
   const articles=drafts.filter(d=>d.platform===platform&&d.model===model).map(d=>newspaperDraft(d,now)).filter(Boolean).sort((a,b)=>b.observedAt-a.observedAt||a.id.localeCompare(b.id));
