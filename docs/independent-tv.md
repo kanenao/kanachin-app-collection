@@ -15,3 +15,6 @@ MediaMTX v1.22.1向けの独立設定例は `tools/independent-tv/mediamtx.yml`�
 
 ## 自宅配信の自動状態連携
 `node tools/independent-tv/status-bridge.mjs --once` でローカルMediaMTXの実際のRTMP受信状態を確認する（送信なし）。通常は10秒間隔、--publishを明示した場合のみ `INDEPENDENT_TV_STATUS_ENDPOINT` のHTTPS `/api/independent-tv` に送信。`INDEPENDENT_TV_TOKEN` はローカル環境変数で設定し、ログやリポジトリに書かない。`INDEPENDENT_TV_METADATA_FILE` は任意のUTF-8 JSON（例: `{"title":"KANACHIN TV","schedule":[]}`、各番組のfrom/toはUnixミリ秒）。放送中の番組表があればそのタイトルを優先。実際のRTMP接続・利用可能状態・開始時刻をMediaMTXのControl APIで確認し、停止は停止として送信、API障害や不明な応答では送信せず45秒でサイトのLIVE表示を期限切れにする。OBSプラグイン本体の変更ではなく独立したローカルブリッジ。配信元映像を再生できることまでは保証しない。自宅PCへの導入と公開経路の実機確認は未実施。参照 https://mediamtx.org/docs/features/control-api
+
+## 同時視聴者（推定）
+MediaMTX v1.22.1 のPrometheusメトリクス `hls_sessions{path="tv"}` をループバック9998番から取得する。HLS接続セッション数であり、実人数・再生成功・ユニークユーザー数を保証しない。明示された0だけを0とし、メトリクス欠落・重複・不正値は未取得。取得前後のRTMP配信開始時刻が一致する場合だけ送信し、45秒で期限切れ。収集対象は集計値のみ、視聴者IP・識別子は送信しない。9998番は公開しない。実機でメトリクス形式と視聴接続数の対応を確認してから公開する。参照 https://mediamtx.org/docs/features/metrics
