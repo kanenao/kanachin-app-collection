@@ -18,6 +18,16 @@ export function validateTvState(d,now=Date.now()){
 export function tvWatchUrl(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.href.length<=500?u.href:null;}catch{return null;}
 }
+// Dedicated HTTPS origin, never a URL supplied by OBS or a viewer.
+export function tvMediaOrigin(value){
+ if(typeof value!=='string'||value.length>250||value!==value.trim()||!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}\/?$/i.test(value))return null;
+ const origin=value.replace(/\/$/,'').toLowerCase();return origin.endsWith('.localhost')?null:origin;
+}
+export function tvMediaPlayer(value){const origin=tvMediaOrigin(value);return origin?origin+'/tv/?controls=true&autoplay=true&muted=true&playsInline=true':null;}
+export function tvPagePolicy(env){
+ const origin=env.INDEPENDENT_TV_ENABLED==='1'?tvMediaOrigin(env.INDEPENDENT_TV_MEDIA_ORIGIN):null;
+ return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src "+(origin||"'none'");
+}
 const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const table='CREATE TABLE IF NOT EXISTS independent_tv_state_v1 (id INTEGER PRIMARY KEY CHECK(id=1), observed_at INTEGER NOT NULL, payload TEXT NOT NULL)';
 async function auth(request,token){
@@ -41,6 +51,6 @@ export async function independentTvRoute(request,env,clock=Date.now){
  if(request.method!=='GET')return json({status:'method-not-allowed'},405);
  try{const row=await db.prepare('SELECT payload FROM independent_tv_state_v1 WHERE id=1').first(),state=validateTvState(JSON.parse(row?.payload||'null'),clock());
   if(!state)return json({schema:1,status:'unavailable'});
-  return json({...state,status:state.live?'live':'offline',watchUrl:state.live?tvWatchUrl(env.INDEPENDENT_TV_WATCH_URL):null});
+  return json({...state,status:state.live?'live':'offline',watchUrl:state.live?tvWatchUrl(env.INDEPENDENT_TV_WATCH_URL):null,playerUrl:state.live?tvMediaPlayer(env.INDEPENDENT_TV_MEDIA_ORIGIN):null});
  }catch{return json({schema:1,status:'unavailable'});}
 }
