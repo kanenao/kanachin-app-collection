@@ -1,0 +1,39 @@
+# Kick視聴者3指標ランキング
+
+## 定義
+- **同時視聴者**：Kickから取得した現在の視聴者数。レイド流入・水増し推定分を差し引かない。
+- **実質視聴者（推定）**：同じ観測時点の同時視聴者から、AIが推定した水増し疑い人数を差し引く。レイド流入は残す。
+- **実力視聴者（推定）**：実質視聴者から、独立して検出したレイド補正人数も差し引く。継続的な集客力を見るための参考値。
+
+## ランキング入力契約
+Kick配信行に次のオブジェクトを含める。これは信頼できるローカル収集・分析側が作成した結果のみを受け付ける。
+
+```json
+{
+  "viewerAssessment": {
+    "schema": 1,
+    "source": "kanachin-ai",
+    "status": "estimated",
+    "observedAt": 1800000000000,
+    "baseViewers": 1000,
+    "suspectedInflated": 100,
+    "raidAdjustment": 50,
+    "confidence": 82,
+    "model": "viewer-model-v1",
+    "evidence": ["viewer-change", "chat-activity", "raid-signal"]
+  }
+}
+```
+
+- `baseViewers` は同じ配信行の `viewers` と完全一致すること。
+- `observedAt` は現在時刻から120秒以内で、未来・配信開始前の値は拒否。
+- `suspectedInflated` と `raidAdjustment` は0以上の整数で、合計が同時視聴者数を超えない。
+- 水増し推定には `viewer-change` / `chat-activity` / `active-users` / `channel-history` の少なくとも1根拠が必要。
+- レイド補正が0より大きい場合は `raid-signal` が必須。
+- 根拠コードの重複・未定義、モデル名不正、信頼度1〜100以外は拒否。
+- 計算式：`realViewers = baseViewers - suspectedInflated`、`powerViewers = realViewers - raidAdjustment`。
+- 推定結果がない配信者は、0人に置き換えず該当する推定ランキングから除外する。カードには未取得を表示。
+- 推定値は事実認定ではなく、配信者への不正断定に使わない。
+
+## 現在の実装境界
+新ランキングUI・Workerの入力検証・順位計算は実装。実際に `viewerAssessment` を作る自宅サーバー側のAI判定・レイド検出器は別途必要であり、実データ生成・実機接続は未完了。KickTrends JPは参照・取得しない。Kickのフォロワー数も `kickFollowersOfficial.source === 'Kick公式API'` の独自取得値のみ受け付ける。
