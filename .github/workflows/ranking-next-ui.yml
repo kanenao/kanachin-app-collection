@@ -4,7 +4,7 @@ on:
     paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/reviewed-ai-public.mjs', 'tests/live-ai-publication-integration.mjs', 'tools/live-ai-approved-export.cjs', 'tools/live-ai-analysis.cjs', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/kick-followers-contract.cjs', 'live-ranking-updates/v0.5.175-candidate.json', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
   push:
     branches: [main]
-    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/reviewed-ai-public.mjs', 'tests/live-ai-publication-integration.mjs', 'tools/live-ai-approved-export.cjs', 'tools/live-ai-analysis.cjs', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
+    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/reviewed-ai-public.mjs', 'tests/live-ai-publication-integration.mjs', 'tools/live-ai-approved-export.cjs', 'tools/live-ai-analysis.cjs', 'worker.js', 'index.html', 'tests/ranking-next-ui.cjs', 'tests/kick-followers-contract.cjs', 'live-ranking-updates/v0.5.175-candidate.json', 'tests/home-ranking-parity-r126.cjs', '.github/workflows/ranking-next-ui.yml']
 permissions:
   contents: read
 jobs:
