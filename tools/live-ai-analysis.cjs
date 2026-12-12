@@ -30,11 +30,11 @@ function evidence(input,now=Date.now()){
 }
 const SCHEMA={type:'object',additionalProperties:false,required:['summary','reason','scores','references'],properties:{summary:{type:'string',maxLength:240},reason:{type:'string',maxLength:180},scores:{type:'object',additionalProperties:false,required:Object.keys(AXES),properties:Object.fromEntries(Object.entries(AXES).map(([k,max])=>[k,{anyOf:[{type:'integer',minimum:0,maximum:max},{type:'null'}]}]))},references:{type:'array',items:{type:'string'},minItems:1,maxItems:8}}};
 // A scored axis must cite the actual observations it depends on.
-function scoreReferences(scores,references,platform){
- const refs=new Set(references);
+function scoreReferences(scores,references,platform,metrics={}){
+ const refs=new Set(references),preferEstimate=platform==='kick'&&Object.hasOwn(metrics,'realViewers')&&Object.hasOwn(metrics,'powerViewers');
  const required={content:['excerpt'],comments:['commentDelta'],interaction:['excerpt','activeUsers'],change:['excerpt','commentDelta']};
  for(const [axis,fields] of Object.entries(required))if(scores[axis]!==null&&!fields.every(k=>refs.has(k)))return false;
- if(scores.viewers!==null&&(!refs.has('viewerDelta')||!(refs.has('viewers')||(refs.has('realViewers')&&refs.has('powerViewers')))))return false;
+ if(scores.viewers!==null&&(!refs.has('viewerDelta')||(preferEstimate?!(refs.has('realViewers')&&refs.has('powerViewers')):!refs.has('viewers'))))return false;
  return scores.support===null||refs.has('giftDelta')||(platform==='nico'&&refs.has('adDelta'));
 }
 function validateDraft(raw,e,model,now=Date.now()){
@@ -42,7 +42,7 @@ function validateDraft(raw,e,model,now=Date.now()){
  if(Object.keys(raw.scores).length!==Object.keys(AXES).length)return null;
  const scores={};
  for(const [k,max] of Object.entries(AXES)){const v=raw.scores[k];if(v===null){scores[k]=null;continue;}if(!e.allowed[k]||!num(v)||v<0||v>max)return null;scores[k]=v;}
- if(!scoreReferences(scores,raw.references,e.platform))return null;
+ if(!scoreReferences(scores,raw.references,e.platform,e.metrics))return null;
  const coverage=Object.keys(AXES).filter(k=>scores[k]!==null);
  // Different evidence coverage is not comparable; never inflate to 100.
  const maxPoints=coverage.reduce((n,k)=>n+AXES[k],0);
