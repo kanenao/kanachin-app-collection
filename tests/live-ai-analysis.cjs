@@ -31,7 +31,7 @@ a.equal(news.source,'https://kick.com/fixture');
 a.equal(news.facts.find(f=>f.field==='viewers').value,100);
 a.equal(news.facts.find(f=>f.field==='viewerDelta').value,20);
 a.equal(newspaperDraft({...d,id:'../bad'},t),null);
-a.equal(newspaperDraft({...d,generatedAt:t+1},t),null);
+a.equal(newspaperDraft({...d,generatedAt:t+1},t),null);a.equal(newspaperDraft({...d,references:[...d.references,d.references[0]]},t),null);
 a.equal(newspaperDraft({...d,observations:{viewers:100,viewerDelta:-20,commentDelta:0,giftDelta:99}},t).facts.some(f=>f.field==='giftDelta'),false);
 a.deepEqual(newspaperDraft({...d,observations:{viewers:100,viewerDelta:-20,commentDelta:0}},t).categories,['視聴者増減']);
 a.equal(newspaperDraft({...d,observations:{viewers:100,viewerDelta:-20,commentDelta:0}},t).facts.find(f=>f.field==='commentDelta').value,0);
