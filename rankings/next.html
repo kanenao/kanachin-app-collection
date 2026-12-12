@@ -903,7 +903,7 @@ function paintSavedLedgers(now,target=null,only=null){const receipts=supportRece
 function paintFollowerMovement(now){
  const p=platform,data=followerData.get(p)||{rows:[],fresh:false,known:0},host=by('followerMovementRows');
  by('followerMovementTitle').textContent=(p==='nico'?'ニコニコ':'Kick')+'｜フォロワー数リアルタイムランキング';
- by('followerMovementStatus').textContent=(data.fresh?'':'前回取得・更新待ち ／ ')+(p==='nico'?'取得済みプロフィール':'Kick公式API独自取得値（取得準備中を含む）')+' ／ 配信中 '+data.known+'人・増減は前回取得との差';
+ by('followerMovementStatus').textContent=(data.fresh?'':'前回取得・更新待ち ／ ')+(p==='nico'?'取得済みプロフィール':'Kick公式サイト直接取得値（非公開API・取得準備中を含む）')+' ／ 配信中 '+data.known+'人・増減は前回取得との差';
  const sig=JSON.stringify([p,data,sideAvatarSig]);if(host.dataset.signature===sig)return;host.dataset.signature=sig;
  const scroll=host.scrollTop;host.replaceChildren();
  for(const r of data.rows){const li=el('li',null,'tv-row'),who=el('div',null,'tv-name'),a=el('a',r.name);a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';who.append(sideIdentity(r,a,p));
@@ -1012,7 +1012,7 @@ function paintPeriodRanking(now){
  const mode=['gift','ad','followers'].includes(metric)?'観測増減':metric==='hot'?'総合順位上昇':'観測最大値';
  by('title').textContent=METRICS[metric]+'ランキング｜'+rankingPeriod+'時間';
  by('notice').hidden=true;by('source').textContent='端末内の観測履歴 ／ 現在値とは別集計';
- by('periodRankingStatus').textContent=mode+' ／ 期間内の同じ配信枠・同じ取得元を比較。2回以上の観測が必要で、期間全体の値ではありません。'+(platform==='nico'&&['viewers','active'].includes(metric)?' 推定値。':metric==='followers'&&platform==='kick'?' Kick公式API独自取得値。':'');
+ by('periodRankingStatus').textContent=mode+' ／ 期間内の同じ配信枠・同じ取得元を比較。2回以上の観測が必要で、期間全体の値ではありません。'+(platform==='nico'&&['viewers','active'].includes(metric)?' 推定値。':metric==='followers'&&platform==='kick'?' Kick公式サイト直接取得値（非公開API）。':'');
  const rows=periodMoves('live|'+platform+'|'+metric+'|'+rankingPeriod,periodRankings(periodHistory,platform,metric,rankingPeriod,now).map((r,i)=>({...r,rank:i+1})),periodHistory.get(platform)?.source||'',now).filter(r=>discoveryFilter(r,platform,query,favoritesOnly,favorites)),sig=JSON.stringify([platform,metric,rankingPeriod,rows]);if(host.dataset.signature===sig)return;host.dataset.signature=sig;host.replaceChildren();
  for(const r of rows){const li=el('li'),who=el('div',null,'period-info'),a=el('a',r.name);a.href=(platform==='nico'?'https://live.nicovideo.jp/watch/':'https://kick.com/')+r.id;a.target='_blank';a.rel='noopener noreferrer';who.append(sideIdentity({url:a.href},a),el('small',r.title||'番組タイトル未取得'),el('small',editorialTime(r.since)+'～'+editorialTime(r.until)+' ／ '+r.samples+'観測'));const score=el('div',(mode==='観測増減'?signedFmt(r.score):fmt(r.score))+unit,'score');score.append(el('small',mode),periodMoveLabel(r),periodTrendNode(r));li.append(rankNumber(r.rank),who,score);host.append(li);}
  if(!rows.length)host.append(el('li','期間内の比較可能な観測データがありません。','muted'));
