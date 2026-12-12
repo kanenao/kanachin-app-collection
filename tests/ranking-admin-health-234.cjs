@@ -11,7 +11,7 @@ const ctx=vm.createContext({Date:Clock,Request,Response,URL,TextDecoder,AbortSig
 const [status,page,summary]=vm.runInContext(worker.slice(start,end)+'\n[homeRankingStatus,rankingHealthPage234,rankingHealthSummary234]',ctx);
 (async()=>{
  const req=new Request('https://example.com/api/home-ranking-status');
- const pub=await status(req);assert.deepEqual(Object.keys(pub).sort(),['checkedAt','httpStatus','rankingReady','reason','status','transport']);assert.equal(pub.rankingReady,true);assert.equal(pub.reason,'ready');assert.equal(pub.transport,'ranking-compact');assert.equal(pub.httpStatus,200);
+ const pub=await status(req);assert.deepEqual(Object.keys(pub).sort(),['checkedAt','httpStatus','probes','rankingReady','reason','status','transport']);assert.equal(pub.rankingReady,true);assert.equal(pub.reason,'ready');assert.equal(pub.transport,'ranking-compact');assert.equal(pub.httpStatus,200);assert.equal(pub.probes.compact.httpStatus,200);assert.equal(pub.probes.health,null);
  const admin=await status(req,true);assert.equal(calls,1);assert.equal(admin.transport,'ranking-compact');assert.equal(admin.diagnostics.nico.comments,0);assert.equal(admin.diagnostics.nico.advertising,null);assert.equal(admin.diagnostics.kick.received,30);assert.equal(admin.diagnostics.snapshotAge,5);
  assert.ok(!JSON.stringify(admin).includes('DO_NOT_EXPOSE'));assert.ok(!JSON.stringify(admin).includes('officialCampaigns142'));assert.match(page(admin),/0 \/ 100/);assert.match(page(admin),/未取得 \/ 100/);assert.match(page(admin),/30 \/ 50/);
  assert.ok(!page({...admin,diagnostics:{version:'<script>alert(1)</script>'}}).includes('<script>'));
