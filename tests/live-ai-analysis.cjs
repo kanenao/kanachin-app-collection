@@ -1,5 +1,5 @@
 'use strict';
-const a=require('node:assert/strict'),{evidence,validateDraft,analyze,rankDrafts,newspaperDraft}=require('../tools/live-ai-analysis.cjs');
+const a=require('node:assert/strict'),{scoreReferences,evidence,validateDraft,analyze,rankDrafts,newspaperDraft}=require('../tools/live-ai-analysis.cjs');
 const t=1800000000000,input={platform:'kick',id:'fixture',title:'テスト番組',observedAt:t,startedAt:t-60000,stale:false,metrics:{viewers:100,viewerDelta:20,commentDelta:12}},e=evidence(input,t);
 const raw={summary:'タイトルと取得数値に基づく分析です。',reason:'コメントと視聴者の変動',scores:{content:null,comments:12,interaction:null,viewers:10,change:null,support:null},references:['title','commentDelta','viewerDelta','viewers']};
 const d=validateDraft(raw,e,'test',t);a.equal(d.points,22);a.equal(d.maxPoints,35);a.equal(d.scope,'metadata-only');a.equal(d.publication,'review-required');
@@ -19,6 +19,11 @@ a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['viewers'],now:t}
 a.equal(rankDrafts([d],{platform:'nico',model:'test',coverage:['comments','viewers'],now:t}).length,0);
 const estimatedEvidence=evidence({...input,metrics:{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}},t);
 a.equal(estimatedEvidence.allowed.viewers,true);a.equal(estimatedEvidence.sources.realViewers,'AI推定値（参考）');a.equal(estimatedEvidence.sources.powerViewers,'AI推定値（参考）');
+const viewerScores={content:null,comments:null,interaction:null,viewers:10,change:null,support:null};
+a.equal(scoreReferences(viewerScores,['viewers','viewerDelta'],'kick',{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}),false);
+a.equal(scoreReferences(viewerScores,['realViewers','powerViewers','viewerDelta'],'kick',{realViewers:80,powerViewers:70,viewerDelta:20}),true);
+a.equal(scoreReferences({...viewerScores,viewers:null,comments:10},['title'],'kick',{commentDelta:10}),false);
+
 const estimatedRaw={summary:'推定視聴者数を含む分析',reason:'取得根拠のある視聴者推定値',scores:{content:null,comments:null,interaction:null,viewers:10,change:null,support:null},references:['title','realViewers','powerViewers','viewerDelta']};
 const estimatedDraft=validateDraft(estimatedRaw,estimatedEvidence,'test',t);a.equal(estimatedDraft.points,10);
 a.equal(validateDraft({...estimatedRaw,references:['title','realViewers','viewerDelta']},estimatedEvidence,'test',t),null);a.equal(validateDraft({...estimatedRaw,references:['title','viewers','viewerDelta']},estimatedEvidence,'test',t),null);
