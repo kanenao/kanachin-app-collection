@@ -14,6 +14,7 @@ Kick配信行に次のオブジェクトを含める。これは信頼できる�
     "schema": 1,
     "source": "kanachin-ai",
     "status": "estimated",
+    "startedAt": 1799999940000,
     "observedAt": 1800000000000,
     "baseViewers": 1000,
     "suspectedInflated": 100,
@@ -25,6 +26,7 @@ Kick配信行に次のオブジェクトを含める。これは信頼できる�
 }
 ```
 
+- `startedAt` は同じ配信枠の開始時刻（ミリ秒）と完全一致すること。別枠の評価を引き継がない。
 - `baseViewers` は同じ配信行の `viewers` と完全一致すること。
 - `observedAt` は現在時刻から120秒以内で、未来・配信開始前の値は拒否。
 - `suspectedInflated` と `raidAdjustment` は0以上の整数で、合計が同時視聴者数を超えない。
