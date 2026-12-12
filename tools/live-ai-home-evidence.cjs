@@ -23,8 +23,8 @@ function attachCommentEvidence(inputs,doc,now=Date.now()){
  });
 }
 function kickViewerMetrics(row,observedAt,now){
- const a=row?.viewerAssessment,base=row?.viewers,at=a?.observedAt,allowed=new Set(['viewer-change','chat-activity','active-users','raid-signal','channel-history']),ev=Array.isArray(a?.evidence)?a.evidence:[];
- if(a?.schema!==1||a.source!=='kanachin-ai'||a.status!=='estimated'||!count(base)||a.baseViewers!==base||!Number.isSafeInteger(at)||at<=0||at>now||at>observedAt||now-at>90000||!count(a.suspectedInflated)||a.suspectedInflated>base||!count(a.raidAdjustment)||a.raidAdjustment>base-a.suspectedInflated||!Number.isSafeInteger(a.confidence)||a.confidence<1||a.confidence>100||typeof a.model!=='string'||!/^[a-zA-Z0-9_.:/-]{1,80}$/.test(a.model)||!ev.length||ev.length>8||new Set(ev).size!==ev.length||ev.some(x=>!allowed.has(x)))return null;
+ const a=row?.viewerAssessment,base=row?.viewers,at=a?.observedAt,session=stamp(row?.startedAt),allowed=new Set(['viewer-change','chat-activity','active-users','raid-signal','channel-history']),ev=Array.isArray(a?.evidence)?a.evidence:[];
+ if(a?.schema!==1||a.source!=='kanachin-ai'||a.status!=='estimated'||!Number.isSafeInteger(session)||!Number.isSafeInteger(a.startedAt)||a.startedAt!==session||!count(base)||a.baseViewers!==base||!Number.isSafeInteger(at)||at<=0||at>now||at>observedAt||now-at>90000||!count(a.suspectedInflated)||a.suspectedInflated>base||!count(a.raidAdjustment)||a.raidAdjustment>base-a.suspectedInflated||!Number.isSafeInteger(a.confidence)||a.confidence<1||a.confidence>100||typeof a.model!=='string'||!/^[a-zA-Z0-9_.:/-]{1,80}$/.test(a.model)||!ev.length||ev.length>8||new Set(ev).size!==ev.length||ev.some(x=>!allowed.has(x)))return null;
  if(a.suspectedInflated>0&&!ev.some(x=>['viewer-change','chat-activity','active-users','channel-history'].includes(x)))return null;
  if(a.raidAdjustment>0&&!ev.includes('raid-signal'))return null;
  return {realViewers:base-a.suspectedInflated,powerViewers:base-a.suspectedInflated-a.raidAdjustment,observedAt:at};
