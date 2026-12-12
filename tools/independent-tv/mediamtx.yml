@@ -8,6 +8,7 @@ authInternalUsers:
         path: tv
       - action: read
         path: tv
+      - action: api
 rtsp: false
 rtmp: true
 rtmpAddress: 127.0.0.1:1935
@@ -20,7 +21,8 @@ hlsAlwaysRemux: false
 webrtc: false
 srt: false
 moq: false
-api: false
+api: true
+apiAddress: 127.0.0.1:9997
 metrics: false
 pprof: false
 playback: false
