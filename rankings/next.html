@@ -750,7 +750,7 @@ function aiEditorial(doc,frame,p,now){
  const groups=publicAiGroups(doc,frame,p,now),counts=new Map();
  for(const g of groups)for(const x of g.rows)counts.set(x.d.id,(counts.get(x.d.id)||0)+1);
  const recommendations=[],articles=[];
- const make=(x,g)=>({id:x.d.id,name:safeText(x.r.name,150)||x.d.id,title:safeText(x.d.title,250)||safeText(x.r.title,250)||'番組タイトル未取得',summary:x.d.summary,reason:x.d.reason,scope:g.scope,model:g.model,axes:g.keys,points:x.points,max:x.max,at:x.d.observedAt,approvedAt:x.d.approvedAt,url:p==='nico'?'https://live.nicovideo.jp/watch/'+x.d.id:'https://kick.com/'+x.d.id,thumbnail:thumbnailUrl(p,{...x.r,home:frame.home===true}),journalism:x.d.journalism||null,references:Array.isArray(x.d.references)?x.d.references.filter(r=>r&&['title','viewers','visitors','commentDelta','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'].includes(r.field)).map(r=>r.field):[]});
+ const make=(x,g)=>({id:x.d.id,name:safeText(x.r.name,150)||x.d.id,title:safeText(x.d.title,250)||safeText(x.r.title,250)||'番組タイトル未取得',summary:x.d.summary,reason:x.d.reason,scope:g.scope,model:g.model,axes:g.keys,points:x.points,max:x.max,at:x.d.observedAt,approvedAt:x.d.approvedAt,url:p==='nico'?'https://live.nicovideo.jp/watch/'+x.d.id:'https://kick.com/'+x.d.id,thumbnail:thumbnailUrl(p,{...x.r,home:frame.home===true}),journalism:x.d.journalism||null,references:Array.isArray(x.d.references)?x.d.references.filter(r=>r&&['title','viewers','visitors','commentDelta','commentCount30s','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'].includes(r.field)).map(r=>r.field):[]});
  // Never compare different models, scopes or evidence coverage.
  for(const g of groups){const items=g.rows.filter(x=>counts.get(x.d.id)===1).map(x=>make(x,g));if(items.length){recommendations.push({key:g.key,model:g.model,scope:g.scope,axes:g.keys,items:items.slice(0,3),compared:items.length});articles.push(...items);}}
  articles.sort((a,b)=>b.at-a.at||b.approvedAt-a.approvedAt||a.id.localeCompare(b.id));
@@ -861,7 +861,7 @@ function paintLocalAI(f,now){
 }
 const editorialScope=s=>s==='content-excerpt'?'許可済み抜粋・観測数値':'番組タイトル・観測数値のみ';
 const editorialTime=at=>new Date(at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const editorialSource={title:'番組タイトル',viewers:'同時視聴者',visitors:'来場者',commentDelta:'コメント増加',viewerDelta:'視聴者増減',giftDelta:'ギフト増加',adDelta:'広告増加',activeUsers:'アクティブ',excerpt:'許可済み抜粋'};
+const editorialSource={title:'番組タイトル',viewers:'同時視聴者',visitors:'来場者',commentDelta:'コメント増加',commentCount30s:'Kickコメント受信数（30秒）',viewerDelta:'視聴者増減',giftDelta:'ギフト増加',adDelta:'広告増加',activeUsers:'アクティブ',excerpt:'許可済み抜粋'};
 function editorialLink(x,label){const a=el('a',label||x.name);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';return a;}
 function editorialCard(x,news=false){
  const card=el('article',null,news?'':'editorial-card');
