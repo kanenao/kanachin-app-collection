@@ -450,7 +450,7 @@ function value(p,m,r,now,frameAt=now){
  if(m==='ai'||m==='momentum')return number(r.overallScore);
  if(m==='hot')return r.held===true||r.scoreProvisional===true?null:delta(r.rankChange);
  if(m==='viewers'){if(p==='kick')return number(r.viewers);const v=r.nicoConcurrentEstimate;return v&&Number.isFinite(v.at)&&v.at<=now+30000&&now-v.at<=180000?number(v.value):null;}
- if(m==='realViewers'||m==='powerViewers'){if(p!=='kick')return null;const estimate=kickViewerAssessment(r,now);return estimate?estimate[m]:null;}
+ if(m==='realViewers'||m==='powerViewers'){if(p!=='kick')return null;const estimate=kickViewerAssessment(r,now,frameAt);return estimate?estimate[m]:null;}
  if(m==='active'){if(p==='kick')return r.activePartial===true||r.activeWindowSeconds!==600?null:number(r.activeUsers);return Number.isFinite(r.activeEstimateAt)&&r.activeEstimateAt<=now+30000&&now-r.activeEstimateAt<=180000?number(r.activeEstimate):null;}
  if(m==='gift')return p==='nico'?number(r.gift):null;
  if(m==='ad')return p==='nico'?number(r.advertising):null;
