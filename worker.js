@@ -2786,7 +2786,7 @@ function serverPeriodRows(frame,p,now){
  const counts=new Map();for(const r of frame.entries)if(idValid(r?.id))counts.set(r.id,(counts.get(r.id)||0)+1);
  const rows=[];
  for(const r of frame.entries){const started=Date.parse(r?.startedAt);if(!idValid(r?.id)||counts.get(r.id)!==1||r.held===true||!Number.isSafeInteger(started)||started<=0||started>at)continue;
-  const profile=r.publicProfile,checked=p==="nico"?profile?.checkedAt:profile?.followersCheckedAt,followers=Number.isSafeInteger(checked)&&checked<=now&&now-checked<=86400000&&(p==="nico"?profile?.stale!==true&&/^[1-9][0-9]{0,14}$/.test(String(r.userId||""))&&String(profile?.id)===String(r.userId):profile?.followersSource==='Kick公式API')?num(profile.followers):null;
+  const profile=r.publicProfile,checked=p==="nico"?profile?.checkedAt:profile?.followersCheckedAt,followers=Number.isSafeInteger(checked)&&checked<=now&&now-checked<=86400000&&(p==="nico"?profile?.stale!==true&&/^[1-9][0-9]{0,14}$/.test(String(r.userId||""))&&String(profile?.id)===String(r.userId):profile?.followersSource==='Kick公式サイト直接取得')?num(profile.followers):null;
   const viewer=p==="kick"?num(r.viewers):recent(r.nicoConcurrentEstimate?.at)?num(r.nicoConcurrentEstimate.value):null,active=p==="kick"?r.activePartial!==true&&r.activeWindowSeconds===600?num(r.activeUsers):null:recent(r.activeEstimateAt)?num(r.activeEstimate):null;
   const score=r.scoreProvisional===true?null:num(r.overallScore),rank=r.scoreProvisional!==true&&Number.isSafeInteger(r.rank)&&r.rank>=1&&r.rank<=limit?r.rank:null;
   const vals=[score,rank,viewer,active,p==="nico"&&recent(r.giftAt)?num(r.gift):null,p==="nico"&&recent(r.advertisingAt)?num(r.advertising):null,followers];
