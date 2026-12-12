@@ -37,7 +37,7 @@ const {evidence,validateDraft}=require('../tools/live-ai-analysis.cjs');
  const mk=(id,points,withViewers=false)=>validateDraft({summary:'<script>alert(1)</script>'.replace(/[<>]/g,''),reason:'コメントの観測',scores:{content:null,comments:points,interaction:null,viewers:withViewers?10:null,change:null,support:null},references:['title','commentDelta',...(withViewers?['realViewers','powerViewers','viewerDelta']:[])]},evidence({platform:'kick',id,title:'番組 '+id,observedAt:now,startedAt:now-1000,stale:false,metrics:{commentDelta:10,...(withViewers?{viewers:100,realViewers:80,powerViewers:70,viewerDelta:10}:{})}},now),'test',now);
  const x=mk('first',18),y=mk('second',12),z=mk('other',20,true);
  const data={schema:1,publication:'review-required',sourceStatus:'ok',checkedAt:now,lastGood:now,model:'test',drafts:[y,z,x]};
- assert.ok(x&&y&&z);assert.equal(reviewCandidates(data,now).length,3);assert.deepEqual(rankDrafts([y,x],{platform:'kick',model:'test',coverage:['comments'],now}).map(d=>d.id),['first','second']);
+ assert.ok(x&&y&&z);assert.equal(reviewCandidates(data,now).length,3);assert.ok(reviewCandidates(data,now).every(d=>d.kind==='ai-draft'&&d.publication==='review-required'));assert.deepEqual(rankDrafts(reviewCandidates(data,now),{platform:'kick',model:'test',coverage:['comments'],now}).map(d=>d.id),['first','second']);
  const h=buildPreview(data,now);
  assert.ok(h.includes('番組 first')&&h.includes('番組 second'));
  assert.ok(h.includes('比較可能 2件'));assert.ok(h.includes('比較可能 1件'));assert.ok(h.includes('18<small>/20'));
