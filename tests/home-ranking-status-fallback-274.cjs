@@ -58,3 +58,4 @@ function fixture(fetcher){
  const bad=await badFormat.run(req,true);assert.equal(bad.status,'offline');assert.equal(bad.reason,'http');
  console.log('Home status fallback: compact primary, legacy health fallback, detailed errors, short offline cache passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+// Re-run the branch preview after confirming the isolated D1 binding in Cloudflare.
