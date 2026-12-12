@@ -29,14 +29,16 @@ const {readLocalSnapshot,readCommentSummaries,createLocalRunner,savePrivateView,
 
 
 const {buildPreview}=require('../tools/live-ai-preview.cjs');
+const {reviewCandidates}=require('../tools/live-ai-approved-export.cjs');
 const {evidence,validateDraft}=require('../tools/live-ai-analysis.cjs');
 {
  const now=1800000000000;
  const mk=(id,points,withViewers=false)=>validateDraft({summary:'<script>alert(1)</script>'.replace(/[<>]/g,''),reason:'コメントの観測',scores:{content:null,comments:points,interaction:null,viewers:withViewers?10:null,change:null,support:null},references:['title','commentDelta',...(withViewers?['realViewers','powerViewers','viewerDelta']:[])]},evidence({platform:'kick',id,title:'番組 '+id,observedAt:now,startedAt:now-1000,stale:false,metrics:{commentDelta:10,...(withViewers?{viewers:100,realViewers:80,powerViewers:70,viewerDelta:10}:{})}},now),'test',now);
  const x=mk('first',18),y=mk('second',12),z=mk('other',20,true);
  const data={schema:1,publication:'review-required',sourceStatus:'ok',checkedAt:now,lastGood:now,model:'test',drafts:[y,z,x]};
+ assert.ok(x&&y&&z);assert.equal(reviewCandidates(data,now).length,3);
  const h=buildPreview(data,now);
- assert.ok(h.indexOf('番組 first')<h.indexOf('番組 second'));
+ const rankingStart=h.indexOf('比較可能 2件'),firstAt=h.indexOf('番組 first',rankingStart),secondAt=h.indexOf('番組 second',rankingStart);assert.ok(rankingStart>=0&&firstAt>=rankingStart&&secondAt>firstAt);
  assert.ok(h.includes('比較可能 2件'));assert.ok(h.includes('比較可能 1件'));assert.ok(h.includes('18<small>/20'));
  assert.ok(h.includes('未承認'));assert.ok(!buildPreview({...data,sourceStatus:'unavailable'},now).includes('番組 first'));
  assert.ok(!buildPreview(data,now+90001).includes('番組 first'));
