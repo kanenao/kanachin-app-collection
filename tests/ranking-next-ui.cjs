@@ -574,3 +574,5 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
  assert.ok(html.includes('panel.hidden=!kind||rankingPeriod>0'));
  console.log('Support reference views: four Nico menu mappings, Kick applicability, shared sidebar renderers and period separation passed');
 }
+
+require('./kick-followers-contract.cjs');
