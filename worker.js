@@ -2180,7 +2180,7 @@ function rankingHealthPage234(data){
 }
 async function homeRankingStatus(request,details=false){
  const key=new Request(new URL("/__cache/home-ranking-health-r274",request.url));
- const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt,reason:r.reason,httpStatus:r.httpStatus,transport:r.transport};
+ const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt,reason:r.reason,httpStatus:r.httpStatus,transport:r.transport,probes:r.probes};
  try{
   const hit=await caches.default.match(key);
   if(hit){
@@ -2188,14 +2188,22 @@ async function homeRankingStatus(request,details=false){
    if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(age)&&age>=0&&age<ttl)return present(saved);
   }
  }catch{}
- let status="offline",rankingReady=false,diagnostics=null,reason="network",httpStatus=null,transport="none";
+ let status="offline",rankingReady=false,diagnostics=null,reason="network",httpStatus=null,transport="none",probes={compact:null,health:null};
  const maxBytes=2*1024*1024;
- async function readHomeJson(path){
-  const response=await fetch(HOME_RANKING_ORIGIN+path,{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
+ async function readHomeJson(path,probe){
+  let response;
+  try{
+   response=await fetch(HOME_RANKING_ORIGIN+path,{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
+  }catch(error){
+   const why=error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":"network";
+   probes[probe]={error:why};throw Object.assign(new Error(why),{reason:why});
+  }
+  const fail=why=>Object.assign(new Error(why),{reason:why});
+  const header=(name,max)=>{const value=response.headers.get(name);return typeof value==="string"?value.slice(0,max):null;};
+  probes[probe]={httpStatus:response.status,server:header("server",80),cfRay:header("cf-ray",100),contentType:header("content-type",100)};
   httpStatus=response.status;
-  const fail=(why)=>Object.assign(new Error(why),{reason:why});
   if(!response.ok){try{await response.body?.cancel();}catch{}throw fail("http");}
-  if(!response.body||!/application\/json/i.test(response.headers.get("content-type")||"")){try{await response.body?.cancel();}catch{}throw fail("format");}
+  if(!response.body||!/application\\/json/i.test(response.headers.get("content-type")||"")){try{await response.body?.cancel();}catch{}throw fail("format");}
   const declared=Number(response.headers.get("content-length")||0);
   if(Number.isFinite(declared)&&declared>maxBytes){try{await response.body.cancel();}catch{}throw fail("size");}
   const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
@@ -2214,14 +2222,14 @@ async function homeRankingStatus(request,details=false){
  try{
   // Probe the exact feed used by the ranking page first. This avoids a false
   // "connecting" state when the full /health endpoint is oversized or stale.
-  transport="ranking-compact";const home=await readHomeJson("/api/rankings/compact");
+  transport="ranking-compact";const home=await readHomeJson("/api/rankings/compact","compact");
   if(homeRankingPayload(home)!=="online"&&!enhancedHomeFrames(home))throw Object.assign(new Error("invalid-health"),{reason:"invalid-health"});
   status="online";rankingReady=compactReady(home);diagnostics=rankingHealthSummary234(home);reason=rankingReady?"ready":"warming";
  }catch(compactError){
   reason=compactError?.reason||"network";
   try{
    // Older home-server builds may not expose the compact ranking endpoint.
-   transport="health-summary";const health=await readHomeJson("/health?summary=1");
+   transport="health-summary";const health=await readHomeJson("/health?summary=1","health");
    status=homeRankingPayload(health);
    if(status!=="online")throw Object.assign(new Error("invalid-health"),{reason:"invalid-health"});
    rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);reason=rankingReady?"ready":"warming";
@@ -2229,7 +2237,7 @@ async function homeRankingStatus(request,details=false){
    status="offline";rankingReady=false;diagnostics=null;reason=healthError?.reason||reason;
   }
  }
- const result={status,rankingReady,checkedAt:Date.now(),reason,httpStatus,transport,diagnostics};
+ const result={status,rankingReady,checkedAt:Date.now(),reason,httpStatus,transport,probes,diagnostics};
  try{await caches.default.put(key,json(result,200,status==="online"?"public, max-age=8":"public, max-age=3"));}catch{}
  return present(result);
 }
