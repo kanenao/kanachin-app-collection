@@ -22,7 +22,7 @@ assert.deepEqual(rankRows({...k,entries:[vr1,vr2]},'kick','powerViewers',now).ma
 assert.equal(rankRows({...k,entries:[{...vr1,viewerAssessment:{...vr1.viewerAssessment,observedAt:now-120001}}]},'kick','realViewers',now).length,0);assert.equal(rankRows({...k,fetchedAt:new Date(now-1000).toISOString(),entries:[vr1]},'kick','realViewers',now).length,0);
 assert.equal(rankRows({...k,entries:[vr1]},'nico','realViewers',now).length,0);
 const assessed=detailMetricData('kick',{id:'channel-a',viewers:1000,startedAt:new Date(now-60000).toISOString(),viewerAssessment:vr1.viewerAssessment},false,new Date(now).toISOString(),null,null,now)[0].cells;
-assert.deepEqual(assessed.slice(0,3).map(x=>x.value),[1000,900,800]);assert.equal(assessed[1].stamp,now);assert.equal(assessed[2].stamp,now);assert.match(assessed[1].note,/信頼度 88%/);assert.match(assessed[2].note,/信頼度 88%/);
+assert.deepEqual(assessed.slice(0,3).map(x=>x.value),[1000,900,800]);assert.equal(assessed[1].stamp,now);assert.equal(assessed[2].stamp,now);assert.match(assessed[1].note,/信頼度 88%/);assert.match(assessed[2].note,/信頼度 88%/);assert.match(assessed[2].note,/レイド未取得時は補正なし/);
 assert.equal(kickViewerAssessment({...vr1,viewerAssessment:{...vr1.viewerAssessment,source:'unknown'}},now),null);
 assert.equal(kickViewerAssessment({...vr1,viewerAssessment:{...vr1.viewerAssessment,status:'unconfirmed'}},now),null);
 
