@@ -59,6 +59,10 @@ function createHomeEvidenceAdapter(){
      const assessment=kickViewerMetrics(row,observedAt,now);
      if(assessment){metrics.realViewers=assessment.realViewers;metrics.powerViewers=assessment.powerViewers;}
     }
+    if(platform==='kick'&&row.chatPartial===false&&row.chatWindowSeconds===30){
+     const chatAt=stamp(row.chatSampledAt??row.sampledAt);
+     if(Number.isSafeInteger(chatAt)&&chatAt<=observedAt&&chatAt-startedAt>=30000&&now-chatAt<=45000&&observe('commentCount30s',chatAt,row.receivedComments,null))metrics.commentCount30s=row.receivedComments;
+    }
     if(platform==='kick'&&row.activePartial===false&&row.activeWindowSeconds===600){
      const activeAt=stamp(row.activeSampledAt);
      // A full ten-minute window must belong to this stream and not extend past the snapshot.
