@@ -8,13 +8,17 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const validTime=(v,now,age)=>Number.isSafeInteger(v)&&v<=now&&now-v<=age;
 const safeId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(id);
 function editorialReview(view,now){
- const rows=reviewCandidates(view,now).filter(d=>d.journalism?.news||d.journalism?.newspaper),labels={comments:'コメント',audio:'音声',video:'映像',metrics:'集計数値'},time=v=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(v)+' JST';
+ const rows=reviewCandidates(view,now).filter(d=>d.journalism?.news||d.journalism?.newspaper),labels={comments:'コメント',audio:'音声',video:'映像',metrics:'集計数値'},metricLabels={viewers:'同時視聴者',realViewers:'実質視聴者（推定）',powerViewers:'実力視聴者（推定）',visitors:'来場者',commentDelta:'コメント差分',viewerDelta:'視聴者差分',giftDelta:'ギフト差分',adDelta:'ニコニ広告差分',activeUsers:'アクティブ'},time=v=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(v)+' JST';
  const section=(title,body)=>'<section class="review-article"><h3>'+esc(title)+'</h3>'+body+'</section>';
  const content=rows.map(d=>{const j=d.journalism,url=d.platform==='nico'?'https://live.nicovideo.jp/watch/'+d.id:'https://kick.com/'+d.id;
  const article=j.newspaper?section('AI新聞・未承認','<h4>'+esc(j.newspaper.headline)+'</h4><p class="review-copy">'+esc(j.newspaper.body)+'</p>'):'';
  const news=j.news?section('AIニュース速報・未承認','<h4>'+esc(j.news.headline)+'</h4><p>'+esc(j.news.body)+'</p><p class="muted">分類：'+esc(j.news.category)+' ／ 根拠：'+esc(j.news.reason)+' ／ 資料：'+esc(j.news.references.map(k=>labels[k]).join('・'))+'</p>'):'';
  const evidence=Object.entries(j.intervals).map(([k,v])=>'<p>'+esc(labels[k]+'：'+time(v.from)+' ～ '+time(v.to))+'</p>').join('');
- return '<article class="review-item"><h3><a href="'+esc(url)+'" rel="noreferrer noopener">'+esc(d.title)+'</a> <small>'+esc(d.platform==='nico'?'ニコニコ':'Kick')+'</small></h3><p class="muted">観測：'+esc(time(d.observedAt))+' ／ モデル：'+esc(d.model)+'</p>'+article+news+'<details><summary>観測区間・承認対象</summary>'+evidence+'<p>承認対象のダイジェスト（本文の変更で無効）：</p><code>'+esc(d.digest)+'</code></details></article>';
+ const scored=d.coverage.map(k=>k+' '+d.scores[k]+'/'+({content:25,comments:20,interaction:15,viewers:15,change:15,support:10}[k]||0)).join(' ／ ');
+ const refs=d.references.map(x=>x.source).join(' ／ ');
+ const observed=Object.entries(d.observations||{}).filter(([k,v])=>Object.hasOwn(metricLabels,k)&&Number.isSafeInteger(v)).map(([k,v])=>metricLabels[k]+' '+v.toLocaleString('ja-JP')).join(' ／ ');
+ const audit='<p><strong>AI採点根拠：</strong> '+esc(d.coverage.length+'/6軸 ／ 参照資料 '+d.references.length+'件 ／ 数値根拠 '+Object.keys(d.observations||{}).length+'件')+'</p><p><strong>参照元：</strong> '+esc(refs)+'</p><p><strong>取得数値：</strong> '+esc(observed||'該当なし')+'</p><p><strong>採点内訳：</strong> '+esc(scored)+'</p>';
+ return '<article class="review-item"><h3><a href="'+esc(url)+'" rel="noreferrer noopener">'+esc(d.title)+'</a> <small>'+esc(d.platform==='nico'?'ニコニコ':'Kick')+'</small></h3><p class="muted">観測：'+esc(time(d.observedAt))+' ／ モデル：'+esc(d.model)+'</p>'+audit+article+news+'<details><summary>観測区間・承認対象</summary>'+evidence+'<p>承認対象のダイジェスト（本文の変更で無効）：</p><code>'+esc(d.digest)+'</code></details></article>';
  }).join('');
  return '<section class="platform" id="editorial-review"><h2>AI新聞・AIニュース速報の確認</h2><p class="muted">公開前の確認用です。ここから自動公開することはありません。観測資料の生データは表示しません。</p>'+(content||'<p class="empty">現在、確認可能な記事下書きはありません。</p>')+'</section>';
 }
