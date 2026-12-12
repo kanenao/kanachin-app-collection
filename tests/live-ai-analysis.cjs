@@ -18,6 +18,9 @@ a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['comments','viewe
 a.equal(rankDrafts([d],{platform:'kick',model:'test',coverage:['viewers'],now:t}).length,0);
 a.equal(rankDrafts([d],{platform:'nico',model:'test',coverage:['comments','viewers'],now:t}).length,0);
 const estimatedEvidence=evidence({...input,metrics:{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}},t);
+for(const metrics of [{viewers:100,realViewers:80},{viewers:100,powerViewers:70},{realViewers:80,powerViewers:70},{viewers:100,realViewers:101,powerViewers:70},{viewers:100,realViewers:80,powerViewers:81}])a.equal(evidence({...input,metrics},t),null);
+a.equal(evidence({...input,platform:'nico',id:'lv12345',metrics:{viewers:100,realViewers:80,powerViewers:70}},t),null);
+a.equal(evidence({...input,metrics:{viewers:0,realViewers:0,powerViewers:0,viewerDelta:0}},t).allowed.viewers,true);
 a.equal(estimatedEvidence.allowed.viewers,true);a.equal(estimatedEvidence.sources.realViewers,'AI推定値（参考）');a.equal(estimatedEvidence.sources.powerViewers,'AI推定値（参考）');
 const viewerScores={content:null,comments:null,interaction:null,viewers:10,change:null,support:null};
 a.equal(scoreReferences(viewerScores,['viewers','viewerDelta'],'kick',{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}),false);
