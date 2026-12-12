@@ -13,7 +13,9 @@ export function validateTvState(d,now=Date.now()){
   if(!name||!integer(p.from)||!integer(p.to)||p.from>=p.to||p.from<end||p.from<now-86400000||p.to>now+7*86400000)return null;
   schedule.push({title:name,from:p.from,to:p.to});end=p.to;
  }
- return {schema:1,observedAt:d.observedAt,live:d.live,title,startedAt,schedule};
+ const viewerSessions=d.viewerSessions;
+ const validSessions=d.live&&viewerSessions?.source==='mediamtx-hls-sessions'&&integer(viewerSessions.count)&&viewerSessions.count>=0&&viewerSessions.count<=1000000&&integer(viewerSessions.observedAt)&&viewerSessions.observedAt>=startedAt&&viewerSessions.observedAt<=d.observedAt&&d.observedAt-viewerSessions.observedAt<=15000;
+ return {schema:1,observedAt:d.observedAt,live:d.live,title,startedAt,schedule,...(validSessions?{viewerSessions:{source:'mediamtx-hls-sessions',count:viewerSessions.count,observedAt:viewerSessions.observedAt}}:{})};
 }
 export function tvWatchUrl(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.href.length<=500?u.href:null;}catch{return null;}
@@ -51,6 +53,7 @@ export async function independentTvRoute(request,env,clock=Date.now){
  if(request.method!=='GET')return json({status:'method-not-allowed'},405);
  try{const row=await db.prepare('SELECT payload FROM independent_tv_state_v1 WHERE id=1').first(),state=validateTvState(JSON.parse(row?.payload||'null'),clock());
   if(!state)return json({schema:1,status:'unavailable'});
+  if(state.viewerSessions&&clock()-state.viewerSessions.observedAt>=45000)delete state.viewerSessions;
   return json({...state,status:state.live?'live':'offline',watchUrl:state.live?tvWatchUrl(env.INDEPENDENT_TV_WATCH_URL):null,playerUrl:state.live?tvMediaPlayer(env.INDEPENDENT_TV_MEDIA_ORIGIN):null});
  }catch{return json({schema:1,status:'unavailable'});}
 }
