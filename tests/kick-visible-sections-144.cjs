@@ -25,7 +25,8 @@ const document={hidden:false,readyState:'complete',getElementById:id=>ids.get(id
 const fakeFetch=async()=>{throw Error('offline');};
 const rank=html.slice(html.indexOf('function kickGiftRankWidget143()'),html.indexOf('function kickGiftNewsWidget144()'));
 const ns=html.indexOf('function kickGiftNewsWidget144()'),ne=html.indexOf('(function(){function init()',ns);
-new Function('document','fetch','setInterval',rank+'\n'+html.slice(ns,ne)+'\nkickGiftRankWidget143();kickGiftNewsWidget144();')(document,fakeFetch,()=>{});
+class MockMutationObserver{constructor(callback){this.callback=callback;}observe(){}disconnect(){}}
+new Function('document','fetch','setInterval','MutationObserver',rank+'\n'+html.slice(ns,ne)+'\nkickGiftRankWidget143();kickGiftNewsWidget144();')(document,fakeFetch,()=>{},MockMutationObserver);
 assert.ok(ids.has('kick-gift-rank143'));assert.ok(ids.has('kick-gift-news144'));assert.equal(ids.has('kick-rank-placeholder172'),false);assert.equal(ids.has('kick-news-placeholder172'),false);
 const es=html.indexOf('(function kickEventWidget143(){'),ee=html.indexOf('})();</script>',es);
 new Function('document','fetch','setInterval',html.slice(es,ee+5))(document,fakeFetch,()=>{});

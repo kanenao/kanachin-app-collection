@@ -1,7 +1,8 @@
 'use strict';
 // Explicit human review export. No network requests, no automatic publication.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {AXES}=require('./live-ai-analysis.cjs');
+const {AXES,scoreReferences}=require('./live-ai-analysis.cjs');
+const {validateJournalism}=require('./live-ai-journalism.cjs');
 const TTL=300000,VIEW_TTL=90000,MAX_ROWS=150,MAX_BYTES=8*1024*1024;
 const int=Number.isSafeInteger;
 const clean=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/u.test(v)?v.trim():null;
@@ -14,9 +15,15 @@ function eligibleDraft(d,model,now){
  for(const [k,max] of Object.entries(AXES)){const v=d.scores[k];if(v!==null&&(!int(v)||v<0||v>max))return null;scores[k]=v;}
  const points=coverage.reduce((n,k)=>n+scores[k],0),maxPoints=coverage.reduce((n,k)=>n+AXES[k],0);
  if(d.points!==points||d.maxPoints!==maxPoints||!Array.isArray(d.references)||!d.references.length||d.references.length>8)return null;
- const fields=['title','viewers','visitors','commentDelta','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'],references=d.references.map(r=>({field:r?.field,source:clean(r?.source,100)}));
- if(references.some(r=>!fields.includes(r.field)||!r.source||r.field==='excerpt'&&d.scope!=='content-excerpt')||new Set(references.map(r=>r.field)).size!==references.length)return null;
- return {platform:d.platform,id:d.id,key:d.key,startedAt:d.startedAt,observedAt:d.observedAt,generatedAt:d.generatedAt,model,scope:d.scope,title:clean(d.title,250),summary:clean(d.summary,240),reason:clean(d.reason,180),scores,coverage,points,maxPoints,references};
+ const fields=['title','viewers','realViewers','powerViewers','visitors','commentDelta','commentCount30s','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'],references=d.references.map(r=>({field:r?.field,source:clean(r?.source,100)}));
+ if(references.some(r=>!fields.includes(r.field)||r.field==='commentCount30s'&&d.platform!=='kick'||!r.source||r.field==='excerpt'&&d.scope!=='content-excerpt')||new Set(references.map(r=>r.field)).size!==references.length)return null;
+ const observations=d.observations;
+ if(!observations||typeof observations!=='object'||Array.isArray(observations))return null;
+ const numericFields=['viewers','realViewers','powerViewers','visitors','commentDelta','commentCount30s','viewerDelta','giftDelta','adDelta','activeUsers'];
+ for(const ref of references)if(numericFields.includes(ref.field)){const v=observations[ref.field];if(!int(v)||(ref.field!=='viewerDelta'&&v<0))return null;}
+ if(!scoreReferences(scores,references.map(r=>r.field),d.platform,observations))return null;
+ const journalism=d.journalism==null?null:validateJournalism(d.journalism,d.observedAt);if(d.journalism!=null&&!journalism)return null;if(journalism&&Object.values(journalism.intervals).some(v=>v.from<d.startedAt))return null;
+ return {schema:1,kind:'ai-draft',publication:'review-required',...(journalism?{journalism}:{}),observations:Object.fromEntries(numericFields.filter(k=>Object.hasOwn(observations,k)).map(k=>[k,observations[k]])),platform:d.platform,id:d.id,key:d.key,startedAt:d.startedAt,observedAt:d.observedAt,generatedAt:d.generatedAt,model,scope:d.scope,title:clean(d.title,250),summary:clean(d.summary,240),reason:clean(d.reason,180),scores,coverage,points,maxPoints,references};
 }
 function reviewCandidates(view,now=Date.now()){
  if(view?.schema!==1||view.publication!=='review-required'||view.sourceStatus!=='ok'||!fresh(view.checkedAt,now,VIEW_TTL)||!fresh(view.lastGood,now,VIEW_TTL)||!clean(view.model,80)||!Array.isArray(view.drafts)||view.drafts.length>MAX_ROWS)return [];

@@ -7,6 +7,17 @@ const make=(id,points)=>validateDraft({summary:'取得数値の要約',reason:'�
 const a=make('lv12345',12),b=make('lv12346',18);
 const view={schema:1,publication:'review-required',sourceStatus:'ok',checkedAt:now,lastGood:now,model,drafts:[a,b]};
 const candidates=reviewCandidates(view,now);assert.equal(candidates.length,2);assert.match(candidates[0].digest,/^[a-f0-9]{64}$/);
+const kickDraft=validateDraft({summary:'推定値の根拠を確認',reason:'視聴者差分と推定指標',scores:{content:null,comments:null,interaction:null,viewers:10,change:null,support:null},references:['title','realViewers','powerViewers','viewerDelta']},evidence({platform:'kick',id:'kickfixture',title:'Kick試験',observedAt:now,startedAt:now-60000,stale:false,metrics:{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}},now),model,now);
+const kickView={...view,drafts:[kickDraft]},kickCandidate=reviewCandidates(kickView,now)[0];
+assert.ok(kickCandidate);assert.deepEqual(kickCandidate.observations,{realViewers:80,powerViewers:70,viewerDelta:20});
+assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,references:kickDraft.references.filter(x=>x.field!=='powerViewers')}]},now).length,0);
+assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,observations:{viewerDelta:20}}]},now).length,0);
+
+const chatDraft=validateDraft({summary:'30秒間の受信数',reason:'コメント観測',scores:{content:null,comments:12,interaction:null,viewers:null,change:null,support:null},references:['commentCount30s']},evidence({platform:'kick',id:'kickchat',title:'Kick試験',observedAt:now,startedAt:now-60000,stale:false,metrics:{commentCount30s:14}},now),model,now);
+const chatView={...view,drafts:[chatDraft]},chatCandidate=reviewCandidates(chatView,now)[0];
+assert.ok(chatCandidate);assert.equal(chatCandidate.observations.commentCount30s,14);
+assert.equal(exportApproved(chatView,{schema:1,approvals:[{digest:chatCandidate.digest,approvedAt:now}]},now).rows[0].observations.commentCount30s,14);
+assert.equal(reviewCandidates({...chatView,drafts:[{...chatDraft,observations:{commentCount30s:-1}}]},now).length,0);
 const approval={schema:1,approvals:[{digest:candidates[0].digest,approvedAt:now}]};
 const out=exportApproved(view,approval,now);assert.equal(out.publication,'human-reviewed');assert.equal(out.rows.length,1);assert.equal(out.rows[0].id,a.id);assert.equal(out.rows[0].points,12);assert.equal(out.expiresAt,now+90000);assert.equal(out.rows[0].digest,undefined);assert.equal(out.rows[0].excerpt,undefined);
 assert.equal(exportApproved(view,null,now).rows.length,0);
@@ -25,6 +36,7 @@ assert.equal(reviewCandidates({...view,drafts:[{...a,id:'bad',key:'nico|bad|'+a.
 assert.equal(exportApproved({...view,checkedAt:now-80000,lastGood:now-85000},approval,now).expiresAt,now+5000);
 assert.equal(exportApproved({...view,lastGood:now-90000},approval,now).rows.length,0);
 assert.equal(exportApproved(view,approval,now+90000).rows.length,0);
+const press={coverage:['comments','audio','video'],intervals:Object.fromEntries(['comments','audio','video'].map(k=>[k,{from:now-60000,to:now}])),newspaper:{headline:'新聞',body:'本文'},news:{category:'視聴者の反応',headline:'速報',body:'速報本文',reason:'観測',references:['comments']}};const pressView={...view,drafts:[{...a,journalism:press}]};const pressCandidate=reviewCandidates(pressView,now)[0];assert.ok(pressCandidate.journalism.newspaper);const pressApproval={schema:1,approvals:[{digest:pressCandidate.digest,approvedAt:now}]};assert.equal(exportApproved(pressView,pressApproval,now).rows.length,1);assert.equal(exportApproved({...pressView,drafts:[{...a,journalism:{...press,newspaper:{...press.newspaper,body:'変更後'}}}]},pressApproval,now).rows.length,0);
 console.log('Reviewed AI export: exact approval digest, session, scores, expiry, source failure and private fields passed');
 
 (async()=>{

@@ -83,6 +83,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+      - name: Check stable and legacy candidate updater size limits
+        run: node tests/update-manifest-guard.cjs v0.5.118-candidate.json
       - name: Verify original base archive
         run: |
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base-093.zip
@@ -147,6 +149,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+      - name: Check stable and legacy candidate updater size limits
+        run: node tests/update-manifest-guard.cjs v0.5.118-candidate.json
       - name: Verify and extract original Windows-compatible base
         shell: pwsh
         run: |

@@ -1,0 +1,35 @@
+# MediaMTX v1.22.1, local-only pilot. Do not expose RTMP or control ports.
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: publish
+        path: tv
+      - action: read
+        path: tv
+      - action: api
+      - action: metrics
+rtsp: false
+rtmp: true
+rtmpAddress: 127.0.0.1:1935
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsVariant: mpegts
+hlsSegmentDuration: 2s
+hlsSegmentCount: 7
+hlsAlwaysRemux: false
+webrtc: false
+srt: false
+moq: false
+api: true
+apiAddress: 127.0.0.1:9997
+metrics: true
+metricsAddress: 127.0.0.1:9998
+pprof: false
+playback: false
+paths:
+  tv:
+    source: publisher
+    overridePublisher: false
+    record: false
