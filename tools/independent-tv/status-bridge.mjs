@@ -1,0 +1,60 @@
+// Local-only MediaMTX status bridge; no OBS password, stream key or video is transmitted.
+import {readFile,stat} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {validateTvState} from '../../rankings/independent-tv.mjs';
+const LOCAL='http://127.0.0.1:9997/v3/paths/list',INTERVAL=10000,MAX=32768;
+export function pathStatus(doc,now){
+ if(!doc||!Number.isSafeInteger(doc.itemCount)||doc.itemCount<0||!Number.isSafeInteger(doc.pageCount)||doc.pageCount<0||doc.pageCount>1||!Array.isArray(doc.items)||doc.items.length!==doc.itemCount||doc.items.length>100)return null;
+ const rows=doc.items.filter(r=>r?.name==='tv');if(rows.length>1)return null;
+ if(!rows.length)return {live:false,startedAt:null};
+ const r=rows[0];if(r.online===false)return {live:false,startedAt:null};
+ if(r.online!==true||r.available!==true||r.source?.type!=='rtmpConn')return null;
+ const startedAt=Date.parse(r.onlineTime);if(!Number.isSafeInteger(startedAt)||startedAt<=0||startedAt>now)return null;
+ return {live:true,startedAt};
+}
+export function makeTvPayload(status,metadata,now){
+ if(!status||!metadata||!Array.isArray(metadata.schedule)||metadata.schedule.length>48)return null;
+ const schedule=metadata.schedule.filter(p=>p&&Number.isSafeInteger(p.to)&&p.to>now);
+ const current=schedule.find(p=>p.from<=now&&now<p.to);
+ return validateTvState({schema:1,observedAt:now,live:status.live,startedAt:status.startedAt,title:status.live?(current?.title??metadata.title??'KANACHIN TV'):'放送停止',schedule},now);
+}
+export function statusEndpoint(value){
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&u.pathname==='/api/independent-tv'?u.href:null;}catch{return null;}
+}
+async function boundedJson(res){
+ const text=await res.text();if(text.length>MAX)throw Error('response size');return JSON.parse(text);
+}
+export async function bridgeTick({fetcher=globalThis.fetch,clock=Date.now,metadata=async()=>({title:'KANACHIN TV',schedule:[]}),endpoint=null,token=null,publish=false}={}){
+ if(publish&&(!statusEndpoint(endpoint)||typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)))return {status:'unconfigured'};
+ let payload;
+ try{
+  const r=await fetcher(LOCAL,{redirect:'error',signal:AbortSignal.timeout(4000),cache:'no-store'});if(!r.ok)return {status:'source-unavailable'};
+  const doc=await boundedJson(r),meta=await metadata(),now=clock();
+  payload=makeTvPayload(pathStatus(doc,now),meta,now);if(!payload)return {status:'source-invalid'};
+ }catch{return {status:'source-unavailable'};}
+ if(!publish)return {status:'dry-run',payload};
+ try{
+  const r=await fetcher(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)});
+  if(!r.ok)return {status:r.status===409?'older-or-duplicate':'publish-failed'};
+  const ack=await boundedJson(r);return {status:ack.status==='accepted'?'accepted':'publish-failed',live:payload.live};
+ }catch{return {status:'publish-failed'};}
+}
+async function loadMetadata(file){
+ if(!file)return {title:'KANACHIN TV',schedule:[]};
+ const s=await stat(file);if(!s.isFile()||s.size>MAX)throw Error('metadata size');
+ return JSON.parse(await readFile(file,'utf8'));
+}
+export async function main(args=process.argv.slice(2),env=process.env){
+ if(args.some(x=>!['--publish','--once'].includes(x)))throw Error('Usage: node status-bridge.mjs [--publish] [--once]');
+ const publish=args.includes('--publish'),endpoint=env.INDEPENDENT_TV_STATUS_ENDPOINT,token=env.INDEPENDENT_TV_TOKEN;
+ if(publish&&(!statusEndpoint(endpoint)||!token||!/^[A-Za-z0-9_-]{32,128}$/.test(token)))throw Error('Set explicit HTTPS status endpoint and token');
+ let stopped=false;const stop=()=>{stopped=true;};process.once('SIGINT',stop);process.once('SIGTERM',stop);
+ try{do{
+  const r=await bridgeTick({publish,endpoint,token,metadata:()=>loadMetadata(env.INDEPENDENT_TV_METADATA_FILE)});
+  console.log(new Date().toISOString(),r.status,r.payload?.live===true||r.live===true?'LIVE':'');
+  if(args.includes('--once')){if(!['accepted','dry-run'].includes(r.status))process.exitCode=1;break;}
+  if(!stopped)await new Promise(r=>setTimeout(r,INTERVAL));
+ }while(!stopped);}finally{process.removeListener('SIGINT',stop);process.removeListener('SIGTERM',stop);}
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(()=>{console.error('Independent TV bridge configuration or startup failed');process.exitCode=1;});
