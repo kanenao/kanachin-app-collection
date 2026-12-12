@@ -1,4 +1,12 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const tvHtml=readFileSync(new URL('../rankings/independent-tv.html',import.meta.url),'utf8'),rankHtml=readFileSync(new URL('../rankings/next.html',import.meta.url),'utf8');
+assert.match(rankHtml,/id="independentTvLink" href="\/rankings\/tv"/);
+assert.match(tvHtml,/id="rankingBack"[^>]*href="\/rankings\/next"/);
+assert.match(tvHtml,/max-width:1280px/);assert.match(tvHtml,/aspect-ratio:16\/9/);
+assert.doesNotMatch(tvHtml,/class="ranking-masthead"|class="side"|id="aiTopNews"|data-metric=/);
+for(const id of ['screen','startWatch','playerHost','watch','viewerCount','elapsed','schedule'])assert.ok(tvHtml.includes('id="'+id+'"'));
+new Function(tvHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);
 import {validateTvState,tvWatchUrl,tvMediaOrigin,tvMediaPlayer,tvPagePolicy,independentTvRoute} from '../rankings/independent-tv.mjs';
 const now=1800000000000,state={schema:1,observedAt:now,live:true,title:'ランキング速報',startedAt:now-100000,schedule:[{title:'気象情報',from:now+1000,to:now+60000}]};
 assert.deepEqual(validateTvState(state,now),state);
