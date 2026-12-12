@@ -21,7 +21,7 @@ const d=require(path.join(dir,'details.cjs'));
  fail=true;now+=120000;await collector.run();assert.equal(collector.status().live.status,'stale');
  now+=3600001;assert.equal(collector.status().live.status,'unavailable');
  assert.equal(d.parseKickEvents143(doc('live','<p>blocked</p>'),'live'),null);
- for(const p of ['index.html','rankings/index.html']){const html=fs.readFileSync(p,'utf8');if(p==='index.html'){assert.doesNotMatch(html,/kick.com\/events\/browse\//);assert.doesNotMatch(html,/id="kick-official-events-guide"/);assert.match(html,/class="ranking-entry" href="\/api\/ranking-page"/);}else{assert.match(html,/kick.com\/events\/browse\//);}for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);}
+ for(const p of ['index.html','rankings/index.html']){const html=fs.readFileSync(p,'utf8');if(p==='index.html'){assert.doesNotMatch(html,/kick.com\/events\/browse\//);assert.doesNotMatch(html,/id="kick-official-events-guide"/);assert.doesNotMatch(html,/id="gift-news-global180"/);assert.match(html,/class="ranking-entry" href="\/api\/ranking-page"/);}else{assert.match(html,/kick.com\/events\/browse\//);assert.match(html,/id="gift-news-global180"/);}for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);}
  u.testFiles(dir);
  const child=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31993',RANKING_MONITOR_PORT:'31994'},stdio:'inherit'});
  try{
