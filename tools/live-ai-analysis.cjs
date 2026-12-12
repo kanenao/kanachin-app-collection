@@ -31,6 +31,7 @@ function evidence(input,now=Date.now()){
 }
 const SCHEMA={type:'object',additionalProperties:false,required:['summary','reason','scores','references'],properties:{summary:{type:'string',maxLength:240},reason:{type:'string',maxLength:180},scores:{type:'object',additionalProperties:false,required:Object.keys(AXES),properties:Object.fromEntries(Object.entries(AXES).map(([k,max])=>[k,{anyOf:[{type:'integer',minimum:0,maximum:max},{type:'null'}]}]))},references:{type:'array',items:{type:'string'},minItems:1,maxItems:8}}};
 // Every non-null score must cite its supporting observation fields.
+// When Kick AI estimates exist, raw viewer counts cannot substitute for both estimates.
 function scoreReferences(scores,references,platform,metrics={}){
  const refs=new Set(references),preferEstimate=platform==='kick'&&Object.hasOwn(metrics,'realViewers')&&Object.hasOwn(metrics,'powerViewers');
  const required={content:['excerpt'],comments:['commentDelta'],interaction:['excerpt','activeUsers'],change:['excerpt','commentDelta']};
