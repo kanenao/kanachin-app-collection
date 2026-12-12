@@ -32,7 +32,7 @@ const {buildPreview}=require('../tools/live-ai-preview.cjs');
 const {evidence,validateDraft}=require('../tools/live-ai-analysis.cjs');
 {
  const now=1800000000000;
- const mk=(id,points,withViewers=false)=>validateDraft({summary:'<script>alert(1)</script>'.replace(/[<>]/g,''),reason:'コメントの観測',scores:{content:null,comments:points,interaction:null,viewers:withViewers?10:null,change:null,support:null},references:['title','commentDelta',...(withViewers?['viewers','viewerDelta']:[])]},evidence({platform:'kick',id,title:'番組 '+id,observedAt:now,startedAt:now-1000,stale:false,metrics:{commentDelta:10,...(withViewers?{viewers:100,viewerDelta:10}:{})}},now),'test',now);
+ const mk=(id,points,withViewers=false)=>validateDraft({summary:'<script>alert(1)</script>'.replace(/[<>]/g,''),reason:'コメントの観測',scores:{content:null,comments:points,interaction:null,viewers:withViewers?10:null,change:null,support:null},references:['title','commentDelta',...(withViewers?['realViewers','powerViewers','viewerDelta']:[])]},evidence({platform:'kick',id,title:'番組 '+id,observedAt:now,startedAt:now-1000,stale:false,metrics:{commentDelta:10,...(withViewers?{viewers:100,realViewers:80,powerViewers:70,viewerDelta:10}:{})}},now),'test',now);
  const x=mk('first',18),y=mk('second',12),z=mk('other',20,true);
  const data={publication:'review-required',sourceStatus:'ok',checkedAt:now,lastGood:now,model:'test',drafts:[y,z,x]};
  const h=buildPreview(data,now);
