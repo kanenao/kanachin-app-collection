@@ -5,6 +5,7 @@ const {AXES,rankDrafts}=require('./live-ai-analysis.cjs');
 const {reviewCandidates}=require('./live-ai-approved-export.cjs');
 const names={content:'内容',comments:'コメント',interaction:'交流',viewers:'視聴者',change:'展開',support:'応援'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const metricLabels={viewers:'同時視聴者',realViewers:'実質視聴者（推定）',powerViewers:'実力視聴者（推定）',visitors:'来場者',commentDelta:'コメント差分',viewerDelta:'視聴者差分',giftDelta:'ギフト差分',adDelta:'ニコニ広告差分',activeUsers:'アクティブ'};
 const validTime=(v,now,age)=>Number.isSafeInteger(v)&&v<=now&&now-v<=age;
 const safeId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(id);
 function editorialReview(view,now){
@@ -36,7 +37,9 @@ function buildPreview(view,now=Date.now(),{autoRefresh=false}={}){
    if(!rows.length)continue;
    sections+='<section class="group"><h3>'+esc(coverage.map(k=>names[k]).join('・'))+' ／ '+(scope==='metadata-only'?'タイトル・数値':'抜粋あり')+' <small>比較可能 '+rows.length+'件</small></h3><ol>'+rows.map(d=>{
     const url=platform==='nico'?'https://live.nicovideo.jp/watch/'+d.id:'https://kick.com/'+d.id;
-    return '<li><div class="rank">'+d.aiRank+'</div><div class="main"><a href="'+esc(url)+'" rel="noreferrer noopener">'+esc(d.title)+'</a><p>'+esc(d.summary)+'</p><details><summary>AI評価の根拠・内訳</summary><p>'+esc(d.reason)+'</p><p>'+esc(d.coverage.map(k=>names[k]+' '+d.scores[k]+'/'+AXES[k]).join(' ／ '))+'</p><p>資料範囲：'+(d.scope==='content-excerpt'?'許可済み抜粋':'タイトル・取得数値のみ')+'／観測 '+esc(new Date(d.observedAt).toISOString())+'</p></details></div><div class="score">'+d.points+'<small>/'+d.maxPoints+'</small></div></li>';
+    const refs=(d.references||[]).map(x=>x.source).join(' ／ '),observed=Object.entries(d.observations||{}).filter(([k,v])=>Object.hasOwn(metricLabels,k)&&Number.isSafeInteger(v)).map(([k,v])=>metricLabels[k]+' '+v.toLocaleString('ja-JP')).join(' ／ ');
+    const audit='<p><strong>AI採点根拠：</strong> '+esc(d.coverage.length+'/6軸 ／ 参照資料 '+(d.references||[]).length+'件 ／ 数値根拠 '+Object.keys(d.observations||{}).length+'件')+'</p><p><strong>参照元：</strong> '+esc(refs||'未取得')+'</p><p><strong>取得数値：</strong> '+esc(observed||'該当なし')+'</p>';
+    return '<li><div class="rank">'+d.aiRank+'</div><div class="main"><a href="'+esc(url)+'" rel="noreferrer noopener">'+esc(d.title)+'</a><p>'+esc(d.summary)+'</p><details><summary>AI評価の根拠・内訳</summary><p>'+esc(d.reason)+'</p><p>'+esc(d.coverage.map(k=>names[k]+' '+d.scores[k]+'/'+AXES[k]).join(' ／ '))+'</p>'+audit+'<p>資料範囲：'+(d.scope==='content-excerpt'?'許可済み抜粋':'タイトル・取得数値のみ')+'／観測 '+esc(new Date(d.observedAt).toISOString())+'</p></details></div><div class="score">'+d.points+'<small>/'+d.maxPoints+'</small></div></li>';
    }).join('')+'</ol></section>';
   }
   return '<section class="platform '+platform+'" id="'+platform+'"><h2>'+(platform==='nico'?'ニコニコ生放送':'Kick')+'</h2>'+(sections||'<p class="empty">比較できる新しいAI分析がありません。</p>')+'</section>';
