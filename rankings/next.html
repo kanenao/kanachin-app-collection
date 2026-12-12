@@ -437,7 +437,7 @@ function restoreSupportPeriod(raw,now){const store=new Map();if(raw?.schema!==1|
  if(points.length&&points.at(-1)[0]===r.at)store.set([r.p,r.m,r.group,r.id].join('|'),{p:r.p,m:r.m,group:r.group,title:safeText(r.title,200)||r.group,id:r.id,name:safeText(r.name,100)||r.id,at:r.at,epoch:r.epoch,count:points.at(-1)[1],unit:r.unit,points});
  }return store;
 }
-function kickViewerAssessment(r,now){
+function kickViewerAssessment(r,now,frameAt=now){
  const a=r?.viewerAssessment,at=safeStamp(a?.observedAt,now),base=nonneg(r?.viewers),session=typeof r?.startedAt==='number'?r.startedAt:Date.parse(r?.startedAt);
  const allowed=new Set(['viewer-change','chat-activity','active-users','raid-signal','channel-history']);
  if(a?.schema!==1||a.source!=='kanachin-ai'||a.status!=='estimated'||!Number.isSafeInteger(session)||!Number.isSafeInteger(a.startedAt)||a.startedAt!==session||base===null||a.baseViewers!==base||at===null||at>now||now-at>120000||!Number.isSafeInteger(a.suspectedInflated)||a.suspectedInflated<0||a.suspectedInflated>base||!Number.isSafeInteger(a.raidAdjustment)||a.raidAdjustment<0||a.raidAdjustment>base-a.suspectedInflated||!Number.isSafeInteger(a.confidence)||a.confidence<1||a.confidence>100||typeof a.model!=='string'||!/^[a-zA-Z0-9_.:/-]{1,80}$/.test(a.model)||!Array.isArray(a.evidence)||!a.evidence.length||a.evidence.length>8||new Set(a.evidence).size!==a.evidence.length||a.evidence.some(x=>!allowed.has(x)))return null;
