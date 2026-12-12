@@ -26,7 +26,7 @@ function editorialReview(view,now){
 function buildPreview(view,now=Date.now(),{autoRefresh=false}={}){
  const fresh=view?.publication==='review-required'&&view.sourceStatus==='ok'&&validTime(view.checkedAt,now,90000)&&validTime(view.lastGood,now,90000);
  const model=typeof view?.model==='string'?view.model:'';
- const drafts=fresh&&Array.isArray(view.drafts)?view.drafts.slice(0,150).filter(d=>d&&['nico','kick'].includes(d.platform)&&safeId(d.platform,d.id)&&typeof d.title==='string'&&typeof d.summary==='string'&&typeof d.reason==='string'&&Array.isArray(d.coverage)&&d.coverage.length&&d.coverage.every(k=>Object.hasOwn(AXES,k))&&d.scores&&d.coverage.every(k=>Number.isSafeInteger(d.scores[k])&&d.scores[k]>=0&&d.scores[k]<=AXES[k])&&d.points===d.coverage.reduce((n,k)=>n+d.scores[k],0)):[]; 
+ const drafts=fresh&&Array.isArray(view.drafts)?reviewCandidates(view,now).slice(0,150).filter(d=>d&&['nico','kick'].includes(d.platform)&&safeId(d.platform,d.id)&&typeof d.title==='string'&&typeof d.summary==='string'&&typeof d.reason==='string'&&Array.isArray(d.coverage)&&d.coverage.length&&d.coverage.every(k=>Object.hasOwn(AXES,k))&&d.scores&&d.coverage.every(k=>Number.isSafeInteger(d.scores[k])&&d.scores[k]>=0&&d.scores[k]<=AXES[k])&&d.points===d.coverage.reduce((n,k)=>n+d.scores[k],0)):[]; 
  const time=Number.isFinite(now)?new Date(now).toISOString():'';
  function panel(platform){
   const groups=new Map();
