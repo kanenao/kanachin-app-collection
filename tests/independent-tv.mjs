@@ -61,7 +61,7 @@ assert.equal((await (await liveCruiseRoute(get(),{LIVE_CRUISE_ENABLED:'1'},{read
 assert.match(tvHtml,/id="aiCruiseView" hidden/);new Function(tvHtml.match(/<script id="ai-live-cruise">([\s\S]*?)<\/script>/)[1]);
 console.log('Independent ranking cruise: AI priority, expiry, duplicates, session match and explicit embed permission passed');
 
-import {webStationSchedule,parseWebQuake,parseWebWeather,webStationState} from '../rankings/web-tv-station.mjs';
+import {webStationSchedule,parseWebQuake,parseWebWeather,webStationState,parseWebNews} from '../rankings/web-tv-station.mjs';
 const quarter=Math.floor(now/900000)*900000;
 assert.equal(webStationSchedule(quarter).current.kind,'news');
 assert.equal(webStationSchedule(quarter+360000).current.kind,'weather');
@@ -134,3 +134,17 @@ assert.match(tvPageHtml(tvHtml,{},new URL('https://example.com/rankings/tv')),/d
 for(const id of ['webOnAirClock','webWeatherCards','webNextProgram','webProgramLabel'])assert.ok(tvHtml.includes('id="'+id+'"'));
 new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
 console.log('OBS-free Web TV default and native broadcast graphics contracts passed');
+
+/* OBS/Web news parity: fixed feed, bounded headline data, no stale or future entries. */
+const rssNow=quarter+60000;
+const rssItem=(title,at)=>'<item><title>'+title+'</title><pubDate>'+new Date(at).toUTCString()+'</pubDate></item>';
+const rss='<rss version="2.0"><channel>'+rssItem('速報 &amp; 天気',rssNow-1000)+rssItem('速報 &amp; 天気',rssNow-2000)+rssItem('古い',rssNow-86400000)+rssItem('未来',rssNow+60000)+rssItem('&lt;script&gt;',rssNow-1000)+'</channel></rss>';
+assert.deepEqual(parseWebNews(rss,rssNow).map(x=>x.title),['速報 & 天気']);
+assert.throws(()=>parseWebNews('<!DOCTYPE rss><rss><channel></channel></rss>',rssNow));
+assert.throws(()=>parseWebNews('<html>unavailable</html>',rssNow));
+const newsUrls=[];
+const newsState=await webStationState({clock:()=>rssNow,fetcher:async url=>{newsUrls.push(url);return new Response(url.endsWith('.xml')?rss:'[]');}});
+assert.equal(newsState.newsHealthy,true);assert.equal(newsState.news[0].title,'速報 & 天気');assert.ok(newsUrls.includes('https://www.nhk.or.jp/rss/news/cat0.xml'));
+const noNews=await webStationState({clock:()=>rssNow,fetcher:async url=>new Response(url.endsWith('.xml')?'bad rss':'[]')});
+assert.equal(noNews.newsHealthy,false);assert.deepEqual(noNews.news,[]);assert.equal(noNews.quakeHealthy,true);
+assert.match(tvHtml,/NHKニュース RSS/);

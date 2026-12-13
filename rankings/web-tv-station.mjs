@@ -18,12 +18,32 @@ export function parseWebQuake(rows,now){
  result.push({id:r.eid,region:clean(r.anm,80)||'震源未発表',intensity:r.maxi.replace('-','弱').replace('+','強'),level,occurredAt:origin,reportedAt:at,expiresAt:Math.min(at+ttl,origin+1800000),magnitude:/^\d{1,2}(?:\.\d)?$/.test(r.mag||'')?r.mag:null});}
  return result.sort((a,b)=>Number(b.level>=5)-Number(a.level>=5)||b.reportedAt-a.reportedAt||a.id.localeCompare(b.id))[0]||null;
 }
-async function boundedJson(fetcher,url,ttl,max=2097152){
+// Same fixed initial RSS source as the OBS plugin. Display headlines only.
+const newsFeed='https://www.nhk.or.jp/rss/news/cat0.xml';
+export function parseWebNews(xml,now){
+ if(typeof xml!=='string'||xml.length>524288||/<!DOCTYPE|<!ENTITY/i.test(xml)||!/<rss(?:\s|>)/i.test(xml)||!/<\/rss\s*>/i.test(xml)||!/<channel(?:\s|>)/i.test(xml))throw Error('rss schema');
+ const seen=new Set(),items=[];
+ const field=(item,tag)=>item.match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'\\s*>','i'))?.[1]?.trim()||'';
+ for(const m of xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item\s*>/gi)){
+  if(items.length>=30)break;
+  const raw=field(m[1],'title'),publishedAt=Date.parse(field(m[1],'pubDate'));
+  if(!Number.isSafeInteger(publishedAt)||publishedAt>now||now-publishedAt>=86400000)continue;
+  const decoded=raw.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/,'$1').replace(/&(amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-f]{1,6});/gi,(all,k)=>{
+   const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"};k=k.toLowerCase();if(Object.hasOwn(named,k))return named[k];
+   const n=k.startsWith('#x')?parseInt(k.slice(2),16):Number(k.slice(1));return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):'\u0000';
+  });
+  const title=clean(decoded,200);if(!title||seen.has(title))continue;
+  seen.add(title);items.push({title,publishedAt});
+ }
+ return items.sort((a,b)=>b.publishedAt-a.publishedAt);
+}
+async function boundedText(fetcher,url,ttl,max=2097152){
  const r=await fetcher(url,{signal:AbortSignal.timeout(6000),redirect:'error',cf:{cacheEverything:true,cacheTtl:ttl}});
  if(!r.ok||!r.body)throw Error('feed');
  const reader=r.body.getReader(),decoder=new TextDecoder();let size=0,body='';
- try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>max)throw Error('size');body+=decoder.decode(value,{stream:true});}return JSON.parse(body+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
+ try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>max)throw Error('size');body+=decoder.decode(value,{stream:true});}return body+decoder.decode();}finally{await reader.cancel().catch(()=>{});}
 }
+async function boundedJson(fetcher,url,ttl,max){return JSON.parse(await boundedText(fetcher,url,ttl,max));}
 export async function webQuakeState({clock=Date.now,fetcher=globalThis.fetch}={}){
  try{return {quakeHealthy:true,quake:parseWebQuake(await boundedJson(fetcher,'https://www.jma.go.jp/bosai/quake/data/list.json',60),clock())};}
  catch{return {quakeHealthy:false,quake:null};}
@@ -39,6 +59,7 @@ export async function webStationState({clock=Date.now,fetcher=globalThis.fetch}=
  const start=clock(),planned=webStationSchedule(start);let quake=null,quakeHealthy=false;
  const weatherTask=planned.current.kind==='weather'?Promise.all(regions.map(async([name,office,code])=>{try{return {name,...parseWebWeather(await boundedJson(fetcher,'https://www.jma.go.jp/bosai/forecast/data/forecast/'+office+'.json',1800,524288),code,clock())};}catch{return {name};}})):Promise.resolve([]);
  const quakeTask=webQuakeState({clock,fetcher}).then(state=>{quake=state.quake;quakeHealthy=state.quakeHealthy;});
- const [weather]=await Promise.all([weatherTask,quakeTask]);const now=clock();if(quake&&quake.expiresAt<=now)quake=null;
- return {schema:1,status:'ok',mode:'web',observedAt:now,expiresAt:now+45000,...webStationSchedule(now),quake,quakeHealthy,weather};
+ const newsTask=planned.current.kind==='news'?boundedText(fetcher,newsFeed,300,524288).then(xml=>({newsHealthy:true,news:parseWebNews(xml,clock())})).catch(()=>({newsHealthy:false,news:[]})):Promise.resolve({newsHealthy:null,news:[]});
+ const [weather,,newsState]=await Promise.all([weatherTask,quakeTask,newsTask]);const now=clock();if(quake&&quake.expiresAt<=now)quake=null;
+ return {schema:1,status:'ok',mode:'web',observedAt:now,expiresAt:now+45000,...webStationSchedule(now),quake,quakeHealthy,weather,...newsState};
 }
