@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const tvHtml=readFileSync(new URL('../rankings/independent-tv.html',import.meta.url),'utf8'),rankHtml=readFileSync(new URL('../rankings/next.html',import.meta.url),'utf8');
-assert.match(rankHtml,/id="independentTvLink" href="\/rankings\/tv"/);
+assert.match(rankHtml,/id="independentTvLink" href="\/rankings\/tv"[^>]*>KANACHIN TV<\/a>/);
+assert.match(rankHtml,/<aside class="side"><section id="kanachinTvCard"/);
+assert.match(rankHtml,/class="kt-link" href="\/rankings\/tv"/);
+assert.match(tvHtml,/<title>KANACHIN TV \| 視聴専用<\/title>/);
+assert.ok(!rankHtml.match(/id="independentTvLink"[^>]*>独自テレビ/));
+new Function(rankHtml.match(/<script id="kanachin-tv-card">([\s\S]*?)<\/script>/)[1]);
 assert.match(tvHtml,/id="rankingBack"[^>]*href="\/rankings\/next"/);
 assert.match(tvHtml,/max-width:1280px/);assert.match(tvHtml,/aspect-ratio:16\/9/);
 assert.doesNotMatch(tvHtml,/class="ranking-masthead"|class="side"|id="aiTopNews"|data-metric=/);
