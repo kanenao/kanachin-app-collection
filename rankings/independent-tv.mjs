@@ -1,4 +1,5 @@
 import {webStationState} from './web-tv-station.mjs';
+import {webTvCommentsRoute} from './web-tv-comments.mjs';
 // Experimental independent TV channel. No OBS credentials or video ingest here.
 const TTL=45000, MAX_BYTES=32768;
 const integer=Number.isSafeInteger;
@@ -51,6 +52,7 @@ async function readBody(request){
  try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BYTES)throw Error('size');s+=decoder.decode(value,{stream:true});}return JSON.parse(s+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
 export async function independentTvRoute(request,env,clock=Date.now){
+ if(new URL(request.url).searchParams.get('mode')==='comments')return webTvCommentsRoute(request,env,clock);
  if(new URL(request.url).searchParams.get('mode')==='web'){
   if(request.method!=='GET')return json({status:'method-not-allowed'},405);
   if(env.WEB_TV_ENABLED!=='1')return json({schema:1,status:'disabled',mode:'web'});

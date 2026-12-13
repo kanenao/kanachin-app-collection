@@ -78,3 +78,14 @@ const broken=await webStationState({clock:()=>now,fetcher:async()=>{throw Error(
 assert.equal((await (await independentTvRoute(new Request('https://example.com/api/independent-tv?mode=web'),{},()=>now)).json()).status,'disabled');
 assert.match(tvHtml,/id="webStation" hidden/);new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
 console.log('Web station: shared schedule, quake cancellation, expiry and independent feature flag passed');
+
+import {cleanTvComment,webTvCommentsRoute} from '../rankings/web-tv-comments.mjs';
+assert.equal(cleanTvComment('  わこつ！  '),'わこつ！');
+for(const bad of ['', '1 123456','<script>','https://example.com','a\nb','a'.repeat(81)])assert.equal(cleanTvComment(bad),null);
+const commentsUrl='https://example.com/api/independent-tv?mode=comments';
+assert.equal((await (await webTvCommentsRoute(new Request(commentsUrl),{})).json()).status,'disabled');
+const commentsEnv={WEB_TV_ENABLED:'1',WEB_TV_COMMENTS_ENABLED:'1',WEB_TV_COMMENT_TOKEN:token,KICK_GIFT_DB:db};
+assert.equal((await webTvCommentsRoute(new Request(commentsUrl+'&admin=1'),commentsEnv)).status,401);
+assert.equal((await webTvCommentsRoute(new Request(commentsUrl,{method:'POST',headers:{origin:'https://other.example','content-type':'application/json'},body:'{"text":"test"}'}),commentsEnv)).status,403);
+assert.match(tvHtml,/id="webCommentInput"/);
+console.log('Web TV moderated comments: text validation, disabled flag, admin authentication and origin rejection passed');

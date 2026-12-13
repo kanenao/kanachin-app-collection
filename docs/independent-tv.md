@@ -56,3 +56,7 @@ KANACHIN TVは1局・1放送進行とする。OBS側を番組編成・シーン�
 WEB_TV_ENABLED=1で試験有効化。既存OBS/HLSと独立AIクルーズを保持し、視聴専用ページにWeb独立放送モード追加。GET /api/independent-tv?mode=web はOBSトークン・MediaMTX不要。UTC四半時点（JST毎時00/15/30/45分）からニュース6分、天気4分、AI配信情報3分、防災2分の共通編成を計算。気象庁公開地震情報は60秒キャッシュ、主要10地域予報は30分キャッシュで天気枠のみ取得。新鮮な観測地震を優先、通信異常を表示。確認済みAI記事は既存APIから取得し、端末音声はユーザー操作後のみ。一般ニュースRSS、Web共通投票・コメント、動画再生、クルーズの編成統合、緊急地震速報・津波警報は未実装。放送映像・視聴者数を捏造しない。既定OFF・本番設定変更なし。
 
 OBSの予定表出力は scheduleSource=obs-planned-clock と generatedAt を明示。ブリッジは90秒以上経過した予定表を空にし、LIVEの映像状態と独立して処理します。予定枠の番組名は「予定：」を付け、実際の送出番組と誤認させません。
+
+
+## Web独立放送のニコニコ風コメント（試験版）
+WEB_TV_ENABLED=1、WEB_TV_COMMENTS_ENABLED=1、専用のWEB_TV_COMMENT_TOKEN（32〜128文字のランダムな英数字・_-）、D1 KICK_GIFT_DBが必要。既定OFF。GET/POST /api/independent-tv?mode=comments。公開POSTは同一Origin・80文字・URL/制御文字禁止、Cloudflare接続元IPの秘密鍵付き日別HMACで30秒単位1件、保存1000件・1時間上限。IP原文は保存しない。管理者は同じURLに&admin=1を付けBearer認証で未承認一覧GET、POST {id,action:"approve"|"reject"}。承認済みだけ20秒間公開、画面では新規コメントを白字黒縁で流す。災害・通信異常・非表示タブでは描画停止。管理者UI、アカウント単位の本人確認、完全なスパム対策、D1実機・ブラウザ検証、OBSとのコメント共有は未完了。無人自動承認はしない。
