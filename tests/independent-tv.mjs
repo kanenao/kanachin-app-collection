@@ -148,3 +148,22 @@ assert.equal(newsState.newsHealthy,true);assert.equal(newsState.news[0].title,'�
 const noNews=await webStationState({clock:()=>rssNow,fetcher:async url=>new Response(url.endsWith('.xml')?'bad rss':'[]')});
 assert.equal(noNews.newsHealthy,false);assert.deepEqual(noNews.news,[]);assert.equal(noNews.quakeHealthy,true);
 assert.match(tvHtml,/NHKニュース RSS/);
+
+/* Web/OBS official event commentary parity. Execute the actual in-page pure helpers. */
+const giftHelpers=tvHtml.match(/\/\/ BEGIN WEB GIFT COMMENTARY\n([\s\S]*?)\/\/ END WEB GIFT COMMENTARY/);
+assert.ok(giftHelpers);
+const {parseWebGiftStandings,webGiftPage}=new Function(giftHelpers[1]+';return {parseWebGiftStandings,webGiftPage};')();
+const giftNow=quarter+600000, giftAt=giftNow-1000;
+const giftRow={key:'event-a',userId:'123',name:'配信者A',title:'公式イベント',rank:1,points:1200,at:giftAt,period:'active',metric:'gift',scope:'event',stale:false,priorRank:3,priorPoints:1000,priorAt:giftAt-30000};
+const giftPayload=(rows,extra={})=>({status:'ok',checkedAt:giftNow,eventNews:{latestStandings:rows,events:[{key:'event-a',period:'active'}],...extra}});
+const gifts=parseWebGiftStandings(giftPayload([giftRow,{...giftRow,userId:'456',name:'配信者B',rank:2,points:1000}]),giftNow);
+assert.equal(gifts.length,2);
+const page=webGiftPage(gifts,giftNow,giftNow);
+assert.match(page.lines[0],/UP 2/);assert.match(page.commentary,/200ポイント/);
+assert.equal(webGiftPage(gifts,giftNow+30000,giftNow),null);
+assert.equal(webGiftPage(gifts,giftNow+60000,giftNow),null);
+for(const change of [{period:'unknown'},{period:'ended'},{stale:true},{metric:'advertising'},{scope:'audition-total'},{at:giftNow-180000},{at:giftNow+1}])assert.deepEqual(parseWebGiftStandings(giftPayload([{...giftRow,...change}]),giftNow),[]);
+assert.deepEqual(parseWebGiftStandings(giftPayload([giftRow],{endedKeys:['event-a']}),giftNow),[]);
+assert.deepEqual(parseWebGiftStandings({...giftPayload([giftRow]),status:'stale'},giftNow),[]);
+assert.deepEqual(parseWebGiftStandings({...giftPayload([giftRow]),checkedAt:giftNow-60000},giftNow),[]);
+assert.equal(parseWebGiftStandings(giftPayload([giftRow,{...giftRow}]),giftNow).length,1);
