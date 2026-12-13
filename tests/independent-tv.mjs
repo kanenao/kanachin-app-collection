@@ -170,3 +170,18 @@ assert.deepEqual(parseWebGiftStandings(giftPayload([giftRow],{endedKeys:['event-
 assert.deepEqual(parseWebGiftStandings({...giftPayload([giftRow]),status:'stale'},giftNow),[]);
 assert.deepEqual(parseWebGiftStandings({...giftPayload([giftRow]),checkedAt:giftNow-60000},giftNow),[]);
 assert.equal(parseWebGiftStandings(giftPayload([giftRow,{...giftRow}]),giftNow).length,1);
+
+
+/* OBS/Web comment voice: never read existing, expired, unsafe or unapproved-shape items. */
+const voiceHelpers=tvHtml.match(/\/\/ BEGIN WEB COMMENT SPEECH\r?\n([\s\S]*?)\/\/ END WEB COMMENT SPEECH/);
+assert.ok(voiceHelpers);
+const webSpeechCandidate=new Function(voiceHelpers[1]+';return webSpeechCandidate;')();
+const voiceNow=quarter+123000,voiceItem={id:'12345678-1234-4321-8765-123456789abc',text:'こんにちは',approvedAt:voiceNow-1000};
+assert.equal(webSpeechCandidate(voiceItem,voiceNow,voiceNow-2000),'こんにちは');
+assert.equal(webSpeechCandidate(voiceItem,voiceNow,voiceNow-1000),null);
+for(const change of [{id:'invalid'},{approvedAt:voiceNow+1},{approvedAt:voiceNow-10001},{text:'https://example.com'},{text:'123456 2'},{text:'<script>'},{text:'\n危険'},{text:'a'.repeat(81)}])assert.equal(webSpeechCandidate({...voiceItem,...change},voiceNow,voiceNow-20000),null);
+assert.match(tvHtml,/id="webCommentAudio"[^>]*aria-pressed="false"/);
+assert.match(tvHtml,/function clearFlow\(\)\{[^}]*stopCommentSpeech\(\)/);
+assert.match(tvHtml,/speechSynthesis\.speaking\|\|speechSynthesis\.pending/);
+new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
+console.log('Web comment voice freshness, safe text, opt-in and priority contracts passed');
