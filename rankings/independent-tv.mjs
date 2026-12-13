@@ -34,7 +34,8 @@ export function tvMediaOrigin(value){
 export function tvMediaPlayer(value){const origin=tvMediaOrigin(value);return origin?origin+'/tv/?controls=true&autoplay=true&muted=true&playsInline=true':null;}
 export function tvPagePolicy(env){
  const origin=env.INDEPENDENT_TV_ENABLED==='1'?tvMediaOrigin(env.INDEPENDENT_TV_MEDIA_ORIGIN):null;
- return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src "+(origin||"'none'");
+ const hosts=[origin,env.LIVE_CRUISE_ENABLED==='1'?'https://player.kick.com':null].filter(Boolean);
+ return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src "+(hosts.join(' ')||"'none'");
 }
 const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const table='CREATE TABLE IF NOT EXISTS independent_tv_state_v1 (id INTEGER PRIMARY KEY CHECK(id=1), observed_at INTEGER NOT NULL, payload TEXT NOT NULL)';
@@ -62,4 +63,42 @@ export async function independentTvRoute(request,env,clock=Date.now){
   if(state.viewerSessions&&clock()-state.viewerSessions.observedAt>=45000)delete state.viewerSessions;
   return json({...state,status:state.live?'live':'offline',watchUrl:state.live?tvWatchUrl(env.INDEPENDENT_TV_WATCH_URL):null,playerUrl:state.live?tvMediaPlayer(env.INDEPENDENT_TV_MEDIA_ORIGIN):null});
  }catch{return json({schema:1,status:'unavailable'});}
+}
+
+// Independent web cruise. Compare AI scores only within an identical model/coverage group.
+export function buildCruisePlan(frames,ai,now=Date.now(),allowlist=[]){
+ const validId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/.test(id):/^[a-z0-9_-]{1,40}$/.test(id));
+ const approved=ai?.status==='ok'&&ai.publication==='human-reviewed'&&integer(ai.generatedAt)&&ai.generatedAt<=now&&integer(ai.expiresAt)&&ai.expiresAt>now&&Array.isArray(ai.rows)&&ai.rows.length<=150;
+ const queues={nico:[],kick:[]};
+ for(const p of ['nico','kick']){
+  const f=frames?.[p],at=Date.parse(f?.fetchedAt);
+  if(f?.status!=='ok'||f.home!==true||f.stale!==false||!Number.isFinite(at)||at>now||now-at>=90000||!Array.isArray(f.entries)||f.entries.length>150)continue;
+  const counts=new Map();for(const r of f.entries)if(validId(p,r?.id))counts.set(r.id,(counts.get(r.id)||0)+1);
+  const candidates=new Map();
+  for(const r of f.entries){
+   if(!validId(p,r?.id)||counts.get(r.id)!==1||r.stale===true||r.held===true)continue;
+   const startedAt=typeof r.startedAt==='number'?r.startedAt:Date.parse(r.startedAt),name=clean(r.name,150),title=clean(r.title,250);
+   if(!integer(startedAt)||startedAt<=0||startedAt>at||!name||!title)continue;
+   const key=p+'|'+r.id+'|'+startedAt;
+   const canEmbed=p==='kick'&&allowlist.includes(key);
+   candidates.set(r.id,{platform:p,id:r.id,key,startedAt,name,title,rank:integer(r.rank)&&r.rank>0?r.rank:null,score:Number.isFinite(r.overallScore)&&r.overallScore>0?r.overallScore:null,expiresAt:at+90000,source:'ranking',reason:'総合勢い・ランキング取得値',watchUrl:p==='nico'?'https://live.nicovideo.jp/watch/'+r.id:'https://kick.com/'+r.id,playerUrl:canEmbed?'https://player.kick.com/'+r.id+'?autoplay=true&muted=true':null});
+  }
+  const groups=new Map(),seen=new Map();
+  if(approved)for(const r of ai.rows){const c=candidates.get(r?.id);if(r?.platform===p&&c&&r.startedAt===c.startedAt&&r.key===c.key&&integer(r.observedAt)&&r.observedAt>=c.startedAt&&r.observedAt<=now&&integer(r.expiresAt)&&r.expiresAt>now&&integer(r.points)&&integer(r.maxPoints)&&r.maxPoints>0&&r.points>=0&&r.points<=r.maxPoints&&clean(r.model,80)&&['metadata-only','content-excerpt'].includes(r.scope)&&Array.isArray(r.coverage)&&r.coverage.length&&clean(r.reason,180)){const g=JSON.stringify([r.model,r.scope,r.coverage,r.maxPoints]);if(!groups.has(g))groups.set(g,[]);groups.get(g).push({c,r});seen.set(r.id,(seen.get(r.id)||0)+1);}}
+  const comparable=[...groups.entries()].map(([g,rs])=>[g,rs.filter(({r})=>seen.get(r.id)===1)]).filter(([,rs])=>rs.length).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]))[0]?.[1]||[];
+  comparable.sort((a,b)=>b.r.points-a.r.points||a.c.id.localeCompare(b.c.id));
+  for(const {c,r} of comparable){queues[p].push({...c,source:'reviewed-ai',reason:r.reason,expiresAt:Math.min(c.expiresAt,r.expiresAt,ai.expiresAt)});candidates.delete(c.id);}
+  queues[p].push(...[...candidates.values()].filter(c=>c.score!==null||c.rank!==null).sort((a,b)=>(b.score??-1)-(a.score??-1)||(a.rank??999)-(b.rank??999)||a.id.localeCompare(b.id)));
+ }
+ const items=[];for(const source of ['reviewed-ai','ranking']){const q=Object.fromEntries(['nico','kick'].map(p=>[p,queues[p].filter(x=>x.source===source)]));while(items.length<30&&(q.nico.length||q.kick.length))for(const p of ['nico','kick'])if(items.length<30&&q[p].length)items.push(q[p].shift());}
+ return {schema:1,status:items.length?'ok':'unavailable',generatedAt:now,slotSeconds:60,items};
+}
+export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.now}={}){
+ if(request.method!=='GET')return json({status:'method-not-allowed'},405);
+ if(env.LIVE_CRUISE_ENABLED!=='1')return json({schema:1,status:'disabled',items:[]});
+ try{
+  const frames=await readFrames();let ai=null;try{ai=await readAi(frames);}catch{}
+  let allowlist=[];try{const a=JSON.parse(env.LIVE_CRUISE_EMBED_ALLOWLIST||'[]');if(Array.isArray(a)&&a.length<=100&&a.every(x=>typeof x==='string'&&/^kick\|[a-z0-9_-]{1,40}\|\d{1,16}$/.test(x)))allowlist=a;}catch{}
+  return json(buildCruisePlan(frames,ai,clock(),allowlist));
+ }catch{return json({schema:1,status:'unavailable',items:[]});}
 }
