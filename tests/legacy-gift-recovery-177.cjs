@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const b=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.177-gift-recovery-candidate.json','utf8')),d=b.files['details.cjs'];
+const cut=(a,z)=>{const i=d.indexOf(a),j=d.indexOf(z,i+1);assert.ok(i>=0&&j>i);return d.slice(i,j);};
+for(const [k,v] of Object.entries(b.files))if(k.endsWith('.cjs'))new Function(v);
+const pending=new Function(cut('function gnPendingArticleRows177','function gnAutoPending162')+';return gnPendingArticleRows177;')();
+const parse=new Function(cut('function nicoBlogUrl163','const NICO_EVENT_LIST164=')+';return nicoBlogCampaigns163;')();
+const now=1800000000000,url='https://blog.nicovideo.jp/niconews/16537',active={url,title:'ギフト ネオ登竜門',phase:'active',checkedAt:now};
+assert.equal(pending({lifecycle164:[active,{...active,url:'https://blog.nicovideo.jp/niconews/17825',title:'つりっくま'},{...active,url:'https://blog.nicovideo.jp/niconews/16691',phase:'ended'}]},now).length,1);
+assert.equal(pending({lifecycle164:[active],catalog162:[{articleUrl163:url}]},now).length,0);
+assert.equal(pending({lifecycle164:[active]},now+86400001).length,0);
+assert.equal(parse('<h1>ギフトイベント</h1><script src="https://audition.nicovideo.jp/web-components/entries/ranking.js?key=202612-giftevent-test"></script>',url)[0].key,'202612-giftevent-test');
+assert.equal(parse('<script src="https://evil.example/web-components/entries/ranking.js?key=202612-giftevent-test"></script>',url).length,0);
+console.log('legacy gift recovery regression passed');
