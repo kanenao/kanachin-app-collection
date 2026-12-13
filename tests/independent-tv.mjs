@@ -89,3 +89,16 @@ assert.equal((await webTvCommentsRoute(new Request(commentsUrl+'&admin=1'),comme
 assert.equal((await webTvCommentsRoute(new Request(commentsUrl,{method:'POST',headers:{origin:'https://other.example','content-type':'application/json'},body:'{"text":"test"}'}),commentsEnv)).status,403);
 assert.match(tvHtml,/id="webCommentInput"/);
 console.log('Web TV moderated comments: text validation, disabled flag, admin authentication and origin rejection passed');
+
+const publicId='12345678-1234-4321-8765-123456789abc';
+const commentRow={id:publicId,body:'確認済み',approved_at:now-1000,actor:'private-hmac',submitted_at:now-2000};
+let revoked=false;
+const commentDb={prepare(sql){return {bind(...args){return {async all(){assert.match(sql,/SELECT id,body,approved_at FROM/);assert.deepEqual(args,[now-20000,now]);return {results:revoked?[]:[commentRow]};},async run(){if(sql.includes('approved_at>0')){assert.equal(args[0],publicId);revoked=true;return {meta:{changes:1}};}return {meta:{changes:0}};}}},async run(){return {}}}}};
+const cEnv={...commentsEnv,KICK_GIFT_DB:commentDb};
+const getComments=()=>webTvCommentsRoute(new Request(commentsUrl),cEnv,()=>now);
+const publicFeed=await (await getComments()).json();
+assert.deepEqual(publicFeed,{schema:1,status:'ok',observedAt:now,items:[{id:publicId,text:'確認済み',approvedAt:now-1000}]});
+const revoke=new Request(commentsUrl+'&admin=1',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({id:publicId,action:'revoke'})});
+assert.equal((await webTvCommentsRoute(revoke,cEnv,()=>now)).status,200);
+assert.deepEqual((await (await getComments()).json()).items,[]);
+console.log('Web TV shared comment schema and authorized revocation passed');

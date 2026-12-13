@@ -39,11 +39,11 @@ export async function webTvCommentsRoute(request,env,clock=Date.now){
   if(request.method==='GET'){
    const q=admin?'SELECT id,body,submitted_at,approved_at FROM web_tv_comments_v1 WHERE approved_at IS NULL AND submitted_at >= ? ORDER BY submitted_at ASC LIMIT 100':'SELECT id,body,approved_at FROM web_tv_comments_v1 WHERE approved_at >= ? AND approved_at <= ? ORDER BY approved_at ASC,id ASC LIMIT 50';
    const rows=admin?await db.prepare(q).bind(now-3600000).all():await db.prepare(q).bind(now-20000,now).all();
-   return json({status:'ok',observedAt:now,items:(rows.results||[]).map(r=>admin?{id:r.id,text:r.body,submittedAt:r.submitted_at}:{id:r.id,text:r.body,approvedAt:r.approved_at})});
+   return json({schema:1,status:'ok',observedAt:now,items:(rows.results||[]).map(r=>admin?{id:r.id,text:r.body,submittedAt:r.submitted_at}:{id:r.id,text:r.body,approvedAt:r.approved_at})});
   }
   if(admin){
-   if(!/^[0-9a-f-]{36}$/.test(input?.id||'')||!['approve','reject'].includes(input?.action))return json({status:'invalid'},400);
-   const q=input.action==='approve'?'UPDATE web_tv_comments_v1 SET approved_at=? WHERE id=? AND approved_at IS NULL AND submitted_at>=?':'UPDATE web_tv_comments_v1 SET approved_at=0,body=\'\' WHERE id=? AND approved_at IS NULL';
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(input?.id||'')||!['approve','reject','revoke'].includes(input?.action))return json({status:'invalid'},400);
+   const q=input.action==='approve'?'UPDATE web_tv_comments_v1 SET approved_at=? WHERE id=? AND approved_at IS NULL AND submitted_at>=?':'UPDATE web_tv_comments_v1 SET approved_at=0,body=\'\' WHERE id=? AND '+(input.action==='revoke'?'approved_at>0':'approved_at IS NULL');
    const result=input.action==='approve'?await db.prepare(q).bind(now,input.id,now-3600000).run():await db.prepare(q).bind(input.id).run();
    return json({status:result.meta?.changes===1?'accepted':'not-found'},result.meta?.changes===1?200:404);
   }

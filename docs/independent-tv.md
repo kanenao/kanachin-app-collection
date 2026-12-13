@@ -62,3 +62,7 @@ OBSの予定表出力は scheduleSource=obs-planned-clock と generatedAt を明
 WEB_TV_ENABLED=1、WEB_TV_COMMENTS_ENABLED=1、専用のWEB_TV_COMMENT_TOKEN（32〜128文字のランダムな英数字・_-）、D1 KICK_GIFT_DBが必要。既定OFF。GET/POST /api/independent-tv?mode=comments。公開POSTは同一Origin・80文字・URL/制御文字禁止、Cloudflare接続元IPの秘密鍵付き日別HMACで30秒単位1件、保存1000件・1時間上限。IP原文は保存しない。管理者は同じURLに&admin=1を付けBearer認証で未承認一覧GET、POST {id,action:"approve"|"reject"}。承認済みだけ20秒間公開、画面では新規コメントを白字黒縁で流す。災害・通信異常・非表示タブでは描画停止。管理者UI、アカウント単位の本人確認、完全なスパム対策、D1実機・ブラウザ検証、OBSとのコメント共有は未完了。無人自動承認はしない。
 
 却下時は本文を消去し、投稿間隔制限のための匿名化済み行だけ期限まで保持する。承認済み投稿の訂正・取り消しUIは未実装。
+
+
+## OBSへの承認済みコメント共有（schema 1）
+公開GET /api/independent-tv?mode=comments の成功応答に schema:1 を追加。観測時刻 observedAt と items（UUID id、text、approvedAt Unixミリ秒）のみを返し、公開範囲は承認後20秒。OBS側は同じ読み取りAPIを使用し、10秒以内の新着・重複排除・初回既読化を行う。管理者POSTに action:"revoke" を追加し、既承認の本文を消去して以後の取得から除外。既に描画中の文字は即時取り消しを保証しない。管理者UI・実機同期は未完了。関連 https://github.com/kanenao/nicolivehelper-standalone/pull/4 。
