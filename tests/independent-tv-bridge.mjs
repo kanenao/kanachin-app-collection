@@ -8,6 +8,12 @@ for(const r of [{...row,online:undefined},{...row,available:false},{...row,sourc
 assert.equal(pathStatus({...doc,pageCount:2},now),null);
 const metadata={title:'独自テレビ',schedule:[{title:'ランキング速報',from:now-1000,to:now+1000}]};
 assert.equal(makeTvPayload(pathStatus(doc,now),metadata,now).title,'ランキング速報');
+const cruise={platform:'kick',id:'sample_channel',name:'試験配信者',title:'試験番組',position:2,total:4,observedAt:now-1000};
+const cruiseMeta={title:'LIVEクルーズ',schedule:[{title:'配信巡回',kind:'live-cruise',from:now-2000,to:now+30000}],cruise};
+assert.deepEqual(makeTvPayload(pathStatus(doc,now),cruiseMeta,now).cruise,cruise);
+assert.equal(makeTvPayload(pathStatus(doc,now),cruiseMeta,now).schedule[0].kind,'live-cruise');
+assert.equal(makeTvPayload({live:false,startedAt:null},cruiseMeta,now).cruise,undefined);
+assert.equal(makeTvPayload(pathStatus(doc,now),{...cruiseMeta,cruise:{...cruise,observedAt:now-16000}},now).cruise,undefined);
 assert.equal(makeTvPayload(pathStatus(doc,now),{title:'<script>',schedule:[]},now),null);
 const endpoint='https://example.com/api/independent-tv',token='test-token-012345678901234567890123456789',calls=[];
 const reply=(d,status=200)=>({ok:status===200,status,text:async()=>JSON.stringify(d)});
