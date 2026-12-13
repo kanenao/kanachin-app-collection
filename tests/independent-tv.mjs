@@ -60,3 +60,21 @@ assert.equal((await (await liveCruiseRoute(get(),{})).json()).status,'disabled')
 assert.equal((await (await liveCruiseRoute(get(),{LIVE_CRUISE_ENABLED:'1'},{readFrames:async()=>frames,readAi:async()=>reviewed,clock:()=>now})).json()).items[0].source,'reviewed-ai');
 assert.match(tvHtml,/id="aiCruiseView" hidden/);new Function(tvHtml.match(/<script id="ai-live-cruise">([\s\S]*?)<\/script>/)[1]);
 console.log('Independent ranking cruise: AI priority, expiry, duplicates, session match and explicit embed permission passed');
+
+import {webStationSchedule,parseWebQuake,parseWebWeather,webStationState} from '../rankings/web-tv-station.mjs';
+const quarter=Math.floor(now/900000)*900000;
+assert.equal(webStationSchedule(quarter).current.kind,'news');
+assert.equal(webStationSchedule(quarter+360000).current.kind,'weather');
+assert.equal(webStationSchedule(quarter+600000).current.kind,'ranking');
+assert.equal(webStationSchedule(quarter+780000).current.kind,'bulletins');
+assert.equal(webStationSchedule(quarter+900000).current.kind,'news');
+const eq={eid:'20261213123456',rdt:new Date(now-1000).toISOString(),at:new Date(now-2000).toISOString(),ttl:'震源・震度情報',maxi:'5-',anm:'試験震源',mag:'5.2'};
+assert.equal(parseWebQuake([eq],now).intensity,'5弱');
+assert.equal(parseWebQuake([eq,{...eq,ift:'取消'}],now),null);
+assert.equal(parseWebQuake([eq],now+900000),null);
+assert.throws(()=>parseWebQuake({},now));
+const w=await webStationState({clock:()=>now,fetcher:async()=>new Response(JSON.stringify([eq]))});assert.equal(w.mode,'web');assert.equal(w.quakeHealthy,true);assert.equal(w.quake.level,5);
+const broken=await webStationState({clock:()=>now,fetcher:async()=>{throw Error('offline')}});assert.equal(broken.quakeHealthy,false);
+assert.equal((await (await independentTvRoute(new Request('https://example.com/api/independent-tv?mode=web'),{},()=>now)).json()).status,'disabled');
+assert.match(tvHtml,/id="webStation" hidden/);new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
+console.log('Web station: shared schedule, quake cancellation, expiry and independent feature flag passed');

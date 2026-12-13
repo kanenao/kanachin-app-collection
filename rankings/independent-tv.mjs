@@ -1,3 +1,4 @@
+import {webStationState} from './web-tv-station.mjs';
 // Experimental independent TV channel. No OBS credentials or video ingest here.
 const TTL=45000, MAX_BYTES=32768;
 const integer=Number.isSafeInteger;
@@ -50,6 +51,11 @@ async function readBody(request){
  try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BYTES)throw Error('size');s+=decoder.decode(value,{stream:true});}return JSON.parse(s+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
 export async function independentTvRoute(request,env,clock=Date.now){
+ if(new URL(request.url).searchParams.get('mode')==='web'){
+  if(request.method!=='GET')return json({status:'method-not-allowed'},405);
+  if(env.WEB_TV_ENABLED!=='1')return json({schema:1,status:'disabled',mode:'web'});
+  try{return json(await webStationState({clock}));}catch{return json({schema:1,status:'unavailable',mode:'web'},503);}
+ }
  const token=env.INDEPENDENT_TV_TOKEN,db=env.KICK_GIFT_DB;
  if(env.INDEPENDENT_TV_ENABLED!=='1'||typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)||!db)return json({schema:1,status:'disabled'},request.method==='GET'?200:404);
  if(request.method==='POST'){
