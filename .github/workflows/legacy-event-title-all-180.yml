@@ -1,0 +1,55 @@
+name: Legacy all event Japanese labels v0.5.180 candidate
+on:
+  pull_request:
+    paths:
+      - 'live-ranking-updates/v0.5.180.json'
+      - 'tests/legacy-event-title-all-180.cjs'
+      - '.github/workflows/legacy-event-title-all-180.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify shared feed regression
+        run: node tests/legacy-event-title-all-180.cjs
+      - name: Decode original updater
+        run: |
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
+          unzip -q /tmp/base.zip -d /tmp
+      - name: Validate candidate updater and generated dashboard
+        env:
+          RANKING_OFFLINE_TEST: '1'
+        run: |
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn,spawnSync}=require('node:child_process');
+          const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.180.json'),version='0.5.180';
+          const m={schema:1,channel:'stable',version,bundle:'v0.5.180.json',sha256:u.sha(raw)};
+          const dir=path.join(root,'.updates','stage-ci');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          const failures=[];for(const f of u.TESTS){
+            const p=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/home180-ci-data'},stdio:'inherit',timeout:20000});
+            if(p.status!==0)failures.push(f);
+          }
+          assert.deepEqual(failures,[]);u.testFiles(dir);
+          (async()=>{
+            const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/home180-health'},stdio:'inherit'});
+            try {
+              let health;
+              for(let i=0;i<40;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,250))}}
+              assert.equal(health?.mode,'hybrid-v'+version);
+              const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();
+              assert.ok(html.includes('nicoEventLabels180'));assert.ok(html.includes('giftNewsState180=named180'));assert.ok(html.includes('d=nicoEventLabels180(d)'));assert.ok(html.includes('ネオ登竜門（12月開催）'));
+              for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);
+              fs.writeFileSync('/tmp/event-dashboard-158.html',html);
+              console.log('Candidate SHA256='+m.sha256);
+            } finally {p.kill();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
