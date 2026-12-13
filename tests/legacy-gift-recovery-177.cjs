@@ -12,3 +12,13 @@ assert.equal(pending({lifecycle164:[active]},now+86400001).length,0);
 assert.equal(parse('<h1>ギフトイベント</h1><script src="https://audition.nicovideo.jp/web-components/entries/ranking.js?key=202612-giftevent-test"></script>',url)[0].key,'202612-giftevent-test');
 assert.equal(parse('<script src="https://evil.example/web-components/entries/ranking.js?key=202612-giftevent-test"></script>',url).length,0);
 console.log('legacy gift recovery regression passed');
+
+const first=new Function(cut('function preferOfficialFirstPage177','function nicoAutoSource162')+';return preferOfficialFirstPage177;')();
+const key='202612-giftevent-test',meta={key,metric:'gift',scoreScope:'event',lifecycle164:'active'},row={rank:1,userId:'123',name:'test',points:123},page={key,metric:'gift',scoreScope:'event',status:'api',checkedAt:new Date(now).toISOString(),totalCount:30,rows:[row]},fast=new Map([[key,page]]);
+assert.equal(first(new Map(),fast,[meta],now).get(key).partial,true);
+assert.equal(first(new Map(),fast,[{...meta,lifecycle164:'ended'}],now).size,0);
+assert.equal(first(new Map(),fast,[meta],now+600001).size,0);
+const full={...page,rows:[row,{rank:2,userId:'456',name:'other',points:100}]};
+assert.equal(first(new Map([[key,full]]),fast,[meta],now).get(key),full);
+assert.equal(parse('<script>const url="https://audition.nicovideo.jp/embedded/ranking?key=202612-giftevent-test&amp;fixed_result=false";</script>',url)[0].key,key);
+console.log('first-page fallback and full snapshot protection passed');
