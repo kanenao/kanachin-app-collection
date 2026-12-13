@@ -2142,9 +2142,22 @@ function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
  return new Response(request.method==="HEAD"?null:withSiteRevision(homePageHtml),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-site-revision":SITE_REVISION}});
 }
-function rankingPageResponse(request){
+// Opt-in cutover. Explicit legacy and standby choices always bypass the new UI.
+function nextRankingRedirect(request,env){
+ if(env?.RANKING_NEXT_DEFAULT!=="1"||!["GET","HEAD"].includes(request.method))return null;
+ const u=new URL(request.url);
+ if(u.pathname!=="/api/ranking-page"||u.searchParams.has("view"))return null;
+ const keys=[...u.searchParams.keys()];
+ // Do not reinterpret old embed, layout, or other legacy-specific query modes.
+ if(keys.some(k=>k!=="rankView"&&k!=="utm_source")||u.searchParams.getAll("rankView").length>1)return null;
+ const p=u.searchParams.get("rankView");if(p!==null&&!["nico","kick","niconico"].includes(p))return null;
+ return "/rankings/next"+(p?"?rankView="+(p==="niconico"?"nico":p):"");
+}
+function rankingPageResponse(request,env){
  const headers={"content-type":"text/html; charset=utf-8","cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-ranking-page-revision":SITE_REVISION,"x-site-revision":SITE_REVISION};
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
+ const next=nextRankingRedirect(request,env);
+ if(next)return new Response(null,{status:302,headers:{location:next,"cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-site-revision":SITE_REVISION}});
  const u=new URL(request.url),shared=u.pathname==="/api/ranking-page"&&u.searchParams.get("view")!=="standby";
  if(shared)headers["content-security-policy"]="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' https://kane-nao.tail7d733c.ts.net; base-uri 'none'; form-action 'none'";
  return new Response(request.method==="HEAD"?null:withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),{status:200,headers});
@@ -2847,7 +2860,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/home-ranking")return request.method==="GET"||request.method==="HEAD"?new Response(null,{status:302,headers:{location:"/api/ranking-page","cache-control":"no-store"}}):json({status:"error"},405);
  if(url.pathname==="/api/health")return json({status:"ok",revision:SITE_REVISION,rankingPage:"/api/ranking-page",rankingPageReady:typeof rankingPageHtml==="string"&&rankingPageHtml.includes("ranking-title")});
  if(url.pathname==="/rankings/next"||url.pathname==="/rankings/next.html"){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:rankingNextHtml,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'"}});}
- if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings"))return rankingPageResponse(request);
+ if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings"))return rankingPageResponse(request,env);
  if(url.pathname==="/"||url.pathname==="/index.html")return homePageResponse(request);
  if(["/api/nico-snapshot","/api/rankings-snapshot"].includes(url.pathname)&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal"+(url.pathname==="/api/nico-snapshot"?"/nico-snapshot":"/rankings-snapshot"));}catch{return json({status:"pending",entries:[]},200,"no-store");}}
  if(url.pathname==="/api/ranking-notices"&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/ranking-notices");}catch{return json({status:"unavailable"},503,"no-store");}}
