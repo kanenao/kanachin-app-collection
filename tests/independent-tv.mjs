@@ -12,7 +12,7 @@ assert.match(tvHtml,/max-width:1280px/);assert.match(tvHtml,/aspect-ratio:16\/9/
 assert.doesNotMatch(tvHtml,/class="ranking-masthead"|class="side"|id="aiTopNews"|data-metric=/);
 for(const id of ['screen','startWatch','playerHost','watch','viewerCount','elapsed','schedule'])assert.ok(tvHtml.includes('id="'+id+'"'));
 new Function(tvHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);
-import {validateTvState,tvWatchUrl,tvMediaOrigin,tvMediaPlayer,tvPagePolicy,independentTvRoute} from '../rankings/independent-tv.mjs';
+import {validateTvState,tvWatchUrl,tvMediaOrigin,tvMediaPlayer,tvPagePolicy,independentTvRoute,buildCruisePlan,liveCruiseRoute} from '../rankings/independent-tv.mjs';
 const now=1800000000000,state={schema:1,observedAt:now,live:true,title:'ランキング速報',startedAt:now-100000,schedule:[{title:'気象情報',from:now+1000,to:now+60000}]};
 assert.deepEqual(validateTvState(state,now),state);
 const cruise={platform:'nico',id:'lv123456',name:'試験配信者',title:'試験番組',position:3,total:50,observedAt:now-1000};
@@ -46,3 +46,17 @@ const live=await (await independentTvRoute(get(),env,()=>now)).json();assert.equ
 assert.equal((await (await independentTvRoute(get(),env,()=>now+45000)).json()).status,'unavailable');
 assert.equal((await independentTvRoute(post({...state,observedAt:now+1,live:false}),env,()=>now+1)).status,200);const off=await (await independentTvRoute(get(),env,()=>now+1)).json();assert.equal(off.status,'offline');assert.equal(off.watchUrl,null);assert.equal(off.playerUrl,null);
 console.log('Independent TV: auth, freshness, schedule, duplicate rejection, live/offline and watch link passed');
+
+const rows=(p)=>[1,2].map((n)=>({id:p==='nico'?'lv12345'+n:'sample'+n,name:'試験'+n,title:'番組'+n,startedAt:now-10000,rank:n,overallScore:100-n}));
+const frames=Object.fromEntries(['nico','kick'].map(p=>[p,{status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:rows(p)}]));
+const reviewed={status:'ok',publication:'human-reviewed',generatedAt:now,expiresAt:now+30000,rows:[{platform:'kick',id:'sample2',key:'kick|sample2|'+(now-10000),startedAt:now-10000,observedAt:now-1000,expiresAt:now+30000,points:10,maxPoints:20,model:'test',scope:'metadata-only',coverage:['comments'],reason:'確認済み'}]};
+const plan=buildCruisePlan(frames,reviewed,now,[reviewed.rows[0].key]);assert.equal(plan.items[0].id,'sample2');assert.equal(plan.items[0].source,'reviewed-ai');assert.equal(plan.items[0].playerUrl,'https://player.kick.com/sample2?autoplay=true&muted=true');assert.equal(plan.items.length,4);assert.equal(plan.items.find(x=>x.platform==='nico').playerUrl,null);
+assert.equal(buildCruisePlan(frames,null,now).items[0].source,'ranking');assert.ok(buildCruisePlan(frames,null,now).items.every(x=>x.playerUrl===null));
+assert.equal(buildCruisePlan(frames,reviewed,now+90000).items.length,0);
+assert.equal(buildCruisePlan({...frames,kick:{...frames.kick,entries:[...frames.kick.entries,frames.kick.entries[1]]}},reviewed,now).items.some(x=>x.id==='sample2'),false);
+assert.equal(buildCruisePlan(frames,{...reviewed,rows:[{...reviewed.rows[0],startedAt:now-20000}]},now).items[0].source,'ranking');
+assert.match(tvPagePolicy({LIVE_CRUISE_ENABLED:'1'}),/frame-src https:\/\/player\.kick\.com$/);
+assert.equal((await (await liveCruiseRoute(get(),{})).json()).status,'disabled');
+assert.equal((await (await liveCruiseRoute(get(),{LIVE_CRUISE_ENABLED:'1'},{readFrames:async()=>frames,readAi:async()=>reviewed,clock:()=>now})).json()).items[0].source,'reviewed-ai');
+assert.match(tvHtml,/id="aiCruiseView" hidden/);new Function(tvHtml.match(/<script id="ai-live-cruise">([\s\S]*?)<\/script>/)[1]);
+console.log('Independent ranking cruise: AI priority, expiry, duplicates, session match and explicit embed permission passed');
