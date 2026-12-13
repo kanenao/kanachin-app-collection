@@ -10,6 +10,7 @@ const candidates=reviewCandidates(view,now);assert.equal(candidates.length,2);as
 const kickDraft=validateDraft({summary:'推定値の根拠を確認',reason:'視聴者差分と推定指標',scores:{content:null,comments:null,interaction:null,viewers:10,change:null,support:null},references:['title','realViewers','powerViewers','viewerDelta']},evidence({platform:'kick',id:'kickfixture',title:'Kick試験',observedAt:now,startedAt:now-60000,stale:false,metrics:{viewers:100,realViewers:80,powerViewers:70,viewerDelta:20}},now),model,now);
 const kickView={...view,drafts:[kickDraft]},kickCandidate=reviewCandidates(kickView,now)[0];
 assert.ok(kickCandidate);assert.deepEqual(kickCandidate.observations,{realViewers:80,powerViewers:70,viewerDelta:20});
+for(const observations of [{realViewers:70,powerViewers:80,viewerDelta:20},{realViewers:80,powerViewers:-1,viewerDelta:20},{realViewers:80,powerViewers:70,viewers:60,viewerDelta:20}])assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,observations}]},now).length,0);
 assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,references:kickDraft.references.filter(x=>x.field!=='powerViewers')}]},now).length,0);
 assert.equal(reviewCandidates({...kickView,drafts:[{...kickDraft,observations:{viewerDelta:20}}]},now).length,0);
 
