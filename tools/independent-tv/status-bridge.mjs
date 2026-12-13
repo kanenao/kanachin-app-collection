@@ -23,9 +23,12 @@ export function hlsSessionCount(text){
 }
 export function makeTvPayload(status,metadata,now,viewerSessions=null){
  if(!status||!metadata||!Array.isArray(metadata.schedule)||metadata.schedule.length>48)return null;
- const schedule=metadata.schedule.filter(p=>p&&Number.isSafeInteger(p.to)&&p.to>now);
+ const planned=metadata.scheduleSource==='obs-planned-clock';
+ const fresh=!planned||(Number.isSafeInteger(metadata.generatedAt)&&metadata.generatedAt<=now&&now-metadata.generatedAt<90000);
+ const schedule=fresh?metadata.schedule.filter(p=>p&&Number.isSafeInteger(p.to)&&p.to>now):[];
  const current=schedule.find(p=>p.from<=now&&now<p.to);
- return validateTvState({schema:1,observedAt:now,live:status.live,startedAt:status.startedAt,title:status.live?(current?.title??metadata.title??'KANACHIN TV'):'放送停止',schedule,viewerSessions,cruise:status.live?metadata.cruise:null},now);
+ const title=planned?(current?'予定：'+current.title:'KANACHIN TV（OBS送出）'):(current?.title??metadata.title??'KANACHIN TV');
+ return validateTvState({schema:1,observedAt:now,live:status.live,startedAt:status.startedAt,title:status.live?title:'放送停止',schedule,viewerSessions,cruise:status.live&&!planned?metadata.cruise:null},now);
 }
 export function statusEndpoint(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&u.pathname==='/api/independent-tv'?u.href:null;}catch{return null;}

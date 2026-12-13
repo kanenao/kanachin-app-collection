@@ -45,3 +45,8 @@ for(const failure of ['throw','http','invalid']){
 let tick=now,localReads=0;const delayed=await bridgeTick({...options,clock:()=>tick,metadata:async()=>{tick+=30000;return metadata;},fetcher:async url=>{if(url.includes('/metrics?')){tick+=2000;throw Error('metric unavailable');}localReads++;tick+=1000;return reply(doc);}});
 assert.equal(localReads,2);assert.equal(delayed.payload.observedAt,now+34000);assert.equal(delayed.payload.viewerSessions,undefined);
 console.log('TV bridge: actual RTMP source, offline, schedule, dry-run, explicit publication and failure handling passed');
+
+const planNow=1800000000000,plannedMeta={title:'KANACHIN TV',scheduleSource:'obs-planned-clock',generatedAt:planNow-1000,schedule:[{title:'ニュース',from:planNow-1000,to:planNow+60000,kind:'normal'}]};
+assert.equal(makeTvPayload({live:true,startedAt:planNow-10000},plannedMeta,planNow).title,'予定：ニュース');
+const expiredPlan=makeTvPayload({live:true,startedAt:planNow-10000},{...plannedMeta,generatedAt:planNow-90000},planNow);
+assert.equal(expiredPlan.live,true);assert.equal(expiredPlan.schedule.length,0);assert.equal(expiredPlan.title,'KANACHIN TV（OBS送出）');

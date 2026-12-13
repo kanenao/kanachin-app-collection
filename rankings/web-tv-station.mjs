@@ -28,7 +28,7 @@ const regions=[['札幌','016000','016010'],['仙台','040000','040010'],['東�
 export function parseWebWeather(data,code,now){
  const report=data?.[0],issuedAt=Date.parse(report?.reportDatetime);
  if(!Number.isFinite(issuedAt)||issuedAt>now||now-issuedAt>=86400000)return null;
- for(const s of report.timeSeries||[]){const area=s.areas?.find(a=>a?.area?.code===code),weather=clean(area?.weathers?.[0],120),targetAt=Date.parse(s.timeDefines?.[0]);if(weather&&Number.isFinite(targetAt)&&Math.abs(targetAt-now)<86400000)return {weather,issuedAt,targetAt};}
+ for(const s of Array.isArray(report.timeSeries)?report.timeSeries:[]){const area=Array.isArray(s?.areas)?s.areas.find(a=>a?.area?.code===code):null,weather=clean(area?.weathers?.[0],120),targetAt=Date.parse(s.timeDefines?.[0]);if(weather&&Number.isFinite(targetAt)&&Math.abs(targetAt-now)<86400000)return {weather,issuedAt,targetAt};}
  return null;
 }
 export async function webStationState({clock=Date.now,fetcher=globalThis.fetch}={}){
