@@ -1,0 +1,35 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const bundle=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.176-legacy-events-candidate.json','utf8'));
+const details=bundle.files['details.cjs'];
+const start=details.indexOf('const NICO_LIST_SNAPSHOT167='),end=details.indexOf('function nicoListStore167',start);
+assert.ok(start>=0&&end>start);
+const labels={active:'開催中',entry:'事前エントリー受付中',upcoming:'開催予定',ended:'終了',unknown:'開催状況未確認'};
+const create=new Function('NICO_PHASE_LABEL164','nicoEventUrl164','NICO_EVENT_LIST164','nicoListCards164',details.slice(start,end)+';return createNicoList167;')(labels,x=>x,'https://site.live.nicovideo.jp/event.html',()=>[{url:'https://blog.nicovideo.jp/niconews/16877',title:'新取得',phase:'ended'}]);
+(async()=>{
+ let now=Date.parse('2026-12-14T04:44:00+09:00');
+ const url=id=>'https://blog.nicovideo.jp/niconews/'+id;
+ const old={checkedAt:Date.parse('2026-12-06T05:06:20+09:00'),rows:[{url:url(16691),title:'旧情報',phase:'active'}]};
+ const catalog=create({clock:()=>now,store:{read:()=>old}});
+ const view=catalog.view();
+ assert.equal(view.rows.length,18);
+ assert.equal(view.rows.filter(x=>x.phase==='active').length,5);
+ assert.equal(view.rows.filter(x=>x.phase==='entry').length,2);
+ assert.equal(view.rows.filter(x=>x.phase==='ended').length,11);
+ const get=id=>view.rows.find(x=>x.url===url(id));
+ for(const id of [16877,16537]){assert.equal(get(id).phase,'active');assert.equal(get(id).entryOpen166,true);}
+ for(const id of [16691,16700,14096,15832])assert.equal(get(id).phase,'ended');
+ assert.equal(get(16653).phase,'entry');
+ assert.equal(get(17825).phase,'active');
+ assert.equal(await catalog.run(async()=>'<html>'),true);
+ assert.equal(catalog.view().rows[0].title,'新取得');
+ now+=86400001;
+ assert.equal(catalog.view().rows[0].phase,'unknown');
+ assert.equal(catalog.view().fresh,false);
+ const failure=create({clock:()=>Date.parse('2026-12-14T04:44:00+09:00')});
+ assert.equal(await failure.run(async()=>{throw Error('HTTP 503')}),false);
+ assert.equal(failure.view().rows.length,18);
+ assert.equal(failure.view().failed,true);
+ console.log('legacy official event snapshot, precedence, failure and expiration checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
