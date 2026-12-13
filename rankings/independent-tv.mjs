@@ -11,11 +11,17 @@ export function validateTvState(d,now=Date.now()){
  for(const p of d.schedule){
   const name=clean(p?.title,150);
   if(!name||!integer(p.from)||!integer(p.to)||p.from>=p.to||p.from<end||p.from<now-86400000||p.to>now+7*86400000)return null;
-  schedule.push({title:name,from:p.from,to:p.to});end=p.to;
+  if(p.kind!==undefined&&p.kind!=='live-cruise'&&p.kind!=='normal')return null;
+  schedule.push({title:name,from:p.from,to:p.to,...(p.kind?{kind:p.kind}:{})});end=p.to;
  }
+ // Cruise is operator-supplied, time-bounded program metadata, not proof of permission or playback.
+ const c=d.cruise;
+ const cruiseName=clean(c?.name,100),cruiseTitle=clean(c?.title,150);
+ const validCruise=d.live&&c&&integer(c.observedAt)&&c.observedAt>=startedAt&&c.observedAt<=d.observedAt&&d.observedAt-c.observedAt<=15000&&now-c.observedAt<TTL&&cruiseName&&cruiseTitle&&typeof c.id==='string'&&((c.platform==='nico'&&/^lv[0-9]{5,15}$/.test(c.id))||(c.platform==='kick'&&/^[a-z0-9_-]{1,40}$/.test(c.id)))&&integer(c.position)&&integer(c.total)&&c.position>=1&&c.position<=c.total&&c.total<=100;
+ const cruise=validCruise?{platform:c.platform,id:c.id,name:cruiseName,title:cruiseTitle,position:c.position,total:c.total,observedAt:c.observedAt}:null;
  const viewerSessions=d.viewerSessions;
  const validSessions=d.live&&viewerSessions?.source==='mediamtx-hls-sessions'&&integer(viewerSessions.count)&&viewerSessions.count>=0&&viewerSessions.count<=1000000&&integer(viewerSessions.observedAt)&&viewerSessions.observedAt>=startedAt&&viewerSessions.observedAt<=d.observedAt&&d.observedAt-viewerSessions.observedAt<=15000;
- return {schema:1,observedAt:d.observedAt,live:d.live,title,startedAt,schedule,...(validSessions?{viewerSessions:{source:'mediamtx-hls-sessions',count:viewerSessions.count,observedAt:viewerSessions.observedAt}}:{})};
+ return {schema:1,observedAt:d.observedAt,live:d.live,title,startedAt,schedule,...(cruise?{cruise}:{}),...(validSessions?{viewerSessions:{source:'mediamtx-hls-sessions',count:viewerSessions.count,observedAt:viewerSessions.observedAt}}:{})};
 }
 export function tvWatchUrl(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.href.length<=500?u.href:null;}catch{return null;}
