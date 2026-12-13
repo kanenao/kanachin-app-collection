@@ -43,7 +43,7 @@ export async function webTvCommentsRoute(request,env,clock=Date.now){
   }
   if(admin){
    if(!/^[0-9a-f-]{36}$/.test(input?.id||'')||!['approve','reject'].includes(input?.action))return json({status:'invalid'},400);
-   const q=input.action==='approve'?'UPDATE web_tv_comments_v1 SET approved_at=? WHERE id=? AND approved_at IS NULL AND submitted_at>=?':'DELETE FROM web_tv_comments_v1 WHERE id=?';
+   const q=input.action==='approve'?'UPDATE web_tv_comments_v1 SET approved_at=? WHERE id=? AND approved_at IS NULL AND submitted_at>=?':'UPDATE web_tv_comments_v1 SET approved_at=0,body=\'\' WHERE id=? AND approved_at IS NULL';
    const result=input.action==='approve'?await db.prepare(q).bind(now,input.id,now-3600000).run():await db.prepare(q).bind(input.id).run();
    return json({status:result.meta?.changes===1?'accepted':'not-found'},result.meta?.changes===1?200:404);
   }
