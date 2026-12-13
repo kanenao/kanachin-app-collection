@@ -2609,7 +2609,7 @@ function cfNicoPayloads121(raw){
 }
 async function cfNicoPublicRead121(url,max=2097152){
  const u=new URL(url);
- if(u.protocol!=="https:"||u.username||u.password||u.port||!["live.nicovideo.jp","blog.nicovideo.jp","koken.nicovideo.jp","audition.nicovideo.jp","ch.nicovideo.jp"].includes(u.hostname))throw Error("URL");
+ if(u.protocol!=="https:"||u.username||u.password||u.port||!["live.nicovideo.jp","blog.nicovideo.jp","koken.nicovideo.jp","audition.nicovideo.jp","ch.nicovideo.jp","site.live.nicovideo.jp"].includes(u.hostname))throw Error("URL");
  const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(4500),headers:{accept:"text/html,application/json"}});
  if(!r.ok||!r.body||Number(r.headers.get("content-length")||0)>max){await r.body?.cancel();throw Error("HTTP "+r.status);}
  const reader=r.body.getReader(),decoder=new TextDecoder();let n=0,s="";try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>max){await reader.cancel();throw Error("size");}s+=decoder.decode(value,{stream:true});}return s+decoder.decode();}finally{reader.releaseLock();}
@@ -2666,23 +2666,38 @@ async function cfChannelIconResponse121(request){
  }catch{}
  const result=new Response(null,{status:404,headers:{...headers,"cache-control":"public, max-age=300"}});try{await caches.default.put(key,result.clone());}catch{}return result;
 }
+function cloudNicoList176(raw){
+ const list=String(raw||'').slice(0,2097152).match(/<ul\b[^>]*\bid\s*=\s*["']event-list["'][^>]*>([\s\S]*?)<\/ul\s*>/i);if(!list)return [];
+ const attr=(tag,k)=>tag?.match(new RegExp('\\s'+k+'\\s*=\\s*(["\\\'])(.*?)\\1','i'))?.[2]||'';
+ const map=new Map(),phases={open:'active',entry:'entry',preparing:'upcoming',ended:'ended'};
+ for(const m of list[1].matchAll(/(<li\b[^>]*>)([\s\S]*?)<\/li\s*>/gi)){
+  if(!attr(m[1],'class').split(/\s+/).includes('event-EventList_Item'))continue;
+  const period=phases[attr(m[1],'data-status')];if(!period)continue;
+  const a=[...m[2].matchAll(/<a\b[^>]*>/gi)].map(x=>x[0]).find(x=>attr(x,'class').split(/\s+/).includes('event-Card')),link=cfNicoEventLink121(attr(a,'href').replace(/&amp;/g,'&'));
+  const title=clean(m[2].match(/<span\b[^>]*class\s*=\s*["'][^"']*\bevent-Card_Title\b[^"']*["'][^>]*>([\s\S]*?)<\/span\s*>/i)?.[1],150);
+  if(!link||!title||!['article','campaign','ad-campaign'].includes(link.type))continue;
+  const image=m[2].match(/<img\b[^>]*>/i)?.[0],bannerUrl=officialEventBannerUrl(attr(image,'src').replace(/&amp;/g,'&'),link.url);
+  const old=map.get(link.url);if(old&&old.period!==period)map.set(link.url,{...old,period:'unknown'});else if(!old)map.set(link.url,{...link,title,period,...(bannerUrl?{bannerUrl}:{})});
+ }
+ return [...map.values()].slice(0,100);
+}
 async function cfCollectGiftEvents121(read,configured="",previous=null,now=Date.now()){
  const diagnostics=[],paused=new Set(),items=new Map(),found=new Map(),assetCache=new Map();
  const get=async u=>{const host=new URL(u).hostname;if(paused.has(host))return null;try{return await read(u);}catch(e){const error=/^HTTP \d{3}$/.test(e?.message||"")?e.message:"通信・形式エラー";if(/^HTTP (403|429)$/.test(error))paused.add(host);diagnostics.push({source:u,error});return null;}};
  const add=x=>{if(x&&!items.has(x.url))items.set(x.url,x);};
  const put=(x,title)=>{const old=found.get(x.url);if(!old)found.set(x.url,{...x,key:x.key||x.url,title:title||x.title||"公式ギフトイベント"});else if(x.bannerUrl&&!old.bannerUrl)old.bannerUrl=x.bannerUrl;};
- const kohaku=officialKohaku134(now),roots=["https://koken.nicovideo.jp/campaign","https://live.nicovideo.jp/",...(!kohaku?["https://blog.nicovideo.jp/niconews/"]:[])];
+ const officialList=cloudNicoList176(await get('https://site.live.nicovideo.jp/event.html'));for(const x of officialList){put(x,x.title);if(x.period==='active')add(x);}const kohaku=officialKohaku134(now),roots=["https://koken.nicovideo.jp/campaign","https://live.nicovideo.jp/",...(!kohaku?["https://blog.nicovideo.jp/niconews/"]:[])];
  for(const x of String(configured||"").split(/[\s,;]+/).map(v=>cfNicoEventLink121(v)).filter(Boolean).slice(0,4))add(x);
  const rootLists=await Promise.all(roots.map(async u=>{const raw=await get(u);if(raw==null)return [];const list=u==="https://koken.nicovideo.jp/campaign"?campaignCatalogLinks123(raw,u,cfNicoEventLink121,clean):cfNicoEventLinks121(raw,false,u);diagnostics.push({source:new URL(u).hostname,count:list.length});return list;}));for(const list of rootLists)for(const x of list)add(x);for(const [url,title] of giftHints129(now))add({...cfNicoEventLink121(url),title,hint:true});for(const [url,title] of giftTeamHints132(now)){const existing=items.get(url);items.set(url,{...(existing||{...cfNicoEventLink121(url),hint:true}),title,team:true});}
  for(const x of items.values())if(["ranking","free-gift","ad-campaign"].includes(x.type))put(x,x.title);
  const checked=new Set();
  async function inspect(x){checked.add(x.url);const raw=await get(x.url);if(raw==null){if(!x.hint)put(x,x.title);return;}const title=x.team?x.title:clean(raw.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1],150)||x.title||"";
- const bannerUrl=officialEventPageBanner(raw,x.url);if(bannerUrl)x={...x,bannerUrl};const links=cfNicoEventLinks121(raw,true,x.url),ranks=[...new Map([...links.filter(y=>y.type==="ranking"),...extraRankingLinks129(raw,cfNicoEventLink121,x.url)].map(y=>[y.url,y])).values()];for(const r of ranks)put({...r,...(bannerUrl?{bannerUrl}:{})},title);if(x.type==='campaign'){let keys=officialComponentKeys137(raw),asset=officialAsset137(raw);if(asset&&!keys.has(x.key)){if(!assetCache.has(asset))assetCache.set(asset,get(asset).catch(()=>''));keys=officialComponentKeys137(await assetCache.get(asset));diagnostics.push({source:asset,count:keys.size});}const candidate=officialComponentCandidate137({...x,title},keys,cfNicoEventLink121);if(candidate)put({...candidate,...(bannerUrl?{bannerUrl}:{})},candidate.title);}for(const y of links.filter(y=>y.type==="campaign"||y.type==="article"))add(y);if(!ranks.length&&!x.hint)put(x,title);}
+ const bannerUrl=officialEventPageBanner(raw,x.url);if(bannerUrl)x={...x,bannerUrl};const links=cfNicoEventLinks121(raw,true,x.url),ranks=[...new Map([...links.filter(y=>y.type==="ranking"),...extraRankingLinks129(raw,cfNicoEventLink121,x.url)].map(y=>[y.url,y])).values()];for(const r of ranks)put({...r,...(x.period?{period:x.period}:{}),...(bannerUrl?{bannerUrl}:{})},title);if(x.type==='campaign'){let keys=officialComponentKeys137(raw),asset=officialAsset137(raw);if(asset&&!keys.has(x.key)){if(!assetCache.has(asset))assetCache.set(asset,get(asset).catch(()=>''));keys=officialComponentKeys137(await assetCache.get(asset));diagnostics.push({source:asset,count:keys.size});}const candidate=officialComponentCandidate137({...x,title},keys,cfNicoEventLink121);if(candidate)put({...candidate,...(x.period?{period:x.period}:{}),...(bannerUrl?{bannerUrl}:{})},candidate.title);}for(const y of links.filter(y=>y.type==="campaign"||y.type==="article"))add(y);if(!ranks.length&&!x.hint)put(x,title);}
  for(const x of [...items.values()].filter(x=>x.team))await inspect(x);
  if(kohaku&&!checked.has(kohaku[0]))await inspect({...cfNicoEventLink121(kohaku[0]),title:kohaku[1],hint:true});
  await Promise.all([...items.values()].filter(x=>!checked.has(x.url)&&["article","campaign"].includes(x.type)).slice(0,4).map(inspect));
  await Promise.all([...items.values()].filter(x=>["campaign","article"].includes(x.type)&&!checked.has(x.url)).slice(0,2).map(inspect));
- const ranked=[...found.values()].filter(x=>x.type==="ranking").slice(0,5);
+ const ranked=[...found.values()].filter(x=>x.type==="ranking"&&!['ended','entry','upcoming'].includes(x.period)).slice(0,5);
  const events=await Promise.all(ranked.map(async x=>{const raw=await get(x.url),rows=raw==null?[]:cfNicoEventRows121(raw);return {...x,status:rows.length?"ok":"unparsed",rows,fetchedAt:rows.length?new Date(now).toISOString():null};}));
  for(const x of annualKohaku138(now))if(events.length<100)events.push({...x,status:"link-only",rows:[]});
  for(const x of found.values())if(events.length<100&&!events.some(e=>e.url===x.url))events.push({...x,status:"link-only",rows:[]});
@@ -2710,7 +2725,7 @@ function cloudGiftFallback122(state,now=Date.now()){
  const fresh=state&&freshGiftTime122(state.checkedAt,now,900000);
  const safe=fresh?safeHomeGiftEvents120(state):{status:"pending",checkedAt:null,events:[]};
  if(!fresh&&state&&Array.isArray(state.events))safe.events=safeHomeGiftEvents120(state).events.map(e=>({...e,status:"link-only",rows:[],fetchedAt:null}));
- safe.events=safe.events.map(e=>e.status==="ok"&&!freshGiftTime122(e.fetchedAt,now,900000)?{...e,status:"link-only",rows:[],fetchedAt:null}:e);
+ safe.events=safe.events.map(e=>!fresh?{...e,period:e.period==="ended"?"ended":"unknown"}:e.status==="ok"&&!freshGiftTime122(e.fetchedAt,now,900000)?{...e,status:"link-only",rows:[],fetchedAt:null}:e);
  safe.status=safe.events.some(e=>e.status==="ok")?"ok":safe.events.length?"partial":"pending";
  return {...safe,source:"Cloudflare・ニコニコ公式直接取得",sourceMode:"cloudflare",fallback:true,reason:"自宅ギフトイベントAPIの停止・通信異常・取得期限切れ"};
 }
