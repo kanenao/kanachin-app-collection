@@ -66,3 +66,7 @@ WEB_TV_ENABLED=1、WEB_TV_COMMENTS_ENABLED=1、専用のWEB_TV_COMMENT_TOKEN（3
 
 ## OBSへの承認済みコメント共有（schema 1）
 公開GET /api/independent-tv?mode=comments の成功応答に schema:1 を追加。観測時刻 observedAt と items（UUID id、text、approvedAt Unixミリ秒）のみを返し、公開範囲は承認後20秒。OBS側は同じ読み取りAPIを使用し、10秒以内の新着・重複排除・初回既読化を行う。管理者POSTに action:"revoke" を追加し、既承認の本文を消去して以後の取得から除外。既に描画中の文字は即時取り消しを保証しない。管理者UI・実機同期は未完了。関連 https://github.com/kanenao/nicolivehelper-standalone/pull/4 。
+
+
+## 共通アンケート v1（手動開始・Web投票・OBS参照用）
+WEB_TV_ENABLED=1 / WEB_TV_POLL_ENABLED=1 / WEB_TV_POLL_TOKEN（専用32〜128文字のランダム英数字・_-）/ D1 KICK_GIFT_DBが必要。既定OFF。GET /api/independent-tv?mode=poll は schema:1、observedAt、poll（UUID id、openedAt、closesAt、phase、yes/no、outcome）を返す。管理者は &admin=1 にBearer認証でPOST {"action":"open"}（20秒固定）または {"action":"cancel","id":"実際のUUID"}。公開POSTは同一Origin、{"id":"現在のUUID","choice":1または2}。1は継続、2は次へ。接続元IPの投票ごとの秘密鍵付きHMACで重複抑止（実人数の本人確認ではない）、最大10000票、期限・取消・現在IDを原子的SQLで確認。古い投票は次の開始時に消去。結果15秒表示。気象庁観測地震情報または取得異常時は投票受付を中止し、公開Web UIも非表示。60秒キャッシュなので緊急地震速報ではない。初期版は管理者による手動開始、共通集計の閲覧のみ。OBS/ニコ生コメント票との合算・クルーズ自動切替・管理画面・実機D1検証は未完成。

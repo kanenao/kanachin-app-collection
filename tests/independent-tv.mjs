@@ -102,3 +102,27 @@ const revoke=new Request(commentsUrl+'&admin=1',{method:'POST',headers:{authoriz
 assert.equal((await webTvCommentsRoute(revoke,cEnv,()=>now)).status,200);
 assert.deepEqual((await (await getComments()).json()).items,[]);
 console.log('Web TV shared comment schema and authorized revocation passed');
+
+import {pollResult,webTvPollRoute} from '../rankings/web-tv-poll.mjs';
+const pollId='12345678-1234-4321-8765-123456789abc',pollRow={id:pollId,opened_at:now-1000,closes_at:now+19000,cancelled:0,yes:3,no:2};
+assert.equal(pollResult(pollRow,now).phase,'open');
+assert.equal(pollResult(pollRow,now+19000).outcome,'continue');
+assert.equal(pollResult({...pollRow,yes:0,no:0},now+19000).outcome,'no-votes');
+assert.equal(pollResult({...pollRow,yes:3,no:3},now+19000).outcome,'tie');
+assert.equal(pollResult({...pollRow,cancelled:1},now).outcome,null);
+assert.equal(pollResult(pollRow,now+34000),null);
+assert.equal(pollResult({...pollRow,no:10000},now),null);
+const pollUrl='https://example.com/api/independent-tv?mode=poll';
+assert.equal((await (await webTvPollRoute(new Request(pollUrl),{})).json()).status,'disabled');
+const pollEnv={WEB_TV_ENABLED:'1',WEB_TV_POLL_ENABLED:'1',WEB_TV_POLL_TOKEN:token,KICK_GIFT_DB:db};
+assert.equal((await webTvPollRoute(new Request(pollUrl+'&admin=1'),pollEnv)).status,401);
+assert.equal((await webTvPollRoute(new Request(pollUrl,{method:'POST',headers:{origin:'https://other.example','content-type':'application/json'},body:'{}'}),pollEnv)).status,403);
+let cancelled=false;
+const pollDb={prepare(sql){return {async first(){return {...pollRow,cancelled:Number(cancelled)};},async run(){return {}},bind(...args){return {async run(){assert.match(sql,/UPDATE web_tv_poll_v1 SET cancelled=1/);assert.deepEqual(args,[pollId,now]);cancelled=true;return {meta:{changes:1}};}}}}}};
+const pEnv={...pollEnv,KICK_GIFT_DB:pollDb};
+const pollGet=()=>new Request(pollUrl);
+assert.equal((await (await webTvPollRoute(pollGet(),pEnv,()=>now,async()=>({quakeHealthy:true,quake:null}))).json()).poll.yes,3);
+assert.equal((await (await webTvPollRoute(pollGet(),pEnv,()=>now,async()=>({quakeHealthy:false,quake:null}))).json()).status,'suspended');
+assert.equal(cancelled,true);
+assert.match(tvHtml,/id="sharedPollYes"/);
+console.log('Shared TV poll: phase, result, expiry, auth, origin and safety suspension passed');

@@ -24,6 +24,10 @@ async function boundedJson(fetcher,url,ttl,max=2097152){
  const reader=r.body.getReader(),decoder=new TextDecoder();let size=0,body='';
  try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>max)throw Error('size');body+=decoder.decode(value,{stream:true});}return JSON.parse(body+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
+export async function webQuakeState({clock=Date.now,fetcher=globalThis.fetch}={}){
+ try{return {quakeHealthy:true,quake:parseWebQuake(await boundedJson(fetcher,'https://www.jma.go.jp/bosai/quake/data/list.json',60),clock())};}
+ catch{return {quakeHealthy:false,quake:null};}
+}
 const regions=[['札幌','016000','016010'],['仙台','040000','040010'],['東京','130000','130010'],['新潟','150000','150010'],['名古屋','230000','230010'],['大阪','270000','270000'],['広島','340000','340010'],['高松','370000','370000'],['福岡','400000','400010'],['沖縄本島','471000','471010']];
 export function parseWebWeather(data,code,now){
  const report=data?.[0],issuedAt=Date.parse(report?.reportDatetime);
@@ -34,7 +38,7 @@ export function parseWebWeather(data,code,now){
 export async function webStationState({clock=Date.now,fetcher=globalThis.fetch}={}){
  const start=clock(),planned=webStationSchedule(start);let quake=null,quakeHealthy=false;
  const weatherTask=planned.current.kind==='weather'?Promise.all(regions.map(async([name,office,code])=>{try{return {name,...parseWebWeather(await boundedJson(fetcher,'https://www.jma.go.jp/bosai/forecast/data/forecast/'+office+'.json',1800,524288),code,clock())};}catch{return {name};}})):Promise.resolve([]);
- const quakeTask=(async()=>{try{quake=parseWebQuake(await boundedJson(fetcher,'https://www.jma.go.jp/bosai/quake/data/list.json',60),clock());quakeHealthy=true;}catch{}})();
+ const quakeTask=webQuakeState({clock,fetcher}).then(state=>{quake=state.quake;quakeHealthy=state.quakeHealthy;});
  const [weather]=await Promise.all([weatherTask,quakeTask]);const now=clock();if(quake&&quake.expiresAt<=now)quake=null;
  return {schema:1,status:'ok',mode:'web',observedAt:now,expiresAt:now+45000,...webStationSchedule(now),quake,quakeHealthy,weather};
 }
