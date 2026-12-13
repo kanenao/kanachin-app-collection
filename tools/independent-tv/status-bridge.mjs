@@ -37,25 +37,32 @@ export async function bridgeTick({fetcher=globalThis.fetch,clock=Date.now,metada
  if(publish&&(!statusEndpoint(endpoint)||typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)))return {status:'unconfigured'};
  let payload;
  try{
-  const r=await fetcher(LOCAL,{redirect:'error',signal:AbortSignal.timeout(4000),cache:'no-store'});if(!r.ok)return {status:'source-unavailable'};
-  const doc=await boundedJson(r),meta=await metadata();let status=pathStatus(doc,clock()),viewerSessions=null;
-  if(status?.live){
+  // Read metadata before sampling so a delayed file read cannot extend the life of an old LIVE observation.
+  const meta=await metadata();
+  const readStatus=async()=>{
+   const r=await fetcher(LOCAL,{redirect:'error',signal:AbortSignal.timeout(4000),cache:'no-store'});
+   if(!r.ok)return {status:null,error:'source-unavailable'};
+   const doc=await boundedJson(r),observedAt=clock(),status=pathStatus(doc,observedAt);
+   return {status,observedAt,error:status?null:'source-invalid'};
+  };
+  let sample=await readStatus(),viewerSessions=null;
+  if(!sample.status)return {status:sample.error};
+  if(sample.status.live){
+   let count=null,observedAt=null;
    try{
     const mr=await fetcher(METRICS,{redirect:'error',signal:AbortSignal.timeout(2500),cache:'no-store'});
-    const count=mr.ok?hlsSessionCount(await mr.text()):null,observedAt=clock();
-    if(count!==null){
-     // Recheck the publishing session after the metric scrape. Never attach a count to a restarted stream.
-     const rr=await fetcher(LOCAL,{redirect:'error',signal:AbortSignal.timeout(3000),cache:'no-store'});
-     if(!rr.ok)return {status:'source-unavailable'};
-     const current=pathStatus(await boundedJson(rr),clock());
-     if(!current)return {status:'source-invalid'};
-     if(current.live&&current.startedAt===status.startedAt)viewerSessions={source:'mediamtx-hls-sessions',count,observedAt};
-     status=current;
-    }
-   }catch{viewerSessions=null;}
+    if(mr.ok){count=hlsSessionCount(await mr.text());observedAt=clock();}
+   }catch{/* optional metric; never substitute a count */}
+   // Always recheck after the scrape attempt, even when it failed or contained no metric.
+   // A failed mandatory recheck must not fall through to publishing the old LIVE state.
+   const current=await readStatus();
+   if(!current.status)return {status:current.error};
+   if(count!==null&&current.status.live&&current.status.startedAt===sample.status.startedAt&&observedAt>=sample.observedAt&&observedAt<=current.observedAt)viewerSessions={source:'mediamtx-hls-sessions',count,observedAt};
+   sample=current;
   }
   const now=clock();
-  payload=makeTvPayload(status,meta,now,viewerSessions);if(!payload)return {status:'source-invalid'};
+  if(now<sample.observedAt||now-sample.observedAt>=15000)return {status:'source-unavailable'};
+  payload=makeTvPayload(sample.status,meta,sample.observedAt,viewerSessions);if(!payload)return {status:'source-invalid'};
  }catch{return {status:'source-unavailable'};}
  if(!publish)return {status:'dry-run',payload};
  try{
