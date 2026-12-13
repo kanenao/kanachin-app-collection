@@ -18,6 +18,7 @@ assert.equal(fixture.eventNews.events[0].title,key);assert.equal(normalize(out),
 assert.deepEqual(normalize({key:'other',title:'別イベント'}),{key:'other',title:'別イベント'});
 assert.equal(normalize({key,eventName:key}).eventName,label);
 assert.equal(normalize({key}).title,label);
-assert.ok(b.files['server.cjs'].includes("nicoEventLabels180(giftNewsCache180)"));
+assert.ok(d.includes("nicoEventLabels180(giftNewsCache180)"));
+for(const [k,v] of Object.entries(b.files))assert.ok(Buffer.byteLength(v)<=512*1024,k+' exceeds updater file size limit');
 assert.ok(d.includes('giftNewsState180=named180'));assert.ok(d.includes('d=nicoEventLabels180(d)'));
 console.log('All old event feed labels, cached history, card badges and unchanged identifiers passed');
