@@ -361,7 +361,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden){clearTimeo
    if(!["online","offline"].includes(data.status)||!Number.isFinite(data.checkedAt))throw Error("invalid status");
    const age=Date.now()-data.checkedAt;rankNoticeHomeReadyUntil=data.status==="online"&&data.rankingReady===true&&age>=0&&age<=30000?data.checkedAt+45000:0;renderRankingNotices();
    if(data.status==="online"){box.hidden=true;}
-   else{title.textContent="自宅サーバー版｜接続確認中";message.textContent="自宅サーバーから有効な応答を確認できませんでした。停止と断定せず、自動で再確認します。従来のCloudflare版ランキングは引き続きご利用いただけます。";time.textContent="最終確認："+new Date(data.checkedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+" JST ・ 自動で再確認します";box.hidden=false;}
+   else{const reasons={timeout:"応答時間超過",network:"通信失敗",format:"応答形式不一致",size:"応答サイズ超過","invalid-health":"サーバー応答の形式不一致",http:"HTTP "+(Number.isInteger(data.httpStatus)?data.httpStatus:"エラー")};const reason=reasons[data.reason]||"原因未確認";title.textContent="自宅サーバー版｜接続確認中";message.textContent="自宅サーバーから有効な応答を確認できませんでした（"+reason+"）。停止と断定せず、自動で再確認します。従来のCloudflare版ランキングは引き続きご利用いただけます。";const transport=data.transport==="ranking-compact"?"ランキング取得API":data.transport==="health-summary"?"ヘルス確認API":"未確認";time.textContent="最終確認："+new Date(data.checkedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+" JST ・ 確認経路："+transport+" ・ 自動で再確認します";box.hidden=false;}
   }catch{
    rankNoticeHomeReadyUntil=0;renderRankingNotices();
    title.textContent="自宅サーバー版の接続状況を確認できません";message.textContent="従来のCloudflare版ランキングをご利用ください。自動で再確認します。";time.textContent="";box.hidden=false;
