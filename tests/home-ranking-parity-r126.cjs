@@ -25,3 +25,11 @@ console.log("Unified momentum display checks passed");
 const teamOut=f({...d,kick:[{...k,kickTeams:["キッカーズ","イルカの輪","キッカーズ",null,{}],kickTeamOfficial:["キッカーズ","無法地帯"]}]},now).frames.kick.entries[0].publicProfile.teams;assert.deepEqual(teamOut,[{name:"キッカーズ",official:true},{name:"イルカの輪",official:false}]);assert.deepEqual(out.frames.kick.entries[0].publicProfile.teams,[]);console.log("Kick team adapter preserves reported affiliation and only marks matched official roster names");
 
 assert.equal(f({...d,niconico:[{...n,nicoGiftEnabled:false}]},now).frames.nico.entries[0].nicoGiftEnabled,false);assert.equal(f({...d,niconico:[{...n,nicoGiftEnabled:true}]},now).frames.nico.entries[0].nicoGiftEnabled,true);assert.equal(out.frames.nico.entries[0].nicoGiftEnabled,undefined);
+
+// Numeric session starts must survive the adapter; AI matching and LIVE cruise use the same session identity.
+const startedAt=now-120000,assessment={schema:1,source:'kanachin-ai',status:'estimated',startedAt,observedAt:now-1000,baseViewers:100,suspectedInflated:20,raidAdjustment:10,confidence:80,model:'fixture',evidence:['chat-activity','raid-signal']};
+const fresh={...d,kickFetchedAt:stamp,kick:[{...k,startedAt,viewerAssessment:assessment,chatPartial:true,receivedComments:12}]};
+const sessionRow=f(fresh,now).frames.kick.entries[0];assert.equal(Date.parse(sessionRow.startedAt),startedAt);assert.equal(sessionRow.viewerAssessment.startedAt,startedAt);assert.equal(sessionRow.chatPartial,true);assert.deepEqual(sessionRow.chatCounts,{});
+const zeroRow=f({...fresh,kick:[{...fresh.kick[0],chatPartial:false,receivedComments:0}]},now).frames.kick.entries[0];assert.equal(zeroRow.chatPartial,false);assert.equal(zeroRow.chatCounts[60],0);
+assert.equal(f({...fresh,kick:[{...fresh.kick[0],startedAt:now+1}]},now).frames.kick.entries[0].startedAt,'');
+console.log('Numeric session identity, partial chat and observed zero regression passed');
