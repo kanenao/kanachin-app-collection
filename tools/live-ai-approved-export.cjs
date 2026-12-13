@@ -16,11 +16,16 @@ function eligibleDraft(d,model,now){
  const points=coverage.reduce((n,k)=>n+scores[k],0),maxPoints=coverage.reduce((n,k)=>n+AXES[k],0);
  if(d.points!==points||d.maxPoints!==maxPoints||!Array.isArray(d.references)||!d.references.length||d.references.length>8)return null;
  const fields=['title','viewers','realViewers','powerViewers','visitors','commentDelta','commentCount30s','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'],references=d.references.map(r=>({field:r?.field,source:clean(r?.source,100)}));
- if(references.some(r=>!fields.includes(r.field)||r.field==='commentCount30s'&&d.platform!=='kick'||!r.source||r.field==='excerpt'&&d.scope!=='content-excerpt')||new Set(references.map(r=>r.field)).size!==references.length)return null;
+ if(references.some(r=>!fields.includes(r.field)||['commentCount30s','realViewers','powerViewers'].includes(r.field)&&d.platform!=='kick'||!r.source||r.field==='excerpt'&&d.scope!=='content-excerpt')||new Set(references.map(r=>r.field)).size!==references.length)return null;
  const observations=d.observations;
  if(!observations||typeof observations!=='object'||Array.isArray(observations))return null;
  const numericFields=['viewers','realViewers','powerViewers','visitors','commentDelta','commentCount30s','viewerDelta','giftDelta','adDelta','activeUsers'];
  for(const ref of references)if(numericFields.includes(ref.field)){const v=observations[ref.field];if(!int(v)||(ref.field!=='viewerDelta'&&v<0))return null;}
+ const pair=references.filter(r=>['realViewers','powerViewers'].includes(r.field));
+ if(pair.length||Object.hasOwn(observations,'realViewers')||Object.hasOwn(observations,'powerViewers')){
+  if(d.platform!=='kick'||pair.length!==2||!int(observations.realViewers)||!int(observations.powerViewers)||observations.powerViewers<0||observations.realViewers<observations.powerViewers)return null;
+  if(Object.hasOwn(observations,'viewers')&&(!int(observations.viewers)||observations.viewers<observations.realViewers))return null;
+ }
  if(!scoreReferences(scores,references.map(r=>r.field),d.platform,observations))return null;
  const journalism=d.journalism==null?null:validateJournalism(d.journalism,d.observedAt);if(d.journalism!=null&&!journalism)return null;if(journalism&&Object.values(journalism.intervals).some(v=>v.from<d.startedAt))return null;
  return {schema:1,kind:'ai-draft',publication:'review-required',...(journalism?{journalism}:{}),observations:Object.fromEntries(numericFields.filter(k=>Object.hasOwn(observations,k)).map(k=>[k,observations[k]])),platform:d.platform,id:d.id,key:d.key,startedAt:d.startedAt,observedAt:d.observedAt,generatedAt:d.generatedAt,model,scope:d.scope,title:clean(d.title,250),summary:clean(d.summary,240),reason:clean(d.reason,180),scores,coverage,points,maxPoints,references};
