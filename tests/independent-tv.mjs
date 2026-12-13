@@ -185,3 +185,18 @@ assert.match(tvHtml,/function clearFlow\(\)\{[^}]*stopCommentSpeech\(\)/);
 assert.match(tvHtml,/speechSynthesis\.speaking\|\|speechSynthesis\.pending/);
 new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
 console.log('Web comment voice freshness, safe text, opt-in and priority contracts passed');
+
+
+/* Japanese caster profiles: allowlisted voices, safe rates and emergency priority. */
+const casterHelpers=tvHtml.match(/\/\/ BEGIN WEB CASTER SETTINGS\r?\n([\s\S]*?)\/\/ END WEB CASTER SETTINGS/);
+assert.ok(casterHelpers);
+const {webCasterOptions,webCasterProfile}=new Function(casterHelpers[1]+';return {webCasterOptions,webCasterProfile};')();
+assert.deepEqual(webCasterOptions([{lang:'ja-JP',voiceURI:'ja',name:'日本語'},{lang:'en-US',voiceURI:'en',name:'English'},{lang:'japanese',voiceURI:'bad',name:'bad'}]).map(x=>x.voiceURI),['ja']);
+assert.deepEqual(webCasterProfile('1.15','0.75','quake'),{rate:.85,volume:.75});
+assert.deepEqual(webCasterProfile('1.15','1','weather'),{rate:1,volume:1});
+assert.deepEqual(webCasterProfile('9','0','news'),{rate:1,volume:1});
+assert.deepEqual(webCasterProfile('1.15','0.5','comment'),{rate:1.15,volume:.5});
+assert.equal(webSpeechCandidate({...voiceItem,text:'\r\nこんにちは'},voiceNow,voiceNow-20000),null);
+for(const id of ['webCasterVoice','webCasterRate','webCasterVolume','webCasterTest'])assert.ok(tvHtml.includes('id="'+id+'"'));
+new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
+console.log('Web Japanese caster voice selection and programme speed passed');
