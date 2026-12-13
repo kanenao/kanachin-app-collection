@@ -70,3 +70,7 @@ WEB_TV_ENABLED=1、WEB_TV_COMMENTS_ENABLED=1、専用のWEB_TV_COMMENT_TOKEN（3
 
 ## 共通アンケート v1（手動開始・Web投票・OBS参照用）
 WEB_TV_ENABLED=1 / WEB_TV_POLL_ENABLED=1 / WEB_TV_POLL_TOKEN（専用32〜128文字のランダム英数字・_-）/ D1 KICK_GIFT_DBが必要。既定OFF。GET /api/independent-tv?mode=poll は schema:1、observedAt、poll（UUID id、openedAt、closesAt、phase、yes/no、outcome）を返す。管理者は &admin=1 にBearer認証でPOST {"action":"open"}（20秒固定）または {"action":"cancel","id":"実際のUUID"}。公開POSTは同一Origin、{"id":"現在のUUID","choice":1または2}。1は継続、2は次へ。接続元IPの投票ごとの秘密鍵付きHMACで重複抑止（実人数の本人確認ではない）、最大10000票、期限・取消・現在IDを原子的SQLで確認。古い投票は次の開始時に消去。結果15秒表示。気象庁観測地震情報または取得異常時は投票受付を中止し、公開Web UIも非表示。60秒キャッシュなので緊急地震速報ではない。初期版は管理者による手動開始、共通集計の閲覧のみ。OBS/ニコ生コメント票との合算・クルーズ自動切替・管理画面・実機D1検証は未完成。
+
+
+## Web独立放送を標準にする映像構成（OBS不要）
+WEB_TV_ENABLED=1 の環境では /rankings/tv を開くと自動でWeb独立放送を開始。?mode=obs またはOBS放送ボタンで既存HLSへ切替可能。OBS状態APIはWebを標準表示している間は取得しない。16:9のブラウザー描画で局ロゴ、JST時計、番組見出し、次番組、情報出典、気象庁主要10地域を5地域ずつ12秒で切り替える天気カード、観測地震優先の赤い防災画面を表示。既存のコメント・アンケート・クルーズは維持。端末音声はクリック後のみ。これはブラウザーが番組画面を生成する方式であり、共有された連続HLS映像やサーバー側映像エンコードは未実装。実ブラウザー・本番データ検証未完了、既定フラグ・安定版変更なし。

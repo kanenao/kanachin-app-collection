@@ -35,6 +35,10 @@ export function tvMediaOrigin(value){
  const origin=value.replace(/\/$/,'').toLowerCase();return origin.endsWith('.localhost')?null:origin;
 }
 export function tvMediaPlayer(value){const origin=tvMediaOrigin(value);return origin?origin+'/tv/?controls=true&autoplay=true&muted=true&playsInline=true':null;}
+export function tvPageHtml(html,env,url){
+ const mode=url.searchParams.get('mode');
+ return env.WEB_TV_ENABLED==='1'&&mode!=='obs'?html.replace('data-default-tv-mode="obs"','data-default-tv-mode="web"'):html;
+}
 export function tvPagePolicy(env){
  const origin=env.INDEPENDENT_TV_ENABLED==='1'?tvMediaOrigin(env.INDEPENDENT_TV_MEDIA_ORIGIN):null;
  const hosts=[origin,env.LIVE_CRUISE_ENABLED==='1'?'https://player.kick.com':null].filter(Boolean);

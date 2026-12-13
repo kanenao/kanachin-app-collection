@@ -1,5 +1,5 @@
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
-import { independentTvRoute, tvPagePolicy, liveCruiseRoute } from "./rankings/independent-tv.mjs";
+import { independentTvRoute, tvPagePolicy, tvPageHtml, liveCruiseRoute } from "./rankings/independent-tv.mjs";
 import independentTvHtml from "./rankings/independent-tv.html";
 import rankingNextHtml from "./rankings/next.html";
 import rankingPageHtml from "./rankings/index.html";
@@ -2853,7 +2853,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/live-ai-reviewed")return reviewedAiRoute(request,env,{readFrames:async()=>{const source=new Request(new URL("/api/home-ranking-data",request.url));const result=await enhancedHomeRanking(source,ctx,env);const data=await result.json();return data.status==="ok"?data.frames:null;}});
  if(url.pathname==="/api/live-cruise")return liveCruiseRoute(request,env,{readFrames:async()=>{const r=await enhancedHomeRanking(new Request(new URL("/api/home-ranking-data",request.url)),ctx,env);const d=await r.json();return d.status==="ok"?d.frames:null;},readAi:async frames=>{const r=await reviewedAiRoute(new Request(new URL("/api/live-ai-reviewed",request.url)),env,{readFrames:async()=>frames});return r.json();}});
  if(url.pathname==="/api/independent-tv")return independentTvRoute(request,env);
- if(url.pathname==="/rankings/tv"){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:independentTvHtml,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":tvPagePolicy(env)}});}
+ if(url.pathname==="/rankings/tv"){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:tvPageHtml(independentTvHtml,env,url),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":tvPagePolicy(env)}});}
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
  if(url.pathname==="/api/ranking-period-history"&&request.method==="GET"){if(!serverPeriodEnabled(env))return json({status:"disabled",rows:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("period-history-v1")).fetch("https://internal/period-history"+url.search);}catch{return json({status:"unavailable",rows:[]},503,"no-store");}}
  if(url.pathname==="/api/home-ranking-status")return request.method==="GET"?json(await homeRankingStatus(request)):json({status:"error"},405);

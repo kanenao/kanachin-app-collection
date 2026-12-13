@@ -126,3 +126,11 @@ assert.equal((await (await webTvPollRoute(pollGet(),pEnv,()=>now,async()=>({quak
 assert.equal(cancelled,true);
 assert.match(tvHtml,/id="sharedPollYes"/);
 console.log('Shared TV poll: phase, result, expiry, auth, origin and safety suspension passed');
+
+import {tvPageHtml} from '../rankings/independent-tv.mjs';
+assert.match(tvPageHtml(tvHtml,{WEB_TV_ENABLED:'1'},new URL('https://example.com/rankings/tv')),/data-default-tv-mode="web"/);
+assert.match(tvPageHtml(tvHtml,{WEB_TV_ENABLED:'1'},new URL('https://example.com/rankings/tv?mode=obs')),/data-default-tv-mode="obs"/);
+assert.match(tvPageHtml(tvHtml,{},new URL('https://example.com/rankings/tv')),/data-default-tv-mode="obs"/);
+for(const id of ['webOnAirClock','webWeatherCards','webNextProgram','webProgramLabel'])assert.ok(tvHtml.includes('id="'+id+'"'));
+new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
+console.log('OBS-free Web TV default and native broadcast graphics contracts passed');
