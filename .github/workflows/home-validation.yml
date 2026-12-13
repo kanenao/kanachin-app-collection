@@ -50,6 +50,9 @@ jobs:
       - name: Check v0.5.177 official gift recovery regression
         if: ${{ hashFiles('tests/legacy-gift-recovery-177.cjs') != '' }}
         run: node tests/legacy-gift-recovery-177.cjs
+      - name: Check v0.5.178 active official event ranking
+        if: ${{ hashFiles('tests/legacy-current-official-events-178.cjs') != '' }}
+        run: node tests/legacy-current-official-events-178.cjs
       - name: Check current event and ranking layouts in Chromium
         run: |
           cp /tmp/event-dashboard-158.html /tmp/safe-gift-home184.html
