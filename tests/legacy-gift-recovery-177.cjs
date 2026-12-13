@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const b=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.177-gift-recovery-candidate.json','utf8')),d=b.files['details.cjs'];
+const cut=(a,z)=>{const i=d.indexOf(a),j=d.indexOf(z,i+1);assert.ok(i>=0&&j>i);return d.slice(i,j);};
+for(const [k,v] of Object.entries(b.files))if(k.endsWith('.cjs'))new Function(v);
+const pending=new Function(cut('function gnPendingArticleRows177','function gnAutoPending162')+';return gnPendingArticleRows177;')();
+const parse=new Function(cut('function nicoBlogUrl163','const NICO_EVENT_LIST164=')+';return nicoBlogCampaigns163;')();
+const now=1800000000000,url='https://blog.nicovideo.jp/niconews/16537',active={url,title:'ギフト ネオ登竜門',phase:'active',checkedAt:now};
+assert.equal(pending({lifecycle164:[active,{...active,url:'https://blog.nicovideo.jp/niconews/17825',title:'つりっくま'},{...active,url:'https://blog.nicovideo.jp/niconews/16691',phase:'ended'}]},now).length,1);
+assert.equal(pending({lifecycle164:[active],catalog162:[{articleUrl163:url}]},now).length,0);
+assert.equal(pending({lifecycle164:[active]},now+86400001).length,0);
+assert.equal(parse('<h1>ギフトイベント</h1><script src="https://audition.nicovideo.jp/web-components/entries/ranking.js?key=202612-giftevent-test"></script>',url)[0].key,'202612-giftevent-test');
+assert.equal(parse('<script src="https://evil.example/web-components/entries/ranking.js?key=202612-giftevent-test"></script>',url).length,0);
+console.log('legacy gift recovery regression passed');
+
+const first=new Function(cut('function preferOfficialFirstPage177','function nicoAutoSource162')+';return preferOfficialFirstPage177;')();
+const key='202612-giftevent-test',meta={key,metric:'gift',scoreScope:'event',lifecycle164:'active'},row={rank:1,userId:'123',name:'test',points:123},page={key,metric:'gift',scoreScope:'event',status:'api',checkedAt:new Date(now).toISOString(),totalCount:30,rows:[row]},fast=new Map([[key,page]]);
+assert.equal(first(new Map(),fast,[meta],now).get(key).partial,true);
+assert.equal(first(new Map(),fast,[{...meta,lifecycle164:'ended'}],now).size,0);
+assert.equal(first(new Map(),fast,[meta],now+600001).size,0);
+const full={...page,rows:[row,{rank:2,userId:'456',name:'other',points:100}]};
+assert.equal(first(new Map([[key,full]]),fast,[meta],now).get(key),full);
+assert.equal(parse('<script>const url="https://audition.nicovideo.jp/embedded/ranking?key=202612-giftevent-test&amp;fixed_result=false";</script>',url)[0].key,key);
+console.log('first-page fallback and full snapshot protection passed');
