@@ -579,3 +579,20 @@ const independentAdapter=new Function(worker.slice(worker.indexOf('function safe
 }
 
 require('./kick-followers-contract.cjs');
+
+/* Rollout remains opt-in and must not break explicit legacy/standby links or existing homepage removals. */
+const rolloutSource=worker.slice(worker.indexOf('function nextRankingRedirect('),worker.indexOf('function adminRouteTarget('));
+const redirect=new Function(rolloutSource+';return nextRankingRedirect')();
+const req=(path,method='GET')=>({url:'https://example.test'+path,method}),enabled={RANKING_NEXT_DEFAULT:'1'};
+assert.equal(redirect(req('/api/ranking-page'),{}),null);
+assert.equal(redirect(req('/api/ranking-page'),enabled),'/rankings/next');
+assert.equal(redirect(req('/api/ranking-page?rankView=kick'),enabled),'/rankings/next?rankView=kick');
+assert.equal(redirect(req('/api/ranking-page?rankView=niconico'),enabled),'/rankings/next?rankView=nico');
+assert.equal(redirect(req('/api/ranking-page','HEAD'),enabled),'/rankings/next');
+for(const path of ['/api/ranking-page?view=legacy','/api/ranking-page?view=standby','/api/ranking-page?rankView=invalid','/api/ranking-page?rankView=nico&rankView=kick','/api/ranking-page?embed=1','/rankings/next','/rankings/index.html'])assert.equal(redirect(req(path),enabled),null);
+assert.equal(redirect(req('/api/ranking-page','POST'),enabled),null);
+assert.ok(html.includes('href="/api/ranking-page?view=legacy"'));
+assert.ok(html.includes("new URLSearchParams(location.search).get('rankView')==='kick'"));
+const homepage=fs.readFileSync('index.html','utf8');
+assert.ok(!homepage.includes('id="gift-news-global180"'));assert.ok(!homepage.includes('id="kick-official-events-guide"'));assert.ok(homepage.includes("if(document.getElementById('gift-news-global180'))"));
+console.log('Opt-in next ranking cutover, explicit rollback, platform preservation and homepage parity passed');
