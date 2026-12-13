@@ -150,7 +150,10 @@ assert.equal(noNews.newsHealthy,false);assert.deepEqual(noNews.news,[]);assert.e
 assert.match(tvHtml,/NHKニュース RSS/);
 
 /* Web/OBS official event commentary parity. Execute the actual in-page pure helpers. */
-const giftHelpers=tvHtml.match(/\/\/ BEGIN WEB GIFT COMMENTARY\n([\s\S]*?)\/\/ END WEB GIFT COMMENTARY/);
+const giftHelperPattern=/\/\/ BEGIN WEB GIFT COMMENTARY\r?\n([\s\S]*?)\/\/ END WEB GIFT COMMENTARY/;
+const giftHelpers=tvHtml.match(giftHelperPattern);
+// Git checkout can use CRLF on Windows; exercise both forms without weakening the helper assertions.
+for(const eol of ['\n','\r\n'])assert.ok(tvHtml.replace(/\r?\n/g,eol).match(giftHelperPattern));
 assert.ok(giftHelpers);
 const {parseWebGiftStandings,webGiftPage}=new Function(giftHelpers[1]+';return {parseWebGiftStandings,webGiftPage};')();
 const giftNow=quarter+600000, giftAt=giftNow-1000;
