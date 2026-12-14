@@ -632,3 +632,22 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
  assert.throws(()=>reconcile(old,['xx','yy','zz','qq','ww'],ts));
  console.log('Yukickers roster: exact slug, expiration, safe refresh, addition, confirmed removal and failure protection passed');
 }
+
+{
+ const source=ui.slice(ui.indexOf('function tvLiveCandidates('),ui.indexOf('function paint(){'));
+ function node(tag,text='',cls=''){return {tag,text,cls,children:[],append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a},setAttribute(){},remove(){this.removed=true}};}
+ const list=node('ol'),status=node('p'),nodes={tvLiveRows:list,tvLiveStatus:status};
+ const now=Date.parse('2026-12-14T12:00:00Z'),frames={nico:{status:'ok',home:true,fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',overallScore:20,name:'A',title:'Test',visitors:0,comments:null,home:true}]}};
+ const calls=[],doc={body:{dataset:{}},querySelectorAll:()=>[]},clock={now:()=>now};
+ const run=new Function('document','Date','frames','by','el','openRankingTvPlayer',core+';let platform="nico",tvLiveQuery="",tvLiveSignature="";'+source+';return {paintTvLive,setPlatform:p=>platform=p};')(doc, Object.assign(function(...a){return new Date(...a)},clock,{parse:Date.parse}),frames,id=>nodes[id],node,(...args)=>calls.push(args));
+ run.paintTvLive();
+ const card=list.children[0],thumb=card.children[0],body=card.children[1];
+ assert.equal(thumb.cls,'tv-card-thumb');assert.ok(thumb.children.some(x=>x.cls==='tv-card-rank'&&x.text==='1位'));assert.ok(thumb.children.some(x=>x.cls==='tv-card-live'));
+ assert.equal(thumb.children.find(x=>x.tag==='img').src,'/api/home-ranking-thumbnail?service=nico&id=lv123456');
+ assert.deepEqual(body.children.find(x=>x.cls==='tv-card-metrics').children.map(x=>x.text),['来場者 0','コメント 未取得']);
+ body.children.at(-1).onclick();assert.deepEqual(calls,[['nico','lv123456']]);
+ frames.nico.entries[0].visitors=42;run.paintTvLive();assert.equal(list.children[0].children[1].children.find(x=>x.cls==='tv-card-metrics').children[0].text,'来場者 42');
+ frames.nico.stale=true;run.paintTvLive();assert.equal(list.children[0].text,'最新の配信情報を取得待ち');
+ assert.ok(html.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
+ console.log('TV live cards: thumbnail, rank, missing vs zero, live refresh, stale and shared player passed');
+}
