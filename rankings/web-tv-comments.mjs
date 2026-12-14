@@ -25,6 +25,7 @@ async function authorized(req,secret){
 }
 export async function webTvCommentsRoute(request,env,clock=Date.now){
  const secret=env.WEB_TV_COMMENT_TOKEN,db=env.KICK_GIFT_DB,now=clock(),url=new URL(request.url),admin=url.searchParams.get('admin')==='1';
+ if(url.searchParams.has('room'))return rankingRoomComments(request,env,clock);
  if(env.WEB_TV_ENABLED!=='1'||env.WEB_TV_COMMENTS_ENABLED!=='1'||typeof secret!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(secret)||!db)return json({status:'disabled',items:[]},request.method==='GET'?200:404);
  if(admin&&!await authorized(request,secret))return json({status:'unauthorized'},401);
  if(!['GET','POST'].includes(request.method))return json({status:'method-not-allowed'},405);
@@ -53,6 +54,42 @@ export async function webTvCommentsRoute(request,env,clock=Date.now){
   const actor=await actorKey(ip,secret,now),bucket=Math.floor(now/30000);
   // One submission per source per 30-second bucket, hard cap 1000 stored rows. Single atomic insert.
   const result=await db.prepare('INSERT OR IGNORE INTO web_tv_comments_v1 (id,submitted_at,bucket,actor,body) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM web_tv_comments_v1)<1000').bind(crypto.randomUUID(),now,bucket,actor,body).run();
+  return result.meta?.changes===1?json({status:'pending'},202):json({status:'rate-limited'},429);
+ }catch{return json({status:'unavailable'},503);}
+}
+
+// A distinct broadcast room uses the TV comment policy, secret and moderation workflow.
+// Kick room identity includes the start time, so consecutive broadcasts never mix.
+export function validRankingCommentRoom(room,now=Date.now()){
+ if(typeof room!=='string')return false;
+ const m=/^(nico|kick)\|([a-z0-9_-]{1,40})\|([0-9]{13})$/.exec(room);
+ return !!m&&(m[1]==='kick'||/^lv\d{5,15}$/.test(m[2]))&&Number(m[3])<=now+30000&&Number(m[3])>=now-14*86400000;
+}
+async function rankingRoomComments(request,env,clock){
+ const url=new URL(request.url),room=url.searchParams.get('room'),admin=url.searchParams.get('admin')==='1',now=clock(),secret=env.WEB_TV_COMMENT_TOKEN,db=env.KICK_GIFT_DB;
+ if(env.RANKING_TV_COMMENTS_ENABLED!=='1'||env.WEB_TV_COMMENTS_ENABLED!=='1'||typeof secret!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(secret)||!db)return json({status:'disabled',items:[]},request.method==='GET'?200:404);
+ if(admin&&!await authorized(request,secret))return json({status:'unauthorized'},401);
+ if(!validRankingCommentRoom(room,now)&&!(admin&&room==='all'))return json({status:'invalid'},400);
+ if(!['GET','POST'].includes(request.method))return json({status:'method-not-allowed'},405);
+ let input;
+ if(request.method==='POST'){if(request.headers.get('origin')!==url.origin)return json({status:'forbidden'},403);try{input=await read(request);}catch{return json({status:'invalid'},400);}}
+ try{
+  await db.prepare('CREATE TABLE IF NOT EXISTS web_tv_room_comments_v1 (id TEXT PRIMARY KEY, room TEXT NOT NULL, submitted_at INTEGER NOT NULL, bucket INTEGER NOT NULL, actor TEXT NOT NULL, body TEXT NOT NULL, approved_at INTEGER, UNIQUE(actor,bucket))').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS web_tv_room_comments_v1_room ON web_tv_room_comments_v1(room,approved_at)').run();
+  await db.prepare('DELETE FROM web_tv_room_comments_v1 WHERE submitted_at<?').bind(now-3600000).run();
+  if(request.method==='GET'){
+   if(admin){const result=await db.prepare('SELECT id,room,body,submitted_at FROM web_tv_room_comments_v1 WHERE approved_at IS NULL AND (?=\'all\' OR room=?) ORDER BY submitted_at ASC LIMIT 100').bind(room,room).all();return json({schema:1,status:'ok',items:(result.results||[]).map(r=>({id:r.id,room:r.room,text:r.body,submittedAt:r.submitted_at}))});}
+   const result=await db.prepare('SELECT id,body,approved_at FROM web_tv_room_comments_v1 WHERE room=? AND approved_at>0 AND approved_at<=? ORDER BY approved_at DESC,id DESC LIMIT 100').bind(room,now).all();
+   return json({schema:1,status:'ok',room,items:(result.results||[]).reverse().map(r=>({id:r.id,text:r.body,approvedAt:r.approved_at}))});
+  }
+  if(admin){
+   if(!/^[a-f0-9-]{36}$/.test(input?.id||'')||!['approve','reject','revoke'].includes(input?.action))return json({status:'invalid'},400);
+   const q=input.action==='approve'?'UPDATE web_tv_room_comments_v1 SET approved_at=? WHERE id=? AND (?=\'all\' OR room=?) AND approved_at IS NULL':'UPDATE web_tv_room_comments_v1 SET approved_at=0,body=\'\' WHERE id=? AND (?=\'all\' OR room=?) AND '+(input.action==='revoke'?'approved_at>0':'approved_at IS NULL');
+   const args=input.action==='approve'?[now,input.id,room,room]:[input.id,room,room];const result=await db.prepare(q).bind(...args).run();return json({status:result.meta?.changes===1?'accepted':'not-found'},result.meta?.changes===1?200:404);
+  }
+  const body=cleanTvComment(input?.text),ip=request.headers.get('cf-connecting-ip');if(!body)return json({status:'invalid'},400);if(!ip||ip.length>64||!/^[0-9a-f:.]+$/i.test(ip))return json({status:'unavailable'},503);
+  const actor=await actorKey(ip,secret,now),bucket=Math.floor(now/30000);
+  const result=await db.prepare('INSERT OR IGNORE INTO web_tv_room_comments_v1(id,room,submitted_at,bucket,actor,body) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM web_tv_room_comments_v1)<5000').bind(crypto.randomUUID(),room,now,bucket,actor,body).run();
   return result.meta?.changes===1?json({status:'pending'},202):json({status:'rate-limited'},429);
  }catch{return json({status:'unavailable'},503);}
 }
