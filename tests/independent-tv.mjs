@@ -411,3 +411,19 @@ assert.match(tvHtml,/id="rankingLiveMode"[^>]*|href="\/rankings\/next\?tv=1"/);
 assert.match(tvHtml,/id="officialLiveMode"[^>]*|href="\/rankings\/next\?tv=official"/);
 assert.match(rankHtml,/id="ranking-tv-heartbeat"/);
 new Function(rankHtml.match(/<script id="ranking-tv-heartbeat">([\s\S]*?)<\/script>/)[1]);
+
+
+/* Official-only channel: no unknown starts, held rows, general users, or replacement of a still-live selection. */
+const officialHelper=rankHtml.match(/\/\/ BEGIN OFFICIAL CHANNEL SELECTION\r?\n([\s\S]*?)\/\/ END OFFICIAL CHANNEL SELECTION/);
+assert.ok(officialHelper);
+const {officialChannelRows,officialChannelChoice}=new Function(officialHelper[1]+';return {officialChannelRows,officialChannelChoice};')();
+const offRow={id:'lv12345678',programKind:'official',startedAt:now-60000};
+const laterOff={...offRow,id:'lv12345679',startedAt:now-1000};
+const offRows=officialChannelRows([laterOff,offRow,{...offRow,id:'lv12345680',programKind:'user'},{...offRow,id:'lv12345681',held:true},{...offRow,id:'lv12345682',startedAt:now+1000},{...offRow,id:'lv12345683',startedAt:null},offRow],now);
+assert.equal(offRows.length,2);assert.equal(officialChannelChoice(offRows,'').r.id,offRow.id);
+assert.equal(officialChannelChoice(offRows,laterOff.id+'|'+laterOff.startedAt).r.id,laterOff.id);
+assert.equal(officialChannelChoice([],offRow.id),null);
+assert.match(rankHtml,/id="officialChannelAuto"[^>]*aria-pressed="false"/);
+assert.match(rankHtml,/id="officialChannelSchedule"/);
+assert.match(rankHtml,/テストパターン｜取得済み公式放送なし/);
+for(const x of rankHtml.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g))new Function(x[1]);
