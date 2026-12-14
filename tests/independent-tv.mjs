@@ -287,3 +287,9 @@ assert.match(tvHtml,/placePoll\(joined&&allowed\);paintPoll\(now\)/);
 assert.match(tvHtml,/#crStage>#crPoll\{position:absolute;z-index:3;left:50%;top:50%;transform:translate\(-50%,-50%\)/);
 assert.match(tvHtml,/#crPoll\[hidden\]\{display:none!important\}/);
 console.log('LIVE cruise in-player poll and third-party player separation passed');
+
+// Reference player design: distinct percentages, totals, countdown track and vote selection.
+for(const id of ['crPollProgress','crYesPct','crNoPct','crPollTotal'])assert.ok(cruiseMarkup.includes('id="'+id+'"'));
+assert.match(cruiseMarkup,/このまま見る<\/b><small>60秒延長/);
+assert.match(cruiseMarkup,/次の配信へ<\/b><small>巡回を続ける/);
+assert.match(tvHtml,/voteChoice\.set\(p.id,choice\)/);
