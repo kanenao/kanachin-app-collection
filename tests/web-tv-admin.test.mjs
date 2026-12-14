@@ -5,6 +5,10 @@ import {autoFeatureWindow} from '../rankings/web-tv-shared-feature.mjs';
 const now=Date.parse('2026-12-14T23:30:00+09:00'),token='A'.repeat(40);
 let c=tvDefaultConfig();c.people=['テスト太郎','テスト花子'];c.featureMinutes=30;c.windows.feature={enabled:true,start:'22:00',end:'02:00'};c.windows.obs.enabled=false;c.minutes.news=8;
 assert.deepEqual(validateTvConfig(c),c);
+const {poll:legacyPoll,...legacyConfig}=c;assert.deepEqual(validateTvConfig(legacyConfig).poll,legacyPoll);
+assert.equal(validateTvConfig({...c,poll:{delaySeconds:2,durationSeconds:20,extensionSeconds:60}}),null);
+assert.equal(validateTvConfig({...c,poll:{delaySeconds:20,durationSeconds:30,extensionSeconds:30}}),null);
+c.poll={delaySeconds:10,durationSeconds:15,extensionSeconds:45};assert.deepEqual(validateTvConfig(c),c);
 assert.equal(tvWindowOpen(c.windows.feature,now),true);
 assert.equal(tvWindowOpen(c.windows.feature,Date.parse('2026-12-15T01:59:00+09:00')),true);
 assert.equal(tvWindowOpen(c.windows.feature,Date.parse('2026-12-15T02:00:00+09:00')),false);
@@ -23,7 +27,7 @@ assert.equal((await tvAdminRoute(req('GET',null,false),env,clock)).status,401);
 assert.equal((await tvAdminRoute(req('POST',{revision:0,config:c},true,'https://other.test'),env,clock)).status,403);
 assert.equal((await tvAdminRoute(req('POST',{revision:0,config:c}),env,clock)).status,200);
 assert.equal((await tvAdminRoute(req('POST',{revision:0,config:c}),env,clock)).status,409);
-const effective=await tvAdminEnv(env);assert.equal(tvChannelAllowed(effective,'obs',now),false);assert.equal(effective.WEB_TV_FEATURE_ROTATION_MINUTES,'30');
+const effective=await tvAdminEnv(env);assert.equal(tvChannelAllowed(effective,'obs',now),false);assert.equal(effective.WEB_TV_FEATURE_ROTATION_MINUTES,'30');assert.deepEqual(effective.TV_ADMIN_POLL,c.poll);
 const empty=await (await tvAdminRoute(req(),env,clock)).json();assert.equal(empty.metrics.total,null);assert.deepEqual(empty.metrics.history,[]);observed=true;const stats=await (await tvAdminRoute(req(),env,clock)).json();assert.deepEqual(stats.metrics.total,{sessions:2,active:1});assert.deepEqual(stats.metrics.history,[{day,sessions:2}]);assert.equal(stats.metrics.channelHistory.reduce((n,x)=>n+x.sessions,0),3);const disabled=await (await tvAdminRoute(req(),{...env,WEB_TV_METRICS_ENABLED:'0'},clock)).json();assert.equal(disabled.metrics,null);
 const heartbeat=(from,channel='feature')=>new Request(origin+'/api/independent-tv?mode=heartbeat',{method:'POST',headers:{origin:from,'content-type':'application/json'},body:JSON.stringify({session:'0'.repeat(32),channel})});
 assert.equal((await tvHeartbeatRoute(heartbeat('https://other.test'),env,clock)).status,403);
@@ -49,3 +53,5 @@ assert.ok(tvPageHtml(viewerHtml,{...env,WEB_TV_ENABLED:'1'},new URL(viewUrl+'?mo
 assert.ok(adminHtml.includes('href="/rankings/tv"'));
 assert.equal((await tvAdminRoute(req('GET',null,false),env,clock)).status,401);
 console.log('TV viewer-to-admin navigation, configuration gate and unchanged auth passed');
+
+for(const id of ['pollDelay','pollDuration','pollExtension'])assert.ok(adminHtml.includes('id="'+id+'"'));
