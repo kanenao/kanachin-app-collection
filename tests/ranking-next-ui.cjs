@@ -596,3 +596,19 @@ assert.ok(html.includes("new URLSearchParams(location.search).get('rankView')===
 const homepage=fs.readFileSync('index.html','utf8');
 assert.ok(!homepage.includes('id="gift-news-global180"'));assert.ok(!homepage.includes('id="kick-official-events-guide"'));assert.ok(homepage.includes("if(document.getElementById('gift-news-global180'))"));
 console.log('Opt-in next ranking cutover, explicit rollback, platform preservation and homepage parity passed');
+
+{
+ const tvHtml=fs.readFileSync('rankings/independent-tv.html','utf8');
+ const source=ui.slice(ui.indexOf('function tvLiveCandidates('),ui.indexOf('function paintTvLive('));
+ const candidates=new Function(core+';'+source+';return tvLiveCandidates')();
+ const frame={...f,entries:[{id:'lv123456',overallScore:20},{id:'lv123457',overallScore:30,held:true},{id:'lv123458',overallScore:10,stale:true},{id:'lv123459',overallScore:5}]};
+ assert.deepEqual(candidates(frame,'nico',now).map(x=>[x.rank,x.r.id]),[[2,'lv123456'],[4,'lv123459']]);
+ assert.deepEqual(candidates({...frame,stale:true},'nico',now),[]);
+ assert.deepEqual(candidates(frame,'nico',now+180001),[]);
+ assert.deepEqual(candidates({...frame,entries:[{id:'channel1',overallScore:20},{id:'channel2',overallScore:30}]},'kick',now).map(x=>x.r.id),['channel2','channel1']);
+ assert.ok(tvHtml.includes('href="/rankings/next?tv=1"'));
+ assert.ok(html.includes('id="tvLiveOnly"'));
+ assert.ok(ui.includes('b.onclick=()=>openRankingTvPlayer(p,r.id)'));
+ assert.ok(ui.includes('if(tvLiveOnly){paintTvLive();return;}'));
+ console.log('KANACHIN TV ranking live selection: shared ranks, stale/held exclusion, both platforms, shared player and entry point passed');
+}
