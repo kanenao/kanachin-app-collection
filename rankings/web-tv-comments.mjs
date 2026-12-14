@@ -58,10 +58,11 @@ export async function webTvCommentsRoute(request,env,clock=Date.now){
  }catch{return json({status:'unavailable'},503);}
 }
 
-// A distinct broadcast room uses the TV comment policy, secret and moderation workflow.
-// Kick room identity includes the start time, so consecutive broadcasts never mix.
+// Persistent creator rooms share the existing moderation, rate limits and bounded retention.
+// Legacy broadcast room keys remain accepted for older clients.
 export function validRankingCommentRoom(room,now=Date.now()){
  if(typeof room!=='string')return false;
+ if(/^creator\|nico\|(user|channel):[1-9]\d{0,14}$/.test(room)||/^creator\|kick\|[a-z0-9_-]{1,40}$/.test(room))return true;
  const m=/^(nico|kick)\|([a-z0-9_-]{1,40})\|([0-9]{13})$/.exec(room);
  return !!m&&(m[1]==='kick'||/^lv\d{5,15}$/.test(m[2]))&&Number(m[3])<=now+30000&&Number(m[3])>=now-14*86400000;
 }
