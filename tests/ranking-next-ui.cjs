@@ -612,3 +612,16 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
  assert.ok(ui.includes('if(tvLiveOnly){paintTvLive();return;}'));
  console.log('KANACHIN TV ranking live selection: shared ranks, stale/held exclusion, both platforms, shared player and entry point passed');
 }
+
+{
+ const ts=Date.parse('2026-12-14T23:00:00+09:00'),end=Date.parse('2026-12-22T00:00:00+09:00');
+ const roster=new Function(core+';return yukickersOfficialSnapshot')();
+ assert.equal(roster.slugs.size,20);
+ for(const id of roster.slugs)assert.equal(cardKickTeams({id},'kick',ts).find(t=>t.name==='ユキッカーズ')?.official,true);
+ assert.equal(cardKickTeams({id:'doku_M'},'kick',ts)[0].official,true);
+ assert.deepEqual(cardKickTeams({id:'nyan56see',name:'ユキちゃん'},'kick',ts),[]);
+ assert.deepEqual(cardKickTeams({id:'pino'},'nico',ts),[]);
+ assert.deepEqual(cardKickTeams({id:'pino'},'kick',end),[]);
+ assert.deepEqual(cardKickTeams({id:'pino',publicProfile:{teams:[{name:'他チーム',official:true}]}},'kick',ts).map(t=>t.name),['他チーム','ユキッカーズ']);
+ console.log('Yukickers dated official roster: exact slug, case normalization, expiration and existing team preservation passed');
+}
