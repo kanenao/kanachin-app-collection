@@ -7,6 +7,7 @@ on:
       - 'rankings/web-tv-admin.mjs'
       - 'rankings/independent-tv-admin.html'
       - 'tests/web-tv-admin.test.mjs'
+      - 'tests/independent-tv.mjs'
       - 'tests/web-tv-shared-feature.test.mjs'
       - 'rankings/web-tv-station.mjs'
       - 'rankings/independent-tv.mjs'
@@ -26,4 +27,5 @@ jobs:
       - run: node tests/web-tv-video-feature.test.mjs
       - run: node tests/web-tv-shared-feature.test.mjs
       - run: node tests/web-tv-admin.test.mjs
+      - run: node tests/independent-tv.mjs
       - run: node --check rankings/independent-tv.mjs
