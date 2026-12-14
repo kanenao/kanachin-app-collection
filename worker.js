@@ -1,5 +1,7 @@
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
+import rankingAdminHtml from "./rankings/ranking-admin.html";
+import {rankingAdminRoute,rankingHeartbeatRoute,rankingAudienceHtml} from "./rankings/ranking-admin.mjs";
 import rankingPageHtml from "./rankings/index.html";
 import homePageHtml from "./index.html";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
@@ -2140,12 +2142,12 @@ function homePageResponse(request){
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
  return new Response(request.method==="HEAD"?null:withSiteRevision(homePageHtml),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-site-revision":SITE_REVISION}});
 }
-function rankingPageResponse(request){
+function rankingPageResponse(request,env){
  const headers={"content-type":"text/html; charset=utf-8","cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-ranking-page-revision":SITE_REVISION,"x-site-revision":SITE_REVISION};
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
  const u=new URL(request.url),shared=u.pathname==="/api/ranking-page"&&u.searchParams.get("view")!=="standby";
  if(shared)headers["content-security-policy"]="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' https://kane-nao.tail7d733c.ts.net; base-uri 'none'; form-action 'none'";
- return new Response(request.method==="HEAD"?null:withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),{status:200,headers});
+ return new Response(request.method==="HEAD"?null:rankingAudienceHtml(withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),env,"legacy"),{status:200,headers});
 }
 function adminRouteTarget(path,method){
  if(path==="/admin/kick-api"||path==="/admin/kick-api/")return {redirect:method==="GET"||method==="HEAD"?"/admin":null,legacy:true};
@@ -2752,12 +2754,15 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
  if(url.pathname==="/api/live-ai-reviewed")return reviewedAiRoute(request,env,{readFrames:async()=>{const source=new Request(new URL("/api/home-ranking-data",request.url));const result=await enhancedHomeRanking(source,ctx,env);const data=await result.json();return data.status==="ok"?data.frames:null;}});
+ if(url.pathname==="/api/ranking-audience")return rankingHeartbeatRoute(request,env);
+ if(url.pathname==="/api/ranking-admin")return rankingAdminRoute(request,env,{readSource:async()=>{const result=await enhancedHomeRanking(new Request(new URL("/api/home-ranking-data",request.url)),ctx,env);return result.json();}});
+ if(url.pathname==="/rankings/admin"){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});if(env.RANKING_ADMIN_ENABLED!=="1")return new Response("Not found",{status:404});return new Response(request.method==="HEAD"?null:rankingAdminHtml,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'","referrer-policy":"no-referrer","x-robots-tag":"noindex, nofollow"}});}
  if(url.pathname==="/api/home-ranking-data")return enhancedHomeRanking(request,ctx,env);
  if(url.pathname==="/api/home-ranking-status")return request.method==="GET"?json(await homeRankingStatus(request)):json({status:"error"},405);
  if(url.pathname==="/home-ranking")return request.method==="GET"||request.method==="HEAD"?new Response(null,{status:302,headers:{location:"/api/ranking-page","cache-control":"no-store"}}):json({status:"error"},405);
  if(url.pathname==="/api/health")return json({status:"ok",revision:SITE_REVISION,rankingPage:"/api/ranking-page",rankingPageReady:typeof rankingPageHtml==="string"&&rankingPageHtml.includes("ranking-title")});
- if(url.pathname==="/rankings/next"||url.pathname==="/rankings/next.html"){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:rankingNextHtml,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'"}});}
- if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings"))return rankingPageResponse(request);
+ if(url.pathname==="/rankings/next"||url.pathname==="/rankings/next.html"){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:rankingAudienceHtml(rankingNextHtml,env,"next"),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'"}});}
+ if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings"))return rankingPageResponse(request,env);
  if(url.pathname==="/"||url.pathname==="/index.html")return homePageResponse(request);
  if(["/api/nico-snapshot","/api/rankings-snapshot"].includes(url.pathname)&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal"+(url.pathname==="/api/nico-snapshot"?"/nico-snapshot":"/rankings-snapshot"));}catch{return json({status:"pending",entries:[]},200,"no-store");}}
  if(url.pathname==="/api/ranking-notices"&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/ranking-notices");}catch{return json({status:"unavailable"},503,"no-store");}}
