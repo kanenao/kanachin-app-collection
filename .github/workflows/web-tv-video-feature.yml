@@ -4,6 +4,9 @@ on:
     paths:
       - 'rankings/web-tv-video-feature.mjs'
       - 'rankings/web-tv-shared-feature.mjs'
+      - 'rankings/web-tv-admin.mjs'
+      - 'rankings/independent-tv-admin.html'
+      - 'tests/web-tv-admin.test.mjs'
       - 'tests/web-tv-shared-feature.test.mjs'
       - 'rankings/web-tv-station.mjs'
       - 'rankings/independent-tv.mjs'
@@ -22,4 +25,5 @@ jobs:
           node-version: '22'
       - run: node tests/web-tv-video-feature.test.mjs
       - run: node tests/web-tv-shared-feature.test.mjs
+      - run: node tests/web-tv-admin.test.mjs
       - run: node --check rankings/independent-tv.mjs
