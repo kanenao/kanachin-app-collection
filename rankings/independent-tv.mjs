@@ -62,7 +62,7 @@ export async function independentTvRoute(request,env,clock=Date.now){
  if(new URL(request.url).searchParams.get('mode')==='web'){
   if(request.method!=='GET')return json({status:'method-not-allowed'},405);
   if(env.WEB_TV_ENABLED!=='1')return json({schema:1,status:'disabled',mode:'web'});
-  try{return json(await webStationState({clock}));}catch{return json({schema:1,status:'unavailable',mode:'web'},503);}
+  try{return json(await webStationState({clock,env}));}catch{return json({schema:1,status:'unavailable',mode:'web'},503);}
  }
  const token=env.INDEPENDENT_TV_TOKEN,db=env.KICK_GIFT_DB;
  if(env.INDEPENDENT_TV_ENABLED!=='1'||typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)||!db)return json({schema:1,status:'disabled'},request.method==='GET'?200:404);
