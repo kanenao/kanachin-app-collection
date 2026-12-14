@@ -226,6 +226,14 @@ const next=await sharedLiveCruise(sharedCruiseDb,fresh,()=>now+120000);assert.no
 const noVotes=await sharedLiveCruise(sharedCruiseDb,fresh,()=>now+180000);assert.equal(noVotes.previousResult.outcome,'no-votes');assert.notEqual(noVotes.current.key,next.current.key);
 const removed=await sharedLiveCruise(sharedCruiseDb,{...fresh,items:fresh.items.filter(x=>x.key!==noVotes.current.key)},()=>now+181000);assert.equal(removed.previousResult.outcome,'unavailable');assert.notEqual(removed.current.key,noVotes.current.key);
 assert.equal((await sharedLiveCruise(null,sharedPlan,()=>now)).status,'waiting');
+const voteEnv={LIVE_CRUISE_ENABLED:'1',WEB_TV_POLL_TOKEN:token,KICK_GIFT_DB:sharedCruiseDb};
+const voteReq=(origin='https://example.com')=>new Request('https://example.com/api/live-cruise',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({...input,id:removed.poll.id})});
+assert.equal((await liveCruiseRoute(voteReq('https://wrong.example'),voteEnv,{clock:()=>now+221000,readSafety:async()=>({quakeHealthy:true,quake:null})})).status,403);
+assert.equal((await liveCruiseRoute(voteReq(),voteEnv,{clock:()=>now+221000,readSafety:async()=>({quakeHealthy:true,quake:{}})})).status,409);
+assert.equal((await liveCruiseRoute(voteReq(),voteEnv,{clock:()=>now+221000,readSafety:async()=>({quakeHealthy:true,quake:null})})).status,200);
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,{...input,id:removed.poll.id,session:'e'.repeat(32),choice:2},()=>now+222000),true);
+const tieResult=await sharedLiveCruise(sharedCruiseDb,fresh,()=>now+241000);assert.equal(tieResult.previousResult.outcome,'tie');
+
 for(const safety of [{quakeHealthy:false,quake:null},{quakeHealthy:true,quake:{id:'test'}}]){
  const result=await (await liveCruiseRoute(get(),{LIVE_CRUISE_ENABLED:'1'},{clock:()=>now,readSafety:async()=>safety,readFrames:async()=>{throw Error('must not read frames during suspension');}})).json();
  assert.equal(result.status,'suspended');assert.deepEqual(result.items,[]);
