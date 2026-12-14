@@ -11,24 +11,36 @@ export function featurePeople(raw){
   const aliases=[name,query,...(Array.isArray(x.aliases)?x.aliases.slice(0,5):[])].map(v=>clean(v,80)).filter(v=>v.length>=2);
   const youtubeChannelId=/^UC[A-Za-z0-9_-]{22}$/.test(x.youtubeChannelId||'')?x.youtubeChannelId:null;
   const nicoUserId=/^[1-9]\d{0,14}$/.test(String(x.nicoUserId||''))?String(x.nicoUserId):null;
-  seen.add(id);out.push({id,name,query,aliases:[...new Set(aliases)],youtubeChannelId,nicoUserId});
+  const selection=['balanced','recent','popular','official'].includes(x.selection)?x.selection:'balanced';
+  const exclusions=(Array.isArray(x.exclusions)?x.exclusions.slice(0,8):[]).map(v=>clean(v,80)).filter(v=>v.length>=2);
+  seen.add(id);out.push({id,name,query,aliases:[...new Set(aliases)],youtubeChannelId,nicoUserId,selection,exclusions});
  }
  return out;
 }
 export function featurePerson(people,now){return people.length?people[Math.floor(now/900000)%people.length]:null;}
-const matches=(person,...texts)=>person.aliases.some(a=>texts.some(t=>normalized(t).includes(normalized(a))));
+const matches=(person,...texts)=>person.aliases.some(a=>texts.some(t=>{const term=normalized(a);if(!term)return false;if(/^[a-z0-9_-]+$/.test(term)){const words=String(t||'').normalize('NFKC').toLowerCase().match(/[a-z0-9_-]+/g)||[];return words.includes(term);}return normalized(t).includes(term);}));
+const excluded=(person,...texts)=>(person.exclusions||[]).some(a=>texts.some(t=>normalized(t).includes(normalized(a))));
 export function selectFeatureVideos(person,nico,youtube,now=Date.now()){
  const rows=[],seen=new Set();
  function add(platform,id,title,at,official,match,extra={}){
   title=clean(title,180);const publishedAt=Date.parse(at),key=platform+'|'+id;
-  if(!title||!Number.isFinite(publishedAt)||publishedAt>now||(!official&&!match)||seen.has(key))return;
+  if(!title||!Number.isFinite(publishedAt)||publishedAt>now||(!official&&!match)||(person.selection==='official'&&!official)||excluded(person,title)||seen.has(key))return;
   if(platform==='nico'?!/^(?:sm|so|nm)\d{1,15}$/.test(id):!/^[A-Za-z0-9_-]{11}$/.test(id))return;
-  seen.add(key);rows.push({platform,id,title,publishedAt,relation:official?'registered-account':'name-match',watchUrl:platform==='nico'?'https://www.nicovideo.jp/watch/'+id:'https://www.youtube.com/watch?v='+id,...extra});
+  seen.add(key);rows.push({platform,id,title,publishedAt,relation:official?'registered-account':'name-match',selectionReason:official?'登録済み投稿者ID一致':'タイトル・タグ等の名称一致（関連候補）',watchUrl:platform==='nico'?'https://www.nicovideo.jp/watch/'+id:'https://www.youtube.com/watch?v='+id,...extra});
  }
  for(const v of Array.isArray(nico)?nico.slice(0,50):[])add('nico',v?.contentId,v?.title,v?.startTime,!!person.nicoUserId&&String(v?.userId)===person.nicoUserId,matches(person,v?.title,v?.tags),{views:Number.isSafeInteger(v?.viewCounter)&&v.viewCounter>=0?v.viewCounter:null});
  for(const v of Array.isArray(youtube)?youtube.slice(0,50):[]){const s=v?.snippet;if(s?.liveBroadcastContent!=='none')continue;add('youtube',v?.id?.videoId,s?.title,s?.publishedAt,!!person.youtubeChannelId&&s?.channelId===person.youtubeChannelId,matches(person,s?.title,s?.channelTitle));}
- const order=(a,b)=>Number(b.relation==='registered-account')-Number(a.relation==='registered-account')||b.publishedAt-a.publishedAt||a.id.localeCompare(b.id);
- const queues=['nico','youtube'].map(p=>rows.filter(v=>v.platform===p).sort(order)),items=[];
+ const trust=(a,b)=>Number(b.relation==='registered-account')-Number(a.relation==='registered-account');
+ const recent=(a,b)=>trust(a,b)||b.publishedAt-a.publishedAt||a.id.localeCompare(b.id);
+ const popular=(a,b)=>trust(a,b)||(b.views??-1)-(a.views??-1)||b.publishedAt-a.publishedAt||a.id.localeCompare(b.id);
+ const queues=['nico','youtube'].map(p=>{
+  const list=rows.filter(v=>v.platform===p),newest=[...list].sort(recent),top=[...list].sort(popular);
+  if(person.selection==='recent'||person.selection==='official')return newest;
+  if(person.selection==='popular')return p==='nico'?top:newest;
+  const result=[],used=new Set();
+  for(let i=0;i<list.length;i++){const source=p==='nico'&&i%2===0?top:newest;const v=source.find(x=>!used.has(x.id));if(v){used.add(v.id);result.push(v);}}
+  return result;
+ }),items=[];
  while(items.length<12&&queues.some(q=>q.length))for(const q of queues)if(q.length&&items.length<12)items.push(q.shift());
  return items;
 }
@@ -44,17 +56,17 @@ export async function webVideoFeature({env={},clock=Date.now,fetcher=globalThis.
  if(env.WEB_TV_FEATURE_ENABLED!=='1'||!person)return {status:'disabled',items:[]};
  const apiKey=typeof env.YOUTUBE_DATA_API_KEY==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(env.YOUTUBE_DATA_API_KEY)?env.YOUTUBE_DATA_API_KEY:null;
  const key=JSON.stringify([person,!!apiKey]);const hit=cache.get(key);
- if(hit&&now-hit.checkedAt<1800000&&now>=hit.checkedAt)return hit;
+ if(hit&&now-hit.checkedAt<(hit.status==='unavailable'?300000:1800000)&&now>=hit.checkedAt)return hit;
  if(inflight.has(key))return inflight.get(key);
  const run=(async()=>{
   const n=new URL('https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search');
-  n.search=new URLSearchParams({q:person.query,targets:'title,tags',fields:'contentId,title,tags,userId,startTime,viewCounter',_sort:'-startTime',_limit:'24',_context:'KANACHIN-TV'}).toString();
+  n.search=new URLSearchParams({q:person.query,targets:'title,tags',fields:'contentId,title,tags,userId,startTime,viewCounter',_sort:person.selection==='popular'?'-viewCounter':'-startTime',_limit:'48',_context:'KANACHIN-TV'}).toString();
   const y=new URL('https://www.googleapis.com/youtube/v3/search');
-  y.search=new URLSearchParams({part:'snippet',type:'video',q:person.query,maxResults:'24',order:'date',safeSearch:'strict',regionCode:'JP',relevanceLanguage:'ja',videoEmbeddable:'true',key:apiKey||''}).toString();
+  y.search=new URLSearchParams({part:'snippet',type:'video',...(person.youtubeChannelId?{channelId:person.youtubeChannelId}:{q:person.query}),maxResults:'48',order:person.selection==='popular'?'viewCount':person.selection==='recent'||person.youtubeChannelId?'date':'relevance',safeSearch:'strict',regionCode:'JP',relevanceLanguage:'ja',videoEmbeddable:'true',key:apiKey||''}).toString();
   const [nr,yr]=await Promise.allSettled([readJson(fetcher,n.toString(),{'User-Agent':'KANACHIN-TV'}),apiKey?readJson(fetcher,y.toString()):Promise.reject(Error('not-configured'))]);
   const nOk=nr.status==='fulfilled'&&nr.value?.meta?.status===200&&Array.isArray(nr.value.data),yOk=yr.status==='fulfilled'&&Array.isArray(yr.value?.items);
   const items=selectFeatureVideos(person,nOk?nr.value.data:[],yOk?yr.value.items:[],clock());
-  const result={status:nOk||yOk?'ok':'unavailable',person:{id:person.id,name:person.name},checkedAt:clock(),sources:{nico:nOk?'ok':'unavailable',youtube:yOk?'ok':apiKey?'unavailable':'not-configured'},items};
+  const result={status:nOk||yOk?'ok':'unavailable',person:{id:person.id,name:person.name},selection:person.selection,checkedAt:clock(),sources:{nico:nOk?'ok':'unavailable',youtube:yOk?'ok':apiKey?'unavailable':'not-configured'},items};
   if(cache.size>=16)cache.delete(cache.keys().next().value);cache.set(key,result);return result;
  })();inflight.set(key,run);try{return await run;}finally{inflight.delete(key);}
 }
