@@ -12,7 +12,7 @@ assert.match(tvHtml,/max-width:1280px/);assert.match(tvHtml,/aspect-ratio:16\/9/
 assert.doesNotMatch(tvHtml,/class="ranking-masthead"|class="side"|id="aiTopNews"|data-metric=/);
 for(const id of ['screen','startWatch','playerHost','watch','viewerCount','elapsed','schedule'])assert.ok(tvHtml.includes('id="'+id+'"'));
 new Function(tvHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);
-import {validateTvState,tvWatchUrl,tvMediaOrigin,tvMediaPlayer,tvPagePolicy,independentTvRoute,buildCruisePlan,liveCruiseRoute,sharedLiveCruise} from '../rankings/independent-tv.mjs';
+import {validateTvState,tvWatchUrl,tvMediaOrigin,tvMediaPlayer,tvPagePolicy,independentTvRoute,buildCruisePlan,liveCruiseRoute,sharedLiveCruise,castLiveCruiseVote} from '../rankings/independent-tv.mjs';
 const now=1800000000000,state={schema:1,observedAt:now,live:true,title:'ランキング速報',startedAt:now-100000,schedule:[{title:'気象情報',from:now+1000,to:now+60000}]};
 assert.deepEqual(validateTvState(state,now),state);
 const cruise={platform:'nico',id:'lv123456',name:'試験配信者',title:'試験番組',position:3,total:50,observedAt:now-1000};
@@ -56,10 +56,11 @@ assert.equal(buildCruisePlan(frames,reviewed,now+90000).items.length,0);
 assert.equal(buildCruisePlan({...frames,kick:{...frames.kick,entries:[...frames.kick.entries,frames.kick.entries[1]]}},reviewed,now).items.some(x=>x.id==='sample2'),false);
 assert.equal(buildCruisePlan(frames,{...reviewed,rows:[{...reviewed.rows[0],startedAt:now-20000}]},now).items[0].source,'ranking');
 assert.match(tvPagePolicy({LIVE_CRUISE_ENABLED:'1'}),/frame-src https:\/\/player\.kick\.com$/);
-const cruiseSlots=new Map();
-const sharedCruiseDb={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){if(sql.startsWith('INSERT OR IGNORE')){const [slot,key]=args;if(cruiseSlots.has(slot))return {meta:{changes:0}};cruiseSlots.set(slot,key);return {meta:{changes:1}};}return {meta:{changes:0}};},async first(){return {program_key:cruiseSlots.get(args[0])};}};}};
+import {DatabaseSync} from 'node:sqlite';
+const cruiseSql=new DatabaseSync(':memory:');
+const sharedCruiseDb={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(cruiseSql.prepare(sql).run(...args).changes)}}},async first(){return cruiseSql.prepare(sql).get(...args)||null;}};}};
 assert.equal((await (await liveCruiseRoute(get(),{})).json()).status,'disabled');
-assert.equal((await (await liveCruiseRoute(get(),{LIVE_CRUISE_ENABLED:'1',KICK_GIFT_DB:sharedCruiseDb},{readFrames:async()=>frames,readAi:async()=>reviewed,clock:()=>now,readSafety:async()=>({quakeHealthy:true,quake:null})})).json()).items[0].source,'reviewed-ai');
+assert.equal((await (await liveCruiseRoute(get(),{LIVE_CRUISE_ENABLED:'1',WEB_TV_POLL_TOKEN:token,KICK_GIFT_DB:sharedCruiseDb},{readFrames:async()=>frames,readAi:async()=>reviewed,clock:()=>now,readSafety:async()=>({quakeHealthy:true,quake:null})})).json()).items[0].source,'reviewed-ai');
 assert.match(tvHtml,/id="aiCruiseView" hidden/);new Function(tvHtml.match(/<script id="ai-live-cruise">([\s\S]*?)<\/script>/)[1]);
 console.log('Independent ranking cruise: AI priority, expiry, duplicates, session match and explicit embed permission passed');
 
@@ -207,15 +208,29 @@ console.log('Web Japanese caster voice selection and programme speed passed');
 /* LIVE cruise: personal in-player choice and server-side disaster preemption. */
 const sharedPlan=buildCruisePlan(frames,reviewed,now);
 const [viewerA,viewerB]=await Promise.all([sharedLiveCruise(sharedCruiseDb,sharedPlan,()=>now),sharedLiveCruise(sharedCruiseDb,{...sharedPlan,items:[...sharedPlan.items].reverse()},()=>now)]);
-assert.equal(viewerA.status,'ok');assert.equal(viewerA.current.key,viewerB.current.key);assert.equal(viewerA.slotEndsAt,viewerB.slotEndsAt);
+assert.equal(viewerA.status,'ok');assert.equal(viewerA.current.key,viewerB.current.key);assert.equal(viewerA.poll.id,viewerB.poll.id);
 const late=await sharedLiveCruise(sharedCruiseDb,sharedPlan,()=>now+1000);assert.equal(late.current.key,viewerA.current.key);
-const removed=await sharedLiveCruise(sharedCruiseDb,{...sharedPlan,items:sharedPlan.items.filter(x=>x.key!==viewerA.current.key)},()=>now+1000);assert.equal(removed.status,'waiting');assert.equal(removed.current,null);
+const fresh={...sharedPlan,items:sharedPlan.items.map(v=>({...v,expiresAt:now+300000}))};
+const input={id:viewerA.poll.id,session:'a'.repeat(32),choice:1};
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,input,()=>now+39999),false);
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,input,()=>now+40000),true);
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,input,()=>now+41000),false);
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,{...input,session:'b'.repeat(32)},()=>now+41000),true);
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,{...input,session:'c'.repeat(32),choice:2},()=>now+42000),true);
+const tally=await sharedLiveCruise(sharedCruiseDb,fresh,()=>now+45000);assert.equal(tally.poll.yes,2);assert.equal(tally.poll.no,1);
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,{...input,session:'d'.repeat(32)},()=>now+60000),false);
+const [extended,extendedB]=await Promise.all([sharedLiveCruise(sharedCruiseDb,fresh,()=>now+60000),sharedLiveCruise(sharedCruiseDb,fresh,()=>now+60000)]);
+assert.equal(extended.current.key,viewerA.current.key);assert.equal(extended.poll.id,extendedB.poll.id);assert.equal(extended.previousResult.outcome,'continue');assert.equal(extended.slotEndsAt,now+120000);
+assert.equal(await castLiveCruiseVote(sharedCruiseDb,token,{...input,id:extended.poll.id,choice:2},()=>now+100000),true);
+const next=await sharedLiveCruise(sharedCruiseDb,fresh,()=>now+120000);assert.notEqual(next.current.key,extended.current.key);assert.equal(next.previousResult.outcome,'next');
+const noVotes=await sharedLiveCruise(sharedCruiseDb,fresh,()=>now+180000);assert.equal(noVotes.previousResult.outcome,'no-votes');assert.notEqual(noVotes.current.key,next.current.key);
+const removed=await sharedLiveCruise(sharedCruiseDb,{...fresh,items:fresh.items.filter(x=>x.key!==noVotes.current.key)},()=>now+181000);assert.equal(removed.previousResult.outcome,'unavailable');assert.notEqual(removed.current.key,noVotes.current.key);
 assert.equal((await sharedLiveCruise(null,sharedPlan,()=>now)).status,'waiting');
 for(const safety of [{quakeHealthy:false,quake:null},{quakeHealthy:true,quake:{id:'test'}}]){
  const result=await (await liveCruiseRoute(get(),{LIVE_CRUISE_ENABLED:'1'},{clock:()=>now,readSafety:async()=>safety,readFrames:async()=>{throw Error('must not read frames during suspension');}})).json();
  assert.equal(result.status,'suspended');assert.deepEqual(result.items,[]);
 }
-for(const id of ['crMedia','crStart','crFull','crCountdown'])assert.ok(tvHtml.includes('id="'+id+'"'));
+for(const id of ['crMedia','crStart','crFull','crCountdown','crPoll','crPollYes','crPollNo','crPollTime'])assert.ok(tvHtml.includes('id="'+id+'"'));
 new Function(tvHtml.match(/<script id="ai-live-cruise">([\s\S]*?)<\/script>/)[1]);
 
 
