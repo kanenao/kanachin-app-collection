@@ -1,3 +1,4 @@
+import {tvAdminRoute,tvHeartbeatRoute,tvAdminEnv,tvChannelAllowed} from './web-tv-admin.mjs';
 import {webStationState,webQuakeState} from './web-tv-station.mjs';
 import {sharedFeatureRoute} from './web-tv-shared-feature.mjs';
 import {webTvCommentsRoute} from './web-tv-comments.mjs';
@@ -60,6 +61,12 @@ async function readBody(request){
 }
 export async function independentTvRoute(request,env,clock=Date.now){
  const sharedMode=new URL(request.url).searchParams.get('mode');
+ if(sharedMode==='admin')return tvAdminRoute(request,env,clock);
+ if(sharedMode==='heartbeat')return tvHeartbeatRoute(request,env,clock);
+ if(request.method==='GET'&&['web','feature','video-cruise',null].includes(sharedMode)){
+  try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable'},503);}
+  if(!tvChannelAllowed(env,sharedMode||'obs',clock()))return json({schema:1,status:'waiting',serverNow:clock(),reason:'outside-broadcast-hours',items:[]});
+ }
  if(['feature','video-cruise'].includes(sharedMode))return sharedFeatureRoute(request,env,clock,()=>webQuakeState({clock}),sharedMode);
  if(new URL(request.url).searchParams.get('mode')==='poll')return webTvPollRoute(request,env,clock);
  if(new URL(request.url).searchParams.get('mode')==='comments')return webTvCommentsRoute(request,env,clock);
@@ -112,6 +119,8 @@ export function buildCruisePlan(frames,ai,now=Date.now(),allowlist=[]){
  return {schema:1,status:items.length?'ok':'unavailable',generatedAt:now,slotSeconds:60,items};
 }
 export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.now}={}){
+ try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable',items:[]},503);}
+ if(!tvChannelAllowed(env,'live-cruise',clock()))return json({schema:1,status:'waiting',items:[]});
  if(request.method!=='GET')return json({status:'method-not-allowed'},405);
  if(env.LIVE_CRUISE_ENABLED!=='1')return json({schema:1,status:'disabled',items:[]});
  try{
