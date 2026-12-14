@@ -4,6 +4,8 @@ on:
     paths:
       - 'rankings/web-tv-video-feature.mjs'
       - 'rankings/web-tv-shared-feature.mjs'
+      - 'rankings/web-tv-poll.mjs'
+      - 'rankings/web-tv-video-poll.mjs'
       - 'rankings/web-tv-admin.mjs'
       - 'rankings/independent-tv-admin.html'
       - 'tests/web-tv-admin.test.mjs'
