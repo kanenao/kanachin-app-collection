@@ -349,3 +349,18 @@ assert.equal((await independentTvRoute(roomRequest('all','POST',{id:pendingRooms
 assert.equal((await (await independentTvRoute(roomRequest(roomA),roomEnv,()=>now)).json()).items[0].text,'こんにちは');
 assert.equal((await (await independentTvRoute(roomRequest(roomB),roomEnv,()=>now)).json()).items.length,0);
 roomDb.close();
+
+
+/* Web caster programme introductions: first 15s only, known programme names and exact next-slot binding. */
+const introHelper=tvHtml.match(/\/\/ BEGIN WEB CASTER INTRO\r?\n([\s\S]*?)\/\/ END WEB CASTER INTRO/);
+assert.ok(introHelper);
+const webCasterIntro=new Function(introHelper[1]+';return webCasterIntro;')();
+const introSlot={kind:'news',from:now,to:now+60000},introNext={kind:'weather',from:now+60000,to:now+120000};
+assert.match(webCasterIntro(introSlot,introNext,now).text,/ニュースの時間です。.*全国の天気予報/);
+assert.equal(webCasterIntro(introSlot,introNext,now+15000),null);
+assert.equal(webCasterIntro(introSlot,introNext,now-1),null);
+assert.equal(webCasterIntro({...introSlot,kind:'unknown'},introNext,now),null);
+assert.doesNotMatch(webCasterIntro(introSlot,{...introNext,from:now+61000},now).text,/このあと/);
+assert.match(tvHtml,/kind!=='quake'&&programmeSpeech/);
+assert.match(tvHtml,/if\(rankingSlot\)\{void refreshGift\(d.observedAt\);void refreshArticle/);
+new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);

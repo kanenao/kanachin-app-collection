@@ -53,9 +53,9 @@ by('webMode').addEventListener('click',close);
 by('cruiseMode').addEventListener('click',()=>{if(active)return;active=true;generation++;if(by('playerHost').children.length)by('watch').click();by('normalMode').setAttribute('aria-pressed','false');by('cruiseMode').setAttribute('aria-pressed','true');by('normalTv').hidden=true;by('tvGuide').hidden=true;by('cruisePanel').hidden=true;by('aiCruiseView').hidden=false;update();});
 by('crStart').addEventListener('click',()=>{joined=!joined;by('crStart').textContent=joined?'視聴停止':'▶ 視聴開始';mounted='';render();update();});
 by('crFull').addEventListener('click',()=>{if(document.fullscreenElement)document.exitFullscreen?.();else by('crStage').requestFullscreen?.();});
-setInterval(render,500);setInterval(update,3000);document.addEventListener('visibilitychange',()=>{if(document.hidden){reset('共通放送へ再接続待ち');}else update();});window.addEventListener('pagehide',close);})();</script><script id="web-independent-station">(()=>{const by=id=>document.getElementById(id);let active=false,generation=0,busy=false,doc=null,article=null,offset=0,audio=false,lastSpoken='',lastQuake=null,lastQuakeSpeechKey='',lastQuakeSpeechAt=0,giftRows=[],giftFetchAt=0,giftBusy=false,commentAudio=false,commentAudioAfter=0,commentSpeech=null,casterTest=null;
+setInterval(render,500);setInterval(update,3000);document.addEventListener('visibilitychange',()=>{if(document.hidden){reset('共通放送へ再接続待ち');}else update();});window.addEventListener('pagehide',close);})();</script><script id="web-independent-station">(()=>{const by=id=>document.getElementById(id);let active=false,generation=0,busy=false,doc=null,article=null,offset=0,audio=false,lastSpoken='',lastQuake=null,lastQuakeSpeechKey='',lastQuakeSpeechAt=0,giftRows=[],giftFetchAt=0,giftBusy=false,commentAudio=false,commentAudioAfter=0,commentSpeech=null,casterTest=null,programmeSpeech=null,speechSlot='',lastIntroKey='',articleBusy=false,articleFetchAt=0;
 const time=t=>new Date(t).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
-function stop(){active=false;generation++;drawFeatureLinks(null);doc=null;article=null;giftRows=[];giftFetchAt=0;lastQuake=null;lastSpoken='';lastQuakeSpeechKey='';lastQuakeSpeechAt=0;clearFlow();hidePoll();by('webCommentControls').hidden=true;if(window.speechSynthesis)speechSynthesis.cancel();by('webStation').hidden=true;by('webMode').setAttribute('aria-pressed','false');}
+function stop(){active=false;generation++;drawFeatureLinks(null);doc=null;article=null;giftRows=[];giftFetchAt=0;lastQuake=null;lastSpoken='';lastQuakeSpeechKey='';lastQuakeSpeechAt=0;lastIntroKey='';speechSlot='';articleFetchAt=0;stopProgrammeSpeech();clearFlow();hidePoll();by('webCommentControls').hidden=true;if(window.speechSynthesis)speechSynthesis.cancel();by('webStation').hidden=true;by('webMode').setAttribute('aria-pressed','false');}
 function start(){if(active)return;commentAudioAfter=Date.now()+offset;if(by('cruiseMode').getAttribute('aria-pressed')==='true')by('normalMode').click();if(by('playerHost').children.length)by('watch').click();active=true;generation++;by('normalTv').hidden=true;by('tvGuide').hidden=true;by('cruisePanel').hidden=true;by('aiCruiseView').hidden=true;by('webStation').hidden=false;by('webMode').setAttribute('aria-pressed','true');by('normalMode').setAttribute('aria-pressed','false');refresh();}
 // BEGIN WEB GIFT COMMENTARY
 function parseWebGiftStandings(payload,now){
@@ -149,10 +149,30 @@ function speakComment(item,now){
  u.onend=finish;u.onerror=finish;by('webCommentAudioStatus').textContent='';
  try{speechSynthesis.speak(u);}catch{finish();}
 }
-function speak(text,key,kind='news'){if(!audio||document.hidden||!window.speechSynthesis||key===lastSpoken)return;const u=new SpeechSynthesisUtterance(text.slice(0,280));if(!applyCaster(u,kind))return;commentSpeech=null;casterTest=null;speechSynthesis.cancel();try{speechSynthesis.speak(u);lastSpoken=key;return true;}catch{return false;}}
+// BEGIN WEB CASTER INTRO
+function webCasterIntro(slot,next,now){
+ if(!slot||!Number.isSafeInteger(slot.from)||!Number.isSafeInteger(slot.to)||now<slot.from||now>=slot.to||now-slot.from>=15000)return null;
+ const titles={news:'ニュース',weather:'全国の天気予報',ranking:'AI配信情報とランキング',bulletins:'防災情報','video-feature':'人物別動画特集'};
+ const title=titles[slot.kind];if(!title)return null;
+ const after=next?.from===slot.to?titles[next.kind]:null;
+ return {key:'intro|'+slot.from+'|'+slot.kind,text:'こちらはKANACHIN TVです。'+title+'の時間です。'+(after?'このあと、'+after+'をお送りします。':'')};
+}
+// END WEB CASTER INTRO
+function stopProgrammeSpeech(){
+ programmeSpeech=null;commentSpeech=null;casterTest=null;if(window.speechSynthesis)speechSynthesis.cancel();
+}
+function speak(text,key,kind='news'){
+ if(!audio||document.hidden||!window.speechSynthesis||key===lastSpoken)return false;
+ // A rotating headline must not cut off the current announcement. Quake information always preempts.
+ if(kind!=='quake'&&programmeSpeech)return false;
+ const u=new SpeechSynthesisUtterance(text.slice(0,280));if(!applyCaster(u,kind))return false;
+ stopProgrammeSpeech();programmeSpeech=u;
+ const finish=()=>{if(programmeSpeech===u)programmeSpeech=null;};u.onend=finish;u.onerror=finish;
+ try{speechSynthesis.speak(u);lastSpoken=key;return true;}catch{finish();return false;}
+}
 function drawFeatureLinks(feature){const root=by('webFeatureLinks');if(!feature){root.hidden=true;root.replaceChildren();delete root.dataset.sig;return;}const now=Date.now()+offset;if(!Number.isSafeInteger(feature.checkedAt)||feature.checkedAt>now||now-feature.checkedAt>1800000||!Array.isArray(feature.items)){drawFeatureLinks(null);return;}const items=feature.items.slice(0,12).filter(v=>v&&typeof v.title==='string'&&v.title.length<=180&&((v.platform==='nico'&&/^(?:sm|so|nm)\d{1,15}$/.test(v.id))||(v.platform==='youtube'&&/^[A-Za-z0-9_-]{11}$/.test(v.id))));const sig=JSON.stringify(items);root.hidden=!items.length;if(root.dataset.sig===sig)return;root.dataset.sig=sig;root.replaceChildren(...items.map(v=>{const line=document.createElement('div'),a=document.createElement('a');a.textContent=(v.platform==='nico'?'ニコニコ':'YouTube')+'｜'+v.title+'（'+(v.relation==='registered-account'?'登録投稿者':'名称一致候補')+'）';a.href=v.platform==='nico'?'https://www.nicovideo.jp/watch/'+v.id:'https://www.youtube.com/watch?v='+v.id;a.target='_blank';a.rel='noopener noreferrer';line.append(a);return line;}));}
-function draw(){if(!active||document.hidden)return;const now=Date.now()+offset;by('webOnAirClock').textContent=new Date(now).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false});if(!doc||doc.expiresAt<=now){drawFeatureLinks(null);setPicture('waiting','番組情報取得待ち',null);by('webNextProgram').textContent='番組表取得待ち';clearFlow();by('webCommentControls').hidden=true;by('webStatus').textContent='情報取得待ち／期限切れ';by('webTitle').textContent='KANACHIN TV';by('webContent').textContent='最新の番組情報を確認できません。';by('webSource').textContent='気象庁の最新情報を確認してください';by('webClock').textContent='';by('webSchedule').replaceChildren();if(window.speechSynthesis)speechSynthesis.cancel();return;}
- if(doc.quakeHealthy!==true){clearFlow();by('webCommentControls').hidden=true;}const q=doc.quake&&doc.quake.expiresAt>now?doc.quake:null;const previous=lastQuake&&lastQuake.expiresAt>now?lastQuake:null;const quake=q||(!doc.quakeHealthy?previous:null);if(doc.quakeHealthy)lastQuake=q;const slot=doc.schedule.find(p=>p.from<=now&&now<p.to);if(!slot){drawFeatureLinks(null);return;}
+function draw(){if(!active||document.hidden)return;const now=Date.now()+offset;by('webOnAirClock').textContent=new Date(now).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false});if(!doc||doc.expiresAt<=now){drawFeatureLinks(null);setPicture('waiting','番組情報取得待ち',null);by('webNextProgram').textContent='番組表取得待ち';clearFlow();by('webCommentControls').hidden=true;by('webStatus').textContent='情報取得待ち／期限切れ';by('webTitle').textContent='KANACHIN TV';by('webContent').textContent='最新の番組情報を確認できません。';by('webSource').textContent='気象庁の最新情報を確認してください';by('webClock').textContent='';by('webSchedule').replaceChildren();stopProgrammeSpeech();speechSlot='';return;}
+ if(doc.quakeHealthy!==true){clearFlow();by('webCommentControls').hidden=true;}const q=doc.quake&&doc.quake.expiresAt>now?doc.quake:null;const previous=lastQuake&&lastQuake.expiresAt>now?lastQuake:null;const quake=q||(!doc.quakeHealthy?previous:null);if(doc.quakeHealthy)lastQuake=q;const slot=doc.schedule.find(p=>p.from<=now&&now<p.to);if(!slot){drawFeatureLinks(null);stopProgrammeSpeech();speechSlot='';return;}
  const feature=!quake&&doc.quakeHealthy===true&&slot.kind==='video-feature'?doc.videoFeature:null;drawFeatureLinks(feature);
  by('webStatus').textContent=quake?'地震情報｜気象庁':doc.quakeHealthy?'WEB独立放送':'地震情報取得異常';
  let title=slot.title,body='',source='KANACHIN TV｜予定編成',picture=slot.kind,weatherPage=null,giftPage=null;
@@ -171,6 +191,8 @@ function draw(){if(!active||document.hidden)return;const now=Date.now()+offset;b
  else if(slot.kind==='ranking'){const rows=article?.expiresAt>now?article.rows:[];const items=rows.flatMap(r=>{const j=r.journalism;return [j?.news,j?.newspaper].filter(x=>x&&typeof x.headline==='string'&&typeof x.body==='string').map(x=>({headline:x.headline,body:x.body,expiresAt:r.expiresAt}));}).filter(x=>x.expiresAt>now);const item=items.length?items[Math.floor(now/12000)%items.length]:null;title=slot.title;body=item?item.headline+'\n'+item.body.slice(0,250):'現在、有効な確認済みAI記事はありません。';source='人間確認済みAI配信者ニュース・新聞のみ';}
  else{body='気象庁の公開地震情報を確認中。';source='防災番組｜緊急地震速報・津波警報の代替ではありません';}
  setPicture(picture,quake?'地震情報・観測値':giftPage?'公式ギフトイベント実況':slot.title,weatherPage);by('webTitle').textContent=title;by('webContent').textContent=body;by('webSource').textContent=source;const next=doc.schedule.find(p=>p.from===slot.to);by('webNextProgram').textContent=next?time(next.from)+' '+next.title:'番組表取得待ち';by('webClock').textContent='JST '+time(now)+'｜次の番組 '+time(slot.to);by('webSchedule').replaceChildren(...doc.schedule.slice(0,8).map(p=>{const li=document.createElement('li');li.textContent=time(p.from)+' ～ '+time(p.to)+'　'+p.title;li.className=p===slot?'onair':'';return li;}));
+ const voiceSlot=quake?'quake|'+quake.id+'|'+quake.reportedAt:doc.quakeHealthy===true?'slot|'+slot.from+'|'+slot.kind:'unsafe';
+ if(voiceSlot!==speechSlot){stopProgrammeSpeech();speechSlot=voiceSlot;lastSpoken='';}
  if(quake){
  // Never re-announce stale retained observations on a failed feed; use the same two-minute major-quake repeat policy as OBS.
  if(doc.quakeHealthy===true){
@@ -179,8 +201,13 @@ function draw(){if(!active||document.hidden)return;const now=Date.now()+offset;b
   if(speak(title+'。'+body,key+'|'+now,'quake')){lastQuakeSpeechKey=key;lastQuakeSpeechAt=now;}
  }
  }
- else if(window.speechSynthesis)speechSynthesis.cancel();
- }else if(doc.quakeHealthy!==true){if(window.speechSynthesis)speechSynthesis.cancel();}else if(slot.kind==='video-feature'){if(audio)speak(title+'。'+body,slot.from+'|'+title+'|'+body,slot.kind);}else if(giftPage)speak(giftPage.title+'。'+giftPage.commentary,slot.from+'|'+giftPage.title+'|'+giftPage.commentary);else speak(title+'。'+body,slot.from+'|'+title+'|'+body,slot.kind);
+ else stopProgrammeSpeech();
+ }else if(doc.quakeHealthy!==true){stopProgrammeSpeech();}else{
+ const intro=webCasterIntro(slot,next,now);
+ if(intro&&intro.key!==lastIntroKey&&speak(intro.text,intro.key,slot.kind)){lastIntroKey=intro.key;return;}
+ if(giftPage)speak(giftPage.title+'。'+giftPage.commentary,slot.from+'|'+giftPage.title+'|'+giftPage.commentary,slot.kind);
+ else speak(title+'。'+body,slot.from+'|'+title+'|'+body,slot.kind);
+ }
 }
 async function refreshGift(now){
  if(!active||giftBusy||now-giftFetchAt<30000)return;
@@ -194,7 +221,15 @@ async function refreshGift(now){
   if(active&&g===generation)giftRows=parsed;
  }catch{if(active&&g===generation)giftRows=[];}finally{giftBusy=false;}
 }
-async function refresh(){if(!active||busy||document.hidden)return;busy=true;const g=generation;try{const r=await fetch('/api/independent-tv?mode=web',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const d=await r.json();if(!active||g!==generation)return;if(d.status!=='ok'||d.mode!=='web'||!Number.isSafeInteger(d.observedAt)||d.expiresAt!==d.observedAt+45000||!Array.isArray(d.schedule)||d.schedule.length>16||!Array.isArray(d.weather)){doc=null;by('webStatus').textContent=d.status==='disabled'?'Web独立放送は準備中':'番組情報未取得';return;}offset=d.observedAt-Date.now();doc=d;draw();if(d.quakeHealthy===true&&!d.quake&&d.schedule.some(p=>p.kind==='ranking'&&p.from<=d.observedAt&&d.observedAt<p.to))void refreshGift(d.observedAt);else{giftRows=[];giftFetchAt=0;}try{const a=await fetch('/api/live-ai-reviewed',{cache:'no-store',signal:AbortSignal.timeout(6000)});const v=await a.json();if(active&&g===generation)article=v.status==='ok'&&v.publication==='human-reviewed'&&Array.isArray(v.rows)&&v.rows.length<=150?v:null;}catch{if(active&&g===generation)article=null;}}catch{if(active&&g===generation)doc=null;}finally{busy=false;}}
+async function refreshArticle(now,slot){
+ if(!active||articleBusy||now-articleFetchAt<30000)return;
+ articleBusy=true;articleFetchAt=now;const g=generation;
+ try{const a=await fetch('/api/live-ai-reviewed',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!a.ok)throw Error('articles');const v=await a.json();
+ if(active&&g===generation&&doc?.quakeHealthy===true&&!doc.quake&&doc.schedule.some(p=>p.kind==='ranking'&&p.from===slot.from&&p.from<=Date.now()+offset&&Date.now()+offset<p.to))article=v.status==='ok'&&v.publication==='human-reviewed'&&Array.isArray(v.rows)&&v.rows.length<=150?v:null;
+ }catch{if(active&&g===generation)article=null;}finally{articleBusy=false;}
+}
+async function refresh(){if(!active||busy||document.hidden)return;busy=true;const g=generation;try{const r=await fetch('/api/independent-tv?mode=web',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const d=await r.json();if(!active||g!==generation)return;if(d.status!=='ok'||d.mode!=='web'||!Number.isSafeInteger(d.observedAt)||d.expiresAt!==d.observedAt+45000||!Array.isArray(d.schedule)||d.schedule.length>16||!Array.isArray(d.weather)){doc=null;by('webStatus').textContent=d.status==='disabled'?'Web独立放送は準備中':'番組情報未取得';return;}offset=d.observedAt-Date.now();doc=d;draw();const rankingSlot=d.quakeHealthy===true&&!d.quake&&d.schedule.find(p=>p.kind==='ranking'&&p.from<=d.observedAt&&d.observedAt<p.to);
+ if(rankingSlot){void refreshGift(d.observedAt);void refreshArticle(d.observedAt,rankingSlot);}else{giftRows=[];giftFetchAt=0;article=null;articleFetchAt=0;}}catch{if(active&&g===generation)doc=null;}finally{busy=false;}}
 let poll=null,pollOffset=0,pollReceived=0,pollBusy=false,pollSending=false,votedId='';
 function hidePoll(){poll=null;by('sharedPoll').hidden=true;by('sharedPollYes').disabled=true;by('sharedPollNo').disabled=true;}
 function drawPoll(){if(!safeForComments()||!poll||performance.now()-pollReceived>=7000){hidePoll();return;}const now=Date.now()+pollOffset;if(now>=poll.closesAt+15000){hidePoll();return;}const open=poll.phase==='open'&&now<poll.closesAt;by('sharedPoll').hidden=false;by('sharedPollTime').textContent=poll.phase==='cancelled'?'中止':open?'残り '+Math.ceil((poll.closesAt-now)/1000)+'秒':poll.phase==='closed'?'投票終了':'集計確認中';by('sharedPollYesCount').textContent=poll.yes+'票';by('sharedPollNoCount').textContent=poll.no+'票';by('sharedPollYes').disabled=by('sharedPollNo').disabled=!open||pollSending||votedId===poll.id;if(poll.phase==='closed'){const outcomes={continue:'継続多数',next:'次へ多数',tie:'同票','no-votes':'無投票'};by('sharedPollStatus').textContent=outcomes[poll.outcome]||'集計結果未確認';}}
@@ -221,7 +256,7 @@ by('webCommentAudio').addEventListener('click',()=>{
  by('webCommentAudioStatus').textContent=commentAudio?'番組音声・地震情報を優先':'';
  if(!commentAudio)stopCommentSpeech();
 });
-by('webMode').addEventListener('click',start);by('normalMode').addEventListener('click',()=>{if(active){stop();by('normalTv').hidden=false;by('tvGuide').hidden=false;by('normalMode').setAttribute('aria-pressed','true');}});by('cruiseMode').addEventListener('click',stop);by('webAudio').addEventListener('click',()=>{audio=!audio;lastSpoken='';lastQuakeSpeechKey='';lastQuakeSpeechAt=0;by('webAudio').textContent=audio?'音声案内をOFF':'音声案内をON';if(!audio&&window.speechSynthesis){commentSpeech=null;speechSynthesis.cancel();}draw();});setInterval(draw,1000);setInterval(refresh,15000);document.addEventListener('visibilitychange',()=>{if(document.hidden){if(window.speechSynthesis)speechSynthesis.cancel();}else{commentAudioAfter=Date.now()+offset;refresh();}});window.addEventListener('pagehide',stop);if(document.querySelector('main').dataset.defaultTvMode==='web')start();})();</script><script>
+by('webMode').addEventListener('click',start);by('normalMode').addEventListener('click',()=>{if(active){stop();by('normalTv').hidden=false;by('tvGuide').hidden=false;by('normalMode').setAttribute('aria-pressed','true');}});by('cruiseMode').addEventListener('click',stop);by('webAudio').addEventListener('click',()=>{audio=!audio;lastSpoken='';lastQuakeSpeechKey='';lastQuakeSpeechAt=0;by('webAudio').textContent=audio?'音声案内をOFF':'音声案内をON';if(!audio)stopProgrammeSpeech();draw();});setInterval(draw,1000);setInterval(refresh,15000);document.addEventListener('visibilitychange',()=>{if(document.hidden){stopProgrammeSpeech();lastSpoken='';}else{commentAudioAfter=Date.now()+offset;refresh();}});window.addEventListener('pagehide',stop);if(document.querySelector('main').dataset.defaultTvMode==='web')start();})();</script><script>
 (()=>{const by=id=>document.getElementById(id);let mode=null,generation=0,busy=false,state=null,received=0,joined=false,mounted='',frame=null,videoPoll=null,pollReceived=0,pollBusy=false,pollSending=false,votedPoll='';
 const validVideo=v=>v&&typeof v.title==='string'&&v.title.length<=180&&typeof v.person==='string'&&Number.isSafeInteger(v.durationSeconds)&&v.durationSeconds>=10&&v.durationSeconds<=14400&&typeof v.id==='string'&&((v.platform==='youtube'&&/^[A-Za-z0-9_-]{11}$/.test(v.id))||(v.platform==='nico'&&/^(?:sm|so|nm)\\d{1,15}$/.test(v.id)));
 const key=v=>v.platform+'|'+v.id;
