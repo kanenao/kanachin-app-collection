@@ -1,11 +1,12 @@
 import {webQuakeState} from './web-tv-station.mjs';
+import {tvAdminEnv,tvPollSettings} from './web-tv-admin.mjs';
 // Station-wide, operator-opened poll. It never switches playback by itself.
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const polls='CREATE TABLE IF NOT EXISTS web_tv_poll_v1 (slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT NOT NULL UNIQUE, opened_at INTEGER NOT NULL, closes_at INTEGER NOT NULL, cancelled INTEGER NOT NULL DEFAULT 0)';
 const ballots='CREATE TABLE IF NOT EXISTS web_tv_ballot_v1 (poll_id TEXT NOT NULL, actor TEXT NOT NULL, choice INTEGER NOT NULL CHECK(choice IN (1,2)), PRIMARY KEY(poll_id,actor))';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function pollResult(row,now){
- if(!row||!uuid.test(row.id)||!Number.isSafeInteger(row.opened_at)||!Number.isSafeInteger(row.closes_at)||row.opened_at>now||row.closes_at-row.opened_at!==20000||now>=row.closes_at+15000)return null;
+ if(!row||!uuid.test(row.id)||!Number.isSafeInteger(row.opened_at)||!Number.isSafeInteger(row.closes_at)||row.opened_at>now||(row.closes_at-row.opened_at<5000||row.closes_at-row.opened_at>120000||(row.closes_at-row.opened_at)%1000!==0)||now>=row.closes_at+15000)return null;
  const yes=row.yes,no=row.no;
  if(!Number.isSafeInteger(yes)||!Number.isSafeInteger(no)||yes<0||no<0||yes+no>10000)return null;
  const phase=row.cancelled===1?'cancelled':now>=row.closes_at?'closed':'open';
@@ -60,11 +61,11 @@ export async function webTvPollRoute(request,env,clock=Date.now,readSafety=()=>w
    return json({schema:1,status:'ok',observedAt:now,poll:pollResult(row,now)});
   }
   if(opening){
-   const id=crypto.randomUUID();
-   const r=await db.prepare('INSERT INTO web_tv_poll_v1 (slot,id,opened_at,closes_at,cancelled) VALUES (1,?,?,?,0) ON CONFLICT(slot) DO UPDATE SET id=excluded.id,opened_at=excluded.opened_at,closes_at=excluded.closes_at,cancelled=0 WHERE web_tv_poll_v1.cancelled=1 OR web_tv_poll_v1.closes_at<=excluded.opened_at').bind(id,now,now+20000).run();
+   const id=crypto.randomUUID();const duration=tvPollSettings(await tvAdminEnv(env)).durationSeconds*1000;
+   const r=await db.prepare('INSERT INTO web_tv_poll_v1 (slot,id,opened_at,closes_at,cancelled) VALUES (1,?,?,?,0) ON CONFLICT(slot) DO UPDATE SET id=excluded.id,opened_at=excluded.opened_at,closes_at=excluded.closes_at,cancelled=0 WHERE web_tv_poll_v1.cancelled=1 OR web_tv_poll_v1.closes_at<=excluded.opened_at').bind(id,now,now+duration).run();
    if(r.meta?.changes!==1)return json({status:'already-open'},409);
    await db.prepare('DELETE FROM web_tv_ballot_v1 WHERE poll_id NOT IN (SELECT id FROM web_tv_poll_v1)').run();
-   return json({status:'opened',id,closesAt:now+20000},201);
+   return json({status:'opened',id,closesAt:now+duration},201);
   }
   const ip=request.headers.get('cf-connecting-ip');
   if(!ip||ip.length>64||!/^[0-9a-f:.]+$/i.test(ip))return json({status:'unavailable'},503);
