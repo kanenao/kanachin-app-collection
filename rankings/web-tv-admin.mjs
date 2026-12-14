@@ -2,6 +2,12 @@
 import {featurePeople} from './web-tv-video-feature.mjs';
 export const TV_CHANNELS=['web','obs','live-cruise','video-cruise','feature'];
 export const TV_PROGRAMS=['news','weather','ranking','video-feature','bulletins'];
+export const DEFAULT_TV_POLL=Object.freeze({delaySeconds:40,durationSeconds:20,extensionSeconds:60});
+export function validateTvPoll(input){
+ if(!input||!Number.isSafeInteger(input.delaySeconds)||input.delaySeconds<5||input.delaySeconds>300||!Number.isSafeInteger(input.durationSeconds)||input.durationSeconds<5||input.durationSeconds>120||!Number.isSafeInteger(input.extensionSeconds)||input.extensionSeconds<input.durationSeconds+5||input.extensionSeconds>600)return null;
+ return {delaySeconds:input.delaySeconds,durationSeconds:input.durationSeconds,extensionSeconds:input.extensionSeconds};
+}
+export const tvPollSettings=env=>validateTvPoll(env?.TV_ADMIN_POLL)||{...DEFAULT_TV_POLL};
 const DEFAULT_MINUTES={news:6,weather:4,ranking:3,'video-feature':2,bulletins:2};
 const configTable='CREATE TABLE IF NOT EXISTS web_tv_admin_config_v1 (slot INTEGER PRIMARY KEY CHECK(slot=1), revision INTEGER NOT NULL, payload TEXT NOT NULL)';
 const metricsTable='CREATE TABLE IF NOT EXISTS web_tv_view_metrics_v1 (day INTEGER NOT NULL, channel TEXT NOT NULL, program TEXT NOT NULL, actor TEXT NOT NULL, last_seen INTEGER NOT NULL, PRIMARY KEY(day,channel,program,actor))';
@@ -9,7 +15,7 @@ const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'cont
 const validToken=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{32,128}$/.test(t);
 const enabled=env=>env.WEB_TV_ADMIN_ENABLED==='1'&&validToken(env.WEB_TV_ADMIN_TOKEN)&&!!env.KICK_GIFT_DB;
 export function tvDefaultConfig(env={}){
- return {windows:Object.fromEntries(TV_CHANNELS.map(k=>[k,{enabled:true,start:'00:00',end:'00:00'}])),minutes:{...DEFAULT_MINUTES,news:env.WEB_TV_FEATURE_ENABLED==='1'&&featurePeople(env.WEB_TV_FEATURE_PEOPLE).length?4:6},featureMinutes:60,people:featurePeople(env.WEB_TV_FEATURE_PEOPLE).map(p=>p.name)};
+ return {windows:Object.fromEntries(TV_CHANNELS.map(k=>[k,{enabled:true,start:'00:00',end:'00:00'}])),minutes:{...DEFAULT_MINUTES,news:env.WEB_TV_FEATURE_ENABLED==='1'&&featurePeople(env.WEB_TV_FEATURE_PEOPLE).length?4:6},featureMinutes:60,poll:{...DEFAULT_TV_POLL},people:featurePeople(env.WEB_TV_FEATURE_PEOPLE).map(p=>p.name)};
 }
 const hm=s=>typeof s==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
 export function validateTvConfig(input){
@@ -18,7 +24,8 @@ export function validateTvConfig(input){
  const windows={};for(const k of TV_CHANNELS){const w=input.windows[k];if(typeof w?.enabled!=='boolean'||!hm(w.start)||!hm(w.end))return null;windows[k]={enabled:w.enabled,start:w.start,end:w.end};}
  const minutes={};for(const k of TV_PROGRAMS){const n=input.minutes[k];if(!Number.isSafeInteger(n)||n<1||n>60)return null;minutes[k]=n;}
  if(Object.values(minutes).reduce((a,b)=>a+b,0)>120)return null;
- return {windows,minutes,featureMinutes:input.featureMinutes,people};
+ const poll=input.poll===undefined?{...DEFAULT_TV_POLL}:validateTvPoll(input.poll);if(!poll)return null;
+ return {windows,minutes,featureMinutes:input.featureMinutes,people,poll};
 }
 export function tvWindowOpen(window,now){
  if(!window?.enabled)return false;const day=Math.floor((now+32400000)/60000)%1440;
@@ -37,7 +44,7 @@ export async function tvAdminEnv(env){
  const saved=await readTvAdminConfig(env);
  if(!saved||saved.revision===0)return env;
  const c=saved.config;
- return {...env,WEB_TV_FEATURE_PEOPLE:JSON.stringify(c.people),WEB_TV_FEATURE_ROTATION_MINUTES:String(c.featureMinutes),TV_ADMIN_WINDOWS:c.windows,TV_ADMIN_PROGRAM_MINUTES:c.minutes};
+ return {...env,WEB_TV_FEATURE_PEOPLE:JSON.stringify(c.people),WEB_TV_FEATURE_ROTATION_MINUTES:String(c.featureMinutes),TV_ADMIN_WINDOWS:c.windows,TV_ADMIN_PROGRAM_MINUTES:c.minutes,TV_ADMIN_POLL:c.poll};
 }
 export function tvChannelAllowed(env,channel,now=Date.now()){return !env.TV_ADMIN_WINDOWS||tvWindowOpen(env.TV_ADMIN_WINDOWS[channel],now);}
 async function authorized(req,token){
