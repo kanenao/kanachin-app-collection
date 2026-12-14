@@ -30,3 +30,22 @@ assert.equal((await tvHeartbeatRoute(heartbeat('https://other.test'),env,clock))
 assert.equal((await tvHeartbeatRoute(heartbeat(origin,'unknown'),env,clock)).status,400);
 assert.equal((await tvHeartbeatRoute(heartbeat(origin),env,clock)).status,200);assert.equal(metricWrites,1);
 console.log('Admin auth, stale save protection, JST broadcast hours, editable durations and anonymous metrics passed');
+
+// Viewer navigation is discoverable only when the authenticated TV admin is configured.
+import {readFileSync} from 'node:fs';
+import {tvPageHtml} from '../rankings/independent-tv.mjs';
+const viewerHtml=readFileSync(new URL('../rankings/independent-tv.html',import.meta.url),'utf8');
+const adminHtml=readFileSync(new URL('../rankings/independent-tv-admin.html',import.meta.url),'utf8');
+const viewUrl=new URL(origin+'/rankings/tv');
+const hiddenLink='id="tvAdminLink" class="back" href="/rankings/tv/admin" hidden';
+assert.ok(tvPageHtml(viewerHtml,{},viewUrl).includes(hiddenLink));
+assert.ok(tvPageHtml(viewerHtml,{...env,WEB_TV_ADMIN_TOKEN:'invalid'},viewUrl).includes(hiddenLink));
+assert.ok(tvPageHtml(viewerHtml,{...env,KICK_GIFT_DB:null},viewUrl).includes(hiddenLink));
+const enabledPage=tvPageHtml(viewerHtml,{...env,WEB_TV_ENABLED:'1'},viewUrl);
+assert.ok(enabledPage.includes('id="tvAdminLink" class="back" href="/rankings/tv/admin">管理者ページ</a>'));
+assert.ok(!enabledPage.includes(hiddenLink));assert.ok(!enabledPage.includes(token));
+assert.ok(enabledPage.includes('data-default-tv-mode="web"'));
+assert.ok(tvPageHtml(viewerHtml,{...env,WEB_TV_ENABLED:'1'},new URL(viewUrl+'?mode=obs')).includes('data-default-tv-mode="obs"'));
+assert.ok(adminHtml.includes('href="/rankings/tv"'));
+assert.equal((await tvAdminRoute(req('GET',null,false),env,clock)).status,401);
+console.log('TV viewer-to-admin navigation, configuration gate and unchanged auth passed');
