@@ -39,7 +39,10 @@ export function tvMediaOrigin(value){
 export function tvMediaPlayer(value){const origin=tvMediaOrigin(value);return origin?origin+'/tv/?controls=true&autoplay=true&muted=true&playsInline=true':null;}
 export function tvPageHtml(html,env,url){
  const mode=url.searchParams.get('mode');
- return env.WEB_TV_ENABLED==='1'&&mode!=='obs'?html.replace('data-default-tv-mode="obs"','data-default-tv-mode="web"'):html;
+ const page=env.WEB_TV_ENABLED==='1'&&mode!=='obs'?html.replace('data-default-tv-mode="obs"','data-default-tv-mode="web"'):html;
+ // Only advertise a configured administrator entry point; this does not grant API access.
+ const configured=env.WEB_TV_ADMIN_ENABLED==='1'&&typeof env.WEB_TV_ADMIN_TOKEN==='string'&&/^[A-Za-z0-9_-]{32,128}$/.test(env.WEB_TV_ADMIN_TOKEN)&&!!env.KICK_GIFT_DB;
+ return configured?page.replace('id="tvAdminLink" class="back" href="/rankings/tv/admin" hidden','id="tvAdminLink" class="back" href="/rankings/tv/admin"'):page;
 }
 export function tvPagePolicy(env){
  const origin=env.INDEPENDENT_TV_ENABLED==='1'?tvMediaOrigin(env.INDEPENDENT_TV_MEDIA_ORIGIN):null;
