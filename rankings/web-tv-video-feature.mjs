@@ -36,7 +36,7 @@ export function selectFeatureVideos(person,nico,youtube,now=Date.now()){
  const queues=['nico','youtube'].map(p=>{
   const list=rows.filter(v=>v.platform===p),newest=[...list].sort(recent),top=[...list].sort(popular);
   if(person.selection==='recent'||person.selection==='official')return newest;
-  if(person.selection==='popular')return p==='nico'?top:newest;
+  if(person.selection==='popular')return p==='nico'?top:[...list].sort(trust);
   const result=[],used=new Set();
   for(let i=0;i<list.length;i++){const source=p==='nico'&&i%2===0?top:newest;const v=source.find(x=>!used.has(x.id));if(v){used.add(v.id);result.push(v);}}
   return result;
