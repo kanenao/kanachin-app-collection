@@ -15,7 +15,7 @@ assert.equal(webStationSchedule(now).schedule.some(x=>x.kind==='video-feature'),
 const sched=webStationSchedule(now,true);assert.equal(sched.current.kind,'video-feature');assert.ok(sched.schedule.length<=16);
 for(let i=1;i<sched.schedule.length;i++)assert.equal(sched.schedule[i].from,sched.schedule[i-1].to);
 const env={WEB_TV_FEATURE_ENABLED:'1',WEB_TV_FEATURE_PEOPLE:JSON.stringify([person]),YOUTUBE_DATA_API_KEY:'A'.repeat(30)};
-let calls=0;const fetcher=async url=>{calls++;const u=new URL(url);if(u.hostname==='snapshot.search.nicovideo.jp')return Response.json({meta:{status:200},data:nico});if(u.hostname==='www.googleapis.com')return Response.json({items:youtube});throw Error('unexpected');};
+let calls=0;const fetcher=async url=>{calls++;const u=new URL(url);if(u.hostname==='snapshot.search.nicovideo.jp')return Response.json({meta:{status:200},data:nico});if(u.hostname==='www.googleapis.com'){assert.equal(u.searchParams.get('channelId'),person.youtubeChannelId);assert.equal(u.searchParams.has('q'),false);assert.equal(u.searchParams.get('videoEmbeddable'),'true');return Response.json({items:youtube});}throw Error('unexpected');};
 const result=await webVideoFeature({env,clock:()=>now,fetcher});
 assert.equal(result.status,'ok');assert.equal(result.items.length,3);assert.equal(calls,2);
 assert.equal(JSON.stringify(result).includes(env.YOUTUBE_DATA_API_KEY),false);
@@ -26,3 +26,13 @@ assert.equal(station.videoFeature.items.length,3);
 const unsafe=await webStationState({env,clock:()=>now,fetcher:async u=>{if(String(u).includes('jma.go.jp'))throw Error('quake unavailable');return fetcher(u);}});
 assert.equal(unsafe.videoFeature,null);
 console.log('KANACHIN TV video feature: matching, source separation, bounded selection, caching, schedule and disaster fallback passed');
+
+const [selected]=featurePeople(JSON.stringify([{id:'focus',name:'AI',aliases:['人物甲'],selection:'balanced',exclusions:['転載禁止']}]));
+const candidates=[{contentId:'sm1',title:'AI 新着',startTime:'2026-12-13T00:00:00Z',viewCounter:10},{contentId:'sm2',title:'人物甲 人気動画',startTime:'2026-12-01T00:00:00Z',viewCounter:900},{contentId:'sm3',title:'PAINT',startTime:stamp,viewCounter:1000},{contentId:'sm4',title:'人物甲 転載禁止',startTime:stamp,viewCounter:1000}];
+assert.deepEqual(selectFeatureVideos(selected,candidates,[],now).map(v=>v.id),['sm2','sm1']);
+assert.deepEqual(selectFeatureVideos({...selected,selection:'recent'},candidates,[],now).map(v=>v.id),['sm1','sm2']);
+assert.deepEqual(selectFeatureVideos({...selected,selection:'official'},candidates,[],now),[]);
+const yPopular=[{id:{videoId:'abcdefghij3'},snippet:{title:'AI 人気',publishedAt:'2026-12-01T00:00:00Z',liveBroadcastContent:'none'}},{id:{videoId:'abcdefghij4'},snippet:{title:'AI 新着',publishedAt:stamp,liveBroadcastContent:'none'}}];
+assert.deepEqual(selectFeatureVideos({...selected,selection:'popular'},[],yPopular,now).map(v=>v.id),['abcdefghij3','abcdefghij4']);
+assert.equal(selectFeatureVideos(selected,candidates,[],now)[0].selectionReason,'タイトル・タグ等の名称一致（関連候補）');
+console.log('Person video curation: popular/recent/registered modes, false match and exclusions passed');
