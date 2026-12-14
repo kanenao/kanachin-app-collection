@@ -1,17 +1,24 @@
 // Video-cruise-only, per programme feedback. Never mutates the common broadcast clock.
 import {resolveVideoCruisePlan,sharedFeatureState} from './web-tv-shared-feature.mjs';
-import {tvAdminEnv,tvChannelAllowed} from './web-tv-admin.mjs';
+import {tvAdminEnv,tvChannelAllowed,tvPollSettings} from './web-tv-admin.mjs';
 import {webQuakeState} from './web-tv-station.mjs';
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const table='CREATE TABLE IF NOT EXISTS web_tv_video_ballot_v1 (poll_id TEXT NOT NULL, actor TEXT NOT NULL, choice INTEGER NOT NULL CHECK(choice IN (1,2)), expires_at INTEGER NOT NULL, PRIMARY KEY(poll_id,actor))';
 const index='CREATE INDEX IF NOT EXISTS web_tv_video_ballot_expiry ON web_tv_video_ballot_v1(expires_at)';
 async function digest(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');}
-export async function videoPollWindow(plan,now){
+export async function videoPollWindow(plan,now,settings=tvPollSettings({}),db=null){
  if(!plan||now<plan.epoch||now>=plan.epoch+plan.items.reduce((a,v)=>a+v.durationSeconds*1000,0))return null;
  const state=sharedFeatureState(plan,now);
- if(state.status!=='ok'||state.current.durationSeconds<40||now<state.endsAt-30000)return null;
+ if(state.status!=='ok')return null;
  const id=await digest(JSON.stringify([plan.version,plan.epoch,state.startedAt,state.current.key,state.endsAt]));
- return {id,key:state.current.key,startedAt:state.startedAt,openedAt:state.endsAt-30000,closesAt:state.endsAt-10000,expiresAt:state.endsAt,phase:now<state.endsAt-10000?'open':'closed'};
+ let openedAt=state.startedAt+settings.delaySeconds*1000,closesAt=openedAt+settings.durationSeconds*1000;
+ // Keep one timing snapshot per occurrence, even if the admin edits settings mid-video.
+ if(db){await db.prepare('CREATE TABLE IF NOT EXISTS web_tv_video_poll_timing_v1 (id TEXT PRIMARY KEY, opened_at INTEGER NOT NULL, closes_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)').run();
+ await db.prepare('INSERT OR IGNORE INTO web_tv_video_poll_timing_v1(id,opened_at,closes_at,expires_at) VALUES(?,?,?,?)').bind(id,openedAt,closesAt,state.endsAt).run();
+ const row=await db.prepare('SELECT opened_at,closes_at FROM web_tv_video_poll_timing_v1 WHERE id=?').bind(id).first();if(!row)return null;openedAt=row.opened_at;closesAt=row.closes_at;
+ await db.prepare('DELETE FROM web_tv_video_poll_timing_v1 WHERE expires_at<=?').bind(now).run();}
+ if(!Number.isSafeInteger(openedAt)||!Number.isSafeInteger(closesAt)||openedAt<state.startedAt||closesAt>state.endsAt||now<openedAt)return null;
+ return {id,key:state.current.key,startedAt:state.startedAt,openedAt,closesAt,expiresAt:state.endsAt,phase:now<closesAt?'open':'closed'};
 }
 async function readBody(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||'')||!req.body)throw Error('body');
@@ -37,7 +44,7 @@ export async function videoPollRoute(request,env,clock=Date.now,readSafety=()=>w
   const safe=await readSafety();let now=clock();
   if(safe?.quakeHealthy!==true||safe.quake)return json({schema:1,status:'suspended',poll:null},request.method==='GET'?200:409);
   if(!tvChannelAllowed(env,'video-cruise',now))return json({schema:1,status:'waiting',poll:null},request.method==='GET'?200:409);
-  const plan=await resolveVideoCruisePlan(env,now),poll=await videoPollWindow(plan,now);
+  const plan=await resolveVideoCruisePlan(env,now),poll=await videoPollWindow(plan,now,tvPollSettings(env),db);
   if(!poll)return json({schema:1,status:'waiting',poll:null},request.method==='GET'?200:409);
   await db.prepare(table).run();await db.prepare(index).run();
   await db.prepare('DELETE FROM web_tv_video_ballot_v1 WHERE expires_at<=?').bind(now).run();
