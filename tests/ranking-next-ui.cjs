@@ -651,3 +651,13 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
  assert.ok(html.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
  console.log('TV live cards: thumbnail, rank, missing vs zero, live refresh, stale and shared player passed');
 }
+
+{
+ const src=ui.slice(ui.indexOf('function officialTvCandidates('),ui.indexOf('function paintTvLive('));
+ const official=new Function(core+';'+src+';return officialTvCandidates')();
+ const frame={...f,entries:[{id:'lv123456',programKind:'official'},{id:'lv123457',providerKind:'official',held:true},{id:'lv123458',programKind:'channel'},{id:'lv123459',providerKind:'official'},{id:'lv123456',programKind:'official'},{id:'lv123460',programKind:'user',providerKind:'official'},{id:'lv123461',providerKind:'official',stale:true},{id:'lv123462',name:'公式放送'}]};
+ assert.deepEqual(official(frame,now).map(x=>[x.r.id,x.rank]),[['lv123456',null],['lv123459',null]]);
+ assert.deepEqual(official({...frame,stale:true},now),[]);assert.deepEqual(official(frame,now+180001),[]);
+ assert.ok(html.includes('href="/rankings/next?tv=official"'));assert.ok(fs.readFileSync('rankings/independent-tv.html','utf8').includes('href="/rankings/next?tv=official"'));assert.ok(html.includes('この一覧は現在取得できたランキング内の公式放送のみです'));
+ console.log('Official Nico TV channel: verified provider only, no rank fabrication, stale/held exclusion, navigation passed');
+}
