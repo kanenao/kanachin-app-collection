@@ -324,3 +324,7 @@ assert.equal(publicCard.viewerSessions.count,12);
 for(const id of ['ktNext','ktUpdated'])assert.ok(rankHtml.includes('id="'+id+'"'));
 assert.match(rankHtml,/\/api\/independent-tv\?mode=web-card/);
 new Function(rankHtml.match(/<script id="kanachin-tv-card">([\s\S]*?)<\/script>/)[1]);
+
+// Shared video programme metadata precedes the player, in both cruise and feature modes.
+assert.match(tvHtml,/<div id="sharedVideoHeader"[\s\S]*?id="sharedVideoTitle"[\s\S]*?id="sharedVideoHeaderStatus"[\s\S]*?id="sharedVideoHeaderRemain"[\s\S]*?<div class="stage" id="sharedVideoStage">/);
+assert.match(tvHtml,/動画クルーズ｜リクエスト待ち/);
