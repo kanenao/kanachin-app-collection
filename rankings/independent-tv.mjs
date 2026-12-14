@@ -123,32 +123,70 @@ export function buildCruisePlan(frames,ai,now=Date.now(),allowlist=[]){
  const items=[];for(const source of ['reviewed-ai','ranking']){const q=Object.fromEntries(['nico','kick'].map(p=>[p,queues[p].filter(x=>x.source===source)]));while(items.length<30&&(q.nico.length||q.kick.length))for(const p of ['nico','kick'])if(items.length<30&&q[p].length)items.push(q[p].shift());}
  return {schema:1,status:items.length?'ok':'unavailable',generatedAt:now,slotSeconds:60,items};
 }
-// Persist one station-wide selection per UTC minute. No per-viewer cursor or local skip.
+// One shared round, one 20-second poll, one atomic result for all viewers.
+const cruiseRoundTable='CREATE TABLE IF NOT EXISTS web_tv_live_cruise_round_v2 (slot INTEGER PRIMARY KEY CHECK(slot=1), round TEXT NOT NULL, program_key TEXT NOT NULL, started_at INTEGER NOT NULL, closes_at INTEGER NOT NULL, previous_result TEXT)';
+const cruiseBallotTable='CREATE TABLE IF NOT EXISTS web_tv_live_cruise_ballot_v2 (round TEXT NOT NULL, actor TEXT NOT NULL, choice INTEGER NOT NULL CHECK(choice IN (1,2)), PRIMARY KEY(round,actor))';
+const cruiseCountSql='SELECT COALESCE(SUM(CASE WHEN choice=1 THEN 1 ELSE 0 END),0) AS yes,COALESCE(SUM(CASE WHEN choice=2 THEN 1 ELSE 0 END),0) AS no FROM web_tv_live_cruise_ballot_v2 WHERE round=?';
+async function cruiseTables(db){await db.prepare(cruiseRoundTable).run();await db.prepare(cruiseBallotTable).run();}
+const cruiseRow=db=>db.prepare('SELECT round,program_key,started_at,closes_at,previous_result FROM web_tv_live_cruise_round_v2 WHERE slot=1').first();
 export async function sharedLiveCruise(db,plan,clock=Date.now){
- const now=clock(),slot=Math.floor(now/60000),start=slot*60000,end=start+60000;
- const waiting=()=>({ ...plan,status:'waiting',serverNow:now,slotStartedAt:start,slotEndsAt:end,current:null });
+ const waiting=()=>({...plan,status:'waiting',serverNow:clock(),current:null,poll:null});
  if(!db||plan.status!=='ok'||!plan.items.length)return waiting();
- const eligible=plan.items.filter(x=>x.expiresAt>now);
+ await cruiseTables(db);
+ let now=clock(),eligible=plan.items.filter(x=>x.expiresAt>now);
  if(!eligible.length)return waiting();
- await db.prepare('CREATE TABLE IF NOT EXISTS web_tv_live_cruise_slot_v1 (slot INTEGER PRIMARY KEY, program_key TEXT NOT NULL)').run();
- const pick=eligible[slot%eligible.length];
- const write=await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_slot_v1(slot,program_key) VALUES(?,?)').bind(slot,pick.key).run();
- const row=await db.prepare('SELECT program_key FROM web_tv_live_cruise_slot_v1 WHERE slot=?').bind(slot).first();
- if(write.meta?.changes===1)await db.prepare('DELETE FROM web_tv_live_cruise_slot_v1 WHERE slot<?').bind(slot-120).run();
- const at=clock();
- if(at>=end||at<start)return {...waiting(),serverNow:at};
- const current=eligible.find(x=>x.key===row?.program_key&&x.expiresAt>at);
- if(!current)return {...waiting(),serverNow:at};
- return {...plan,status:'ok',serverNow:at,slotStartedAt:start,slotEndsAt:end,expiresAt:Math.min(end,current.expiresAt,at+12000),current};
+ const first=eligible[Math.floor(now/60000)%eligible.length];
+ await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_round_v2(slot,round,program_key,started_at,closes_at) VALUES(1,?,?,?,?)').bind(crypto.randomUUID(),first.key,now,now+60000).run();
+ let row=await cruiseRow(db);now=clock();if(!row)return waiting();
+ eligible=plan.items.filter(x=>x.expiresAt>now);
+ let current=eligible.find(x=>x.key===row.program_key);
+ if(now>=row.closes_at||!current){
+  const next=eligible.find((x,i)=>i>eligible.findIndex(v=>v.key===row.program_key)&&x.key!==row.program_key)||eligible.find(x=>x.key!==row.program_key)||eligible[0];
+  if(!next)return waiting();
+  const count=await db.prepare(cruiseCountSql).bind(row.round).first();
+  const yes=Number(count?.yes||0),no=Number(count?.no||0);
+  // Once the deadline has passed votes are immutable. CAS protects simultaneous viewers.
+  const endedEarly=now<row.closes_at,stay=!endedEarly&&!!current&&yes>no;
+  const outcome=endedEarly||!current?'unavailable':stay?'continue':yes===no?(yes===0?'no-votes':'tie'):'next';
+  const result=JSON.stringify({id:row.round,yes,no,outcome});
+  const updated=await db.prepare('UPDATE web_tv_live_cruise_round_v2 SET round=?,program_key=?,started_at=?,closes_at=?,previous_result=? WHERE slot=1 AND round=?').bind(crypto.randomUUID(),stay?current.key:next.key,now,now+60000,result,row.round).run();
+  row=await cruiseRow(db);
+  if(updated.meta?.changes===1)await db.prepare('DELETE FROM web_tv_live_cruise_ballot_v2 WHERE round NOT IN (SELECT round FROM web_tv_live_cruise_round_v2 WHERE slot=1)').run();
+ }
+ now=clock();if(!row||now>=row.closes_at)return waiting();
+ current=plan.items.find(x=>x.key===row.program_key&&x.expiresAt>now);
+ if(!current)return waiting();
+ const counts=await db.prepare(cruiseCountSql).bind(row.round).first();
+ const verified=await cruiseRow(db);now=clock();
+ if(verified?.round!==row.round||now>=row.closes_at||current.expiresAt<=now)return waiting();
+ const poll={id:row.round,openedAt:row.started_at+40000,closesAt:row.closes_at,phase:now>=row.started_at+40000?'open':'waiting',yes:Number(counts?.yes||0),no:Number(counts?.no||0)};
+ return {...plan,status:'ok',serverNow:now,slotStartedAt:row.started_at,slotEndsAt:row.closes_at,expiresAt:Math.min(row.closes_at,current.expiresAt,now+12000),current,poll,previousResult:row.previous_result?JSON.parse(row.previous_result):null};
+}
+export async function castLiveCruiseVote(db,token,input,clock=Date.now){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const who=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(input.id+'|'+input.session))),b=>b.toString(16).padStart(2,'0')).join('');
+ await cruiseTables(db);const now=clock();
+ // SQLite checks the exact active round, open interval, and duplicate in one statement.
+ const r=await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_ballot_v2(round,actor,choice) SELECT round,?,? FROM web_tv_live_cruise_round_v2 WHERE slot=1 AND round=? AND started_at+40000<=? AND closes_at>? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v2 WHERE round=?)<10000').bind(who,input.choice,input.id,now,now,input.id).run();
+ return r.meta?.changes===1;
 }
 export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.now,readSafety=()=>webQuakeState({clock})}={}){
  try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable',items:[]},503);}
  if(!tvChannelAllowed(env,'live-cruise',clock()))return json({schema:1,status:'waiting',items:[]});
- if(request.method!=='GET')return json({status:'method-not-allowed'},405);
+ if(!['GET','POST'].includes(request.method))return json({status:'method-not-allowed'},405);
  if(env.LIVE_CRUISE_ENABLED!=='1')return json({schema:1,status:'disabled',items:[]});
  try{
   const safety=await readSafety();
   if(safety?.quakeHealthy!==true||safety.quake)return json({schema:1,status:'suspended',reason:safety?.quakeHealthy===true?'quake':'safety-unavailable',items:[]});
+  const token=env.WEB_TV_POLL_TOKEN;
+  if(typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)||!env.KICK_GIFT_DB)return json({schema:1,status:'waiting',reason:'poll-not-configured',items:[]},request.method==='GET'?200:503);
+  if(request.method==='POST'){
+   if(request.headers.get('origin')!==new URL(request.url).origin)return json({status:'forbidden'},403);
+   let input;try{input=await readBody(request);}catch{return json({status:'invalid'},400);}
+   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(input?.id||'')||!/^[a-f0-9]{32}$/.test(input?.session||'')||![1,2].includes(input?.choice))return json({status:'invalid'},400);
+   const accepted=await castLiveCruiseVote(env.KICK_GIFT_DB,token,input,clock);
+   return json({status:accepted?'accepted':'not-accepted'},accepted?200:409);
+  }
   const frames=await readFrames();let ai=null;try{ai=await readAi(frames);}catch{}
   let allowlist=[];try{const a=JSON.parse(env.LIVE_CRUISE_EMBED_ALLOWLIST||'[]');if(Array.isArray(a)&&a.length<=100&&a.every(x=>typeof x==='string'&&/^kick\|[a-z0-9_-]{1,40}\|\d{1,16}$/.test(x)))allowlist=a;}catch{}
   return json(await sharedLiveCruise(env.KICK_GIFT_DB,buildCruisePlan(frames,ai,clock(),allowlist),clock));
