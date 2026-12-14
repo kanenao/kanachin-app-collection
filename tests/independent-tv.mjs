@@ -364,3 +364,20 @@ assert.doesNotMatch(webCasterIntro(introSlot,{...introNext,from:now+61000},now).
 assert.match(tvHtml,/kind!=='quake'&&programmeSpeech/);
 assert.match(tvHtml,/if\(rankingSlot\)\{void refreshGift\(d.observedAt\);void refreshArticle/);
 new Function(tvHtml.match(/<script id="web-independent-station">([\s\S]*?)<\/script>/)[1]);
+
+
+/* Shared cruise caster: bounded programme text, opt-in and vote-window priority. */
+const cruiseCasterHelper=tvHtml.match(/\/\/ BEGIN CRUISE CASTER TEXT\r?\n([\s\S]*?)\/\/ END CRUISE CASTER TEXT/);
+assert.ok(cruiseCasterHelper);
+const {cruiseCasterText,cruiseCasterEligible}=new Function(cruiseCasterHelper[1]+';return {cruiseCasterText,cruiseCasterEligible};')();
+assert.match(cruiseCasterText('live',{platform:'kick',name:'配信者A',title:'雑談'}),/配信者Aさんの配信です/);
+assert.match(cruiseCasterText('video-cruise',{platform:'youtube',title:'動画A'}),/YouTubeの動画、動画A/);
+assert.match(cruiseCasterText('feature',{platform:'nico',person:'人物A',title:'動画A'}),/人物Aの特集/);
+assert.equal(cruiseCasterText('live',{platform:'youtube',name:'配信者A',title:'雑談'}),null);
+assert.equal(cruiseCasterText('live',{platform:'nico',name:'配信者A',title:'https://example.com'}),null);
+assert.equal(cruiseCasterText('video-cruise',{platform:'nico',title:'<script>'}),null);
+assert.equal(cruiseCasterEligible(now,now+8000),true);
+assert.equal(cruiseCasterEligible(now,now+7999),false);
+assert.match(tvHtml,/id="crCasterAudio"[^>]*aria-pressed="false"/);
+assert.match(tvHtml,/id="videoCasterAudio"[^>]*aria-pressed="false"/);
+for(const x of tvHtml.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g))new Function(x[1]);
