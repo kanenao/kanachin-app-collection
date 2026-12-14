@@ -1,4 +1,5 @@
 import {featurePeople,webVideoFeature} from './web-tv-video-feature.mjs';
+import {tvAdminEnv,tvChannelAllowed} from './web-tv-admin.mjs';
 // Shared broadcast clock, with operator-approved media and verified durations only.
 const clean=(s,max)=>typeof s==='string'&&s.trim()&&s.length<=max&&!/[\u0000-\u001f\u007f<>]/u.test(s)?s.trim():null;
 export function sharedFeaturePlan(raw,automatic=false){
@@ -54,18 +55,80 @@ export async function autoSharedFeaturePlan(env,clock=Date.now,discover=webVideo
  await db.prepare('DELETE FROM web_tv_auto_feature_v2 WHERE epoch<?').bind(window.epoch-86400000).run();
  return row?sharedFeaturePlan(row.payload,true):null;
 }
+// Optional request queue. Only operator-approved catalog entries may be enqueued.
+const queueTable='CREATE TABLE IF NOT EXISTS web_tv_request_v1 (id TEXT PRIMARY KEY, media_key TEXT NOT NULL, actor TEXT NOT NULL, requested_at INTEGER NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, payload TEXT NOT NULL)';
+const queueIndex='CREATE INDEX IF NOT EXISTS web_tv_request_end_v1 ON web_tv_request_v1(ends_at)';
+export function requestCatalog(env){
+ let items;try{items=JSON.parse(env.WEB_TV_CRUISE_REQUEST_CATALOG||'[]');}catch{return null;}
+ if(!Array.isArray(items)||items.length>100)return null;
+ if(!items.length)return [];
+ return sharedFeaturePlan(JSON.stringify({schema:1,epoch:1,version:'catalog',items}))?.items??null;
+}
+async function queueReady(db){await db.prepare(queueTable).run();await db.prepare(queueIndex).run();}
+export function requestQueuePlan(rows,now){
+ if(!Array.isArray(rows)||rows.length>30)throw Error('queue size');
+ const live=rows.filter(r=>Number.isSafeInteger(r.ends_at)&&r.ends_at>now);
+ if(!live.length)return null;
+ const items=[];let cursor=live[0].starts_at;
+ if(!Number.isSafeInteger(cursor)||cursor<=0||typeof live[0].id!=='string'||!/^[a-f0-9-]{36}$/.test(live[0].id))throw Error('queue');
+ for(const row of live){
+  const item=JSON.parse(row.payload);
+  if(row.starts_at!==cursor||!Number.isSafeInteger(item.durationSeconds)||row.ends_at!==cursor+item.durationSeconds*1000)throw Error('queue');
+  items.push({...item,approved:true});cursor=row.ends_at;
+ }
+ const plan=sharedFeaturePlan(JSON.stringify({schema:1,epoch:live[0].starts_at,version:'request-'+live[0].id,items}));
+ if(!plan)throw Error('queue');return plan;
+}
+export async function resolveVideoCruisePlan(env,now){
+ if(env.WEB_TV_CRUISE_REQUEST_ENABLED!=='1')return sharedFeaturePlan(env.WEB_TV_SHARED_CRUISE_PLAN);
+ const db=env.KICK_GIFT_DB;if(!db)throw Error('queue binding');await queueReady(db);
+ const rows=await db.prepare('SELECT id,starts_at,ends_at,payload FROM web_tv_request_v1 WHERE ends_at>? ORDER BY starts_at,id LIMIT 31').bind(now).all();
+ return requestQueuePlan(rows.results,now);
+}
+export async function videoRequestRoute(request,env,clock=Date.now,quakeCheck){
+ const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
+ const token=env.WEB_TV_POLL_TOKEN,db=env.KICK_GIFT_DB;
+ if(env.WEB_TV_CRUISE_REQUEST_ENABLED!=='1'||env.WEB_TV_SHARED_CRUISE_ENABLED!=='1'||typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)||!db)return json({schema:1,status:'disabled',items:[]},request.method==='GET'?200:404);
+ if(!['GET','POST'].includes(request.method))return json({status:'method-not-allowed'},405);
+ let input;
+ if(request.method==='POST'){
+  if(request.headers.get('origin')!==new URL(request.url).origin)return json({status:'forbidden'},403);
+  if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||'')||!request.body)return json({status:'invalid'},400);
+  const reader=request.body.getReader(),decoder=new TextDecoder();let body='',size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>512)throw Error('size');body+=decoder.decode(value,{stream:true});}input=JSON.parse(body+decoder.decode());}catch{return json({status:'invalid'},400);}finally{await reader.cancel().catch(()=>{});}
+  if(typeof input?.key!=='string'||input.key.length>50)return json({status:'invalid'},400);
+ }
+ try{
+  env=await tvAdminEnv(env);const catalog=requestCatalog(env);
+  if(!catalog)throw Error('catalog');
+  const safety=await quakeCheck();const now=clock();
+  if(safety?.quakeHealthy!==true||safety.quake||!tvChannelAllowed(env,'video-cruise',now))return json({schema:1,status:'suspended',items:[]},request.method==='GET'?200:409);
+  if(request.method==='GET')return json({schema:1,status:'ok',items:catalog});
+  const item=catalog.find(v=>v.key===input.key);if(!item)return json({status:'not-approved'},400);
+  const ip=request.headers.get('cf-connecting-ip');if(!ip||ip.length>64||!/^[0-9a-f:.]+$/i.test(ip))return json({status:'unavailable'},503);
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const actor=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode('tv-request|'+ip))),b=>b.toString(16).padStart(2,'0')).join('');
+  await queueReady(db);const at=clock(),duration=item.durationSeconds*1000;
+  await db.prepare('DELETE FROM web_tv_request_v1 WHERE ends_at<=? AND requested_at<=?').bind(at-86400000,at-86400000).run();
+  // One atomic insert allocates the next non-overlapping slot; limits and duplicates are checked within it.
+  const sql='INSERT INTO web_tv_request_v1(id,media_key,actor,requested_at,starts_at,ends_at,payload) SELECT ?,?,?,?, MAX(?,COALESCE(MAX(ends_at),0)), MAX(?,COALESCE(MAX(ends_at),0))+?,? FROM web_tv_request_v1 WHERE ends_at>? HAVING COUNT(*)<30 AND MAX(?,COALESCE(MAX(ends_at),0))+?<=? AND NOT EXISTS(SELECT 1 FROM web_tv_request_v1 WHERE media_key=? AND ends_at>?) AND NOT EXISTS(SELECT 1 FROM web_tv_request_v1 WHERE actor=? AND requested_at>?)';
+  const result=await db.prepare(sql).bind(crypto.randomUUID(),item.key,actor,at,at,at,duration,JSON.stringify(item),at,at,duration,at+21600000,item.key,at,actor,at-60000).run();
+  return json({status:result.meta?.changes===1?'accepted':'queue-limit-or-duplicate'},result.meta?.changes===1?202:409);
+ }catch{return json({schema:1,status:'unavailable',items:[]},503);}
+}
 export async function sharedFeatureRoute(request,env,clock=Date.now,quakeCheck,channel='feature'){
  const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
  if(request.method!=='GET')return json({status:'method-not-allowed'},405);
  if(!['feature','video-cruise'].includes(channel)||(channel==='feature'?env.WEB_TV_SHARED_FEATURE_ENABLED:env.WEB_TV_SHARED_CRUISE_ENABLED)!=='1')return json({schema:1,status:'disabled',serverNow:clock(),items:[]});
- let plan=sharedFeaturePlan(channel==='feature'?env.WEB_TV_SHARED_FEATURE_PLAN:env.WEB_TV_SHARED_CRUISE_PLAN);
+ let plan=channel==='feature'?sharedFeaturePlan(env.WEB_TV_SHARED_FEATURE_PLAN):null;
  try{const q=await quakeCheck();if(q?.quakeHealthy!==true||q.quake)return json({schema:1,status:'interrupted',reason:q?.quake?'quake':'quake-unavailable',serverNow:clock(),items:[]});}
  catch{return json({schema:1,status:'interrupted',reason:'quake-unavailable',serverNow:clock(),items:[]});}
  if(channel==='feature'&&!env.WEB_TV_SHARED_FEATURE_PLAN){try{plan=await autoSharedFeaturePlan(env,clock);}catch{}}
- if(!plan)return json({schema:1,status:'waiting',serverNow:clock(),items:[]});
+ if(channel==='video-cruise'){try{plan=await resolveVideoCruisePlan(env,clock());}catch{return json({schema:1,status:'unavailable',serverNow:clock(),items:[]},503);}}
+ if(!plan)return json({schema:1,status:'waiting',serverNow:clock(),items:[],reason:channel==='video-cruise'?'request-waiting':'no-plan'});
  const now=clock();
  // Requests are played once in FIFO order; features continue to loop.
- if(channel==='video-cruise'&&now>=plan.epoch+plan.items.reduce((sum,v)=>sum+v.durationSeconds*1000,0))return json({schema:1,status:'waiting',channel,serverNow:now,current:null,items:[]});
+ if(channel==='video-cruise'&&now>=plan.epoch+plan.items.reduce((sum,v)=>sum+v.durationSeconds*1000,0))return json({schema:1,status:'waiting',channel,serverNow:now,current:null,items:[],reason:'request-waiting'});
  const state=sharedFeatureState(plan,now);
  return json({...state,channel,...(channel==='video-cruise'&&state.index===plan.items.length-1?{next:null}:{})});
 }

@@ -1,6 +1,6 @@
 import {tvAdminRoute,tvHeartbeatRoute,tvAdminEnv,tvChannelAllowed} from './web-tv-admin.mjs';
 import {webStationState,webQuakeState} from './web-tv-station.mjs';
-import {sharedFeatureRoute} from './web-tv-shared-feature.mjs';
+import {sharedFeatureRoute,videoRequestRoute} from './web-tv-shared-feature.mjs';
 import {webTvCommentsRoute} from './web-tv-comments.mjs';
 import {webTvPollRoute} from './web-tv-poll.mjs';
 import {videoPollRoute} from './web-tv-video-poll.mjs';
@@ -68,6 +68,7 @@ export async function independentTvRoute(request,env,clock=Date.now){
  if(sharedMode==='admin')return tvAdminRoute(request,env,clock);
  if(sharedMode==='heartbeat')return tvHeartbeatRoute(request,env,clock);
  if(sharedMode==='video-cruise-poll')return videoPollRoute(request,env,clock);
+ if(sharedMode==='video-cruise-request')return videoRequestRoute(request,env,clock,()=>webQuakeState({clock}));
  if(request.method==='GET'&&['web','feature','video-cruise',null].includes(sharedMode)){
   try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable'},503);}
   if(!tvChannelAllowed(env,sharedMode||'obs',clock()))return json({schema:1,status:'waiting',serverNow:clock(),reason:'outside-broadcast-hours',items:[]});

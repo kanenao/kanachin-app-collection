@@ -259,3 +259,21 @@ for(const x of tvHtml.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g))new F
 
 assert.doesNotMatch(tvHtml,/id="crNext"|id="crSkip"|自分の視聴のみ・共通投票ではありません/);
 console.log('Shared LIVE cruise selection, late join and fail-closed playback passed');
+
+
+/* Approved request queue: fixed media identities, contiguous server slots and stable current occurrence. */
+import {requestCatalog,requestQueuePlan,videoRequestRoute} from '../rankings/web-tv-shared-feature.mjs';
+const rqVideo={platform:'youtube',id:'abcdefghijk',title:'動画A',person:'試験',durationSeconds:60,approved:true};
+const rqOther={...rqVideo,id:'abcdefghij2',title:'動画B'};
+const rqEnv={WEB_TV_CRUISE_REQUEST_CATALOG:JSON.stringify([rqVideo,rqOther])};
+assert.equal(requestCatalog(rqEnv).length,2);
+assert.equal(requestCatalog({WEB_TV_CRUISE_REQUEST_CATALOG:JSON.stringify([{...rqVideo,approved:false}])}),null);
+const rqRows=[{id:'12345678-1234-4321-8765-123456789abc',starts_at:now,ends_at:now+60000,payload:JSON.stringify(rqVideo)},{id:'12345678-1234-4321-8765-123456789abd',starts_at:now+60000,ends_at:now+120000,payload:JSON.stringify(rqOther)}];
+assert.equal(requestQueuePlan(rqRows,now).items.length,2);
+assert.equal(requestQueuePlan(rqRows,now+60000).items[0].id,rqOther.id);
+assert.equal(requestQueuePlan(rqRows,now+120000),null);
+assert.throws(()=>requestQueuePlan([rqRows[0],{...rqRows[1],starts_at:now+61000}],now));
+assert.equal(requestQueuePlan([rqRows[0]],now).version,requestQueuePlan(rqRows,now).version);
+assert.equal((await (await videoRequestRoute(new Request('https://example.com/api/independent-tv?mode=video-cruise-request'),{})).json()).status,'disabled');
+for(const id of ['videoColorBars','videoRequestControls','videoRequestSelect','videoRequestSend'])assert.ok(tvHtml.includes('id="'+id+'"'));
+for(const x of tvHtml.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g))new Function(x[1]);

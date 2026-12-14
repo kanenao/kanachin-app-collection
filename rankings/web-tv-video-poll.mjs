@@ -1,5 +1,5 @@
 // Video-cruise-only, per programme feedback. Never mutates the common broadcast clock.
-import {sharedFeaturePlan,sharedFeatureState} from './web-tv-shared-feature.mjs';
+import {resolveVideoCruisePlan,sharedFeatureState} from './web-tv-shared-feature.mjs';
 import {tvAdminEnv,tvChannelAllowed} from './web-tv-admin.mjs';
 import {webQuakeState} from './web-tv-station.mjs';
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
@@ -37,7 +37,7 @@ export async function videoPollRoute(request,env,clock=Date.now,readSafety=()=>w
   const safe=await readSafety();let now=clock();
   if(safe?.quakeHealthy!==true||safe.quake)return json({schema:1,status:'suspended',poll:null},request.method==='GET'?200:409);
   if(!tvChannelAllowed(env,'video-cruise',now))return json({schema:1,status:'waiting',poll:null},request.method==='GET'?200:409);
-  const plan=sharedFeaturePlan(env.WEB_TV_SHARED_CRUISE_PLAN),poll=await videoPollWindow(plan,now);
+  const plan=await resolveVideoCruisePlan(env,now),poll=await videoPollWindow(plan,now);
   if(!poll)return json({schema:1,status:'waiting',poll:null},request.method==='GET'?200:409);
   await db.prepare(table).run();await db.prepare(index).run();
   await db.prepare('DELETE FROM web_tv_video_ballot_v1 WHERE expires_at<=?').bind(now).run();
