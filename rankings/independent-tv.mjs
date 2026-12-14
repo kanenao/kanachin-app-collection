@@ -1,0 +1,131 @@
+import {tvAdminRoute,tvHeartbeatRoute,tvAdminEnv,tvChannelAllowed} from './web-tv-admin.mjs';
+import {webStationState,webQuakeState} from './web-tv-station.mjs';
+import {sharedFeatureRoute} from './web-tv-shared-feature.mjs';
+import {webTvCommentsRoute} from './web-tv-comments.mjs';
+import {webTvPollRoute} from './web-tv-poll.mjs';
+// Experimental independent TV channel. No OBS credentials or video ingest here.
+const TTL=45000, MAX_BYTES=32768;
+const integer=Number.isSafeInteger;
+const clean=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f<>]/u.test(v)?v.trim():null;
+export function validateTvState(d,now=Date.now()){
+ if(d?.schema!==1||!integer(d.observedAt)||d.observedAt>now||now-d.observedAt>=TTL||typeof d.live!=='boolean')return null;
+ const title=clean(d.title,150);if(!title)return null;
+ const startedAt=d.live?d.startedAt:null;if(d.live&&(!integer(startedAt)||startedAt<=0||startedAt>d.observedAt))return null;
+ if(!Array.isArray(d.schedule)||d.schedule.length>48)return null;
+ const schedule=[];let end=0;
+ for(const p of d.schedule){
+  const name=clean(p?.title,150);
+  if(!name||!integer(p.from)||!integer(p.to)||p.from>=p.to||p.from<end||p.from<now-86400000||p.to>now+7*86400000)return null;
+  if(p.kind!==undefined&&p.kind!=='live-cruise'&&p.kind!=='normal')return null;
+  schedule.push({title:name,from:p.from,to:p.to,...(p.kind?{kind:p.kind}:{})});end=p.to;
+ }
+ // Cruise is operator-supplied, time-bounded program metadata, not proof of permission or playback.
+ const c=d.cruise;
+ const cruiseName=clean(c?.name,100),cruiseTitle=clean(c?.title,150);
+ const validCruise=d.live&&c&&integer(c.observedAt)&&c.observedAt>=startedAt&&c.observedAt<=d.observedAt&&d.observedAt-c.observedAt<=15000&&now-c.observedAt<TTL&&cruiseName&&cruiseTitle&&typeof c.id==='string'&&((c.platform==='nico'&&/^lv[0-9]{5,15}$/.test(c.id))||(c.platform==='kick'&&/^[a-z0-9_-]{1,40}$/.test(c.id)))&&integer(c.position)&&integer(c.total)&&c.position>=1&&c.position<=c.total&&c.total<=100;
+ const cruise=validCruise?{platform:c.platform,id:c.id,name:cruiseName,title:cruiseTitle,position:c.position,total:c.total,observedAt:c.observedAt}:null;
+ const viewerSessions=d.viewerSessions;
+ const validSessions=d.live&&viewerSessions?.source==='mediamtx-hls-sessions'&&integer(viewerSessions.count)&&viewerSessions.count>=0&&viewerSessions.count<=1000000&&integer(viewerSessions.observedAt)&&viewerSessions.observedAt>=startedAt&&viewerSessions.observedAt<=d.observedAt&&d.observedAt-viewerSessions.observedAt<=15000;
+ return {schema:1,observedAt:d.observedAt,live:d.live,title,startedAt,schedule,...(cruise?{cruise}:{}),...(validSessions?{viewerSessions:{source:'mediamtx-hls-sessions',count:viewerSessions.count,observedAt:viewerSessions.observedAt}}:{})};
+}
+export function tvWatchUrl(value){
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.href.length<=500?u.href:null;}catch{return null;}
+}
+// Dedicated HTTPS origin, never a URL supplied by OBS or a viewer.
+export function tvMediaOrigin(value){
+ if(typeof value!=='string'||value.length>250||value!==value.trim()||!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}\/?$/i.test(value))return null;
+ const origin=value.replace(/\/$/,'').toLowerCase();return origin.endsWith('.localhost')?null:origin;
+}
+export function tvMediaPlayer(value){const origin=tvMediaOrigin(value);return origin?origin+'/tv/?controls=true&autoplay=true&muted=true&playsInline=true':null;}
+export function tvPageHtml(html,env,url){
+ const mode=url.searchParams.get('mode');
+ return env.WEB_TV_ENABLED==='1'&&mode!=='obs'?html.replace('data-default-tv-mode="obs"','data-default-tv-mode="web"'):html;
+}
+export function tvPagePolicy(env){
+ const origin=env.INDEPENDENT_TV_ENABLED==='1'?tvMediaOrigin(env.INDEPENDENT_TV_MEDIA_ORIGIN):null;
+ const hosts=[origin,env.LIVE_CRUISE_ENABLED==='1'?'https://player.kick.com':null].filter(Boolean);
+ if(env.WEB_TV_SHARED_FEATURE_ENABLED==='1'||env.WEB_TV_SHARED_CRUISE_ENABLED==='1')hosts.push('https://www.youtube.com','https://embed.nicovideo.jp');
+ return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src "+(hosts.join(' ')||"'none'");
+}
+const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
+const table='CREATE TABLE IF NOT EXISTS independent_tv_state_v1 (id INTEGER PRIMARY KEY CHECK(id=1), observed_at INTEGER NOT NULL, payload TEXT NOT NULL)';
+async function auth(request,token){
+ const h=request.headers.get('authorization')||'';if(h.length>160||!h.startsWith('Bearer '))return false;
+ const digest=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
+ const a=await digest(h.slice(7)),b=await digest(token);let diff=0;for(let i=0;i<32;i++)diff|=a[i]^b[i];return diff===0;
+}
+async function readBody(request){
+ if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||'')||!request.body)throw Error('json');
+ const reader=request.body.getReader(),decoder=new TextDecoder();let bytes=0,s='';
+ try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BYTES)throw Error('size');s+=decoder.decode(value,{stream:true});}return JSON.parse(s+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
+}
+export async function independentTvRoute(request,env,clock=Date.now){
+ const sharedMode=new URL(request.url).searchParams.get('mode');
+ if(sharedMode==='admin')return tvAdminRoute(request,env,clock);
+ if(sharedMode==='heartbeat')return tvHeartbeatRoute(request,env,clock);
+ if(request.method==='GET'&&['web','feature','video-cruise',null].includes(sharedMode)){
+  try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable'},503);}
+  if(!tvChannelAllowed(env,sharedMode||'obs',clock()))return json({schema:1,status:'waiting',serverNow:clock(),reason:'outside-broadcast-hours',items:[]});
+ }
+ if(['feature','video-cruise'].includes(sharedMode))return sharedFeatureRoute(request,env,clock,()=>webQuakeState({clock}),sharedMode);
+ if(new URL(request.url).searchParams.get('mode')==='poll')return webTvPollRoute(request,env,clock);
+ if(new URL(request.url).searchParams.get('mode')==='comments')return webTvCommentsRoute(request,env,clock);
+ if(new URL(request.url).searchParams.get('mode')==='web'){
+  if(request.method!=='GET')return json({status:'method-not-allowed'},405);
+  if(env.WEB_TV_ENABLED!=='1')return json({schema:1,status:'disabled',mode:'web'});
+  try{return json(await webStationState({clock,env}));}catch{return json({schema:1,status:'unavailable',mode:'web'},503);}
+ }
+ const token=env.INDEPENDENT_TV_TOKEN,db=env.KICK_GIFT_DB;
+ if(env.INDEPENDENT_TV_ENABLED!=='1'||typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)||!db)return json({schema:1,status:'disabled'},request.method==='GET'?200:404);
+ if(request.method==='POST'){
+  if(!await auth(request,token))return json({status:'unauthorized'},401);
+  let state;try{state=validateTvState(await readBody(request),clock());}catch{}if(!state)return json({status:'invalid'},400);
+  try{await db.prepare(table).run();const r=await db.prepare('INSERT INTO independent_tv_state_v1 (id,observed_at,payload) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET observed_at=excluded.observed_at,payload=excluded.payload WHERE excluded.observed_at>independent_tv_state_v1.observed_at').bind(state.observedAt,JSON.stringify(state)).run();return r.meta?.changes===1?json({status:'accepted'}):json({status:'older-or-duplicate'},409);}catch{return json({status:'unavailable'},503);}
+ }
+ if(request.method!=='GET')return json({status:'method-not-allowed'},405);
+ try{const row=await db.prepare('SELECT payload FROM independent_tv_state_v1 WHERE id=1').first(),state=validateTvState(JSON.parse(row?.payload||'null'),clock());
+  if(!state)return json({schema:1,status:'unavailable'});
+  if(state.viewerSessions&&clock()-state.viewerSessions.observedAt>=45000)delete state.viewerSessions;
+  return json({...state,status:state.live?'live':'offline',watchUrl:state.live?tvWatchUrl(env.INDEPENDENT_TV_WATCH_URL):null,playerUrl:state.live?tvMediaPlayer(env.INDEPENDENT_TV_MEDIA_ORIGIN):null});
+ }catch{return json({schema:1,status:'unavailable'});}
+}
+
+// Independent web cruise. Compare AI scores only within an identical model/coverage group.
+export function buildCruisePlan(frames,ai,now=Date.now(),allowlist=[]){
+ const validId=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/.test(id):/^[a-z0-9_-]{1,40}$/.test(id));
+ const approved=ai?.status==='ok'&&ai.publication==='human-reviewed'&&integer(ai.generatedAt)&&ai.generatedAt<=now&&integer(ai.expiresAt)&&ai.expiresAt>now&&Array.isArray(ai.rows)&&ai.rows.length<=150;
+ const queues={nico:[],kick:[]};
+ for(const p of ['nico','kick']){
+  const f=frames?.[p],at=Date.parse(f?.fetchedAt);
+  if(f?.status!=='ok'||f.home!==true||f.stale!==false||!Number.isFinite(at)||at>now||now-at>=90000||!Array.isArray(f.entries)||f.entries.length>150)continue;
+  const counts=new Map();for(const r of f.entries)if(validId(p,r?.id))counts.set(r.id,(counts.get(r.id)||0)+1);
+  const candidates=new Map();
+  for(const r of f.entries){
+   if(!validId(p,r?.id)||counts.get(r.id)!==1||r.stale===true||r.held===true)continue;
+   const startedAt=typeof r.startedAt==='number'?r.startedAt:Date.parse(r.startedAt),name=clean(r.name,150),title=clean(r.title,250);
+   if(!integer(startedAt)||startedAt<=0||startedAt>at||!name||!title)continue;
+   const key=p+'|'+r.id+'|'+startedAt;
+   const canEmbed=p==='kick'&&allowlist.includes(key);
+   candidates.set(r.id,{platform:p,id:r.id,key,startedAt,name,title,rank:integer(r.rank)&&r.rank>0?r.rank:null,score:Number.isFinite(r.overallScore)&&r.overallScore>0?r.overallScore:null,expiresAt:at+90000,source:'ranking',reason:'総合勢い・ランキング取得値',watchUrl:p==='nico'?'https://live.nicovideo.jp/watch/'+r.id:'https://kick.com/'+r.id,playerUrl:canEmbed?'https://player.kick.com/'+r.id+'?autoplay=true&muted=true':null});
+  }
+  const groups=new Map(),seen=new Map();
+  if(approved)for(const r of ai.rows){const c=candidates.get(r?.id);if(r?.platform===p&&c&&r.startedAt===c.startedAt&&r.key===c.key&&integer(r.observedAt)&&r.observedAt>=c.startedAt&&r.observedAt<=now&&integer(r.expiresAt)&&r.expiresAt>now&&integer(r.points)&&integer(r.maxPoints)&&r.maxPoints>0&&r.points>=0&&r.points<=r.maxPoints&&clean(r.model,80)&&['metadata-only','content-excerpt'].includes(r.scope)&&Array.isArray(r.coverage)&&r.coverage.length&&clean(r.reason,180)){const g=JSON.stringify([r.model,r.scope,r.coverage,r.maxPoints]);if(!groups.has(g))groups.set(g,[]);groups.get(g).push({c,r});seen.set(r.id,(seen.get(r.id)||0)+1);}}
+  const comparable=[...groups.entries()].map(([g,rs])=>[g,rs.filter(({r})=>seen.get(r.id)===1)]).filter(([,rs])=>rs.length).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]))[0]?.[1]||[];
+  comparable.sort((a,b)=>b.r.points-a.r.points||a.c.id.localeCompare(b.c.id));
+  for(const {c,r} of comparable){queues[p].push({...c,source:'reviewed-ai',reason:r.reason,expiresAt:Math.min(c.expiresAt,r.expiresAt,ai.expiresAt)});candidates.delete(c.id);}
+  queues[p].push(...[...candidates.values()].filter(c=>c.score!==null||c.rank!==null).sort((a,b)=>(b.score??-1)-(a.score??-1)||(a.rank??999)-(b.rank??999)||a.id.localeCompare(b.id)));
+ }
+ const items=[];for(const source of ['reviewed-ai','ranking']){const q=Object.fromEntries(['nico','kick'].map(p=>[p,queues[p].filter(x=>x.source===source)]));while(items.length<30&&(q.nico.length||q.kick.length))for(const p of ['nico','kick'])if(items.length<30&&q[p].length)items.push(q[p].shift());}
+ return {schema:1,status:items.length?'ok':'unavailable',generatedAt:now,slotSeconds:60,items};
+}
+export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.now}={}){
+ try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable',items:[]},503);}
+ if(!tvChannelAllowed(env,'live-cruise',clock()))return json({schema:1,status:'waiting',items:[]});
+ if(request.method!=='GET')return json({status:'method-not-allowed'},405);
+ if(env.LIVE_CRUISE_ENABLED!=='1')return json({schema:1,status:'disabled',items:[]});
+ try{
+  const frames=await readFrames();let ai=null;try{ai=await readAi(frames);}catch{}
+  let allowlist=[];try{const a=JSON.parse(env.LIVE_CRUISE_EMBED_ALLOWLIST||'[]');if(Array.isArray(a)&&a.length<=100&&a.every(x=>typeof x==='string'&&/^kick\|[a-z0-9_-]{1,40}\|\d{1,16}$/.test(x)))allowlist=a;}catch{}
+  return json(buildCruisePlan(frames,ai,clock(),allowlist));
+ }catch{return json({schema:1,status:'unavailable',items:[]});}
+}

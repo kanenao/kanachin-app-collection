@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {mediaEvidence,validateJournalism,analyzeJournalism}=require('../tools/live-ai-journalism.cjs');
+const now=Date.parse('2026-12-07T00:40:00+09:00'),started=now-60000,key='nico|lv123456|'+started;
+const input={platform:'nico',id:'lv123456',startedAt:started,observedAt:now,title:'試験番組',metrics:{commentDelta:20},mediaOptIn:true,mediaEvidence:Object.fromEntries(['comments','audio','video'].map(k=>[k,{sessionKey:key,from:started,to:now,text:'匿名化された観測資料'}]))};
+assert.equal(Object.keys(mediaEvidence(input,now)).length,3);
+assert.equal(Object.keys(mediaEvidence({...input,mediaOptIn:false},now)).length,0);
+assert.equal(Object.keys(mediaEvidence({...input,mediaEvidence:{audio:{...input.mediaEvidence.audio,sessionKey:'other'}}},now)).length,0);
+const output={newspaper:{headline:'配信記事',body:'観測資料に基づく記事'},news:{category:'視聴者の反応',headline:'反応の変化',body:'観測した変化',reason:'ニュース性の判断',references:['comments','metrics']}};
+const reply=raw=>async()=>new Response(JSON.stringify({done:true,message:{role:'assistant',content:JSON.stringify(raw)}}),{headers:{'content-type':'application/json'}});
+(async()=>{const full=await analyzeJournalism(input,{model:'test',fetcher:reply(output),clock:()=>now});assert.equal(full.newspaper.headline,'配信記事');assert.equal(full.news.headline,'反応の変化');assert.ok(!JSON.stringify(full).includes('匿名化された観測資料'));assert.equal(await analyzeJournalism({...input,mediaOptIn:false},{model:'test',fetcher:reply(output),clock:()=>now}),null);const noNews=await analyzeJournalism(input,{model:'test',fetcher:reply({...output,news:null}),clock:()=>now});assert.equal(noNews.news,null);assert.equal(validateJournalism({...full,coverage:['audio']},now),null);assert.equal(validateJournalism({...full,news:{...full.news,references:['unknown']}},now),null);assert.equal(validateJournalism({...full,intervals:{...full.intervals,video:{from:started-1000,to:started}}},now),null);console.log('AI journalism: distinct newspaper/news, full coverage, session identity, no fabricated or raw evidence output passed');})().catch(e=>{console.error(e);process.exitCode=1;});

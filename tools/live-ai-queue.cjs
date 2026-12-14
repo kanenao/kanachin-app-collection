@@ -19,6 +19,13 @@ function createAnalysisQueue({enabled=false,model,run=analyze,clock=Date.now,min
    if(old&&old.observedAt>e.observedAt)return false;
    next.set(e.key,{input:copy(input),observedAt:e.observedAt,platform:e.platform});
   }
+  // Any evidence change invalidates a previous draft and in-flight attempt.
+  // This is especially important when comment/media consent is withdrawn.
+  for(const [k,v] of next){
+   const old=active.get(k)?.input;if(!old)continue;
+   const changed=old.observedAt!==v.input.observedAt||old.title!==v.input.title||old.excerptOptIn!==v.input.excerptOptIn||old.contentExcerpt!==v.input.contentExcerpt||old.excerptKind!==v.input.excerptKind||JSON.stringify(old.metrics||{})!==JSON.stringify(v.input.metrics||{});
+   if(changed){drafts.delete(k);attempts.delete(k);}
+  }
   active.clear();for(const [k,v] of next)active.set(k,v);
   for(const k of drafts.keys())if(!active.has(k))drafts.delete(k);
   for(const k of attempts.keys())if(!active.has(k))attempts.delete(k);
