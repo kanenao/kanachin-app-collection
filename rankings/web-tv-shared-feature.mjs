@@ -25,19 +25,19 @@ export function sharedFeatureState(plan,now=Date.now()){
 }
 // A single persisted plan per hour, never separate random lists per viewer.
 const autoTable='CREATE TABLE IF NOT EXISTS web_tv_auto_feature_v2 (id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, payload TEXT NOT NULL, lease_until INTEGER NOT NULL)';
-export function autoFeatureWindow(people,now){
- if(!people.length)return null;const epoch=Math.floor(now/3600000)*3600000;
- return {epoch,person:people[Math.floor(epoch/3600000)%people.length]};
+export function autoFeatureWindow(people,now,minutes=60){
+ if(!people.length)return null;const period=Number.isSafeInteger(minutes)&&minutes>=15&&minutes<=180&&minutes%15===0?minutes*60000:3600000;const epoch=Math.floor(now/period)*period;
+ return {epoch,period,person:people[Math.floor(epoch/period)%people.length]};
 }
 export function autoFeaturePayload(window,items){
  const {epoch,person}=window;
  return {schema:1,epoch,version:'auto-'+epoch+'-'+person.id,items:(Array.isArray(items)?items:[]).filter(v=>v&&Number.isSafeInteger(v.durationSeconds)).map(v=>({...v,person:person.name}))};
 }
 export async function autoSharedFeaturePlan(env,clock=Date.now,discover=webVideoFeature){
- const db=env.KICK_GIFT_DB,people=featurePeople(env.WEB_TV_FEATURE_PEOPLE),window=autoFeatureWindow(people,clock());
+ const db=env.KICK_GIFT_DB,people=featurePeople(env.WEB_TV_FEATURE_PEOPLE),window=autoFeatureWindow(people,clock(),Number(env.WEB_TV_FEATURE_ROTATION_MINUTES||60));
  if(!db||!window)return null;
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(people))))).map(v=>v.toString(16).padStart(2,'0')).join('');
- const key=window.epoch+'|'+hash;
+ const key=window.epoch+'|'+window.period+'|'+hash;
  await db.prepare(autoTable).run();
  const get=async()=>db.prepare('SELECT payload FROM web_tv_auto_feature_v2 WHERE id=?').bind(key).first();
  let row=await get();if(row?.payload)return sharedFeaturePlan(row.payload,true);
@@ -46,7 +46,7 @@ export async function autoSharedFeaturePlan(env,clock=Date.now,discover=webVideo
  const lock=await db.prepare("UPDATE web_tv_auto_feature_v2 SET lease_until=? WHERE id=? AND payload='' AND lease_until<=?").bind(lease,key,at).run();
  if(lock.meta?.changes!==1){row=await get();return row?.payload?sharedFeaturePlan(row.payload,true):null;}
  const result=await discover({env:{...env,WEB_TV_FEATURE_ENABLED:'1',WEB_TV_FEATURE_AUTO_DETAILS:'1',WEB_TV_FEATURE_PEOPLE:JSON.stringify([window.person])},clock});
- if(clock()>=window.epoch+3600000)return null;
+ if(clock()>=window.epoch+window.period)return null;
  const raw=JSON.stringify(autoFeaturePayload(window,result?.items));
  if(!sharedFeaturePlan(raw,true))return null;
  await db.prepare("UPDATE web_tv_auto_feature_v2 SET payload=? WHERE id=? AND payload='' AND lease_until=?").bind(raw,key,lease).run();
