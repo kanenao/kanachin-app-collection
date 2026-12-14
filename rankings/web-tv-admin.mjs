@@ -86,7 +86,11 @@ export async function tvAdminRoute(req,env,clock=Date.now){
   await db.prepare('DELETE FROM web_tv_view_metrics_v1 WHERE day<?').bind(day-7).run();
   const rows=await db.prepare('SELECT channel,COUNT(DISTINCT actor) AS sessions,COUNT(DISTINCT CASE WHEN last_seen>=? THEN actor END) AS active FROM web_tv_view_metrics_v1 WHERE day=? GROUP BY channel').bind(now-90000,day).all();
   const programs=await db.prepare('SELECT program,COUNT(DISTINCT actor) AS sessions,COUNT(DISTINCT CASE WHEN last_seen>=? THEN actor END) AS active FROM web_tv_view_metrics_v1 WHERE day=? AND channel=? GROUP BY program').bind(now-90000,day,'web').all();
-  metrics={source:'anonymous-visible-screen-heartbeat',day,channels:rows.results||[],programs:programs.results||[]};
+  // Distinct across channels: switching channels must not inflate the site total.
+  const total=await db.prepare('SELECT COUNT(DISTINCT actor) AS sessions,COUNT(DISTINCT CASE WHEN last_seen>=? THEN actor END) AS active FROM web_tv_view_metrics_v1 WHERE day=?').bind(now-90000,day).first();
+  const history=await db.prepare('SELECT day,COUNT(DISTINCT actor) AS sessions FROM web_tv_view_metrics_v1 WHERE day>=? AND day<=? GROUP BY day ORDER BY day').bind(day-6,day).all();
+  const channelHistory=await db.prepare('SELECT day,channel,COUNT(DISTINCT actor) AS sessions FROM web_tv_view_metrics_v1 WHERE day>=? AND day<=? GROUP BY day,channel ORDER BY day,channel').bind(day-6,day).all();
+  metrics={source:'anonymous-visible-screen-heartbeat',day,total:total?.sessions>0?total:null,channels:rows.results||[],programs:programs.results||[],history:history.results||[],channelHistory:channelHistory.results||[]};
  }
  return json({status:'ok',serverNow:now,...saved,metrics,channels:TV_CHANNELS.map(channel=>({channel,scheduled:tvWindowOpen(saved.config.windows[channel],now),configured:({web:env.WEB_TV_ENABLED,obs:env.INDEPENDENT_TV_ENABLED,'live-cruise':env.LIVE_CRUISE_ENABLED,'video-cruise':env.WEB_TV_SHARED_CRUISE_ENABLED,feature:env.WEB_TV_SHARED_FEATURE_ENABLED})[channel]==='1'}))});
  }catch{return json({status:'unavailable'},503);}
