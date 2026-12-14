@@ -348,6 +348,19 @@ assert.equal(pendingRooms.items[0].room,roomA);
 assert.equal((await independentTvRoute(roomRequest('all','POST',{id:pendingRooms.items[0].id,action:'approve'},true),roomEnv,()=>now)).status,200);
 assert.equal((await (await independentTvRoute(roomRequest(roomA),roomEnv,()=>now)).json()).items[0].text,'こんにちは');
 assert.equal((await (await independentTvRoute(roomRequest(roomB),roomEnv,()=>now)).json()).items.length,0);
+
+const creatorA='creator|nico|user:123',creatorB='creator|nico|channel:123',creatorK='creator|kick|example';
+for(const room of [creatorA,creatorB,creatorK]){assert.equal(validRankingCommentRoom(room,now),true);assert.equal(validRankingCommentRoom(room,now+365*86400000),true);}
+for(const room of ['creator|nico|user:0','creator|nico|lv123456','creator|kick|../bad','creator|kick|Example'])assert.equal(validRankingCommentRoom(room,now),false);
+const later=now+60000;
+assert.equal((await independentTvRoute(roomRequest(creatorA,'POST',{text:'放送後も会話'}),roomEnv,()=>later)).status,202);
+const pendingCreator=await(await independentTvRoute(roomRequest('all','GET',null,true),roomEnv,()=>later)).json();
+const message=pendingCreator.items.find(x=>x.room===creatorA);assert.ok(message);
+assert.equal((await independentTvRoute(roomRequest('all','POST',{id:message.id,action:'approve'},true),roomEnv,()=>later)).status,200);
+assert.equal((await(await independentTvRoute(roomRequest(creatorA),roomEnv,()=>later)).json()).items[0].text,'放送後も会話');
+assert.equal((await(await independentTvRoute(roomRequest(creatorB),roomEnv,()=>later)).json()).items.length,0);
+assert.equal((await(await independentTvRoute(roomRequest(creatorA),roomEnv,()=>later+3600001)).json()).items.length,0);
+console.log('Persistent creator comments: offline posting, moderation, room separation, expiry passed');
 roomDb.close();
 
 
