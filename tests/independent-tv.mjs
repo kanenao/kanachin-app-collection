@@ -277,3 +277,13 @@ assert.equal(requestQueuePlan([rqRows[0]],now).version,requestQueuePlan(rqRows,n
 assert.equal((await (await videoRequestRoute(new Request('https://example.com/api/independent-tv?mode=video-cruise-request'),{})).json()).status,'disabled');
 for(const id of ['videoColorBars','videoRequestControls','videoRequestSelect','videoRequestSend'])assert.ok(tvHtml.includes('id="'+id+'"'));
 for(const x of tvHtml.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g))new Function(x[1]);
+
+// LIVE cruise poll is in the custom stage, never over the third-party iframe.
+const cruiseMarkup=tvHtml.slice(tvHtml.indexOf('<section id="aiCruiseView"'),tvHtml.indexOf('<section id="sharedVideoView"'));
+assert.match(cruiseMarkup,/<div id="crStage"[\s\S]*?<section id="crPoll"[\s\S]*?<\/section><\/div><div class="cr-tools">/);
+assert.match(cruiseMarkup,/<div id="crPollDock"><\/div>/);
+assert.match(tvHtml,/function placePoll\(embedded\)\{const host=by\(embedded\?'crPollDock':'crStage'\)/);
+assert.match(tvHtml,/placePoll\(joined&&allowed\);paintPoll\(now\)/);
+assert.match(tvHtml,/#crStage>#crPoll\{position:absolute;z-index:3;left:50%;top:50%;transform:translate\(-50%,-50%\)/);
+assert.match(tvHtml,/#crPoll\[hidden\]\{display:none!important\}/);
+console.log('LIVE cruise in-player poll and third-party player separation passed');
