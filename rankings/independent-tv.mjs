@@ -123,6 +123,24 @@ export function buildCruisePlan(frames,ai,now=Date.now(),allowlist=[]){
  const items=[];for(const source of ['reviewed-ai','ranking']){const q=Object.fromEntries(['nico','kick'].map(p=>[p,queues[p].filter(x=>x.source===source)]));while(items.length<30&&(q.nico.length||q.kick.length))for(const p of ['nico','kick'])if(items.length<30&&q[p].length)items.push(q[p].shift());}
  return {schema:1,status:items.length?'ok':'unavailable',generatedAt:now,slotSeconds:60,items};
 }
+// Persist one station-wide selection per UTC minute. No per-viewer cursor or local skip.
+export async function sharedLiveCruise(db,plan,clock=Date.now){
+ const now=clock(),slot=Math.floor(now/60000),start=slot*60000,end=start+60000;
+ const waiting=()=>({ ...plan,status:'waiting',serverNow:now,slotStartedAt:start,slotEndsAt:end,current:null });
+ if(!db||plan.status!=='ok'||!plan.items.length)return waiting();
+ const eligible=plan.items.filter(x=>x.expiresAt>now);
+ if(!eligible.length)return waiting();
+ await db.prepare('CREATE TABLE IF NOT EXISTS web_tv_live_cruise_slot_v1 (slot INTEGER PRIMARY KEY, program_key TEXT NOT NULL)').run();
+ const pick=eligible[slot%eligible.length];
+ const write=await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_slot_v1(slot,program_key) VALUES(?,?)').bind(slot,pick.key).run();
+ const row=await db.prepare('SELECT program_key FROM web_tv_live_cruise_slot_v1 WHERE slot=?').bind(slot).first();
+ if(write.meta?.changes===1)await db.prepare('DELETE FROM web_tv_live_cruise_slot_v1 WHERE slot<?').bind(slot-120).run();
+ const at=clock();
+ if(at>=end||at<start)return {...waiting(),serverNow:at};
+ const current=eligible.find(x=>x.key===row?.program_key&&x.expiresAt>at);
+ if(!current)return {...waiting(),serverNow:at};
+ return {...plan,status:'ok',serverNow:at,slotStartedAt:start,slotEndsAt:end,expiresAt:Math.min(end,current.expiresAt,at+12000),current};
+}
 export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.now,readSafety=()=>webQuakeState({clock})}={}){
  try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable',items:[]},503);}
  if(!tvChannelAllowed(env,'live-cruise',clock()))return json({schema:1,status:'waiting',items:[]});
@@ -133,6 +151,6 @@ export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.
   if(safety?.quakeHealthy!==true||safety.quake)return json({schema:1,status:'suspended',reason:safety?.quakeHealthy===true?'quake':'safety-unavailable',items:[]});
   const frames=await readFrames();let ai=null;try{ai=await readAi(frames);}catch{}
   let allowlist=[];try{const a=JSON.parse(env.LIVE_CRUISE_EMBED_ALLOWLIST||'[]');if(Array.isArray(a)&&a.length<=100&&a.every(x=>typeof x==='string'&&/^kick\|[a-z0-9_-]{1,40}\|\d{1,16}$/.test(x)))allowlist=a;}catch{}
-  return json(buildCruisePlan(frames,ai,clock(),allowlist));
+  return json(await sharedLiveCruise(env.KICK_GIFT_DB,buildCruisePlan(frames,ai,clock(),allowlist),clock));
  }catch{return json({schema:1,status:'unavailable',items:[]});}
 }
