@@ -1,5 +1,6 @@
-import {tvAdminRoute,tvHeartbeatRoute,tvAdminEnv,tvChannelAllowed,tvPollSettings} from './web-tv-admin.mjs';
-import {webStationState,webQuakeState} from './web-tv-station.mjs';
+import {tvAdminRoute,tvHeartbeatRoute,tvAdminEnv,tvChannelAllowed,tvPollSettings,tvMetricDay} from './web-tv-admin.mjs';
+import {webStationState,webQuakeState,webStationSchedule} from './web-tv-station.mjs';
+import {featurePeople} from './web-tv-video-feature.mjs';
 import {sharedFeatureRoute,videoRequestRoute} from './web-tv-shared-feature.mjs';
 import {webTvCommentsRoute} from './web-tv-comments.mjs';
 import {webTvPollRoute} from './web-tv-poll.mjs';
@@ -63,10 +64,32 @@ async function readBody(request){
  const reader=request.body.getReader(),decoder=new TextDecoder();let bytes=0,s='';
  try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BYTES)throw Error('size');s+=decoder.decode(value,{stream:true});}return JSON.parse(s+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
+// Lightweight ranking card: same schedule and quake precedence, no news/video/weather payload.
+export async function webTvCardState(env,clock=Date.now,readSafety=()=>webQuakeState({clock})){
+ if(env.WEB_TV_ENABLED!=='1')return {schema:1,mode:'web',status:'disabled'};
+ env=await tvAdminEnv(env);
+ let now=clock();
+ if(!tvChannelAllowed(env,'web',now))return {schema:1,mode:'web',status:'waiting',observedAt:now,expiresAt:now+15000};
+ const safety=await readSafety();now=clock();
+ if(!tvChannelAllowed(env,'web',now))return {schema:1,mode:'web',status:'waiting',observedAt:now,expiresAt:now+15000};
+ const feature=env.WEB_TV_FEATURE_ENABLED==='1'&&featurePeople(env.WEB_TV_FEATURE_PEOPLE).length>0;
+ const {current,next}=webStationSchedule(now,feature,env.TV_ADMIN_PROGRAM_MINUTES);
+ const quake=safety?.quake&&safety.quake.expiresAt>now?safety.quake:null;
+ const status=safety?.quakeHealthy!==true?'safety-unavailable':quake?'quake':'scheduled';
+ const result={schema:1,mode:'web',status,observedAt:now,expiresAt:now+15000,current:status==='scheduled'?current:null,next:status==='scheduled'?next:null,title:status==='quake'?'地震情報｜最大震度 '+quake.intensity+' '+quake.region:status==='scheduled'?current.title:'防災情報確認中',viewerSessions:null};
+ // Only an explicitly enabled public aggregate, never daily actor identifiers or admin details.
+ if(env.WEB_TV_PUBLIC_METRICS_ENABLED==='1'&&env.WEB_TV_METRICS_ENABLED==='1'&&env.WEB_TV_ADMIN_ENABLED==='1'&&typeof env.WEB_TV_ADMIN_TOKEN==='string'&&/^[A-Za-z0-9_-]{32,128}$/.test(env.WEB_TV_ADMIN_TOKEN)&&env.KICK_GIFT_DB){
+  try{const row=await env.KICK_GIFT_DB.prepare('SELECT COUNT(DISTINCT actor) AS active FROM web_tv_view_metrics_v1 WHERE day=? AND channel=? AND last_seen>=? AND last_seen<=?').bind(tvMetricDay(now),'web',now-90000,now).first();
+   if(Number.isSafeInteger(row?.active)&&row.active>=0&&row.active<=1000000)result.viewerSessions={source:'anonymous-visible-screen-heartbeat',count:row.active,observedAt:now};
+  }catch{}
+ }
+ return result;
+}
 export async function independentTvRoute(request,env,clock=Date.now){
  const sharedMode=new URL(request.url).searchParams.get('mode');
  if(sharedMode==='admin')return tvAdminRoute(request,env,clock);
  if(sharedMode==='heartbeat')return tvHeartbeatRoute(request,env,clock);
+ if(sharedMode==='web-card'){if(request.method!=='GET')return json({status:'method-not-allowed'},405);try{return json(await webTvCardState(env,clock));}catch{return json({schema:1,mode:'web',status:'unavailable'},503);}}
  if(sharedMode==='video-cruise-poll')return videoPollRoute(request,env,clock);
  if(sharedMode==='video-cruise-request')return videoRequestRoute(request,env,clock,()=>webQuakeState({clock}));
  if(request.method==='GET'&&['web','feature','video-cruise',null].includes(sharedMode)){

@@ -102,3 +102,7 @@ WEB_TV_VIDEO_POLL_ENABLED=1、WEB_TV_SHARED_CRUISE_ENABLED=1、WEB_TV_POLL_TOKEN
 
 ## 動画クルーズ：許可済み動画リクエストと待機画面（試験版）
 WEB_TV_CRUISE_REQUEST_ENABLED=1、WEB_TV_SHARED_CRUISE_ENABLED=1、WEB_TV_POLL_TOKEN、D1、WEB_TV_CRUISE_REQUEST_CATALOG（approved:true・platform/id/title/person/durationSecondsを含む管理者確認済み動画のJSON配列）が必要。既定OFF。このモードでは静的な動画クルーズ編成をD1のリクエスト順に置換し、先頭が空なら受付時刻から共通放送時計を開始。30件・6時間以内・同一動画の待機重複禁止・接続元HMACで60秒間隔。終了した動画は次の放送へ、空になればカラーバー。防災・時間外・通信異常は待機と区別。公式埋め込みのみで任意URLの受付や審査なし再配信は行わない。視聴者操作後の自動接続であり端末の自動再生制限は残る。動画アンケートは同じ共通キューの現在枠を参照。D1実機、許諾、埋め込み・24時間運転、投票結果による番組切替は未確認。安定版・本番設定変更なし。
+
+
+## 新ランキングのKANACHIN TVカード連携
+軽量GET /api/independent-tv?mode=web-card はWeb独立放送の共通時計・管理設定・観測地震優先に基づき現在番組、次番組、取得時刻を返す。ニュース・天気・動画全件を取得せず、ランキングでは映像や音声を自動再生しない。Web明示無効時のみ従来のOBS状態APIへフォールバックする。Web時間外・防災取得異常・通信異常をOBS停止と混同しない。15秒期限、取得不能時は未取得。WEB_TV_PUBLIC_METRICS_ENABLED=1を明示し、既存の管理・統計フラグも有効な場合のみ90秒以内のWeb画面匿名接続数（人数ではない）を集計して公開。既定では未取得。実機D1・負荷・ブラウザー検証は未確認。安定版・本番設定変更なし。

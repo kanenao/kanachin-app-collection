@@ -306,3 +306,21 @@ assert.equal(await videoPollWindow(vpPlan,vpEpoch+1000,customTiming,videoTimingD
 const pinnedVideo=await videoPollWindow(vpPlan,vpEpoch+10000,{delaySeconds:40,durationSeconds:20,extensionSeconds:60},videoTimingDb);
 assert.equal(pinnedVideo.closesAt,vpEpoch+25000);
 assert.equal(pollResult({...pollRow,closes_at:pollRow.opened_at+35000},now).phase,'open');
+
+
+/* Ranking card uses a lightweight Web summary, preserving OBS fallback only when Web is disabled. */
+import {webTvCardState} from '../rankings/independent-tv.mjs';
+assert.equal((await webTvCardState({},()=>now)).status,'disabled');
+const cardEnv={WEB_TV_ENABLED:'1'};
+const cardState=await webTvCardState(cardEnv,()=>now,async()=>({quakeHealthy:true,quake:null}));
+assert.equal(cardState.status,'scheduled');assert.equal(cardState.current.title,webStationSchedule(now).current.title);assert.equal(cardState.next.from,cardState.current.to);assert.equal(cardState.viewerSessions,null);assert.equal(cardState.expiresAt,now+15000);
+assert.equal((await webTvCardState(cardEnv,()=>now,async()=>({quakeHealthy:false,quake:null}))).status,'safety-unavailable');
+const quakeCard=await webTvCardState(cardEnv,()=>now,async()=>({quakeHealthy:true,quake:{intensity:'5弱',region:'試験地域',expiresAt:now+1000}}));
+assert.equal(quakeCard.status,'quake');assert.equal(quakeCard.next,null);
+assert.equal((await webTvCardState({...cardEnv,TV_ADMIN_WINDOWS:{web:{enabled:false}}},()=>now,async()=>{throw Error('outside hours')})).status,'waiting');
+const publicDb={prepare(sql){assert.match(sql,/COUNT\(DISTINCT actor\)/);return {bind(){return {async first(){return {active:12};}}}}}};
+const publicCard=await webTvCardState({...cardEnv,WEB_TV_PUBLIC_METRICS_ENABLED:'1',WEB_TV_METRICS_ENABLED:'1',WEB_TV_ADMIN_ENABLED:'1',WEB_TV_ADMIN_TOKEN:'a'.repeat(32),KICK_GIFT_DB:{prepare(sql){if(sql.includes('CREATE TABLE'))return {async run(){}};if(sql.includes('SELECT revision,payload'))return {async first(){return null;}};return publicDb.prepare(sql);}}},()=>now,async()=>({quakeHealthy:true,quake:null}));
+assert.equal(publicCard.viewerSessions.count,12);
+for(const id of ['ktNext','ktUpdated'])assert.ok(rankHtml.includes('id="'+id+'"'));
+assert.match(rankHtml,/\/api\/independent-tv\?mode=web-card/);
+new Function(rankHtml.match(/<script id="kanachin-tv-card">([\s\S]*?)<\/script>/)[1]);
