@@ -30,3 +30,14 @@ const result=await (await rankingAdminRoute(admin(true),env,{clock:()=>day,readS
 assert.equal(result.metrics.visitors,2);assert.equal(result.metrics.active,1);assert.equal(result.metricsStatus,'ok');assert.equal(result.source[0].entries,1);
 assert.equal((await (await rankingAdminRoute(admin(true),{...env,RANKING_AUDIENCE_ENABLED:'0'},{clock:()=>day})).json()).metrics,null);
 console.log('Ranking admin auth, privacy, JST rollover, deduplication and opt-in telemetry passed');
+
+const {readFileSync}=await import('node:fs');
+const worker=readFileSync(new URL('../worker.js',import.meta.url),'utf8');
+assert.ok(worker.includes('return rankingPageResponse(request,env);'));
+assert.ok(worker.includes('rankingAudienceHtml(withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),env,"legacy")'));
+assert.ok(worker.includes('rankingAudienceHtml(rankingNextHtml,env,"next")'));
+assert.ok(worker.includes('url.pathname==="/api/ranking-admin"'));
+assert.ok(worker.includes('url.pathname==="/rankings/admin"'));
+const adminHtml=readFileSync(new URL('../rankings/ranking-admin.html',import.meta.url),'utf8');
+new Function(adminHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);
+console.log('Stable worker wiring and administrator page script validated');
