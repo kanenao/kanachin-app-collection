@@ -34,10 +34,19 @@ console.log('Ranking admin auth, privacy, JST rollover, deduplication and opt-in
 const {readFileSync}=await import('node:fs');
 const worker=readFileSync(new URL('../worker.js',import.meta.url),'utf8');
 assert.ok(worker.includes('return rankingPageResponse(request,env);'));
-assert.ok(worker.includes('rankingAudienceHtml(withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),env,"legacy")'));
-assert.ok(worker.includes('rankingAudienceHtml(rankingNextHtml,env,"next")'));
+assert.ok(worker.includes('rankingAudienceHtml(withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),await rankingAnalyticsEnv(env),"legacy")'));
+assert.ok(worker.includes('rankingAudienceHtml(rankingNextHtml,await rankingAnalyticsEnv(env),"next")'));
 assert.ok(worker.includes('url.pathname==="/api/ranking-admin"'));
 assert.ok(worker.includes('url.pathname==="/rankings/admin"'));
 const adminHtml=readFileSync(new URL('../rankings/ranking-admin.html',import.meta.url),'utf8');
 new Function(adminHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);
 console.log('Stable worker wiring and administrator page script validated');
+
+assert.ok(worker.includes('authorize:()=>kickAdminAuthorized(request,env)'));
+assert.ok(worker.includes('if(!await kickAdminAuthorized(request,env))return adminResponse(null,303,{location:"/admin"})'));
+assert.ok(worker.includes('await adminSign("ranking-audience-secret-v1",env.KICK_ADMIN_PASSWORD)'));
+assert.equal((await rankingAdminRoute(admin(true),env,{clock:()=>day,authorize:async()=>false})).status,401);
+assert.equal((await rankingAdminRoute(admin(false),env,{clock:()=>day,authorize:async()=>true})).status,200);
+assert.ok(!adminHtml.includes("Bearer "));
+assert.ok(adminHtml.includes("credentials:'same-origin'"));
+console.log('Existing administrator session reuse and public key isolation verified');
