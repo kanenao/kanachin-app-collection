@@ -887,7 +887,7 @@ function editorialCard(x,news=false){
  if(!news&&x.thumbnail){const t=el('div',null,'thumb'),img=el('img');img.src=x.thumbnail;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>t.replaceChildren(el('span','画像未取得')),{once:true});t.append(img);card.append(t);}
  const h=el('h3');h.append(editorialLink(x,news?'番組分析｜'+x.title:x.name));card.append(h);if(!news)card.append(el('p',x.title),el('div',x.points+'/'+x.max+' 点（参考評価）','score'));
  card.append(el('p',x.summary),el('p','観測 '+editorialTime(x.at)+' ／ '+editorialScope(x.scope),'muted'));
- const d=el('details');d.append(el('summary',news?'記事の根拠・資料':'おすすめの理由'),el('p',x.reason),el('p','評価項目：'+x.axes.map(k=>AI_NAMES[k]).join('・')+' ／ モデル '+x.model,'muted'));if(x.references.length)d.append(el('p','参照：'+x.references.map(k=>editorialSource[k]).join('・'),'muted'));card.append(d,editorialLink(x,'配信を見る'),favoriteButton(x.id));return card;
+ const d=el('details');d.append(el('summary',news?'記事の根拠・資料':'おすすめの理由'),el('p',x.reason),el('p','評価項目：'+x.axes.map(k=>AI_NAMES[k]).join('・')+' ／ モデル '+x.model,'muted'));if(x.references.length)d.append(el('p','参照：'+x.references.map(k=>editorialSource[k]).join('・'),'muted'));card.append(d,editorialLink(x,'配信を見る'),rankingTvButton(platform,x.id),favoriteButton(x.id));return card;
 }
 function paperDate(at){return new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'numeric',day:'numeric',weekday:'short'}).format(at);}
 function openPaper(id){metric='aiPaper';query=id||'';by('discoveryQuery').value=query;favoritesOnly=false;by('favoritesOnly').checked=false;paint();by('aiEditorial').scrollIntoView({block:'start'});}
