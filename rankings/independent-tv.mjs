@@ -1,4 +1,4 @@
-import {tvAdminRoute,tvHeartbeatRoute,tvAdminEnv,tvChannelAllowed} from './web-tv-admin.mjs';
+import {tvAdminRoute,tvHeartbeatRoute,tvAdminEnv,tvChannelAllowed,tvPollSettings} from './web-tv-admin.mjs';
 import {webStationState,webQuakeState} from './web-tv-station.mjs';
 import {sharedFeatureRoute,videoRequestRoute} from './web-tv-shared-feature.mjs';
 import {webTvCommentsRoute} from './web-tv-comments.mjs';
@@ -125,19 +125,20 @@ export function buildCruisePlan(frames,ai,now=Date.now(),allowlist=[]){
  return {schema:1,status:items.length?'ok':'unavailable',generatedAt:now,slotSeconds:60,items};
 }
 // One shared round, one 20-second poll, one atomic result for all viewers.
-const cruiseRoundTable='CREATE TABLE IF NOT EXISTS web_tv_live_cruise_round_v2 (slot INTEGER PRIMARY KEY CHECK(slot=1), round TEXT NOT NULL, program_key TEXT NOT NULL, started_at INTEGER NOT NULL, closes_at INTEGER NOT NULL, previous_result TEXT)';
-const cruiseBallotTable='CREATE TABLE IF NOT EXISTS web_tv_live_cruise_ballot_v2 (round TEXT NOT NULL, actor TEXT NOT NULL, choice INTEGER NOT NULL CHECK(choice IN (1,2)), PRIMARY KEY(round,actor))';
-const cruiseCountSql='SELECT COALESCE(SUM(CASE WHEN choice=1 THEN 1 ELSE 0 END),0) AS yes,COALESCE(SUM(CASE WHEN choice=2 THEN 1 ELSE 0 END),0) AS no FROM web_tv_live_cruise_ballot_v2 WHERE round=?';
+const cruiseRoundTable='CREATE TABLE IF NOT EXISTS web_tv_live_cruise_round_v3 (slot INTEGER PRIMARY KEY CHECK(slot=1), round TEXT NOT NULL, program_key TEXT NOT NULL, started_at INTEGER NOT NULL, opened_at INTEGER NOT NULL, closes_at INTEGER NOT NULL, extension_seconds INTEGER NOT NULL, previous_result TEXT)';
+const cruiseBallotTable='CREATE TABLE IF NOT EXISTS web_tv_live_cruise_ballot_v3 (round TEXT NOT NULL, actor TEXT NOT NULL, choice INTEGER NOT NULL CHECK(choice IN (1,2)), PRIMARY KEY(round,actor))';
+const cruiseCountSql='SELECT COALESCE(SUM(CASE WHEN choice=1 THEN 1 ELSE 0 END),0) AS yes,COALESCE(SUM(CASE WHEN choice=2 THEN 1 ELSE 0 END),0) AS no FROM web_tv_live_cruise_ballot_v3 WHERE round=?';
 async function cruiseTables(db){await db.prepare(cruiseRoundTable).run();await db.prepare(cruiseBallotTable).run();}
-const cruiseRow=db=>db.prepare('SELECT round,program_key,started_at,closes_at,previous_result FROM web_tv_live_cruise_round_v2 WHERE slot=1').first();
-export async function sharedLiveCruise(db,plan,clock=Date.now){
+const cruiseRow=db=>db.prepare('SELECT round,program_key,started_at,opened_at,closes_at,extension_seconds,previous_result FROM web_tv_live_cruise_round_v3 WHERE slot=1').first();
+export async function sharedLiveCruise(db,plan,clock=Date.now,settings=tvPollSettings({})){
+ const delay=settings.delaySeconds*1000,duration=settings.durationSeconds*1000;
  const waiting=()=>({...plan,status:'waiting',serverNow:clock(),current:null,poll:null});
  if(!db||plan.status!=='ok'||!plan.items.length)return waiting();
  await cruiseTables(db);
  let now=clock(),eligible=plan.items.filter(x=>x.expiresAt>now);
  if(!eligible.length)return waiting();
  const first=eligible[Math.floor(now/60000)%eligible.length];
- await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_round_v2(slot,round,program_key,started_at,closes_at) VALUES(1,?,?,?,?)').bind(crypto.randomUUID(),first.key,now,now+60000).run();
+ await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_round_v3(slot,round,program_key,started_at,opened_at,closes_at,extension_seconds) VALUES(1,?,?,?,?,?,?)').bind(crypto.randomUUID(),first.key,now,now+delay,now+delay+duration,settings.extensionSeconds).run();
  let row=await cruiseRow(db);now=clock();if(!row)return waiting();
  eligible=plan.items.filter(x=>x.expiresAt>now);
  let current=eligible.find(x=>x.key===row.program_key);
@@ -149,10 +150,11 @@ export async function sharedLiveCruise(db,plan,clock=Date.now){
   // Once the deadline has passed votes are immutable. CAS protects simultaneous viewers.
   const endedEarly=now<row.closes_at,stay=!endedEarly&&!!current&&yes>no;
   const outcome=endedEarly||!current?'unavailable':stay?'continue':yes===no?(yes===0?'no-votes':'tie'):'next';
-  const result=JSON.stringify({id:row.round,yes,no,outcome});
-  const updated=await db.prepare('UPDATE web_tv_live_cruise_round_v2 SET round=?,program_key=?,started_at=?,closes_at=?,previous_result=? WHERE slot=1 AND round=? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v2 WHERE round=? AND choice=1)=? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v2 WHERE round=? AND choice=2)=?').bind(crypto.randomUUID(),stay?current.key:next.key,now,now+60000,result,row.round,row.round,yes,row.round,no).run();
+  const result=JSON.stringify({id:row.round,yes,no,outcome,extensionSeconds:stay?row.extension_seconds:null});
+  const nextDuration=stay?row.closes_at-row.opened_at:duration, nextClose=now+(stay?row.extension_seconds*1000:delay+duration);
+  const updated=await db.prepare('UPDATE web_tv_live_cruise_round_v3 SET round=?,program_key=?,started_at=?,opened_at=?,closes_at=?,extension_seconds=?,previous_result=? WHERE slot=1 AND round=? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v3 WHERE round=? AND choice=1)=? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v3 WHERE round=? AND choice=2)=?').bind(crypto.randomUUID(),stay?current.key:next.key,now,nextClose-nextDuration,nextClose,stay?row.extension_seconds:settings.extensionSeconds,result,row.round,row.round,yes,row.round,no).run();
   row=await cruiseRow(db);
-  if(updated.meta?.changes===1)await db.prepare('DELETE FROM web_tv_live_cruise_ballot_v2 WHERE round NOT IN (SELECT round FROM web_tv_live_cruise_round_v2 WHERE slot=1)').run();
+  if(updated.meta?.changes===1)await db.prepare('DELETE FROM web_tv_live_cruise_ballot_v3 WHERE round NOT IN (SELECT round FROM web_tv_live_cruise_round_v3 WHERE slot=1)').run();
  }
  now=clock();if(!row||now>=row.closes_at)return waiting();
  current=plan.items.find(x=>x.key===row.program_key&&x.expiresAt>now);
@@ -160,7 +162,7 @@ export async function sharedLiveCruise(db,plan,clock=Date.now){
  const counts=await db.prepare(cruiseCountSql).bind(row.round).first();
  const verified=await cruiseRow(db);now=clock();
  if(verified?.round!==row.round||now>=row.closes_at||current.expiresAt<=now)return waiting();
- const poll={id:row.round,openedAt:row.started_at+40000,closesAt:row.closes_at,phase:now>=row.started_at+40000?'open':'waiting',yes:Number(counts?.yes||0),no:Number(counts?.no||0)};
+ const poll={id:row.round,openedAt:row.opened_at,closesAt:row.closes_at,extensionSeconds:row.extension_seconds,phase:now>=row.opened_at?'open':'waiting',yes:Number(counts?.yes||0),no:Number(counts?.no||0)};
  return {...plan,status:'ok',serverNow:now,slotStartedAt:row.started_at,slotEndsAt:row.closes_at,expiresAt:Math.min(row.closes_at,current.expiresAt,now+12000),current,poll,previousResult:row.previous_result?JSON.parse(row.previous_result):null};
 }
 export async function castLiveCruiseVote(db,token,input,clock=Date.now){
@@ -168,7 +170,7 @@ export async function castLiveCruiseVote(db,token,input,clock=Date.now){
  const who=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(input.id+'|'+input.session))),b=>b.toString(16).padStart(2,'0')).join('');
  await cruiseTables(db);const now=clock();
  // SQLite checks the exact active round, open interval, and duplicate in one statement.
- const r=await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_ballot_v2(round,actor,choice) SELECT round,?,? FROM web_tv_live_cruise_round_v2 WHERE slot=1 AND round=? AND started_at+40000<=? AND closes_at>? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v2 WHERE round=?)<10000').bind(who,input.choice,input.id,now,now,input.id).run();
+ const r=await db.prepare('INSERT OR IGNORE INTO web_tv_live_cruise_ballot_v3(round,actor,choice) SELECT round,?,? FROM web_tv_live_cruise_round_v3 WHERE slot=1 AND round=? AND opened_at<=? AND closes_at>? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v3 WHERE round=?)<10000').bind(who,input.choice,input.id,now,now,input.id).run();
  return r.meta?.changes===1;
 }
 export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.now,readSafety=()=>webQuakeState({clock})}={}){
@@ -190,6 +192,6 @@ export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.
   }
   const frames=await readFrames();let ai=null;try{ai=await readAi(frames);}catch{}
   let allowlist=[];try{const a=JSON.parse(env.LIVE_CRUISE_EMBED_ALLOWLIST||'[]');if(Array.isArray(a)&&a.length<=100&&a.every(x=>typeof x==='string'&&/^kick\|[a-z0-9_-]{1,40}\|\d{1,16}$/.test(x)))allowlist=a;}catch{}
-  return json(await sharedLiveCruise(env.KICK_GIFT_DB,buildCruisePlan(frames,ai,clock(),allowlist),clock));
+  return json(await sharedLiveCruise(env.KICK_GIFT_DB,buildCruisePlan(frames,ai,clock(),allowlist),clock,tvPollSettings(env)));
  }catch{return json({schema:1,status:'unavailable',items:[]});}
 }
