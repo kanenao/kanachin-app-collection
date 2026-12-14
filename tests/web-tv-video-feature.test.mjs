@@ -36,3 +36,14 @@ const yPopular=[{id:{videoId:'abcdefghij3'},snippet:{title:'AI 人気',published
 assert.deepEqual(selectFeatureVideos({...selected,selection:'popular'},[],yPopular,now).map(v=>v.id),['abcdefghij3','abcdefghij4']);
 assert.equal(selectFeatureVideos(selected,candidates,[],now)[0].selectionReason,'タイトル・タグ等の名称一致（関連候補）');
 console.log('Person video curation: popular/recent/registered modes, false match and exclusions passed');
+
+const autoEnv={WEB_TV_FEATURE_ENABLED:'1',WEB_TV_FEATURE_AUTO_DETAILS:'1',WEB_TV_FEATURE_PEOPLE:'人物甲',YOUTUBE_DATA_API_KEY:'B'.repeat(30)};
+const autoResult=await webVideoFeature({env:autoEnv,clock:()=>now,fetcher:async raw=>{
+ const u=new URL(raw);if(u.hostname==='snapshot.search.nicovideo.jp'){assert.match(u.searchParams.get('fields'),/lengthSeconds/);return Response.json({meta:{status:200},data:[{contentId:'sm10',title:'人物甲 動画',startTime:stamp,lengthSeconds:90},{contentId:'sm11',title:'人物甲 不明',startTime:stamp}]});}
+ if(u.pathname.endsWith('/search'))return Response.json({items:['abcdefghij5','abcdefghij6'].map(videoId=>({id:{videoId},snippet:{title:'人物甲 動画',publishedAt:stamp,liveBroadcastContent:'none'}}))});
+ if(u.pathname.endsWith('/videos'))return Response.json({items:['abcdefghij5','abcdefghij6'].map((id,i)=>({id,status:{privacyStatus:'public',embeddable:i===0,uploadStatus:'processed'},snippet:{liveBroadcastContent:'none'},contentDetails:{duration:'PT2M30S'}}))});
+ throw Error('unexpected URL');
+}});
+assert.deepEqual(autoResult.items.map(x=>[x.id,x.durationSeconds]),[['sm10',90],['abcdefghij5',150]]);
+assert.equal(autoResult.items[0].eligibility,'public-search-embed-unverified');assert.equal(autoResult.items[1].eligibility,'public-embeddable');
+console.log('Name-only auto discovery uses real duration and rejects non-embeddable YouTube videos');
