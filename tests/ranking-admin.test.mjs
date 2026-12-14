@@ -33,8 +33,8 @@ console.log('Ranking admin auth, privacy, JST rollover, deduplication and opt-in
 
 const {readFileSync}=await import('node:fs');
 const worker=readFileSync(new URL('../worker.js',import.meta.url),'utf8');
-assert.ok(worker.includes('return rankingPageResponse(request,env);'));
-assert.ok(worker.includes('rankingAudienceHtml(withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),await rankingAnalyticsEnv(env),"legacy")'));
+assert.ok(worker.includes('return rankingPageResponse(request,html=>rankingAudienceHtml(html,analytics,"legacy"));'));
+assert.ok(worker.includes('function rankingPageResponse(request,transform=html=>html)'));
 assert.ok(worker.includes('rankingAudienceHtml(rankingNextHtml,await rankingAnalyticsEnv(env),"next")'));
 assert.ok(worker.includes('url.pathname==="/api/ranking-admin"'));
 assert.ok(worker.includes('url.pathname==="/rankings/admin"'));
@@ -50,3 +50,13 @@ assert.equal((await rankingAdminRoute(admin(false),env,{clock:()=>day,authorize:
 assert.ok(!adminHtml.includes("Bearer "));
 assert.ok(adminHtml.includes("credentials:'same-origin'"));
 console.log('Existing administrator session reuse and public key isolation verified');
+
+const legacyHtml=readFileSync(new URL('../rankings/index.html',import.meta.url),'utf8');
+const homeHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const renderLegacy=new Function('rankingPageHtml','homePageHtml',worker.slice(worker.indexOf('const sharedDashboardShell127='),worker.indexOf('function adminRouteTarget('))+';return rankingPageResponse;')(legacyHtml,homeHtml);
+const plain=renderLegacy(new Request(origin+'/api/ranking-page?view=standby'));
+assert.equal(plain.status,200);assert.ok(!(await plain.text()).includes('/api/ranking-audience'));
+const measured=renderLegacy(new Request(origin+'/api/ranking-page?view=standby'),html=>rankingAudienceHtml(html,env,'legacy'));
+assert.equal(measured.status,200);assert.ok((await measured.text()).includes('/api/ranking-audience'));
+assert.equal(renderLegacy(new Request(origin+'/api/ranking-page',{method:'POST'})).status,405);
+console.log('Legacy synchronous response contract and optional analytics injection passed');
