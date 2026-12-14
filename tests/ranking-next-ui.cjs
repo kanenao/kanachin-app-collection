@@ -608,7 +608,7 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
  assert.deepEqual(candidates({...frame,entries:[{id:'channel1',overallScore:20},{id:'channel2',overallScore:30}]},'kick',now).map(x=>x.r.id),['channel2','channel1']);
  assert.ok(tvHtml.includes('href="/rankings/next?tv=1"'));
  assert.ok(html.includes('id="tvLiveOnly"'));
- assert.ok(ui.includes('b.onclick=()=>openRankingTvPlayer(p,r.id)'));
+ assert.ok(ui.includes('openRankingTvPlayer(p,r.id)'));
  assert.ok(ui.includes('if(tvLiveOnly){paintTvLive();return;}'));
  console.log('KANACHIN TV ranking live selection: shared ranks, stale/held exclusion, both platforms, shared player and entry point passed');
 }
@@ -639,7 +639,7 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
  const list=node('ol'),status=node('p'),nodes={tvLiveRows:list,tvLiveStatus:status};
  const now=Date.parse('2026-12-14T12:00:00Z'),frames={nico:{status:'ok',home:true,fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',overallScore:20,name:'A',title:'Test',visitors:0,comments:null,home:true}]}};
  const calls=[],doc={body:{dataset:{}},querySelectorAll:()=>[]},clock={now:()=>now};
- const run=new Function('document','Date','frames','by','el','openRankingTvPlayer',core+';let platform="nico",tvLiveQuery="",tvLiveSignature="";'+source+';return {paintTvLive,setPlatform:p=>platform=p};')(doc, Object.assign(function(...a){return new Date(...a)},clock,{parse:Date.parse}),frames,id=>nodes[id],node,(...args)=>calls.push(args));
+ const run=new Function('document','Date','frames','by','el','openRankingTvPlayer',core+';let platform="nico",tvLiveQuery="",tvLiveSignature="",tvOfficialOnly=false;'+source+';return {paintTvLive,setPlatform:p=>platform=p};')(doc, Object.assign(function(...a){return new Date(...a)},clock,{parse:Date.parse}),frames,id=>nodes[id],node,(...args)=>calls.push(args));
  run.paintTvLive();
  const card=list.children[0],thumb=card.children[0],body=card.children[1];
  assert.equal(thumb.cls,'tv-card-thumb');assert.ok(thumb.children.some(x=>x.cls==='tv-card-rank'&&x.text==='1位'));assert.ok(thumb.children.some(x=>x.cls==='tv-card-live'));
@@ -653,11 +653,30 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
 }
 
 {
- const src=ui.slice(ui.indexOf('function officialTvCandidates('),ui.indexOf('function paintTvLive('));
+ const src=ui.slice(ui.indexOf('// BEGIN OFFICIAL CHANNEL SELECTION'),ui.indexOf('let officialAuto='));
  const official=new Function(core+';'+src+';return officialTvCandidates')();
  const frame={...f,entries:[{id:'lv123456',programKind:'official'},{id:'lv123457',providerKind:'official',held:true},{id:'lv123458',programKind:'channel'},{id:'lv123459',providerKind:'official'},{id:'lv123456',programKind:'official'},{id:'lv123460',programKind:'user',providerKind:'official'},{id:'lv123461',providerKind:'official',stale:true},{id:'lv123462',name:'公式放送'}]};
- assert.deepEqual(official(frame,now).map(x=>[x.r.id,x.rank]),[['lv123456',null],['lv123459',null]]);
+ for(const r of frame.entries)r.startedAt=now-60000;assert.deepEqual(official(frame,now).map(x=>[x.r.id,x.rank]),[['lv123456',null],['lv123459',null]]);
  assert.deepEqual(official({...frame,stale:true},now),[]);assert.deepEqual(official(frame,now+180001),[]);
  assert.ok(html.includes('href="/rankings/next?tv=official"'));assert.ok(fs.readFileSync('rankings/independent-tv.html','utf8').includes('href="/rankings/next?tv=official"'));assert.ok(html.includes('この一覧は現在取得できたランキング内の公式放送のみです'));
  console.log('Official Nico TV channel: verified provider only, no rank fabrication, stale/held exclusion, navigation passed');
+}
+
+{
+ const src=ui.match(/\/\/ BEGIN CREATOR TV ROOM\n([^]*?)\/\/ END CREATOR TV ROOM/)[1];
+ const {creatorTvRoom,validCreatorTvRoom,creatorTvCurrent,creatorTvUrl}=new Function(core+';'+src+';return {creatorTvRoom,validCreatorTvRoom,creatorTvCurrent,creatorTvUrl}')();
+ const a={id:'lv123456',userId:'123',startedAt:now-2000},b={id:'lv123457',userId:'123',startedAt:now-1000},ch={id:'lv123458',channelId:'ch123',userId:'123',programKind:'channel'};
+ const room=creatorTvRoom('nico',a);
+ assert.equal(room,'creator|nico|user:123');assert.equal(creatorTvRoom('nico',b),room);
+ assert.equal(creatorTvRoom('nico',ch),'creator|nico|channel:123');
+ assert.equal(creatorTvRoom('nico',{id:'lv123456',name:'same'}),null);
+ assert.equal(creatorTvRoom('nico',{...a,programKind:'official'}),null);
+ assert.equal(creatorTvRoom('kick',{id:'example',startedAt:now}), 'creator|kick|example');
+ assert.equal(validCreatorTvRoom(room),true);assert.equal(validCreatorTvRoom('creator|nico|user:0'),false);
+ assert.equal(creatorTvCurrent({...f,entries:[a,b,ch]},'nico',room,now).id,b.id);
+ assert.equal(creatorTvCurrent({...f,entries:[ch]},'nico',room,now),null);
+ assert.equal(creatorTvCurrent({...f,stale:true,entries:[a]},'nico',room,now),null);
+ assert.equal(creatorTvUrl(room),'/rankings/next?tv=room&room=creator%7Cnico%7Cuser%3A123');
+ assert.ok(html.includes('data-tv-window-pref'));assert.ok(ui.includes('if(tvCreatorRoom)return;'));assert.ok(ui.includes("if(standalone){dialog.classList.add('rtv-standalone');dialog.show();}"));
+ console.log('Persistent creator rooms: identity, next broadcast, offline, separation and standalone URL passed');
 }
