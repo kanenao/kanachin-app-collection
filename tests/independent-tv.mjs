@@ -216,3 +216,19 @@ for(const safety of [{quakeHealthy:false,quake:null},{quakeHealthy:true,quake:{i
 }
 for(const id of ['crMedia','crChoice','crContinue','crSkip','crChoiceTime'])assert.ok(tvHtml.includes('id="'+id+'"'));
 new Function(tvHtml.match(/<script id="ai-live-cruise">([\s\S]*?)<\/script>/)[1]);
+
+
+/* Video cruise feedback is scoped to a specific common broadcast occurrence. */
+import {videoPollWindow,videoPollRoute} from '../rankings/web-tv-video-poll.mjs';
+import {sharedFeaturePlan as videoPollPlan} from '../rankings/web-tv-shared-feature.mjs';
+const vpEpoch=now-40000,vpPlan=videoPollPlan(JSON.stringify({schema:1,epoch:vpEpoch,version:'vp-test',items:[{platform:'youtube',id:'abcdefghijk',title:'動画A',person:'試験',durationSeconds:60,approved:true}]}));
+assert.equal(await videoPollWindow(vpPlan,vpEpoch+29999),null);
+const vp=await videoPollWindow(vpPlan,vpEpoch+30000);
+assert.equal(vp.phase,'open');assert.equal(vp.closesAt,vpEpoch+50000);
+assert.equal((await videoPollWindow(vpPlan,vpEpoch+50000)).phase,'closed');
+assert.equal(await videoPollWindow(vpPlan,vpEpoch+60000),null);
+assert.notEqual(vp.id,(await videoPollWindow({...vpPlan,version:'vp-next'},vpEpoch+30000)).id);
+const vpReq=new Request('https://example.com/api/independent-tv?mode=video-cruise-poll');
+assert.equal((await (await videoPollRoute(vpReq,{})).json()).status,'disabled');
+for(const id of ['videoPoll','videoPollYes','videoPollNo','videoPollTime'])assert.ok(tvHtml.includes('id="'+id+'"'));
+for(const x of tvHtml.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g))new Function(x[1]);
