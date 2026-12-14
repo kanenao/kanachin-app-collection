@@ -381,3 +381,23 @@ assert.equal(cruiseCasterEligible(now,now+7999),false);
 assert.match(tvHtml,/id="crCasterAudio"[^>]*aria-pressed="false"/);
 assert.match(tvHtml,/id="videoCasterAudio"[^>]*aria-pressed="false"/);
 for(const x of tvHtml.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g))new Function(x[1]);
+
+
+/* All-channel guide follows JST overnight windows, common programme clock and disabled flags. */
+import {tvGuideState,tvGuideWindows} from '../rankings/independent-tv.mjs';
+const guideNow=Date.parse('2026-12-14T23:30:00+09:00');
+const guideEnd=guideNow+21600000;
+assert.deepEqual(tvGuideWindows({enabled:true,start:'22:00',end:'02:00'},guideNow,guideEnd),[{from:guideNow,to:Date.parse('2026-12-15T02:00:00+09:00')}]);
+assert.deepEqual(tvGuideWindows({enabled:false,start:'00:00',end:'00:00'},guideNow,guideEnd),[]);
+const guide=tvGuideState({WEB_TV_ENABLED:'1',LIVE_CRUISE_ENABLED:'1'},guideNow);
+assert.equal(guide.channels.length,5);assert.equal(guide.channels.find(c=>c.id==='obs').status,'disabled');
+assert.equal(guide.channels.find(c=>c.id==='live-cruise').status,'scheduled');
+assert.equal(guide.programmes[0].title,webStationSchedule(guideNow).current.title);
+assert.equal(guide.programmes[0].from,guideNow);assert.equal(guide.programmes.at(-1).to,guideEnd);
+assert.equal(guide.programmes.filter(p=>p.inProgress).length,1);
+const limitedGuide=tvGuideState({WEB_TV_ENABLED:'1',TV_ADMIN_WINDOWS:{web:{enabled:true,start:'00:00',end:'01:00'}}},guideNow);
+assert.equal(limitedGuide.channels[0].status,'outside-hours');assert.equal(limitedGuide.programmes[0].from,Date.parse('2026-12-15T00:00:00+09:00'));assert.equal(limitedGuide.programmes.at(-1).to,Date.parse('2026-12-15T01:00:00+09:00'));
+assert.equal(tvGuideState({},guideNow).programmes.length,0);
+assert.equal((await (await independentTvRoute(new Request('https://example.com/api/independent-tv?mode=guide'),{WEB_TV_ENABLED:'1'},()=>guideNow)).json()).status,'ok');
+for(const id of ['allTvGuide','allTvChannels','allTvProgrammes'])assert.ok(tvHtml.includes('id="'+id+'"'));
+new Function(tvHtml.match(/<script id="all-tv-guide">([\s\S]*?)<\/script>/)[1]);

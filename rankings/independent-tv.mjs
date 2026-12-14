@@ -85,10 +85,47 @@ export async function webTvCardState(env,clock=Date.now,readSafety=()=>webQuakeS
  }
  return result;
 }
+// Public programme guide: configured broadcast windows, not inferred playback or viewer presence.
+export function tvGuideWindows(window,now,horizon){
+ if(!window||window.enabled!==true)return [];
+ const valid=s=>typeof s==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
+ if(!valid(window.start)||!valid(window.end))return [];
+ const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
+ const start=minutes(window.start)*60000,end=minutes(window.end)*60000,day=86400000,midnight=Math.floor((now+32400000)/day)*day-32400000;
+ if(start===end)return [{from:now,to:horizon}];
+ const ranges=[];
+ for(let date=midnight-day;date<horizon;date+=day){
+  const from=Math.max(now,date+start),to=Math.min(horizon,date+end+(end<start?day:0));
+  if(from<to)ranges.push({from,to});
+ }
+ return ranges;
+}
+export function tvGuideState(env,now){
+ const horizon=now+21600000,channelDefs=[['web','Web独立放送','WEB_TV_ENABLED'],['obs','OBS放送','INDEPENDENT_TV_ENABLED'],['live-cruise','LIVEクルーズ','LIVE_CRUISE_ENABLED'],['video-cruise','動画クルーズ','WEB_TV_SHARED_CRUISE_ENABLED'],['feature','動画特集','WEB_TV_SHARED_FEATURE_ENABLED']];
+ const channels=channelDefs.map(([id,title,flag])=>{
+  const configured=env[flag]==='1',window=env.TV_ADMIN_WINDOWS?env.TV_ADMIN_WINDOWS[id]:{enabled:true,start:'00:00',end:'00:00'};
+  const available=configured&&window?.enabled===true;
+  const windows=available?tvGuideWindows(window,now,horizon):[];
+  return {id,title,configured,status:!configured?'disabled':!available?'paused':tvChannelAllowed(env,id,now)?'scheduled':'outside-hours',windows};
+ });
+ const web=channels[0],feature=env.WEB_TV_FEATURE_ENABLED==='1'&&featurePeople(env.WEB_TV_FEATURE_PEOPLE).length>0,programmes=[];
+ // The same server schedule, clipped to the configured broadcast window. No feed requests.
+ for(const range of web.windows){
+  let cursor=range.from;
+  for(let i=0;cursor<range.to&&i<361;i++){
+   const slot=webStationSchedule(cursor,feature,env.TV_ADMIN_PROGRAM_MINUTES).current;
+   if(!slot||slot.to<=cursor)break;
+   programmes.push({kind:slot.kind,title:slot.title,from:Math.max(slot.from,range.from),to:Math.min(slot.to,range.to),inProgress:slot.from<=now&&now<slot.to&&range.from===now});
+   cursor=slot.to;
+  }
+ }
+ return {schema:1,status:'ok',observedAt:now,expiresAt:now+60000,horizon,channels,programmes};
+}
 export async function independentTvRoute(request,env,clock=Date.now){
  const sharedMode=new URL(request.url).searchParams.get('mode');
  if(sharedMode==='admin')return tvAdminRoute(request,env,clock);
  if(sharedMode==='heartbeat')return tvHeartbeatRoute(request,env,clock);
+ if(sharedMode==='guide'){if(request.method!=='GET')return json({status:'method-not-allowed'},405);try{return json(tvGuideState(await tvAdminEnv(env),clock()));}catch{return json({schema:1,status:'unavailable'},503);}}
  if(sharedMode==='web-card'){if(request.method!=='GET')return json({status:'method-not-allowed'},405);try{return json(await webTvCardState(env,clock));}catch{return json({schema:1,mode:'web',status:'unavailable'},503);}}
  if(sharedMode==='video-cruise-poll')return videoPollRoute(request,env,clock);
  if(sharedMode==='video-cruise-request')return videoRequestRoute(request,env,clock,()=>webQuakeState({clock}));
