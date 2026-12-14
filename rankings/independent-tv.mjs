@@ -108,6 +108,8 @@ export function tvGuideState(env,now){
   const windows=available?tvGuideWindows(window,now,horizon):[];
   return {id,title,configured,status:!configured?'disabled':!available?'paused':tvChannelAllowed(env,id,now)?'scheduled':'outside-hours',windows};
  });
+ // Selection-based channels are available through the shared ranking player, not timed broadcast windows.
+ channels.push({id:'ranking-live',title:'ランキングLIVE視聴',configured:true,status:'on-demand',windows:[]},{id:'nico-official',title:'ニコニコ公式放送',configured:true,status:'on-demand',windows:[]});
  const web=channels[0],feature=env.WEB_TV_FEATURE_ENABLED==='1'&&featurePeople(env.WEB_TV_FEATURE_PEOPLE).length>0,programmes=[];
  // The same server schedule, clipped to the configured broadcast window. No feed requests.
  for(const range of web.windows){

@@ -1,6 +1,7 @@
 // Private TV operations: authenticated config, daily anonymous view-screen metrics.
 import {featurePeople} from './web-tv-video-feature.mjs';
 export const TV_CHANNELS=['web','obs','live-cruise','video-cruise','feature'];
+export const TV_VIEW_CHANNELS=[...TV_CHANNELS,'ranking-live','nico-official'];
 export const TV_PROGRAMS=['news','weather','ranking','video-feature','bulletins'];
 export const DEFAULT_TV_POLL=Object.freeze({delaySeconds:40,durationSeconds:20,extensionSeconds:60});
 export function validateTvPoll(input){
@@ -67,7 +68,7 @@ export async function tvHeartbeatRoute(req,env,clock=Date.now){
  if(!enabled(env)||env.WEB_TV_METRICS_ENABLED!=='1')return json({status:'disabled'},404);
  if(req.headers.get('origin')!==new URL(req.url).origin)return json({status:'forbidden'},403);
  let x;try{x=await readBody(req,512);}catch{return json({status:'invalid'},400);}
- if(!TV_CHANNELS.includes(x?.channel)||typeof x.session!=='string'||!/^[a-f0-9]{32}$/.test(x.session))return json({status:'invalid'},400);
+ if(!TV_VIEW_CHANNELS.includes(x?.channel)||typeof x.session!=='string'||!/^[a-f0-9]{32}$/.test(x.session))return json({status:'invalid'},400);
  try{const now=clock(),day=tvMetricDay(now),db=env.KICK_GIFT_DB,actor=await metricActor(env.WEB_TV_ADMIN_TOKEN,day,x.session);
  await db.prepare(metricsTable).run();
  await db.prepare('INSERT INTO web_tv_view_metrics_v1(day,channel,program,actor,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(day,channel,program,actor) DO UPDATE SET last_seen=excluded.last_seen WHERE last_seen<=excluded.last_seen-30000').bind(day,x.channel,metricProgram(x.channel,x.program),actor,now).run();
@@ -99,6 +100,6 @@ export async function tvAdminRoute(req,env,clock=Date.now){
   const channelHistory=await db.prepare('SELECT day,channel,COUNT(DISTINCT actor) AS sessions FROM web_tv_view_metrics_v1 WHERE day>=? AND day<=? GROUP BY day,channel ORDER BY day,channel').bind(day-6,day).all();
   metrics={source:'anonymous-visible-screen-heartbeat',day,total:total?.sessions>0?total:null,channels:rows.results||[],programs:programs.results||[],history:history.results||[],channelHistory:channelHistory.results||[]};
  }
- return json({status:'ok',serverNow:now,...saved,metrics,channels:TV_CHANNELS.map(channel=>({channel,scheduled:tvWindowOpen(saved.config.windows[channel],now),configured:({web:env.WEB_TV_ENABLED,obs:env.INDEPENDENT_TV_ENABLED,'live-cruise':env.LIVE_CRUISE_ENABLED,'video-cruise':env.WEB_TV_SHARED_CRUISE_ENABLED,feature:env.WEB_TV_SHARED_FEATURE_ENABLED})[channel]==='1'}))});
+ return json({status:'ok',serverNow:now,...saved,metrics,channels:TV_CHANNELS.map(channel=>({channel,scheduled:tvWindowOpen(saved.config.windows[channel],now),configured:({web:env.WEB_TV_ENABLED,obs:env.INDEPENDENT_TV_ENABLED,'live-cruise':env.LIVE_CRUISE_ENABLED,'video-cruise':env.WEB_TV_SHARED_CRUISE_ENABLED,feature:env.WEB_TV_SHARED_FEATURE_ENABLED})[channel]==='1'})).concat([{channel:'ranking-live',configured:true,scheduled:null,mode:'on-demand'},{channel:'nico-official',configured:true,scheduled:null,mode:'on-demand'}])});
  }catch{return json({status:'unavailable'},503);}
 }

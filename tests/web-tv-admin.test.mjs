@@ -55,3 +55,13 @@ assert.equal((await tvAdminRoute(req('GET',null,false),env,clock)).status,401);
 console.log('TV viewer-to-admin navigation, configuration gate and unchanged auth passed');
 
 for(const id of ['pollDelay','pollDuration','pollExtension'])assert.ok(adminHtml.includes('id="'+id+'"'));
+
+
+// Selection channels count screen visits, but do not mutate the existing five timed channel settings.
+assert.equal((await tvHeartbeatRoute(heartbeat(origin,'ranking-live'),env,clock)).status,200);
+assert.equal((await tvHeartbeatRoute(heartbeat(origin,'nico-official'),env,clock)).status,200);
+assert.equal(metricWrites,3);
+const selectionStats=await (await tvAdminRoute(req(),env,clock)).json();
+assert.equal(selectionStats.channels.find(x=>x.channel==='nico-official').mode,'on-demand');
+assert.equal(selectionStats.config.windows['nico-official'],undefined);
+assert.match(adminHtml,/ランキングLIVE視聴/);assert.match(adminHtml,/ニコニコ公式放送/);

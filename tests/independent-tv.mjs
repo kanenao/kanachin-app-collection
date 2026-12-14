@@ -390,7 +390,7 @@ const guideEnd=guideNow+21600000;
 assert.deepEqual(tvGuideWindows({enabled:true,start:'22:00',end:'02:00'},guideNow,guideEnd),[{from:guideNow,to:Date.parse('2026-12-15T02:00:00+09:00')}]);
 assert.deepEqual(tvGuideWindows({enabled:false,start:'00:00',end:'00:00'},guideNow,guideEnd),[]);
 const guide=tvGuideState({WEB_TV_ENABLED:'1',LIVE_CRUISE_ENABLED:'1'},guideNow);
-assert.equal(guide.channels.length,5);assert.equal(guide.channels.find(c=>c.id==='obs').status,'disabled');
+assert.equal(guide.channels.length,7);assert.equal(guide.channels.find(c=>c.id==='obs').status,'disabled');
 assert.equal(guide.channels.find(c=>c.id==='live-cruise').status,'scheduled');
 assert.equal(guide.programmes[0].title,webStationSchedule(guideNow).current.title);
 assert.equal(guide.programmes[0].from,guideNow);assert.equal(guide.programmes.at(-1).to,guideEnd);
@@ -401,3 +401,13 @@ assert.equal(tvGuideState({},guideNow).programmes.length,0);
 assert.equal((await (await independentTvRoute(new Request('https://example.com/api/independent-tv?mode=guide'),{WEB_TV_ENABLED:'1'},()=>guideNow)).json()).status,'ok');
 for(const id of ['allTvGuide','allTvChannels','allTvProgrammes'])assert.ok(tvHtml.includes('id="'+id+'"'));
 new Function(tvHtml.match(/<script id="all-tv-guide">([\s\S]*?)<\/script>/)[1]);
+
+
+// All seven modes from the shared station navigation; selection channels have no fictional schedule.
+for(const id of ['ranking-live','nico-official']){
+ const entry=guide.channels.find(c=>c.id===id);assert.equal(entry.status,'on-demand');assert.deepEqual(entry.windows,[]);
+}
+assert.match(tvHtml,/id="rankingLiveMode"[^>]*|href="\/rankings\/next\?tv=1"/);
+assert.match(tvHtml,/id="officialLiveMode"[^>]*|href="\/rankings\/next\?tv=official"/);
+assert.match(rankHtml,/id="ranking-tv-heartbeat"/);
+new Function(rankHtml.match(/<script id="ranking-tv-heartbeat">([\s\S]*?)<\/script>/)[1]);
