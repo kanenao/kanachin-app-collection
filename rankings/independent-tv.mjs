@@ -1,4 +1,5 @@
-import {webStationState} from './web-tv-station.mjs';
+import {webStationState,webQuakeState} from './web-tv-station.mjs';
+import {sharedFeatureRoute} from './web-tv-shared-feature.mjs';
 import {webTvCommentsRoute} from './web-tv-comments.mjs';
 import {webTvPollRoute} from './web-tv-poll.mjs';
 // Experimental independent TV channel. No OBS credentials or video ingest here.
@@ -57,6 +58,7 @@ async function readBody(request){
  try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BYTES)throw Error('size');s+=decoder.decode(value,{stream:true});}return JSON.parse(s+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
 export async function independentTvRoute(request,env,clock=Date.now){
+ if(new URL(request.url).searchParams.get('mode')==='feature')return sharedFeatureRoute(request,env,clock,()=>webQuakeState({clock}));
  if(new URL(request.url).searchParams.get('mode')==='poll')return webTvPollRoute(request,env,clock);
  if(new URL(request.url).searchParams.get('mode')==='comments')return webTvCommentsRoute(request,env,clock);
  if(new URL(request.url).searchParams.get('mode')==='web'){
