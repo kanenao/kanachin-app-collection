@@ -172,12 +172,12 @@ export async function castLiveCruiseVote(db,token,input,clock=Date.now){
 }
 export async function liveCruiseRoute(request,env,{readFrames,readAi,clock=Date.now,readSafety=()=>webQuakeState({clock})}={}){
  try{env=await tvAdminEnv(env);}catch{return json({schema:1,status:'unavailable',items:[]},503);}
- if(!tvChannelAllowed(env,'live-cruise',clock()))return json({schema:1,status:'waiting',items:[]});
+ if(!tvChannelAllowed(env,'live-cruise',clock()))return json({schema:1,status:'waiting',items:[]},request.method==='GET'?200:409);
  if(!['GET','POST'].includes(request.method))return json({status:'method-not-allowed'},405);
- if(env.LIVE_CRUISE_ENABLED!=='1')return json({schema:1,status:'disabled',items:[]});
+ if(env.LIVE_CRUISE_ENABLED!=='1')return json({schema:1,status:'disabled',items:[]},request.method==='GET'?200:404);
  try{
   const safety=await readSafety();
-  if(safety?.quakeHealthy!==true||safety.quake)return json({schema:1,status:'suspended',reason:safety?.quakeHealthy===true?'quake':'safety-unavailable',items:[]});
+  if(safety?.quakeHealthy!==true||safety.quake)return json({schema:1,status:'suspended',reason:safety?.quakeHealthy===true?'quake':'safety-unavailable',items:[]},request.method==='GET'?200:409);
   const token=env.WEB_TV_POLL_TOKEN;
   if(typeof token!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(token)||!env.KICK_GIFT_DB)return json({schema:1,status:'waiting',reason:'poll-not-configured',items:[]},request.method==='GET'?200:503);
   if(request.method==='POST'){
