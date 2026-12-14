@@ -43,6 +43,7 @@ export function tvPageHtml(html,env,url){
 export function tvPagePolicy(env){
  const origin=env.INDEPENDENT_TV_ENABLED==='1'?tvMediaOrigin(env.INDEPENDENT_TV_MEDIA_ORIGIN):null;
  const hosts=[origin,env.LIVE_CRUISE_ENABLED==='1'?'https://player.kick.com':null].filter(Boolean);
+ if(env.WEB_TV_SHARED_FEATURE_ENABLED==='1'||env.WEB_TV_SHARED_CRUISE_ENABLED==='1')hosts.push('https://www.youtube.com','https://embed.nicovideo.jp');
  return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src "+(hosts.join(' ')||"'none'");
 }
 const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
@@ -58,7 +59,8 @@ async function readBody(request){
  try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BYTES)throw Error('size');s+=decoder.decode(value,{stream:true});}return JSON.parse(s+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
 export async function independentTvRoute(request,env,clock=Date.now){
- if(new URL(request.url).searchParams.get('mode')==='feature')return sharedFeatureRoute(request,env,clock,()=>webQuakeState({clock}));
+ const sharedMode=new URL(request.url).searchParams.get('mode');
+ if(['feature','video-cruise'].includes(sharedMode))return sharedFeatureRoute(request,env,clock,()=>webQuakeState({clock}),sharedMode);
  if(new URL(request.url).searchParams.get('mode')==='poll')return webTvPollRoute(request,env,clock);
  if(new URL(request.url).searchParams.get('mode')==='comments')return webTvCommentsRoute(request,env,clock);
  if(new URL(request.url).searchParams.get('mode')==='web'){
