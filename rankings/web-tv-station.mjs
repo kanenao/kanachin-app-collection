@@ -2,10 +2,11 @@ import {webVideoFeature,featurePeople} from './web-tv-video-feature.mjs';
 // KANACHIN TV independent web schedule. Same 15-minute clock as OBS, no media ingest.
 const slots=[['news','ニュース',360],['weather','全国天気予報',240],['ranking','AI配信情報・ランキング',180],['bulletins','防災情報',120]];
 const clean=(v,max)=>typeof v==='string'&&v.length<=max&&!/[\u0000-\u001f\u007f<>]/u.test(v)?v.trim():'';
-export function webStationSchedule(now,feature=false){
- const plan=feature?[['news','ニュース',240],['weather','全国天気予報',240],['ranking','AI配信情報・ランキング',180],['video-feature','人物別動画特集',120],['bulletins','防災情報',120]]:slots;
- const base=Math.floor(now/900000)*900000, rows=[];
- for(let cycle=0;cycle<4;cycle++){let from=base+cycle*900000;for(const [kind,title,seconds] of plan){const to=from+seconds*1000;rows.push({kind,title,from,to});from=to;}}
+export function webStationSchedule(now,feature=false,minutes=null){
+ let plan=feature?[['news','ニュース',240],['weather','全国天気予報',240],['ranking','AI配信情報・ランキング',180],['video-feature','人物別動画特集',120],['bulletins','防災情報',120]]:slots;
+ if(minutes)plan=plan.map(([kind,title,seconds])=>[kind,title,Number.isSafeInteger(minutes[kind])&&minutes[kind]>=1&&minutes[kind]<=60?minutes[kind]*60:seconds]);
+ const period=plan.reduce((n,p)=>n+p[2]*1000,0),base=Math.floor((now+32400000)/period)*period-32400000, rows=[];
+ for(let cycle=0;cycle<5;cycle++){let from=base+cycle*period;for(const [kind,title,seconds] of plan){const to=from+seconds*1000;rows.push({kind,title,from,to});from=to;}}
  const schedule=rows.filter(p=>p.to>now).slice(0,16);return {current:schedule[0],next:schedule[1],schedule};
 }
 export function parseWebQuake(rows,now){
@@ -59,11 +60,11 @@ export function parseWebWeather(data,code,now){
 }
 export async function webStationState({clock=Date.now,fetcher=globalThis.fetch,env={}}={}){
  const feature=env.WEB_TV_FEATURE_ENABLED==='1'&&featurePeople(env.WEB_TV_FEATURE_PEOPLE).length>0;
- const start=clock(),planned=webStationSchedule(start,feature);let quake=null,quakeHealthy=false;
+ const start=clock(),planned=webStationSchedule(start,feature,env.TV_ADMIN_PROGRAM_MINUTES);let quake=null,quakeHealthy=false;
  const weatherTask=planned.current.kind==='weather'?Promise.all(regions.map(async([name,office,code])=>{try{return {name,...parseWebWeather(await boundedJson(fetcher,'https://www.jma.go.jp/bosai/forecast/data/forecast/'+office+'.json',1800,524288),code,clock())};}catch{return {name};}})):Promise.resolve([]);
  const quakeTask=webQuakeState({clock,fetcher}).then(state=>{quake=state.quake;quakeHealthy=state.quakeHealthy;});
  const newsTask=planned.current.kind==='news'?boundedText(fetcher,newsFeed,300,524288).then(xml=>({newsHealthy:true,news:parseWebNews(xml,clock())})).catch(()=>({newsHealthy:false,news:[]})):Promise.resolve({newsHealthy:null,news:[]});
  const featureTask=planned.current.kind==='video-feature'?webVideoFeature({env,clock,fetcher}).catch(()=>({status:'unavailable',items:[]})):Promise.resolve(null);
  const [weather,,newsState,videoFeature]=await Promise.all([weatherTask,quakeTask,newsTask,featureTask]);const now=clock();if(quake&&quake.expiresAt<=now)quake=null;
- return {schema:1,status:'ok',mode:'web',observedAt:now,expiresAt:now+45000,...webStationSchedule(now,feature),quake,quakeHealthy,weather,...newsState,videoFeature:quakeHealthy&&!quake?videoFeature:null};
+ return {schema:1,status:'ok',mode:'web',observedAt:now,expiresAt:now+45000,...webStationSchedule(now,feature,env.TV_ADMIN_PROGRAM_MINUTES),quake,quakeHealthy,weather,...newsState,videoFeature:quakeHealthy&&!quake?videoFeature:null};
 }
