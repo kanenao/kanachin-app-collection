@@ -22,13 +22,17 @@ export function sharedFeatureState(plan,now=Date.now()){
  }
  throw Error('invalid schedule');
 }
-export async function sharedFeatureRoute(request,env,clock=Date.now,quakeCheck){
+export async function sharedFeatureRoute(request,env,clock=Date.now,quakeCheck,channel='feature'){
  const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
  if(request.method!=='GET')return json({status:'method-not-allowed'},405);
- if(env.WEB_TV_SHARED_FEATURE_ENABLED!=='1')return json({schema:1,status:'disabled',serverNow:clock(),items:[]});
- const plan=sharedFeaturePlan(env.WEB_TV_SHARED_FEATURE_PLAN);
+ if(!['feature','video-cruise'].includes(channel)||(channel==='feature'?env.WEB_TV_SHARED_FEATURE_ENABLED:env.WEB_TV_SHARED_CRUISE_ENABLED)!=='1')return json({schema:1,status:'disabled',serverNow:clock(),items:[]});
+ const plan=sharedFeaturePlan(channel==='feature'?env.WEB_TV_SHARED_FEATURE_PLAN:env.WEB_TV_SHARED_CRUISE_PLAN);
  if(!plan)return json({schema:1,status:'waiting',serverNow:clock(),items:[]});
  try{const q=await quakeCheck();if(q?.quakeHealthy!==true||q.quake)return json({schema:1,status:'interrupted',reason:q?.quake?'quake':'quake-unavailable',serverNow:clock(),items:[]});}
  catch{return json({schema:1,status:'interrupted',reason:'quake-unavailable',serverNow:clock(),items:[]});}
- return json(sharedFeatureState(plan,clock()));
+ const now=clock();
+ // Requests are played once in FIFO order; features continue to loop.
+ if(channel==='video-cruise'&&now>=plan.epoch+plan.items.reduce((sum,v)=>sum+v.durationSeconds*1000,0))return json({schema:1,status:'waiting',channel,serverNow:now,current:null,items:[]});
+ const state=sharedFeatureState(plan,now);
+ return json({...state,channel,...(channel==='video-cruise'&&state.index===plan.items.length-1?{next:null}:{})});
 }
