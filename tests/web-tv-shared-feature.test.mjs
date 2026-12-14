@@ -22,3 +22,16 @@ assert.equal((await (await sharedFeatureRoute(request,env,clock,async()=>({quake
 assert.equal((await (await sharedFeatureRoute(request,env,clock,async()=>({quakeHealthy:false}))).json()).status,'interrupted');
 assert.equal((await (await sharedFeatureRoute(request,{},clock,safe)).json()).status,'disabled');
 console.log('Shared feature clock, late join, loop, approved plan and emergency interruption passed');
+
+const cruiseReq=new Request('https://example.test/api/independent-tv?mode=video-cruise');
+const cruiseEnv={WEB_TV_SHARED_CRUISE_ENABLED:'1',WEB_TV_SHARED_CRUISE_PLAN:JSON.stringify(raw)};
+const readCruise=async at=>(await sharedFeatureRoute(cruiseReq,cruiseEnv,()=>at,safe,'video-cruise')).json();
+assert.equal((await readCruise(epoch+68000)).positionSeconds,8);
+assert.equal((await readCruise(epoch+68000)).current.id,'abcdefghijk');
+assert.equal((await readCruise(epoch+68000)).next,null);
+assert.equal((await readCruise(epoch+150000)).status,'waiting');
+assert.equal((await readCruise(epoch-1)).status,'waiting');
+assert.equal((await (await sharedFeatureRoute(cruiseReq,env,clock,safe,'video-cruise')).json()).status,'disabled');
+assert.equal((await (await sharedFeatureRoute(cruiseReq,cruiseEnv,clock,async()=>({quakeHealthy:true,quake:{}}),'video-cruise')).json()).status,'interrupted');
+assert.equal(sharedFeatureState(plan,epoch+150000).current.id,'sm123');
+console.log('Video cruise finite FIFO, independent plan, shared position and disaster interruption passed');
