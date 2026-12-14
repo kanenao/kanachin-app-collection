@@ -614,14 +614,21 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
 }
 
 {
- const ts=Date.parse('2026-12-14T23:00:00+09:00'),end=Date.parse('2026-12-22T00:00:00+09:00');
  const roster=new Function(core+';return yukickersOfficialSnapshot')();
- assert.equal(roster.slugs.size,20);
+ const ts=roster.checkedAt+1,end=roster.expiresAt,first=[...roster.slugs][0];
+ assert.ok(roster.slugs.size>=5&&roster.slugs.size<=50);
  for(const id of roster.slugs)assert.equal(cardKickTeams({id},'kick',ts).find(t=>t.name==='ユキッカーズ')?.official,true);
- assert.equal(cardKickTeams({id:'doku_M'},'kick',ts)[0].official,true);
- assert.deepEqual(cardKickTeams({id:'nyan56see',name:'ユキちゃん'},'kick',ts),[]);
- assert.deepEqual(cardKickTeams({id:'pino'},'nico',ts),[]);
- assert.deepEqual(cardKickTeams({id:'pino'},'kick',end),[]);
- assert.deepEqual(cardKickTeams({id:'pino',publicProfile:{teams:[{name:'他チーム',official:true}]}},'kick',ts).map(t=>t.name),['他チーム','ユキッカーズ']);
- console.log('Yukickers dated official roster: exact slug, case normalization, expiration and existing team preservation passed');
+ assert.equal(cardKickTeams({id:first.toUpperCase()},'kick',ts)[0].official,true);
+ assert.deepEqual(cardKickTeams({id:'not-a-roster-id',name:'ユキちゃん'},'kick',ts),[]);
+ assert.deepEqual(cardKickTeams({id:first},'nico',ts),[]);
+ assert.deepEqual(cardKickTeams({id:first},'kick',end),[]);
+ assert.deepEqual(cardKickTeams({id:first,publicProfile:{teams:[{name:'他チーム',official:true}]}},'kick',ts).map(t=>t.name),['他チーム','ユキッカーズ']);
+ const {snapshot,reconcile}=require('../scripts/sync-yukickers-roster.cjs');
+ assert.deepEqual(snapshot(html).slugs,[...roster.slugs]);
+ const old={slugs:['aa','bb','cc','dd','ee','ff']},ids=['aa','bb','cc','dd','ee','gg'];
+ const next=reconcile(old,ids,ts);assert.deepEqual(next.slugs,['aa','bb','cc','dd','ee','ff','gg']);assert.deepEqual(next.pendingRemoval,['ff']);
+ assert.deepEqual(reconcile(next,ids,ts+86400000).slugs,ids);
+ assert.throws(()=>reconcile(old,[],ts));
+ assert.throws(()=>reconcile(old,['xx','yy','zz','qq','ww'],ts));
+ console.log('Yukickers roster: exact slug, expiration, safe refresh, addition, confirmed removal and failure protection passed');
 }
