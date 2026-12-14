@@ -149,7 +149,7 @@ export async function sharedLiveCruise(db,plan,clock=Date.now){
   const endedEarly=now<row.closes_at,stay=!endedEarly&&!!current&&yes>no;
   const outcome=endedEarly||!current?'unavailable':stay?'continue':yes===no?(yes===0?'no-votes':'tie'):'next';
   const result=JSON.stringify({id:row.round,yes,no,outcome});
-  const updated=await db.prepare('UPDATE web_tv_live_cruise_round_v2 SET round=?,program_key=?,started_at=?,closes_at=?,previous_result=? WHERE slot=1 AND round=?').bind(crypto.randomUUID(),stay?current.key:next.key,now,now+60000,result,row.round).run();
+  const updated=await db.prepare('UPDATE web_tv_live_cruise_round_v2 SET round=?,program_key=?,started_at=?,closes_at=?,previous_result=? WHERE slot=1 AND round=? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v2 WHERE round=? AND choice=1)=? AND (SELECT COUNT(*) FROM web_tv_live_cruise_ballot_v2 WHERE round=? AND choice=2)=?').bind(crypto.randomUUID(),stay?current.key:next.key,now,now+60000,result,row.round,row.round,yes,row.round,no).run();
   row=await cruiseRow(db);
   if(updated.meta?.changes===1)await db.prepare('DELETE FROM web_tv_live_cruise_ballot_v2 WHERE round NOT IN (SELECT round FROM web_tv_live_cruise_round_v2 WHERE slot=1)').run();
  }
