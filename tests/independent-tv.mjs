@@ -328,3 +328,24 @@ new Function(rankHtml.match(/<script id="kanachin-tv-card">([\s\S]*?)<\/script>/
 // Shared video programme metadata precedes the player, in both cruise and feature modes.
 assert.match(tvHtml,/<div id="sharedVideoHeader"[\s\S]*?id="sharedVideoTitle"[\s\S]*?id="sharedVideoHeaderStatus"[\s\S]*?id="sharedVideoHeaderRemain"[\s\S]*?<div class="stage" id="sharedVideoStage">/);
 assert.match(tvHtml,/動画クルーズ｜リクエスト待ち/);
+
+import {validRankingCommentRoom} from '../rankings/web-tv-comments.mjs';
+assert.equal(validRankingCommentRoom('nico|lv12345678|'+now,now),true);
+assert.equal(validRankingCommentRoom('kick|example|'+now,now),true);
+assert.equal(validRankingCommentRoom('nico|example|'+now,now),false);
+assert.equal(validRankingCommentRoom('kick|example|'+(now+60000),now),false);
+assert.equal(validRankingCommentRoom('all',now),false);
+const roomDb=new DatabaseSync(':memory:');
+const roomAdapter={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(roomDb.prepare(sql).run(...args).changes)}}},async all(){return {results:roomDb.prepare(sql).all(...args)}}};}};
+const roomEnv={WEB_TV_COMMENTS_ENABLED:'1',RANKING_TV_COMMENTS_ENABLED:'1',WEB_TV_COMMENT_TOKEN:token,KICK_GIFT_DB:roomAdapter};
+const roomA='nico|lv12345678|'+now,roomB='kick|example|'+now;
+const roomRequest=(room,method='GET',body=null,admin=false)=>new Request('https://example.com/api/independent-tv?mode=comments&room='+encodeURIComponent(room)+(admin?'&admin=1':''),{method,headers:{origin:'https://example.com','cf-connecting-ip':'192.0.2.1','content-type':'application/json',...(admin?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+assert.equal((await independentTvRoute(roomRequest(roomA,'POST',{text:'こんにちは'}),roomEnv,()=>now)).status,202);
+assert.equal((await independentTvRoute(roomRequest(roomB,'POST',{text:'別番組'}),roomEnv,()=>now)).status,429);
+assert.equal((await (await independentTvRoute(roomRequest(roomA),roomEnv,()=>now)).json()).items.length,0);
+const pendingRooms=await (await independentTvRoute(roomRequest('all','GET',null,true),roomEnv,()=>now)).json();
+assert.equal(pendingRooms.items[0].room,roomA);
+assert.equal((await independentTvRoute(roomRequest('all','POST',{id:pendingRooms.items[0].id,action:'approve'},true),roomEnv,()=>now)).status,200);
+assert.equal((await (await independentTvRoute(roomRequest(roomA),roomEnv,()=>now)).json()).items[0].text,'こんにちは');
+assert.equal((await (await independentTvRoute(roomRequest(roomB),roomEnv,()=>now)).json()).items.length,0);
+roomDb.close();
