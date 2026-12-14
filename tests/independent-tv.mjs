@@ -246,12 +246,13 @@ new Function(tvHtml.match(/<script id="ai-live-cruise">([\s\S]*?)<\/script>/)[1]
 import {videoPollWindow,videoPollRoute} from '../rankings/web-tv-video-poll.mjs';
 import {sharedFeaturePlan as videoPollPlan} from '../rankings/web-tv-shared-feature.mjs';
 const vpEpoch=now-40000,vpPlan=videoPollPlan(JSON.stringify({schema:1,epoch:vpEpoch,version:'vp-test',items:[{platform:'youtube',id:'abcdefghijk',title:'動画A',person:'試験',durationSeconds:60,approved:true}]}));
-assert.equal(await videoPollWindow(vpPlan,vpEpoch+29999),null);
-const vp=await videoPollWindow(vpPlan,vpEpoch+30000);
-assert.equal(vp.phase,'open');assert.equal(vp.closesAt,vpEpoch+50000);
-assert.equal((await videoPollWindow(vpPlan,vpEpoch+50000)).phase,'closed');
+assert.equal(await videoPollWindow(vpPlan,vpEpoch+39999),null);
+const vp=await videoPollWindow(vpPlan,vpEpoch+40000);
+assert.equal(vp.phase,'open');assert.equal(vp.closesAt,vpEpoch+60000);
+const customTiming={delaySeconds:10,durationSeconds:15,extensionSeconds:30};
+assert.equal((await videoPollWindow(vpPlan,vpEpoch+25000,customTiming)).phase,'closed');
 assert.equal(await videoPollWindow(vpPlan,vpEpoch+60000),null);
-assert.notEqual(vp.id,(await videoPollWindow({...vpPlan,version:'vp-next'},vpEpoch+30000)).id);
+assert.notEqual(vp.id,(await videoPollWindow({...vpPlan,version:'vp-next'},vpEpoch+40000)).id);
 const vpReq=new Request('https://example.com/api/independent-tv?mode=video-cruise-poll');
 assert.equal((await (await videoPollRoute(vpReq,{})).json()).status,'disabled');
 for(const id of ['videoPoll','videoPollYes','videoPollNo','videoPollTime'])assert.ok(tvHtml.includes('id="'+id+'"'));
@@ -290,6 +291,18 @@ console.log('LIVE cruise in-player poll and third-party player separation passed
 
 // Reference player design: distinct percentages, totals, countdown track and vote selection.
 for(const id of ['crPollProgress','crYesPct','crNoPct','crPollTotal'])assert.ok(cruiseMarkup.includes('id="'+id+'"'));
-assert.match(cruiseMarkup,/このまま見る<\/b><small>60秒延長/);
+assert.match(cruiseMarkup,/このまま見る<\/b><small id="crExtensionLabel">60秒延長/);
 assert.match(cruiseMarkup,/次の配信へ<\/b><small>巡回を続ける/);
 assert.match(tvHtml,/voteChoice\.set\(p.id,choice\)/);
+
+// Settings are immutable for a programme already in progress.
+const newClock=now+242000,changed={delaySeconds:10,durationSeconds:15,extensionSeconds:45};
+const beforeChange=await sharedLiveCruise(sharedCruiseDb,{...fresh,items:fresh.items.map(x=>({...x,expiresAt:now+900000}))},()=>newClock,changed);
+assert.equal(beforeChange.poll.id,tieResult.poll.id);assert.equal(beforeChange.poll.closesAt,tieResult.poll.closesAt);
+const changedNext=await sharedLiveCruise(sharedCruiseDb,{...fresh,items:fresh.items.map(x=>({...x,expiresAt:now+900000}))},()=>tieResult.slotEndsAt,changed);
+assert.equal(changedNext.poll.openedAt-changedNext.slotStartedAt,10000);assert.equal(changedNext.poll.closesAt-changedNext.poll.openedAt,15000);assert.equal(changedNext.poll.extensionSeconds,45);
+const videoTimingDb=sharedCruiseDb;
+assert.equal(await videoPollWindow(vpPlan,vpEpoch+1000,customTiming,videoTimingDb),null);
+const pinnedVideo=await videoPollWindow(vpPlan,vpEpoch+10000,{delaySeconds:40,durationSeconds:20,extensionSeconds:60},videoTimingDb);
+assert.equal(pinnedVideo.closesAt,vpEpoch+25000);
+assert.equal(pollResult({...pollRow,closes_at:pollRow.opened_at+35000},now).phase,'open');
