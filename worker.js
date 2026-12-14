@@ -2146,12 +2146,12 @@ async function rankingAnalyticsEnv(env){
  if(!adminSecretReady(env.KICK_ADMIN_PASSWORD)||!env.KICK_GIFT_DB||env.RANKING_ADMIN_ENABLED==="0")return {...env,RANKING_ADMIN_ENABLED:"0",RANKING_AUDIENCE_ENABLED:"0"};
  try{return {...env,RANKING_ADMIN_ENABLED:"1",RANKING_AUDIENCE_ENABLED:env.RANKING_AUDIENCE_ENABLED==="0"?"0":"1",RANKING_ADMIN_TOKEN:await adminSign("ranking-audience-secret-v1",env.KICK_ADMIN_PASSWORD)};}catch{return {...env,RANKING_ADMIN_ENABLED:"0",RANKING_AUDIENCE_ENABLED:"0"};}
 }
-async function rankingPageResponse(request,env){
+function rankingPageResponse(request,transform=html=>html){
  const headers={"content-type":"text/html; charset=utf-8","cache-control":"no-store, max-age=0","x-content-type-options":"nosniff","x-ranking-page-revision":SITE_REVISION,"x-site-revision":SITE_REVISION};
  if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD","cache-control":"no-store"}});
  const u=new URL(request.url),shared=u.pathname==="/api/ranking-page"&&u.searchParams.get("view")!=="standby";
  if(shared)headers["content-security-policy"]="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' https://kane-nao.tail7d733c.ts.net; base-uri 'none'; form-action 'none'";
- return new Response(request.method==="HEAD"?null:rankingAudienceHtml(withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml),await rankingAnalyticsEnv(env),"legacy"),{status:200,headers});
+ return new Response(request.method==="HEAD"?null:transform(withSiteRevision(shared?sharedDashboardShell127:rankingPageHtml)),{status:200,headers});
 }
 function adminRouteTarget(path,method){
  if(path==="/admin/kick-api"||path==="/admin/kick-api/")return {redirect:method==="GET"||method==="HEAD"?"/admin":null,legacy:true};
@@ -2766,7 +2766,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/home-ranking")return request.method==="GET"||request.method==="HEAD"?new Response(null,{status:302,headers:{location:"/api/ranking-page","cache-control":"no-store"}}):json({status:"error"},405);
  if(url.pathname==="/api/health")return json({status:"ok",revision:SITE_REVISION,rankingPage:"/api/ranking-page",rankingPageReady:typeof rankingPageHtml==="string"&&rankingPageHtml.includes("ranking-title")});
  if(url.pathname==="/rankings/next"||url.pathname==="/rankings/next.html"){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:rankingAudienceHtml(rankingNextHtml,await rankingAnalyticsEnv(env),"next"),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'"}});}
- if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings"))return rankingPageResponse(request,env);
+ if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings")){const analytics=await rankingAnalyticsEnv(env);return rankingPageResponse(request,html=>rankingAudienceHtml(html,analytics,"legacy"));}
  if(url.pathname==="/"||url.pathname==="/index.html")return homePageResponse(request);
  if(["/api/nico-snapshot","/api/rankings-snapshot"].includes(url.pathname)&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal"+(url.pathname==="/api/nico-snapshot"?"/nico-snapshot":"/rankings-snapshot"));}catch{return json({status:"pending",entries:[]},200,"no-store");}}
  if(url.pathname==="/api/ranking-notices"&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/ranking-notices");}catch{return json({status:"unavailable"},503,"no-store");}}
