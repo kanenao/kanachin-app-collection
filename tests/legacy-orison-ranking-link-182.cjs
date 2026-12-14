@@ -17,3 +17,18 @@ assert.ok(d.includes('a.href=gnOrisonLink182(r)||r.url'));
 assert.ok(d.includes('公式イベントページ'));
 assert.ok(d.includes('const href=gnOrisonLink182(e)'));
 console.log('Orison link override preserves official source, identifiers and other events');
+
+const j2=d.indexOf('function orisonRound182('),k2=d.indexOf('function nicoSavedEvidence166(',j2);
+assert.ok(j2>=0&&k2>j2);
+const {round,priority}=new Function(d.slice(j2,k2)+';return {round:orisonRound182,priority:orisonPriority182};')();
+const start=Date.parse('2026-12-14T13:00:00+09:00'),end=Date.parse('2026-12-21T00:00:00+09:00');
+assert.equal(round(start-1).phase,'upcoming');assert.equal(round(start).phase,'active');assert.equal(round(end-1).phase,'active');assert.equal(round(end).phase,'ended');
+assert.equal(round(start).entryOpen166,false);assert.match(round(start).evidence,/60名・上位8名/);
+const active=[{key,lifecycle164:'active'}];
+assert.equal(priority([key],active,null,null,start),key);
+assert.equal(priority([key],active,null,null,start+1000),null);
+assert.equal(priority([key],active,null,null,start+180000),key);
+assert.equal(priority([key],active,new Map([[key,{checkedAt:new Date(start+180001).toISOString()}]]),null,start+181000),null);
+assert.equal(priority([key],[{key,lifecycle164:'ended'}],null,null,end),null);
+assert.ok(d.includes('orisonPriority182(keys,eventCatalog142()'));
+console.log('Orison first-round exact boundaries and bounded priority retries passed');
