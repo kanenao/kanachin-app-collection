@@ -38,10 +38,10 @@ export function rankingSourceSummary(payload,now){
  return ['nico','kick'].map(platform=>{const f=payload?.frames?.[platform];const at=Date.parse(f?.fetchedAt);const valid=Number.isFinite(at)&&at<=now+30000;
  return {platform,status:f?.status==='ok'?'ok':'unavailable',entries:Array.isArray(f?.entries)&&f.entries.length<=200?count(f.entries.length):null,ageSeconds:valid?Math.max(0,Math.floor((now-at)/1000)):null,stale:typeof f?.stale==='boolean'?f.stale:null,home:f?.home===true};});
 }
-export async function rankingAdminRoute(req,env,{clock=Date.now,readSource=async()=>null}={}){
+export async function rankingAdminRoute(req,env,{clock=Date.now,readSource=async()=>null,authorize=null}={}){
  if(req.method!=='GET')return json({status:'method-not-allowed'},405);
  if(!enabled(env))return json({status:'disabled'},404);
- if(!await auth(req,env.RANKING_ADMIN_TOKEN))return json({status:'unauthorized'},401);
+ if(!(authorize?await authorize(req):await auth(req,env.RANKING_ADMIN_TOKEN)))return json({status:'unauthorized'},401);
  const now=clock(),day=rankingDay(now);let source=null;
  try{source=rankingSourceSummary(await readSource(),now);}catch{}
  let metrics=null,metricsStatus=rankingAudienceEnabled(env)?'unavailable':'disabled';
