@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {sharedFeaturePlan,sharedFeatureState,sharedFeatureRoute} from '../rankings/web-tv-shared-feature.mjs';
+import {sharedFeaturePlan,sharedFeatureState,sharedFeatureRoute,autoFeatureWindow,autoFeaturePayload,autoSharedFeaturePlan} from '../rankings/web-tv-shared-feature.mjs';
 const epoch=Date.parse('2026-12-14T00:00:00Z');
 const raw={schema:1,epoch,version:'test',items:[{platform:'nico',id:'sm123',title:'テスト動画A',person:'配信者A',durationSeconds:60,approved:true},{platform:'youtube',id:'abcdefghijk',title:'テスト動画B',person:'配信者A',durationSeconds:90,approved:true}]};
 const plan=sharedFeaturePlan(JSON.stringify(raw));
@@ -35,3 +35,22 @@ assert.equal((await (await sharedFeatureRoute(cruiseReq,env,clock,safe,'video-cr
 assert.equal((await (await sharedFeatureRoute(cruiseReq,cruiseEnv,clock,async()=>({quakeHealthy:true,quake:{}}),'video-cruise')).json()).status,'interrupted');
 assert.equal(sharedFeatureState(plan,epoch+150000).current.id,'sm123');
 console.log('Video cruise finite FIFO, independent plan, shared position and disaster interruption passed');
+
+import {featurePeople} from '../rankings/web-tv-video-feature.mjs';
+const names=featurePeople('テスト太郎\nテスト花子');
+assert.equal(names.length,2);assert.equal(names[0].query,'テスト太郎');assert.equal(names[0].selection,'balanced');
+assert.equal(featurePeople('["テスト太郎","テスト花子"]').length,2);
+assert.equal(featurePeople('"テスト太郎"').length,1);
+const w=autoFeatureWindow(names,epoch+1000),w2=autoFeatureWindow(names,epoch+3600000);assert.notEqual(w.person.id,w2.person.id);
+const autoRows=[{platform:'nico',id:'sm123',title:'テスト太郎 動画',durationSeconds:60,eligibility:'public-search-embed-unverified'},{platform:'youtube',id:'abcdefghijk',title:'テスト太郎 動画2',durationSeconds:90,eligibility:'public-embeddable'}];
+const auto=autoFeaturePayload(w,autoRows);assert.equal(sharedFeaturePlan(JSON.stringify(auto)),null);
+const autoPlan=sharedFeaturePlan(JSON.stringify(auto),true);assert.equal(autoPlan.items.length,2);assert.equal(autoPlan.items[0].person,w.person.name);
+assert.equal(sharedFeaturePlan(JSON.stringify({...auto,items:[{...auto.items[0],eligibility:'unknown'}]}),true),null);
+const entries=new Map();let discoveries=0;
+const db={prepare(sql){let args=[];return {bind(...v){args=v;return this},async first(){return entries.get(args[0])||null},async run(){let changes=0;if(sql.startsWith('INSERT OR IGNORE')){if(!entries.has(args[0])){entries.set(args[0],{payload:'',lease:0});changes=1;}}else if(sql.includes('SET lease_until=')){const r=entries.get(args[1]);if(r&&!r.payload&&r.lease<=args[2]){r.lease=args[0];changes=1;}}else if(sql.includes('SET payload=')){const r=entries.get(args[1]);if(r&&!r.payload&&r.lease===args[2]){r.payload=args[0];changes=1;}}return {meta:{changes}};}};}};
+const autoEnv={KICK_GIFT_DB:db,WEB_TV_FEATURE_PEOPLE:'テスト太郎\nテスト花子'};
+const discover=async()=>{discoveries++;return {items:autoRows}};
+const results=await Promise.all([autoSharedFeaturePlan(autoEnv,clock,discover),autoSharedFeaturePlan(autoEnv,clock,discover)]);
+assert.equal(discoveries,1);assert.ok(results.some(Boolean));
+const again=await autoSharedFeaturePlan(autoEnv,clock,discover);assert.deepEqual(again,results.find(Boolean));assert.equal(discoveries,1);
+console.log('Name-only configuration, persisted auto selection and concurrent discovery lease passed');
