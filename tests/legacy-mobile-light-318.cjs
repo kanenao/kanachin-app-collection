@@ -41,3 +41,21 @@ function fake(mobile){
  for(let i=0;i<keys.length;i++){assert.equal(out.standings[i].key,keys[i]);assert.equal(out.standings[i].rank,i+1);assert.equal(out.standings[i].points,1000+i);assert.equal(out.standings[i].period,'unknown');}
  console.log('Japanese event labels: shared normalization, catalog priority, unknown fallback and unchanged ranking data passed');
 }
+
+
+{
+ const begin=html.indexOf('function gnEventBadgeIndex319('),end=html.indexOf('function gnRefreshEventBadges319(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const index=new Function(html.slice(begin,end)+';return gnEventBadgeIndex319')();
+ const now=Date.parse('2026-12-15T13:00:00Z'),row={userId:'42',rank:1,at:now,period:'active',metric:'gift'},frame={status:'ok',fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',userId:'42'}]},d={status:'ok',eventNews:{standings:[row,{...row,metric:'advertising'}]}};
+ assert.deepEqual(index(d,frame,now,false).get('42'),{gift:true,ad:true,other:false,live:true});
+ assert.equal(index(d,frame,now,true).get('42').live,false);
+ assert.equal(index(d,{...frame,entries:[]},now,false).get('42').live,false);
+ assert.equal(index(d,{...frame,entries:[{id:'lv123456',userId:'42',providerKind:'channel'}]},now,false).get('42').live,false);
+ assert.equal(index(d,{...frame,fromSnapshot:true},now,false).get('42').live,false);
+ assert.equal(index(d,{...frame,entries:[{id:'lv123456',userId:'42',publicProfile:{id:'43'}}]},now,false).get('42').live,false);
+ assert.equal(index(d,frame,now+180001,false).size,0);
+ assert.equal(index({...d,status:'stale'},frame,now,false).size,0);
+ assert.equal(index({...d,eventNews:{standings:[{...row,period:'ended'}]}},frame,now,false).size,0);
+ console.log('Event badge: both, live, offline, stale, channel, conflicting identity and ended checks passed');
+}
