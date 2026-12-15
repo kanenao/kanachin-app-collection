@@ -25,3 +25,19 @@ function fake(mobile){
  const d=fake(false);assert.equal(d.frames.length,2);d.ready();assert.equal(d.frames.length,1);assert.equal(d.status.hidden,true);
  console.log('Legacy mobile: no concurrent iframes, healthy recovery, no mobile layout reads, desktop behavior and manifest preservation passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const extract=(s,end)=>s.slice(s.indexOf('function nicoEventLabels180(value)'),s.indexOf(end,s.indexOf('function nicoEventLabels180(value)')));
+ const home=extract(bundle.files['details.cjs'],'function gnOrisonLink182'),cloud=extract(html,'function gnEvent180');
+ assert.equal(home,cloud);
+ const normalize=new Function(home+';return nicoEventLabels180')();
+ const keys=['202611-giftevent-banner_model','202612-giftevent-demae32','202611-nicoadevent-nabe','202701-giftevent-future'];
+ const input={standings:keys.map((key,i)=>({key,title:key,rank:i+1,points:1000+i,period:'unknown'})),catalog162:[{key:keys[1],title:'出前館×ニコニコ 日本語告知'}],rows:[{id:'lv123456',name:'テスト',eventRanks:[{key:keys[0],title:keys[0],rank:1,points:1000}]}]};
+ const copy=JSON.stringify(input),out=normalize(input);
+ assert.equal(JSON.stringify(input),copy);
+ assert.equal(out.standings[0].title,'ニコ生バナーモデルオーディション');assert.equal(out.standings[1].title,'出前館×ニコニコ 日本語告知');
+ assert.equal(out.standings[2].title,'ニコニコ鍋奉行祭');assert.equal(out.standings[3].title,'ギフトイベント（1月・名称確認待ち）');
+ assert.equal(out.rows[0].eventRanks[0].title,out.standings[0].title);
+ for(let i=0;i<keys.length;i++){assert.equal(out.standings[i].key,keys[i]);assert.equal(out.standings[i].rank,i+1);assert.equal(out.standings[i].points,1000+i);assert.equal(out.standings[i].period,'unknown');}
+ console.log('Japanese event labels: shared normalization, catalog priority, unknown fallback and unchanged ranking data passed');
+}
