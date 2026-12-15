@@ -9,18 +9,22 @@ function renderHourly(m){
  const host=by('hourly');
  if(!Number.isSafeInteger(m?.day)||!Array.isArray(m.hourly)){host.replaceChildren(make('p','時間帯別アクセスは未取得'));return;}
  if(!Number.isSafeInteger(selectedDay)||selectedDay>m.day||selectedDay<m.day-29)selectedDay=m.day;
- const label=make('label','日付 '),select=make('select');select.id='hourlyDate';
- for(let day=m.day;day>=m.day-29;day--){const option=make('option',dateLabel(day)+(day===m.day?'（今日）':''));option.value=String(day);select.append(option);}
- select.value=String(selectedDay);label.append(select);
+ let select=by('hourlyDate'),bars=by('hourlyBars');
+ if(!select||!bars||Number(select.dataset.day)!==m.day){
+  const label=make('label','日付 ');select=make('select');select.id='hourlyDate';select.dataset.day=String(m.day);
+  for(let day=m.day;day>=m.day-29;day--){const option=make('option',dateLabel(day)+(day===m.day?'（今日）':''));option.value=String(day);select.append(option);}
+  label.append(select);bars=make('div');bars.id='hourlyBars';host.replaceChildren(label,bars);
+ }
+ if(select.value!==String(selectedDay))select.value=String(selectedDay);
  const counts=new Map(m.hourly.filter(x=>x.day===selectedDay&&Number.isInteger(x.hour)&&x.hour>=0&&x.hour<24&&Number.isSafeInteger(x.visitors)&&x.visitors>=0).map(x=>[x.hour,x.visitors]));
- const max=Math.max(1,...counts.values()),bars=make('div');bars.id='hourlyBars';
+ const max=Math.max(1,...counts.values()),rows=[];
  for(let h=0;h<24;h++){
   const r=make('div'),b=make('div'),i=make('i'),n=counts.get(h);
   r.className='row';b.className='bar';b.setAttribute('aria-hidden','true');i.style.width=(n??0)/max*100+'%';b.append(i);
-  r.append(make('span',String(h).padStart(2,'0')+'時台'),b,make('span',n===undefined?'—':num(n)));bars.append(r);
+  r.append(make('span',String(h).padStart(2,'0')+'時台'),b,make('span',n===undefined?'—':num(n)));rows.push(r);
  }
- select.onchange=()=>{selectedDay=Number(select.value);renderHourly(m);by('hourlyDate').focus();};
- host.replaceChildren(label,bars);
+ select.onchange=()=>{selectedDay=Number(select.value);renderHourly(m);};
+ bars.replaceChildren(...rows);
 }
 function render(d){renderHourly(d.metrics);const m=d.metrics;by('cards').replaceChildren(...[['現在のアクセス',m?.active,'直近2分の表示中ブラウザー'],['本日の来場数',m?.visitors,'重複を除いた匿名ブラウザー'],['ニコニコ表示',m?.views?.find(x=>x.view==='nico')?.active,'直近2分'],['Kick表示',m?.views?.find(x=>x.view==='kick')?.active,'直近2分']].map(([label,n,note])=>{const c=make('div');c.className='card';c.append(make('small',label),make('strong',num(n)),make('p',note));return c;}));for(const [id,keys,rows,prop] of [['views',['all','nico','kick','events','unknown'],m?.views,'view'],['surfaces',['legacy','next'],m?.surfaces,'surface']])by(id).replaceChildren(...keys.map(k=>{const v=rows?.find(x=>x[prop]===k);return row(names[k],num(v?.visitors),num(v?.active));}));
 const hist=m?.history||[],max=Math.max(1,...hist.map(x=>x.visitors||0));by('history').replaceChildren(...(hist.length?hist.map(x=>{const r=make('div');r.className='row';const date=new Date(x.day*86400000-32400000).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'});const b=make('div');b.className='bar';const i=make('i');i.style.width=Math.max(0,Math.min(100,x.visitors/max*100))+'%';b.append(i);r.append(make('span',date),b,make('span',num(x.visitors)));return r;}):[make('p','記録なし／未取得')]));

@@ -33,12 +33,18 @@ export async function rankingHeartbeatRoute(req,env,clock=Date.now){
  try{const now=clock(),day=rankingDay(now),hour=rankingHour(now),db=env.KICK_GIFT_DB;
  // The hourly pseudonym cannot be joined with another hour or a daily row.
  const [id,hourId]=await Promise.all([actor(env.RANKING_ADMIN_TOKEN,day,x.session),actor(env.RANKING_ADMIN_TOKEN,'hour:'+day+':'+hour,x.session)]);
- await db.batch([
-  db.prepare(table),
-  db.prepare(hourlyTable),
-  db.prepare('INSERT INTO ranking_audience_v1(day,actor,surface,view,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(day,actor,surface,view) DO UPDATE SET last_seen=excluded.last_seen WHERE last_seen<=excluded.last_seen-45000').bind(day,id,x.surface,x.view,now),
-  db.prepare('INSERT OR IGNORE INTO ranking_audience_hour_v1(day,hour,actor) VALUES(?,?,?)').bind(day,hour,hourId)
- ]);
+ const dailyWrite=()=>db.prepare('INSERT INTO ranking_audience_v1(day,actor,surface,view,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(day,actor,surface,view) DO UPDATE SET last_seen=excluded.last_seen WHERE last_seen<=excluded.last_seen-45000').bind(day,id,x.surface,x.view,now);
+ try{
+  await db.batch([
+   db.prepare(table),
+   dailyWrite(),
+   db.prepare(hourlyTable),
+   db.prepare('INSERT OR IGNORE INTO ranking_audience_hour_v1(day,hour,actor) VALUES(?,?,?)').bind(day,hour,hourId)
+  ]);
+ }catch{
+  // The batch is atomic. Retry the idempotent legacy write without hourly storage.
+  await db.batch([db.prepare(table),dailyWrite()]);
+ }
  return json({status:'accepted'});}catch{return json({status:'unavailable'},503);}
 }
 export function rankingSourceSummary(payload,now){
