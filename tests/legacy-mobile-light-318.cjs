@@ -5,7 +5,7 @@ const shell=JSON.parse(worker.match(/const sharedDashboardShell127=("(?:[^"\\]|\
 const bundle=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.183.json','utf8')),stable=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json','utf8'));
 assert.equal(stable.version,'0.5.182');assert.equal(bundle.version,'0.5.183');
 for(const f of ['server.cjs','details.cjs'])new Function(bundle.files[f]);
-assert.ok(bundle.files['server.cjs'].includes('legacy-mobile-light318'));assert.ok(html.includes('content-visibility:auto'));
+for(const [name,source] of Object.entries(bundle.files))assert.ok(Buffer.byteLength(source)<=512*1024,name+' exceeds original updater limit');assert.ok(bundle.files['details.cjs'].includes('legacy-mobile-light318'));assert.ok(html.includes('content-visibility:auto'));
 const helper=html.slice(html.indexOf('function rankMobileLight318('),html.indexOf('function rankRacePlay165('));
 const race=(mobile,hidden,reduced)=>new Function('window','document',helper+';return {rankRaceAllowed165,rankRaceCapture165}')({matchMedia:q=>({matches:q.includes('max-width')?mobile:reduced})},{hidden});
 assert.equal(race(true,false,false).rankRaceAllowed165(),false);
