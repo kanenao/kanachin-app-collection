@@ -8,7 +8,7 @@ for(const x of [{...valid,session:'abc'},{...valid,view:'bad'},{...valid,surface
 const frames={frames:{nico:{status:'ok',entries:[{}],fetchedAt:new Date(day-10000).toISOString(),stale:false,home:true}}};
 assert.deepEqual(rankingSourceSummary(frames,day),[{platform:'nico',status:'ok',entries:1,ageSeconds:10,stale:false,home:true},{platform:'kick',status:'unavailable',entries:null,ageSeconds:null,stale:null,home:false}]);
 let writes=[];
-const db={prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){if(sql.startsWith('INSERT INTO ranking_audience_v1'))writes.push(args);return {meta:{changes:1}};},async first(){return sql.includes('AS active')?{active:1}:{visitors:2}},async all(){return {results:[]}}};}};
+const db={async batch(stmts){for(const stmt of stmts)await stmt.run();},prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){if(sql.startsWith('INSERT INTO ranking_audience_v1'))writes.push(args);return {meta:{changes:1}};},async first(){return sql.includes('AS active')?{active:1}:{visitors:2}},async all(){return {results:[]}}};}};
 const env={RANKING_ADMIN_ENABLED:'1',RANKING_AUDIENCE_ENABLED:'1',RANKING_ADMIN_TOKEN:secret,KICK_GIFT_DB:db};
 const html='<html><body>ranking</body></html>';
 assert.equal(rankingAudienceHtml(html,{},'next'),html);
@@ -60,3 +60,39 @@ const measured=renderLegacy(new Request(origin+'/api/ranking-page?view=standby')
 assert.equal(measured.status,200);assert.ok((await measured.text()).includes('/api/ranking-audience'));
 assert.equal(renderLegacy(new Request(origin+'/api/ranking-page',{method:'POST'})).status,405);
 console.log('Legacy synchronous response contract and optional analytics injection passed');
+
+const {DatabaseSync}=await import('node:sqlite');
+const sqlite=new DatabaseSync(':memory:');
+const fixtureDb={
+ prepare(query){let values=[];return {bind(...args){values=args;return this;},run(){return sqlite.prepare(query).run(...values);},first(){return sqlite.prepare(query).get(...values);},all(){return {results:sqlite.prepare(query).all(...values)};}};},
+ async batch(statements){sqlite.exec('BEGIN');try{const result=statements.map(s=>s.run());sqlite.exec('COMMIT');return result;}catch(e){sqlite.exec('ROLLBACK');throw e;}}
+};
+const fixture={...env,KICK_GIFT_DB:fixtureDb};
+const t=Date.parse('2026-12-15T19:59:58+09:00');
+const record=async (at,patch={})=>assert.equal((await rankingHeartbeatRoute(ping(origin,{...valid,...patch}),fixture,()=>at)).status,200);
+await record(t);
+await record(t+1000,{surface:'legacy',view:'nico'});
+await record(t+3000);
+await record(t+3001,{session:'b'.repeat(32)});
+await record(Date.parse('2026-12-16T00:00:00+09:00'));
+const report=async at=>(await rankingAdminRoute(admin(true),fixture,{clock:()=>at})).json();
+let actual=await report(t+3100);
+assert.equal(actual.metrics.visitors,2);
+assert.deepEqual(actual.metrics.hourly,[
+ {day:rankingDay(t),hour:19,visitors:1},{day:rankingDay(t),hour:20,visitors:2}
+]);
+const ids=sqlite.prepare('SELECT actor FROM ranking_audience_hour_v1').all().map(r=>r.actor);
+assert.equal(new Set(ids).size,4);
+const dailyIds=new Set(sqlite.prepare('SELECT actor FROM ranking_audience_v1').all().map(r=>r.actor));
+assert.ok(ids.every(id=>!dailyIds.has(id)&&id!==valid.session));
+assert.ok(!ids.some(id=>JSON.stringify(actual).includes(id)));
+const midnight=Date.parse('2026-12-16T00:00:00+09:00');
+actual=await report(midnight);
+assert.deepEqual(actual.metrics.hourly.at(-1),{day:rankingDay(midnight),hour:0,visitors:1});
+sqlite.prepare('INSERT INTO ranking_audience_hour_v1 VALUES(?,?,?)').run(rankingDay(midnight)-30,0,'expired');
+await report(midnight);
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM ranking_audience_hour_v1 WHERE actor=?').get('expired').n,0);
+assert.equal((await report(midnight+14*86400000)).metrics.hourly.length,0);
+assert.ok(adminHtml.includes('時間帯別アクセス（日本時間）'));
+sqlite.close();
+console.log('Hourly ranking audience: real SQLite deduplication, privacy, JST boundaries, date range and retention passed');
