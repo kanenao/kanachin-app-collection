@@ -67,7 +67,7 @@ export async function rankingAdminRoute(req,env,{clock=Date.now,readSource=async
  try{
   await db.prepare(hourlyTable).run();
   await db.prepare('DELETE FROM ranking_audience_hour_v1 WHERE day<?').bind(day-29).run();
-  const hourly=await db.prepare('SELECT day,hour,COUNT(*) AS visitors FROM ranking_audience_hour_v1 WHERE day BETWEEN ? AND ? GROUP BY day,hour ORDER BY day,hour').bind(day-13,day).all();
+  const hourly=await db.prepare('SELECT day,hour,COUNT(*) AS visitors FROM ranking_audience_hour_v1 WHERE day BETWEEN ? AND ? GROUP BY day,hour ORDER BY day,hour').bind(day-29,day).all();
   metrics.hourly=hourly.results||[];
  }catch{metrics.hourly=null;}
  }catch{}

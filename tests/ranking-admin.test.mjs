@@ -92,7 +92,21 @@ assert.deepEqual(actual.metrics.hourly.at(-1),{day:rankingDay(midnight),hour:0,v
 sqlite.prepare('INSERT INTO ranking_audience_hour_v1 VALUES(?,?,?)').run(rankingDay(midnight)-30,0,'expired');
 await report(midnight);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM ranking_audience_hour_v1 WHERE actor=?').get('expired').n,0);
-assert.equal((await report(midnight+14*86400000)).metrics.hourly.length,0);
+const oldest=await report(midnight+29*86400000);
+assert.deepEqual(oldest.metrics.hourly,[{day:rankingDay(midnight),hour:0,visitors:1}]);
+assert.equal((await report(midnight+30*86400000)).metrics.hourly.length,0);
 assert.ok(adminHtml.includes('時間帯別アクセス（日本時間）'));
 sqlite.close();
 console.log('Hourly ranking audience: real SQLite deduplication, privacy, JST boundaries, date range and retention passed');
+
+const hourUi=adminHtml.slice(adminHtml.indexOf('let selectedDay=null;'),adminHtml.indexOf('function render(d)'));
+const make=(tag,text)=>({tag,text,children:[],style:{},append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;},setAttribute(){},focus(){}});
+const root=make('div'),by=id=>id==='hourly'?root:root.children[0].children[0];
+const renderHourly=new Function('make','by','num',hourUi+'return renderHourly;')(make,by,String);
+renderHourly(oldest.metrics);
+const select=by('hourlyDate');
+assert.equal(select.children.length,30);
+assert.equal(Number(select.children.at(-1).value),rankingDay(midnight));
+select.value=String(rankingDay(midnight));select.onchange();
+assert.equal(root.children[1].children[0].children[2].text,'1');
+console.log('Hourly selector includes all 30 JST dates and renders data on the oldest date');
