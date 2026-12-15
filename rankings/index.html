@@ -777,7 +777,7 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
   }
  }
  window.rankScroll307={capture,restore};
-})();</script><style id="kick-scope160">#kick-extra172[hidden]{display:none!important}body:not(:has(button[data-rank-view=kick][aria-pressed=true])) :is(#kick-extra172,#kick-gift-news144,#kick-gift-rank143,.kick-events143){display:none!important}body:has(button[data-rank-view=nico][aria-pressed=true]) .rank-panel[data-platform=kick] .live-start-news237{display:none!important}</style></head>
+})();</script><style id="kick-scope160">#kick-extra172[hidden]{display:none!important}body:not(:has(button[data-rank-view=kick][aria-pressed=true])) :is(#kick-extra172,#kick-gift-news144,#kick-gift-rank143,.kick-events143){display:none!important}body:has(button[data-rank-view=nico][aria-pressed=true]) .rank-panel[data-platform=kick] .live-start-news237{display:none!important}</style><style id="legacy-mobile-light318">@media (max-width:767px), (pointer:coarse) and (max-width:1024px){.rank-list>li[data-rank-id]{content-visibility:auto;contain-intrinsic-block-size:auto 350px;box-shadow:none!important}.rank-list>li[data-rank-id],.rank-list>li[data-rank-id] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.rank-list .rank-thumbbox img{will-change:auto!important}}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page"><section id="kick-extra172" hidden aria-label="Kick公式イベント・ギフト速報・収益ランキング" style="display:block;box-sizing:border-box;margin:10px 0;padding:8px;border:1px solid #a7cbb2;border-radius:8px;background:#f1faf4;color:#17472a;min-width:0"><h2 style="font-size:16px;margin:0 0 6px">Kick｜公式イベント・ギフト・収益</h2><div id="kick-events-placeholder172"><strong>公式イベント一覧</strong>　<a href="https://kick.com/events/browse/live" target="_blank" rel="noopener noreferrer">開催中</a> ／ <a href="https://kick.com/events/browse/upcoming" target="_blank" rel="noopener noreferrer">開催予定</a>　<small>取得待ち</small></div><div id="kick-news-placeholder172"><strong>Kick ギフト速報</strong>　取得待ち</div><div id="kick-rank-placeholder172"><strong>Kick ギフト・収益ランキング</strong>　保存データ確認待ち</div></section>
@@ -1295,9 +1295,10 @@ function displayRankRows(entries,type,mode,now){
 
 
 const rankRaceMotions165=new WeakMap(),rankRaceBars165=new WeakMap();
-function rankRaceAllowed165(){return !document.hidden&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+function rankMobileLight318(){return window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-width: 1024px)').matches;}
+function rankRaceAllowed165(){return !document.hidden&&!rankMobileLight318()&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function rankRaceCapture165(list){
- if(!list||!list.getClientRects().length)return null;
+ if(!rankRaceAllowed165()||!list||!list.getClientRects().length)return null;
  const origin=list.getBoundingClientRect(),rows=new Map();
  for(const [index,node] of Array.from(list.children).entries()){const id=node.dataset.rankId;if(!id||rows.has(id))continue;const fill=node.querySelector('.rank-score-fill'),track=fill?.parentElement;rows.set(id,{top:node.getBoundingClientRect().top-origin.top,left:node.getBoundingClientRect().left-origin.left,index,score:node.querySelector('.rank-overall dd')?.textContent||'',width:track&&track.clientWidth>0?Math.min(100,100*fill.getBoundingClientRect().width/track.clientWidth):null});}
  for(const node of list.children){rankRaceMotions165.get(node)?.cancel();node.classList.remove('rank-race-up-165','rank-race-down-165','rank-moved-up','rank-moved-down');const fill=node.querySelector('.rank-score-fill');if(fill)rankRaceBars165.get(fill)?.cancel();}
