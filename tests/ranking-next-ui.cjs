@@ -680,3 +680,26 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
  assert.ok(html.includes('data-tv-window-pref'));assert.ok(ui.includes('if(tvCreatorRoom)return;'));assert.ok(ui.includes("if(standalone){dialog.classList.add('rtv-standalone');dialog.show();}"));
  console.log('Persistent creator rooms: identity, next broadcast, offline, separation and standalone URL passed');
 }
+
+
+ // Official event LIVE rings: never replace the profile, never mark stale or held streams live.
+ {
+ const {eventBadgeIndex,eventBadgeFor}=new Function(core+';return {eventBadgeIndex,eventBadgeFor}')();
+ const row={id:'42',rank:1},gift={kind:'event',metric:'gift',period:'active',rows:[row]},ad={...gift,metric:'advertising'},other={...gift,metric:'other'},frame={status:'ok',fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',userId:'42'}]};
+ const get=(groups,fr=frame,g=gift,r=row)=>eventBadgeFor(eventBadgeIndex(groups,fr,now),g,r);
+ assert.deepEqual(get([gift]),{kind:'gift',live:true,crown:true});
+ assert.equal(get([ad],frame,ad).kind,'ad');
+ assert.equal(get([gift,ad]).kind,'both');
+ assert.equal(get([other],frame,other).kind,'other');
+ assert.equal(get([gift],{...frame,entries:[]}).live,false);
+ assert.equal(get([gift],{...frame,stale:true}).live,false);
+ assert.equal(get([gift],{...frame,entries:[{...frame.entries[0],held:true}]}).live,false);
+ assert.equal(get([gift],{...frame,entries:[{...frame.entries[0],publicProfile:{id:'43'}}]}).live,false);
+ assert.equal(get([gift],frame,{...gift,period:'ended'}),null);
+ assert.equal(get([{...gift,note:'前回取得'}]),null);
+ assert.equal(get([gift],frame,gift,{...row,rank:4}).crown,false);
+ assert.equal(get([gift],frame,gift,{id:'43',rank:1}),null);
+ assert.ok(ui.includes('img.replaceWith(placeholder())'));
+ assert.ok(ui.includes('eventBadgeSig'));
+ console.log('Official event LIVE avatar evidence checks passed');
+ }
