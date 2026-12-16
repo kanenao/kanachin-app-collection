@@ -2277,8 +2277,9 @@ function gnAdMoves303(d){
 // BEGIN LEGACY EVENT PERIOD GUARD 326
 function gnEventVisible326(e,feed){
  if(!e||typeof e.key!=='string'||!e.key||['ended','upcoming'].includes(e.period))return false;
- const catalog=Array.isArray(feed?.events)?feed.events:[];
- return !catalog.some(x=>x?.key===e.key&&['ended','upcoming'].includes(x.period));
+ if(Array.isArray(feed?.endedKeys)&&feed.endedKeys.includes(e.key))return false;
+ const catalog=[...(Array.isArray(feed?.events)?feed.events:[]),...(Array.isArray(feed?.catalog162)?feed.catalog162:[])];
+ return !catalog.some(x=>x?.key===e.key&&(['ended','upcoming'].includes(x.period)||['ended','upcoming','entry'].includes(x.lifecycle164)));
 }
 function gnCurrentEventRows326(feed){
  const out=new Map();
