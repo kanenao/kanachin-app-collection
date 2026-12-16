@@ -1701,7 +1701,30 @@ function enhancedNicoImages120(row){
  return [...new Set([...out,...fallback])].slice(0,6);
 }
 let homeGiftNext120=0,homeGiftBusy120=false,homeGiftKey120="";
+// BEGIN NICO EVENT DISPLAY NAME 323
+function nicoEventDisplay323(value,reference=null){
+ const pattern=/^20\d{2}(?:0[1-9]|1[0-2])-(?:giftevent|nicoadevent|kohaku)-[a-z0-9_-]{1,100}(?::final)?$/i;
+ const keyOf=x=>[x.key,x.eventKey,x.campaignKey,x.title,x.eventTitle,typeof x.url==='string'?x.url.match(/^https:\/\/koken\.nicovideo\.jp\/campaign\/event\/([^/?#]+)/)?.[1]:null].find(v=>typeof v==='string'&&pattern.test(v))?.replace(/:final$/,'');
+ const articleOf=v=>typeof v==='string'?v.match(/^https:\/\/blog\.nicovideo\.jp\/niconews\/([1-9]\d{0,11})(?:\.html)?\/?(?:[?#].*)?$/)?.[1]:null;
+ const good=v=>typeof v==='string'&&v.length<=250&&/[\u3040-\u30ff\u3400-\u9fff]/.test(v)&&!/名称確認|名称未取得|タイトル未取得|イベント名確認中|(?:giftevent|nicoadevent|kohaku)-[a-z0-9_-]+/i.test(v);
+ const names={'202612-giftevent-neo-gateway':'ネオ登竜門（12月開催）','202612-giftevent-orison8':'VTuberオリジナル曲獲得オーディション おりそんV8','202611-giftevent-banner_model':'ニコ生バナーモデルオーディション','202612-giftevent-demae32':'出前館×ニコニコ 12月の宅飯配信祭り','202611-nicoadevent-nabe':'ニコニコ鍋奉行祭','202611-kohaku-aka':'紅白歌枠合戦2026 出演者ギフトオーディション・紅組','202611-kohaku-shiro':'紅白歌枠合戦2026 出演者ギフトオーディション・白組'};
+ const articles=new Map(),catalog=new Map(),known=new Map(),links=new Map();
+ for(const source of [reference,value]){
+  if(!source||typeof source!=='object')continue;
+  const feed=source.eventNews||source;
+  for(const e of (Array.isArray(feed.lifecycle164)?feed.lifecycle164:[]).slice(0,200)){const id=articleOf(e?.url);if(id&&good(e.title))articles.set(id,e.title);}
+  for(const e of [...(Array.isArray(feed.catalog162)?feed.catalog162:[]),...(Array.isArray(source.events)?source.events:[]),...(Array.isArray(feed.events)?feed.events:[])].slice(0,600)){if(!e||typeof e!=='object')continue;const key=keyOf(e),id=articleOf(e.articleUrl163)||articleOf(e.articleUrl)||articleOf(e.url);if(id&&good(e.title)&&!articles.has(id))articles.set(id,e.title);if(key&&id)links.set(key,id);if(key&&good(e.title))catalog.set(key,e.title);}
+ }
+ function collect(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){for(const item of x)collect(item);return;}const key=keyOf(x);if(key&&good(x.title)&&!known.has(key))known.set(key,x.title);for(const v of Object.values(x))if(v&&typeof v==='object')collect(v);}
+ collect(reference);collect(value);
+ const label=(key,title,id)=>articles.get(id||links.get(key))||catalog.get(key)||(good(title)?title:null)||known.get(key)||names[key]||(key&&/nicoadevent/i.test(key)?'ニコニ広告イベント':'公式イベント')+'（イベント名確認中）';
+ function visit(x){if(!x||typeof x!=='object')return x;if(Array.isArray(x)){const a=x.map(visit);return a.some((e,i)=>e!==x[i])?a:x;}let out=null;const set=(k,v)=>{if(!out)out={...x};out[k]=v;};const key=keyOf(x),id=articleOf(x.articleUrl163)||articleOf(x.articleUrl)||articleOf(x.url);if(key&&(typeof x.title==='string'||x.eventKey||x.campaignKey||x.rank!==undefined||x.category)){const t=label(key,x.title,id);if(x.title!==t)set('title',t);}for(const k of ['eventTitle','campaignTitle','eventName'])if(typeof x[k]==='string'&&pattern.test(x[k]))set(k,label(x[k].replace(/:final$/,''),x[k],id));for(const [k,v] of Object.entries(x))if(v&&typeof v==='object'){const next=visit(v);if(next!==v)set(k,next);}return out||x;}
+ return visit(value);
+}
+// END NICO EVENT DISPLAY NAME 323
+
 function renderHomeGift120(state){
+ state=nicoEventDisplay323(state,typeof giftNewsState180==='undefined'?null:giftNewsState180);
  const box=document.getElementById("home-nico-gift-events"),body=document.getElementById("home-nico-gift-list"),status=document.getElementById("home-nico-gift-status");
  if(!box||!body||!status)return;box.hidden=false;
  const source=state.sourceMode==="home"?"自宅サーバー（通常運用）":state.sourceMode==="cloudflare"?"代替取得中":"取得元確認中";
@@ -2328,7 +2351,7 @@ function gnPaintAll189(){
 }
 async function gnPoll180(){
  if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+10000;
- try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));const named180=nicoEventLabels180(d);gnQueue264.ingest(named180);giftNewsState180=named180;gnPaintAll189();}
+ try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));const named180=nicoEventLabels180(nicoEventDisplay323(d));gnQueue264.ingest(named180);giftNewsState180=named180;gnPaintAll189();}
  catch(e){gnErrorLog191('fetch',e);if(giftNewsState180){giftNewsState180={...giftNewsState180,status:'stale'};gnPaintAll189();}else{const root=document.getElementById('gift-news-global180');if(root){gnRenderSafe189(()=>gnTicker180());}}}
  finally{giftNewsBusy180=false;}
 }
