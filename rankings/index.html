@@ -1931,7 +1931,7 @@ var eventNewsCursor192=0,eventNewsLast192='';function gnEventColor251(e){const t
 }
 function gnLinkedEvent274(d,now=Date.now(),history=gnLinkedEvent274.history||(gnLinkedEvent274.history=new Map())){
  const f=d?.eventNews||{},standings=Array.isArray(f.latestStandings)?f.latestStandings:Array.isArray(f.standings)?f.standings:[],catalog=Array.isArray(f.events)?new Map(f.events.filter(e=>e&&typeof e.key==='string').map(e=>[e.key,e])):null;
- const valid=e=>e&&typeof e.key==='string'&&/^[1-9]\d{0,14}$/.test(String(e.userId||''))&&Number.isSafeInteger(e.rank)&&e.rank>0&&Number.isSafeInteger(e.points)&&e.points>=0&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=180000&&!e.stale&&e.period!=='ended'&&e.metric!=='advertising'&&!/nicoadevent/i.test(e.key)&&(!catalog||catalog.has(e.key)&&catalog.get(e.key)?.period!=='ended');
+ const valid=e=>gnEventVisible326(e,f)&&/^[1-9]\d{0,14}$/.test(String(e.userId||''))&&Number.isSafeInteger(e.rank)&&e.rank>0&&Number.isSafeInteger(e.points)&&e.points>=0&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=180000&&!e.stale&&e.period!=='ended'&&e.metric!=='advertising'&&!/nicoadevent/i.test(e.key)&&(!catalog||catalog.has(e.key)&&catalog.get(e.key)?.period!=='ended');
  const rankSamples=new Map(),members=new Map();
  for(const s of standings.filter(valid)){const k=s.key+'|'+s.userId,old=members.get(k);if(!old||s.at>old.at)members.set(k,s);}
  const sampleKey=(key,at,rank)=>JSON.stringify([key,at,rank]);for(const s of members.values()){const k=sampleKey(s.key,s.at,s.rank),p=rankSamples.get(k);if(p===undefined||s.points>p)rankSamples.set(k,s.points);}
@@ -1981,7 +1981,7 @@ function gnEventTickerLinked274(){
 function gnEventNewsLinked274(root,d){
  gnEventNewsLegacy274(root,d);
  const list=root.querySelector('.gn-event-news188:not(.gn-current247)');if(!list)return;list.style.setProperty('overflow','auto','important');list.style.setProperty('min-height','142px','important');list.style.setProperty('flex','0 0 142px','important');list.style.setProperty('align-self','stretch','important');list.style.setProperty('box-sizing','border-box','important');list.style.setProperty('overflow-anchor','none','important');list.style.setProperty('display','block','important');list.style.setProperty('height','142px','important');list.style.setProperty('max-height','142px','important');list.style.setProperty('overflow-y','auto','important');list.style.setProperty('overflow-x','hidden','important');
- if(d?.status!=='ok'){const previous=gnEventNewsLinked274.last||[];const active=Array.isArray(d?.eventNews?.events)?new Set(d.eventNews.events.filter(x=>x.period!=='ended').map(x=>x.key)):null;for(const e of previous.filter(x=>Date.now()-x.at<=600000&&(!active||active.has(x.key)))){const row=gnLinkedLine274(e);row.append(gn180('small','gn-muted180','前回取得分・再接続中'));list.prepend(row);}return;}
+ if(d?.status!=='ok'){const previous=gnEventNewsLinked274.last||[];const active=Array.isArray(d?.eventNews?.events)?new Set(d.eventNews.events.filter(x=>x.period!=='ended').map(x=>x.key)):null;for(const e of previous.filter(x=>gnEventVisible326(x,d?.eventNews)&&Date.now()-x.at<=600000&&(!active||active.has(x.key)))){const row=gnLinkedLine274(e);row.append(gn180('small','gn-muted180','前回取得分・再接続中'));list.prepend(row);}return;}
  const rows=gnLinkedEvent274(d);gnEventNewsLinked274.last=rows;
  if(!rows.length)return;
  if(list.children.length===1&&!list.firstElementChild.dataset.gnKey185)list.firstElementChild.remove();
@@ -2126,7 +2126,7 @@ function gnEventBadgeIndex319(d,frame,now,stale){
  if(!stale&&frame?.status==='ok'&&!frame.stale&&!frame.fromSnapshot&&Number.isFinite(at)&&at<=now&&now-at<=180000)
  for(const r of frame.entries||[]){if(!/^lv\d{5,15}$/.test(r?.id||'')||r.held===true||r.stale===true||r.live===false||r.providerKind==='channel'||r.programKind==='channel'||r.channelId)continue;const a=uid(r.userId),b=uid(r.publicProfile?.id);if(a&&b&&a!==b)continue;const id=a||b;if(id)live.add(id);}
  if(d?.status!=='ok')return out;
- for(const e of d.eventNews?.standings||[]){const id=uid(e?.userId);if(!id||e.period!=='active'||e.stale||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isFinite(e.at)||e.at>now||now-e.at>180000)continue;
+ for(const e of gnCurrentEventRows326(d.eventNews)){const id=uid(e?.userId);if(!id||e.period!=='active'||e.stale||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isFinite(e.at)||e.at>now||now-e.at>180000)continue;
  const b=out.get(id)||{gift:false,ad:false,other:false,live:live.has(id)};const kind=e.metric==='advertising'||/nicoadevent/i.test(e.key||'')?'ad':e.metric==='gift'||/gift|kohaku/i.test(e.key||'')?'gift':'other';b[kind]=true;out.set(id,b);}
  return out;
 }
@@ -2274,6 +2274,24 @@ function gnAdMoves303(d){
  for(const r of valid){const old=prior?.ranks.get(r.owner);moves.set(r.owner,old===undefined?['比較待ち','#64748b']:old>r.rank?['▲ UP '+(old-r.rank),'#b91c1c']:old<r.rank?['▼ DOWN '+(r.rank-old),'#1d4ed8']:['→ KEEP','#475569']);}
  gnAdMoves303.last={signature,ranks,moves};return moves;
 }
+// BEGIN LEGACY EVENT PERIOD GUARD 326
+function gnEventVisible326(e,feed){
+ if(!e||typeof e.key!=='string'||!e.key||['ended','upcoming'].includes(e.period))return false;
+ const catalog=Array.isArray(feed?.events)?feed.events:[];
+ return !catalog.some(x=>x?.key===e.key&&['ended','upcoming'].includes(x.period));
+}
+function gnCurrentEventRows326(feed){
+ const out=new Map();
+ for(const rows of [feed?.standings,feed?.latestStandings]){
+  for(const e of Array.isArray(rows)?rows:[]){
+   if(!gnEventVisible326(e,feed)||!/^[1-9]\d{0,14}$/.test(String(e.userId||''))||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isSafeInteger(e.points)||e.points<0||!Number.isFinite(e.at))continue;
+   const k=JSON.stringify([e.key,String(e.userId)]),old=out.get(k);
+   if(!old||e.at>old.at||e.at===old.at&&old.stale&&!e.stale)out.set(k,e);
+  }
+ }
+ return [...out.values()];
+}
+// END LEGACY EVENT PERIOD GUARD 326
 // BEGIN LEGACY GIFT LAYOUT 324
 function gnMoveClass324(value){return /\bUP\b|▲|↑/i.test(String(value))?'gn-up324':/\bDOWN\b|▼|↓/i.test(String(value))?'gn-down324':/\bKEEP\b|維持/i.test(String(value))?'gn-keep324':'gn-wait324';}
 // END LEGACY GIFT LAYOUT 324
@@ -2286,7 +2304,7 @@ function gnAdRank300(root,d){
  root.append(list);
 }
 function gnEventNews188(root,d){
- const f=d.eventNews||{},all=Array.isArray(f.standings)?f.standings:[],ad=e=>e?.metric==='advertising'||/^202\d{3}-nicoadevent-/i.test(String(e?.key||'')),gift=all.filter(e=>!ad(e)),advertising=all.filter(ad);
+ const f=d.eventNews||{},all=gnCurrentEventRows326(f),ad=e=>e?.metric==='advertising'||/^202\d{3}-nicoadevent-/i.test(String(e?.key||'')),gift=all.filter(e=>!ad(e)),advertising=all.filter(ad);
  const giftRoot=document.createElement('div'),adRoot=document.createElement('div');
  gnEventNewsBase299(giftRoot,{...d,eventNews:{...f,standings:gift,latestStandings:Array.isArray(f.latestStandings)?f.latestStandings.filter(e=>!ad(e)):gift}});
  // Render ad standings without mutating the shared linked-gift history/cache.
@@ -2307,10 +2325,10 @@ function gnEventMove282(e,now=Date.now()){
  return p>e.rank?{label:'▲ UP '+(p-e.rank),cls:'up'}:p<e.rank?{label:'▼ DOWN '+(e.rank-p),cls:'down'}:{label:'→ KEEP',cls:'keep'};
 }
 function gnEventChanges282(f,now=Date.now()){
- const base=Array.isArray(f?.changes)?f.changes:[],out=base.slice(),seen=new Set(base.filter(Boolean).map(e=>JSON.stringify([e.key,String(e.userId),e.at,e.rank,e.points])));for(const e of Array.isArray(f?.history)?f.history:[]){if(!e||!Number.isFinite(e.at)||e.at>now||now-e.at>86400000)continue;const k=JSON.stringify([e.key,String(e.userId),e.at,e.rank,e.points]);if(!seen.has(k)){seen.add(k);out.push({...e,history287:true,stale:true});}}
+ const base=(Array.isArray(f?.changes)?f.changes:[]).filter(e=>gnEventVisible326(e,f)),out=base.slice(),seen=new Set(base.filter(Boolean).map(e=>JSON.stringify([e.key,String(e.userId),e.at,e.rank,e.points])));for(const e of Array.isArray(f?.history)?f.history:[]){if(!gnEventVisible326(e,f)||!Number.isFinite(e.at)||e.at>now||now-e.at>86400000)continue;const k=JSON.stringify([e.key,String(e.userId),e.at,e.rank,e.points]);if(!seen.has(k)){seen.add(k);out.push({...e,history287:true,stale:true});}}
  const active=Array.isArray(f?.events)?new Set(f.events.filter(e=>e&&e.period!=='ended').map(e=>e.key)):null;
  for(const e of Array.isArray(f?.latestStandings)?f.latestStandings:Array.isArray(f?.standings)?f.standings:[]){
-  if(!e||!e.userId||!e.key||e.period==='ended'||e.metric==='advertising'||active&&!active.has(e.key)||gnEventMove282(e,now).cls==='waiting'||!Number.isSafeInteger(e.priorPoints)||!Number.isSafeInteger(e.points))continue;
+  if(!gnEventVisible326(e,f)||!e.userId||e.metric==='advertising'||active&&!active.has(e.key)||gnEventMove282(e,now).cls==='waiting'||!Number.isSafeInteger(e.priorPoints)||!Number.isSafeInteger(e.points))continue;
   const deltaPoints=e.points-e.priorPoints;if(e.rank===e.priorRank&&deltaPoints<=0)continue;
   const k=JSON.stringify([e.key,String(e.userId),e.at,e.rank,e.points]);if(seen.has(k))continue;seen.add(k);out.push({...e,id:'sample:'+e.key+':'+e.userId+':'+e.at,previousRank:e.priorRank,deltaPoints});
  }
@@ -2319,7 +2337,7 @@ function gnEventChanges282(f,now=Date.now()){
 function gnGiftEvents282(e,d=giftNewsState180,now=Date.now()){
  const f=d?.eventNews||{},catalog=Array.isArray(f.events)?new Map(f.events.filter(x=>x&&x.period!=='ended'&&x.metric!=='advertising').map(x=>[x.key,x])):null;
  const out=new Map();if(!e?.userId)return [];
- const add=(x,fromStandings)=>{if(!x||!x.key||x.period==='ended'||x.metric==='advertising'||/nicoadevent/i.test(x.key)||catalog&&!catalog.has(x.key)||fromStandings&&String(x.userId)!==String(e.userId)||!Number.isSafeInteger(x.rank)||x.rank<1||!Number.isSafeInteger(x.points)||x.points<0)return;
+ const add=(x,fromStandings)=>{if(!gnEventVisible326(x,f)||x.metric==='advertising'||/nicoadevent/i.test(x.key)||catalog&&!catalog.has(x.key)||fromStandings&&String(x.userId)!==String(e.userId)||!Number.isSafeInteger(x.rank)||x.rank<1||!Number.isSafeInteger(x.points)||x.points<0)return;
  const at=fromStandings?x.at:Date.parse(x.checkedAt);if(!Number.isFinite(at)||at>now||now-at>600000)return;const old=out.get(x.key);if(!old||Date.parse(old.checkedAt)<at)out.set(x.key,{...x,period:x.period||catalog?.get(x.key)?.period||'unknown',checkedAt:new Date(at).toISOString(),stale:x.stale||d?.status!=='ok'||now-at>180000});};
  for(const x of Array.isArray(e.eventRanks)?e.eventRanks:[])add(x,false);
  for(const x of Array.isArray(f.latestStandings)?f.latestStandings:Array.isArray(f.standings)?f.standings:[])add(x,true);
@@ -2327,14 +2345,14 @@ function gnGiftEvents282(e,d=giftNewsState180,now=Date.now()){
 }
 function gnGiftEventNode282(e,tag='span'){const n=gn180(tag,'gn-gift-event282');n.append(gnEventColor251(e),gn180('span','',' '+e.rank+'位・'+gnNum180(e.points)+' pt'+(e.stale?'（更新待ち）':'')+(e.period==='unknown'?'（期間未確認）':'')+' ／ 加算未確定'));return n;}
 function gnEventNewsLegacy274(root,d){
- const feed=d.eventNews||{},valid=e=>e&&e.userId&&Number.isInteger(e.rank)&&e.rank>0&&e.period!=='ended'; for(const current of [false,true]){const suffix=current?' gn-current247':'',head=gn180('h4','gn-event-heading188'+suffix,current?'開催中の公式ギフトランキング（取得分）':'📊 公式イベント｜順位変動速報・保存履歴');
+ const feed=d.eventNews||{},valid=e=>gnEventVisible326(e,feed)&&e.userId&&Number.isInteger(e.rank)&&e.rank>0; for(const current of [false,true]){const suffix=current?' gn-current247':'',head=gn180('h4','gn-event-heading188'+suffix,current?'開催中の公式ギフトランキング（取得分）':'📊 公式イベント｜順位変動速報・保存履歴');
  root.append(head);
  const list=gnScroll185(gn180('div','gn-ranks180 gn-event-news188'+suffix),current?'開催中の公式ギフトランキング':'公式イベント｜順位変動速報');
- const rows=current?(feed.standings||[]).filter(valid).sort((a,b)=>String(a.key||a.title).localeCompare(String(b.key||b.title))||a.rank-b.rank):gnEventChanges282(feed).filter(e=>valid(e)&&Number.isInteger(e.previousRank)&&e.previousRank>0&&(e.previousRank!==e.rank||e.deltaPoints>0)).sort((a,b)=>b.at-a.at);
+ const rows=current?gnCurrentEventRows326(feed).filter(valid).sort((a,b)=>String(a.key||a.title).localeCompare(String(b.key||b.title))||a.rank-b.rank):gnEventChanges282(feed).filter(e=>valid(e)&&Number.isInteger(e.previousRank)&&e.previousRank>0&&(e.previousRank!==e.rank||e.deltaPoints>0)).sort((a,b)=>b.at-a.at);
  if(current)list.style.cssText='height:auto;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;background:transparent;border:0';let group='',inner=list;for(const [i,e] of rows.entries()){
   if(!e||!e.userId)continue;const k=e.key||e.title;if(current&&group!==k){group=k;const h=gn180('div','gn-group252');h.style.cssText='padding:6px 8px;background:#eaf1fa;border-bottom:1px solid #ccd9e8';const card=gn180('section','gn-card253');card.dataset.gnKey185='group:'+k;card.style.cssText='min-width:0;border:1px solid #c7d7e9;border-radius:7px;overflow:hidden';inner=gnScroll185(gn180('div','gn-event-inner253'),e.title);inner.style.cssText='max-height:160px;overflow:auto;overscroll-behavior:contain';const badge=eventBadgeImage325('status',false,false,e.period);if(badge)h.append(badge);h.append(gnEventColor251(e),gn180('div','gn-muted180','取得 '+gnNum180(rows.filter(r=>(r.key||r.title)===k).length)+'人 ／ スクロールで全件 ／ '+gnTime180(e.at)+'確認'+(e.stale||d.status==='stale'?' ／ 更新待ち':'')+(e.period==='unknown'?' ／ 開催期間未確認':'')));card.append(h,inner);list.append(card);}
   const line=gn180('div','gn-event-line188'+(e.team==='紅組'?' gn-red181':e.team==='白組'?' gn-white181':''));
-  line.dataset.gnKey185=(current?'current:':'change:')+e.id;line.dataset.gnValue185=JSON.stringify([e,d.status]);line.dataset.gnAt276=String(e.at);
+  line.dataset.gnKey185=(current?'current:'+JSON.stringify([e.key,String(e.userId)]):'change:'+e.id);line.dataset.gnValue185=JSON.stringify([e,d.status]);line.dataset.gnAt276=String(e.at);
   const top=gn180('div','gn-event-top188'),link=gn180('a','',e.name);link.href='https://www.nicovideo.jp/user/'+e.userId;link.target='_blank';link.rel='noopener noreferrer';
   if(current){const score=gn180('div','gn-event-score188');line.style.padding='4px 8px';score.style.cssText='display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:5px';const position=gn180('strong','',e.rank+'位');if(e.rank<=3&&e.rank>=1){const medal=gn180('span','gn-rank-medal320',['🥇','🥈','🥉'][e.rank-1]);medal.setAttribute('aria-hidden','true');position.prepend(medal);}score.append(position,gnRaceIcon245(link,e.userId),gn180('b','',gnNum180(e.points)+' pt'));const movement=gnEventMove282({...e,stale:e.stale||d.status!=='ok'});score.append(gn180('span','gn-status282 '+movement.cls,movement.label));line.append(score);inner.append(line);continue;}const move=e.previousRank==null?'現在順位':e.previousRank>e.rank?'▲ '+e.previousRank+'→'+e.rank+'位':e.previousRank<e.rank?'▼ '+e.previousRank+'→'+e.rank+'位':'順位維持';
   top.append(gnEventColor251(e));if(!current)top.append(gn180('span','gn-event-move188'+(e.previousRank>e.rank?' up':e.previousRank<e.rank?' down':''),move));
