@@ -80,3 +80,15 @@ const qReload328=summon.createSummonQueue328(new Map(q328.snapshot()));
 qReload328.ingest({status:'ok',events:[gift328]},101000);
 assert.equal(qReload328.next(101000),null);
 console.log('summon gift queue regression passed');
+
+const mediaStart=h.indexOf('const SUMMON_OFFICIAL_MEDIA329'),mediaEnd=h.indexOf('function summonPlay328',mediaStart);
+assert.ok(mediaStart>=0&&mediaEnd>mediaStart);
+const officialSource=new Function('URL',h.slice(mediaStart,mediaEnd)+';return summonOfficialSource329;')(URL);
+const permitted={'召喚獣':{authorized:true,url:'https://ir.cdn.nimg.jp/test.mp4'}};
+assert.equal(officialSource('召喚獣'),null);
+assert.equal(officialSource('召喚獣',permitted),permitted['召喚獣'].url);
+assert.equal(officialSource('召喚獣 改',permitted),null);
+assert.equal(officialSource('召喚獣',{'召喚獣':{authorized:false,url:permitted['召喚獣'].url}}),null);
+assert.equal(officialSource('召喚獣',{'召喚獣':{authorized:true,url:'https://example.org/test.mp4'}}),null);
+assert.ok(!h.includes('summon-dragon328'));
+console.log('official-only summon media gate regression passed');
