@@ -29,3 +29,21 @@ assert.deepEqual(current({standings:[row,{...row,key:'another-gift'}]}).length,2
 assert.equal(visible(row,{endedKeys:[row.key]}),false);
 assert.equal(visible(row,{catalog162:[{key:row.key,lifecycle164:'entry'}]}),false);
 console.log('legacy event guard: 10 assertions passed');
+
+const home=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.183.json','utf8')).files['server.cjs'];
+const homeStart=home.indexOf('function eventRankNews188('),homeEnd=home.indexOf('\\nconst officialNewsState188=',homeStart);
+assert.ok(homeStart>=0&&homeEnd>homeStart);
+const source=JSON.parse('"'+home.slice(homeStart,homeEnd)+'"');
+const makeHome=new Function('eventCatalog142',source+';return eventRankNews188;');
+const now=Date.parse('2026-12-17T00:00:00+09:00');
+const meta={key:'test-gift',title:'Test',metric:'gift',scoreScope:'event'};
+const sample={...meta,status:'api',checkedAt:new Date(now-1000).toISOString(),rows:[{userId:'123',name:'配信者',rank:1,points:200}],start:new Date(now-60000).toISOString(),end:new Date(now+60000).toISOString()};
+const run=(full,fast=[])=>makeHome(()=>[meta])({officialCampaigns142:full},fast,now);
+assert.equal(run([sample]).standings.length,1);
+assert.equal(run([{...sample,end:new Date(now).toISOString()}],[sample]).standings.length,0);
+assert.ok(run([{...sample,period:'ended'}],[sample]).endedKeys.includes(meta.key));
+assert.equal(run([{...sample,active:false}],[sample]).standings.length,0);
+assert.equal(run([{...sample,period:'upcoming'}],[sample]).standings.length,0);
+assert.equal(run([],[{...sample,finalConfirmed:true}]).standings.length,0);
+assert.ok(makeHome(()=>[{...meta,lifecycle164:'ended'}])({},[sample],now).endedKeys.includes(meta.key));
+console.log('home event lifecycle: 7 regression checks passed');
