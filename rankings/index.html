@@ -855,6 +855,25 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 .summon-god328{background:linear-gradient(140deg,#32240e,#80632e);border-color:#ffe297}.summon-god328 .summon-art328{color:#ffe297}
 .summon-text328{display:grid;gap:3px;padding:8px 12px 12px;overflow-wrap:anywhere}.summon-text328 strong{font-size:20px;color:#fff1b8}.summon-text328 span{font-weight:700;font-size:13px}.summon-text328 small{font-size:10px;color:#e0e7ff}
 
+
+.summon-original330{color:#91dcff;max-height:40vh;overflow:hidden;background:radial-gradient(ellipse at center,#304f87 0%,#111f3d 65%,#0a142a 100%)}
+.summon-original330 svg{display:block;width:100%;height:auto;max-height:40vh}
+.summon-kai328 .summon-original330{color:#ee98ff;background:radial-gradient(ellipse at center,#763c8c,#22142c 70%)}
+.summon-god328 .summon-original330{color:#ffd785;background:radial-gradient(ellipse at center,#8a6538,#2e2418 70%)}
+.su-circle330{transform-origin:50% 82%;animation:suCircle330 8.5s ease both}
+.su-aura330{animation:suAura330 8.5s ease both}
+.su-beast330{transform-origin:50% 70%;animation:suRise330 8.5s cubic-bezier(.22,.65,.34,1) both}
+.su-wing-left330{transform-origin:46% 53%;animation:suWing330 8.5s ease both}
+.su-breath330{animation:suBreath330 8.5s ease both;stroke-dasharray:210;stroke-dashoffset:210}
+.su-sparks330{animation:suSparks330 8.5s ease both}
+@keyframes suCircle330{0%{opacity:0;transform:scale(.25)}15%,75%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(.8)}}
+@keyframes suAura330{0%{opacity:0}25%,70%{opacity:.8}100%{opacity:0}}
+@keyframes suRise330{0%,12%{opacity:0;transform:translateY(55px) scale(.45)}35%{opacity:1;transform:translateY(0) scale(1)}55%{transform:translateY(-5px) scale(1.025)}80%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(18px) scale(.8)}}
+@keyframes suWing330{0%,15%{transform:scaleX(.12) rotate(16deg)}35%{transform:scaleX(1) rotate(0)}48%{transform:scaleX(.86) rotate(-5deg)}62%,80%{transform:scaleX(1) rotate(0)}100%{transform:scaleX(.8) rotate(8deg)}}
+@keyframes suBreath330{0%,50%{opacity:0;stroke-dashoffset:210}57%,73%{opacity:1;stroke-dashoffset:0}84%,100%{opacity:0;stroke-dashoffset:0}}
+@keyframes suSparks330{0%,15%{opacity:0;transform:translateY(10px)}35%,75%{opacity:.65;transform:translateY(-8px)}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.summon-original330 *{animation:none!important}.su-breath330,.su-sparks330{display:none}}
+
 /* END SUMMON GIFT 328 */
 
 /* BEGIN LEGACY GIFT LAYOUT 324 */
@@ -2500,10 +2519,10 @@ function summonSetup328(){
  const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';
  try{check.checked=localStorage.getItem('summon-enabled328')!=='0';}catch{check.checked=true;}
  label.append(check,document.createTextNode(' 召喚獣演出'));
- check.addEventListener('change',()=>{try{localStorage.setItem('summon-enabled328',check.checked?'1':'0');}catch{}if(!check.checked){summonQueue328?.clear();document.getElementById('summon-overlay328')?.remove();}});
+ check.addEventListener('change',()=>{try{localStorage.setItem('summon-enabled328',check.checked?'1':'0');}catch{}if(!check.checked){summonQueue328?.clear();summonFinish330?.();}});
  box.append(label);const host=document.getElementById('gift-news-global180');if(host)host.before(box);else document.body.append(box);
 }
-let summonQueue328=null,summonBusy328=false;
+let summonQueue328=null,summonBusy328=false,summonFinish330=null;
 function summonIngest328(d){
  summonSetup328();
  if(!summonQueue328){let seen=[];try{seen=JSON.parse(sessionStorage.getItem('summon-seen328')||'[]');if(!Array.isArray(seen))seen=[];}catch{}try{summonQueue328=createSummonQueue328(new Map(seen));}catch{summonQueue328=createSummonQueue328();}}
@@ -2521,27 +2540,25 @@ function summonOfficialSource329(name,manifest=SUMMON_OFFICIAL_MEDIA329){
  const entry=manifest[key];if(!entry||entry.authorized!==true||typeof entry.url!=='string')return null;
  try{const u=new URL(entry.url);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||!['ir.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp'].includes(u.hostname)||! /\.(?:mp4|webm)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
 }
+function summonArt330(kind){
+ const art=document.createElement('div');art.className='summon-art328 summon-original330';art.setAttribute('aria-hidden','true');
+ art.innerHTML='<svg viewBox="0 0 480 260" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="su330wing" x1="0" y1="0" x2="0.7" y2="1"><stop stop-color="#e5f1ff"/><stop offset=".24" stop-color="#738cba"/><stop offset=".67" stop-color="#26395f"/><stop offset="1" stop-color="#0b1832"/></linearGradient><linearGradient id="su330body" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#e6f2ff"/><stop offset=".35" stop-color="#8eabc7"/><stop offset=".7" stop-color="#354c70"/><stop offset="1" stop-color="#15233a"/></linearGradient><radialGradient id="su330light"><stop stop-color="#e9f5ff" stop-opacity=".48"/><stop offset="1" stop-color="#b1c7ff" stop-opacity="0"/></radialGradient><linearGradient id="su330beam"><stop stop-color="#fff"/><stop offset=".35" stop-color="#bcf5ff"/><stop offset="1" stop-color="#8cceff" stop-opacity="0"/></linearGradient></defs><ellipse cx="240" cy="130" rx="220" ry="125" fill="url(#su330light)" class="su-aura330"/><g class="su-circle330" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="240" cy="214" rx="163" ry="28"/><ellipse cx="240" cy="214" rx="141" ry="20" stroke-dasharray="3 7"/><ellipse cx="240" cy="214" rx="110" ry="14"/><path d="M77 214 240 186 403 214 240 242Z M130 198 350 230 M350 198 130 230"/></g><g class="su-beast330"><g class="su-wing-left330" stroke="#b8cce7" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#su330wing)" d="M222 137 182 89 136 49 82 22 23 13 45 45 23 78 70 73 58 105 106 92 113 127 164 117 181 155Z"/><path fill="none" stroke="#647eac" d="M222 137 136 49 23 13 M136 49 70 73 M154 65 106 92 M181 89 113 127 M192 106 164 117"/><path fill="#dcecff" d="M222 137 180 90 135 49 82 22 23 13 78 34 126 58 174 101Z"/></g><g transform="translate(480 0) scale(-1 1)"><g class="su-wing-left330" stroke="#b8cce7" stroke-width="1.3" stroke-linejoin="round"><path fill="url(#su330wing)" d="M222 137 182 89 136 49 82 22 23 13 45 45 23 78 70 73 58 105 106 92 113 127 164 117 181 155Z"/><path fill="none" stroke="#647eac" d="M222 137 136 49 23 13 M136 49 70 73 M154 65 106 92 M181 89 113 127 M192 106 164 117"/><path fill="#dcecff" d="M222 137 180 90 135 49 82 22 23 13 78 34 126 58 174 101Z"/></g></g><path d="M237 168Q223 207 180 217Q150 226 123 205L143 221 122 237Q179 240 215 217Q254 197 259 171" fill="url(#su330body)" stroke="#a6bbd5"/><path d="M219 123 195 151 181 178 195 184 212 163 226 158 222 190 208 209 226 207 246 181 261 177 278 196 299 197 277 184 274 158 289 153 304 172 315 164 293 132 269 120Z" fill="url(#su330body)" stroke="#a8bfd9" stroke-width="1.2" stroke-linejoin="round"/><path d="M219 143 230 99 240 75 253 57 269 58 288 74 301 79 288 91 272 91 258 107 267 133 256 159 240 173 225 158Z" fill="url(#su330body)" stroke="#d0e2f5" stroke-width="1.2" stroke-linejoin="round"/><path d="M241 79 233 51 254 64 270 36 274 63 288 74 277 77 264 68 252 78Z" fill="#d9eaff" stroke="#97b2ce"/><path d="M257 84 283 78 301 79 289 88 274 88 265 95Z" fill="#273b5c"/><path d="M269 79 279 78 275 83Z" fill="#fff4ac"/><path d="M247 100 257 110 246 123 257 130 245 143 253 152 240 164 230 150 237 134 230 124 238 114Z" fill="#d1e0ef" opacity=".78"/><path d="M211 147 205 157 216 155 M282 148 292 158 283 157" stroke="#e0edff" fill="none"/></g><g class="su-breath330" fill="none" stroke-linecap="round"><path d="M294 86 Q364 92 477 134" stroke="currentColor" stroke-width="19" opacity=".35"/><path d="M294 86 Q364 92 477 134" stroke="url(#su330beam)" stroke-width="9"/><path d="M294 86 Q364 92 477 134" stroke="#fff" stroke-width="2"/></g><g class="su-sparks330" fill="currentColor"><circle cx="96" cy="185" r="2"/><circle cx="132" cy="158" r="3"/><circle cx="335" cy="164" r="2"/><circle cx="382" cy="191" r="3"/><circle cx="240" cy="39" r="2"/></g></svg>';
+ return art;
+}
 function summonPlay328(){
  if(summonBusy328||document.hidden||!document.querySelector('#summon-controls328 input')?.checked)return;
  const e=summonQueue328?.next();if(!e)return;
  summonBusy328=true;
  const panel=document.createElement('aside');panel.id='summon-overlay328';panel.className='summon-overlay328 summon-'+e.kind+'328';panel.setAttribute('role','status');
- const art=document.createElement('div');art.className='summon-art328';art.hidden=true;
- const source=summonOfficialSource329(e.name);let video=null;
- if(source&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-  video=document.createElement('video');video.autoplay=true;video.muted=true;video.playsInline=true;video.preload='none';video.controls=false;video.setAttribute('aria-label','ニコニコ公式召喚獣演出');
-  art.append(video);art.hidden=false;
- }
+ const art=summonArt330(e.kind);
  const text=document.createElement('div');text.className='summon-text328';
- const title=document.createElement('strong');title.textContent='召喚獣 出現！';
+ const title=document.createElement('strong');title.textContent=e.kind==='god'?'召喚獣 神 出現！':e.kind==='kai'?'召喚獣 改 出現！':'召喚獣 出現！';
  const sub=document.createElement('span');sub.textContent=String(e.program||'配信者名未取得').slice(0,100)+' ｜ '+String(e.name)+' ＋'+e.point.toLocaleString('ja-JP')+' pt';
- const note=document.createElement('small');note.textContent=video?'公式演出を読み込み中':'ギフト受信速報（公式演出素材未登録・または演出抑制設定）';
+ const note=document.createElement('small');note.textContent='ギフト受信速報・かなちん独自演出';
  text.append(title,sub,note);
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','召喚獣演出を閉じる');
- let timer,finished=false;const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);if(video){video.pause();video.removeAttribute('src');video.load();}panel.remove();summonBusy328=false;summonPlay328();};close.addEventListener('click',finish);
- panel.append(art,text,close);document.body.append(panel);
- const fallback=()=>{if(finished)return;art.hidden=true;note.textContent='ギフト受信速報（公式映像再生不可）';clearTimeout(timer);timer=setTimeout(finish,6500);};
- if(video){video.addEventListener('ended',finish,{once:true});video.addEventListener('error',fallback,{once:true});video.addEventListener('playing',()=>{if(!finished){note.textContent='ニコニコ公式演出';clearTimeout(timer);timer=setTimeout(finish,120000);}},{once:true});timer=setTimeout(fallback,10000);video.src=source;video.play().catch(fallback);}else timer=setTimeout(finish,6500);
+ let timer,finished=false;const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);summonFinish330=null;panel.remove();summonBusy328=false;summonPlay328();};summonFinish330=finish;close.addEventListener('click',finish);
+ panel.append(art,text,close);document.body.append(panel);timer=setTimeout(finish,8500);
 }
 // END SUMMON GIFT 328
 
