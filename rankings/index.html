@@ -850,13 +850,11 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 .summon-controls328{font-size:12px;text-align:right;padding:2px 8px;color:inherit}
 .summon-overlay328{position:fixed;right:12px;bottom:16px;z-index:9998;width:min(390px,calc(100vw - 24px));border:1px solid #99c8ff;border-radius:12px;background:linear-gradient(140deg,#0c1638,#23396d);color:#fff;box-shadow:0 5px 18px #0004;overflow:hidden;pointer-events:none}
 .summon-overlay328 button{position:absolute;right:6px;top:6px;pointer-events:auto;background:#122650;color:#fff;border:1px solid #b7d7ff;border-radius:5px;padding:2px 9px;cursor:pointer}
-.summon-art328{height:124px;color:#a5d8ff;overflow:hidden}.summon-art328 svg{display:block;width:100%;height:100%}
+.summon-art328{height:auto;overflow:hidden}.summon-art328[hidden]{display:none}.summon-art328 video{display:block;width:100%;height:auto;max-height:45vh;object-fit:contain}
 .summon-kai328{background:linear-gradient(140deg,#351347,#6c245c);border-color:#f9a8d4}.summon-kai328 .summon-art328{color:#f9a8d4}
 .summon-god328{background:linear-gradient(140deg,#32240e,#80632e);border-color:#ffe297}.summon-god328 .summon-art328{color:#ffe297}
 .summon-text328{display:grid;gap:3px;padding:8px 12px 12px;overflow-wrap:anywhere}.summon-text328 strong{font-size:20px;color:#fff1b8}.summon-text328 span{font-weight:700;font-size:13px}.summon-text328 small{font-size:10px;color:#e0e7ff}
-.summon-overlay328{animation:summon-enter328 .45s ease-out both}.summon-dragon328{transform-origin:50% 70%;animation:summon-dragon328 2.2s ease-out both}.summon-beam328{stroke-dasharray:160;stroke-dashoffset:160;animation:summon-beam328 .9s 2.4s ease-out forwards}.summon-ring328{transform-origin:50% 77%;animation:summon-ring328 1.5s ease-out both}
-@keyframes summon-enter328{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@keyframes summon-dragon328{from{opacity:0;transform:translateY(24px) scale(.65)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes summon-beam328{to{stroke-dashoffset:0}}@keyframes summon-ring328{from{opacity:.1;transform:scale(.6)}to{opacity:.9;transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){.summon-overlay328,.summon-dragon328,.summon-beam328,.summon-ring328{animation:none!important}.summon-beam328{display:none}}
+
 /* END SUMMON GIFT 328 */
 
 /* BEGIN LEGACY GIFT LAYOUT 324 */
@@ -2514,21 +2512,36 @@ function summonIngest328(d){
  if(d?.status!=='ok'||document.hidden||!document.querySelector('#summon-controls328 input')?.checked){summonQueue328.clear();return;}
  summonPlay328();
 }
+// Register only official media with confirmed permission for public ranking use.
+// The map is deliberately empty until the actual licensed asset is verified.
+const SUMMON_OFFICIAL_MEDIA329=Object.freeze({});
+function summonOfficialSource329(name,manifest=SUMMON_OFFICIAL_MEDIA329){
+ const key=String(name||'').normalize('NFKC').replace(/\s+/g,'');
+ if(!Object.hasOwn(manifest,key))return null;
+ const entry=manifest[key];if(!entry||entry.authorized!==true||typeof entry.url!=='string')return null;
+ try{const u=new URL(entry.url);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||!['ir.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp'].includes(u.hostname)||! /\.(?:mp4|webm)$/i.test(u.pathname))return null;return u.href;}catch{return null;}
+}
 function summonPlay328(){
  if(summonBusy328||document.hidden||!document.querySelector('#summon-controls328 input')?.checked)return;
  const e=summonQueue328?.next();if(!e)return;
  summonBusy328=true;
  const panel=document.createElement('aside');panel.id='summon-overlay328';panel.className='summon-overlay328 summon-'+e.kind+'328';panel.setAttribute('role','status');
- const art=document.createElement('div');art.className='summon-art328';art.setAttribute('aria-hidden','true');
- art.innerHTML='<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg"><g class="summon-ring328" fill="none" stroke="currentColor"><ellipse cx="160" cy="116" rx="100" ry="22" stroke-width="2"/><ellipse cx="160" cy="116" rx="78" ry="15" stroke-dasharray="6 8"/></g><g class="summon-dragon328" stroke="#dbeafe" stroke-width="1.3" stroke-linejoin="round"><path fill="#273b76" d="M151 76 95 28 26 8 47 47 17 66 82 62 119 105 151 98ZM173 76 225 28 294 8 273 47 303 66 238 62 202 105 173 98Z"/><path fill="#95a8e1" d="M151 88 92 39 47 27 81 56 123 90 148 99ZM174 88 228 39 273 27 239 56 197 90 172 99Z"/><path fill="#dbeafe" d="M132 91 142 68 150 57 147 35 162 45 177 30 176 55 194 64 183 78 173 79 184 102 212 119 185 125 163 108 139 123 116 114Z"/><path fill="#344c8b" d="M150 57 166 51 179 60 190 65 177 73 162 70Z"/><path fill="#b9efff" d="M170 60 179 60 174 65Z"/><path fill="#a5b4fc" d="M162 108 148 137 124 143 139 128 139 123Z"/></g><path class="summon-beam328" d="M185 69 315 105" stroke="#e0f2fe" stroke-width="7" stroke-linecap="round"/></svg>';
+ const art=document.createElement('div');art.className='summon-art328';art.hidden=true;
+ const source=summonOfficialSource329(e.name);let video=null;
+ if(source&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  video=document.createElement('video');video.autoplay=true;video.muted=true;video.playsInline=true;video.preload='none';video.controls=false;video.setAttribute('aria-label','ニコニコ公式召喚獣演出');
+  art.append(video);art.hidden=false;
+ }
  const text=document.createElement('div');text.className='summon-text328';
  const title=document.createElement('strong');title.textContent='召喚獣 出現！';
  const sub=document.createElement('span');sub.textContent=String(e.program||'配信者名未取得').slice(0,100)+' ｜ '+String(e.name)+' ＋'+e.point.toLocaleString('ja-JP')+' pt';
- const note=document.createElement('small');note.textContent='ギフト受信速報・ランキング独自演出';
+ const note=document.createElement('small');note.textContent=video?'公式演出を読み込み中':'ギフト受信速報（公式演出素材未登録・または演出抑制設定）';
  text.append(title,sub,note);
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','召喚獣演出を閉じる');
- let timer;const finish=()=>{clearTimeout(timer);panel.remove();summonBusy328=false;summonPlay328();};close.addEventListener('click',finish);
- panel.append(art,text,close);document.body.append(panel);timer=setTimeout(finish,6500);
+ let timer,finished=false;const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);if(video){video.pause();video.removeAttribute('src');video.load();}panel.remove();summonBusy328=false;summonPlay328();};close.addEventListener('click',finish);
+ panel.append(art,text,close);document.body.append(panel);
+ const fallback=()=>{if(finished)return;art.hidden=true;note.textContent='ギフト受信速報（公式映像再生不可）';clearTimeout(timer);timer=setTimeout(finish,6500);};
+ if(video){video.addEventListener('ended',finish,{once:true});video.addEventListener('error',fallback,{once:true});video.addEventListener('playing',()=>{if(!finished){note.textContent='ニコニコ公式演出';clearTimeout(timer);timer=setTimeout(finish,120000);}},{once:true});timer=setTimeout(fallback,10000);video.src=source;video.play().catch(fallback);}else timer=setTimeout(finish,6500);
 }
 // END SUMMON GIFT 328
 
