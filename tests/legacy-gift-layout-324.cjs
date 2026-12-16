@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const h=fs.readFileSync('rankings/index.html','utf8');
+const start=h.indexOf('// BEGIN LEGACY GIFT LAYOUT 324'),end=h.indexOf('// END LEGACY GIFT LAYOUT 324',start);
+assert.ok(start>=0&&end>start);
+const classify=new Function(h.slice(start,end)+';return gnMoveClass324;')();
+for(const [v,k] of [['▲ UP 3','gn-up324'],['▼ DOWN 2','gn-down324'],['→ KEEP','gn-keep324'],['比較待ち','gn-wait324'],['更新待ち','gn-wait324']])assert.equal(classify(v),k);
+const css=h.slice(h.indexOf('/* BEGIN LEGACY GIFT LAYOUT 324 */'),h.indexOf('/* END LEGACY GIFT LAYOUT 324 */'));
+assert.match(css,/grid-template-columns:44px minmax\(0,1fr\) auto minmax\(60px,auto\)/);
+assert.match(css,/animation:none!important;background:#fff0c9/);
+assert.match(css,/@media\(max-width:1050px\)/);
+assert.match(h,/frag\.insertBefore\(pair,frag\.querySelector\(':scope > \[data-gn-section272="cumulative-pair302"\]'\)\|\|giftBox\)/);
+console.log('legacy gift layout: 9 static and movement assertions passed');
