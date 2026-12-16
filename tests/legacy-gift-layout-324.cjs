@@ -26,4 +26,6 @@ assert.equal(visible(upcoming,feed),false);
 assert.equal(visible({...row,period:'ended'},{}),false);
 assert.deepEqual(current({standings:[{...row,rank:0},{...row,userId:'bad'},{...row,points:-1}]}),[]);
 assert.deepEqual(current({standings:[row,{...row,key:'another-gift'}]}).length,2);
-console.log('legacy event guard: 8 assertions passed');
+assert.equal(visible(row,{endedKeys:[row.key]}),false);
+assert.equal(visible(row,{catalog162:[{key:row.key,lifecycle164:'entry'}]}),false);
+console.log('legacy event guard: 10 assertions passed');
