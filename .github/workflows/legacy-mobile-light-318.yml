@@ -6,6 +6,7 @@ on:
       - 'worker.js'
       - 'live-ranking-updates/v0.5.183.json'
       - 'tests/legacy-mobile-light-318.cjs'
+      - 'tests/legacy-gift-layout-324.cjs'
       - '.github/workflows/legacy-mobile-light-318.yml'
 permissions:
   contents: read
@@ -19,6 +20,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/legacy-mobile-light-318.cjs
+      - run: node tests/legacy-gift-layout-324.cjs
       - name: Validate home candidate without promoting manifest
         env:
           RANKING_OFFLINE_TEST: '1'
