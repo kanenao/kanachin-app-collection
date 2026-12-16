@@ -1988,7 +1988,7 @@ function gnTicker180(reset=false){
  if(!e)content.append(gn180('span','','新着ギフト取得待ち'));
  else{const link=gn180('a','',e.program);link.href=e.userId?'https://www.nicovideo.jp/user/'+e.userId:'https://live.nicovideo.jp/watch/'+e.id;link.target='_blank';link.rel='noopener noreferrer';content.append(gn180('span','gn-time180',gnTime180(e.at)),link,gnGiftImage184(e),gn180('strong','gn-point180',e.name+' +'+gnNum180(e.point)+' pt'),gnRevenueText254(e));for(const ev of gnGiftEvents282(e))content.append(gnGiftEventNode282(ev));if(e.status!=='observed')content.append(gn180('span','',e.status==='saved'?'保存分':'更新待ち'));}
  giftLane.append(content);if((queued||reset&&fresh)&&giftNewsState180?.status==='ok')content.classList.add('gn-flash180');
- const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnEventTicker192());const finalLane227=gnKohakuTicker227();if(finalLane227)root.append(finalLane227);gnErrorExport191(root);
+ const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnEventTicker192());gnErrorExport191(root);
 }
 
 function gnScroll185(node,label){
