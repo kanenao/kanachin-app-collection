@@ -845,6 +845,20 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 @media(max-width:759px){#nico-gift-details-168 .gn-user-icon245.gn-event-live319{width:34px;height:34px;flex-basis:34px;padding:3px;margin:5px 6px 9px 1px;box-shadow:inset 0 0 0 1px white}#nico-gift-details-168 .gn-user-icon245.gn-event-live319::after{display:none}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-ribbon320,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-ribbon320{display:none}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-symbol319 svg{width:15px;height:15px;filter:none}#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-kind=both] .gn-event-symbol319 svg{width:13px;height:13px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-symbol319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-symbol319{right:-3px;bottom:3px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-crown319{top:-8px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-crown319 svg{width:17px;height:17px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-label319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-label319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=false] .gn-event-label319.event-membership-label{bottom:-8px;font-size:7px;line-height:9px;padding:0 4px;box-shadow:none}}
 /* END EVENT BADGE ART 322 */
 
+
+/* BEGIN SUMMON GIFT 328 */
+.summon-controls328{font-size:12px;text-align:right;padding:2px 8px;color:inherit}
+.summon-overlay328{position:fixed;right:12px;bottom:16px;z-index:9998;width:min(390px,calc(100vw - 24px));border:1px solid #99c8ff;border-radius:12px;background:linear-gradient(140deg,#0c1638,#23396d);color:#fff;box-shadow:0 5px 18px #0004;overflow:hidden;pointer-events:none}
+.summon-overlay328 button{position:absolute;right:6px;top:6px;pointer-events:auto;background:#122650;color:#fff;border:1px solid #b7d7ff;border-radius:5px;padding:2px 9px;cursor:pointer}
+.summon-art328{height:124px;color:#a5d8ff;overflow:hidden}.summon-art328 svg{display:block;width:100%;height:100%}
+.summon-kai328{background:linear-gradient(140deg,#351347,#6c245c);border-color:#f9a8d4}.summon-kai328 .summon-art328{color:#f9a8d4}
+.summon-god328{background:linear-gradient(140deg,#32240e,#80632e);border-color:#ffe297}.summon-god328 .summon-art328{color:#ffe297}
+.summon-text328{display:grid;gap:3px;padding:8px 12px 12px;overflow-wrap:anywhere}.summon-text328 strong{font-size:20px;color:#fff1b8}.summon-text328 span{font-weight:700;font-size:13px}.summon-text328 small{font-size:10px;color:#e0e7ff}
+.summon-overlay328{animation:summon-enter328 .45s ease-out both}.summon-dragon328{transform-origin:50% 70%;animation:summon-dragon328 2.2s ease-out both}.summon-beam328{stroke-dasharray:160;stroke-dashoffset:160;animation:summon-beam328 .9s 2.4s ease-out forwards}.summon-ring328{transform-origin:50% 77%;animation:summon-ring328 1.5s ease-out both}
+@keyframes summon-enter328{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@keyframes summon-dragon328{from{opacity:0;transform:translateY(24px) scale(.65)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes summon-beam328{to{stroke-dashoffset:0}}@keyframes summon-ring328{from{opacity:.1;transform:scale(.6)}to{opacity:.9;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.summon-overlay328,.summon-dragon328,.summon-beam328,.summon-ring328{animation:none!important}.summon-beam328{display:none}}
+/* END SUMMON GIFT 328 */
+
 /* BEGIN LEGACY GIFT LAYOUT 324 */
 #nico-gift-details-168.gn-compact-board272{grid-template-columns:minmax(0,1fr)!important;gap:12px!important;padding:10px!important;background:#f3f7fc!important;color:#18334c!important;border-color:#cfdeeb!important}
 #nico-gift-details-168.gn-compact-board272>h3{font-size:17px!important;line-height:1.5;padding:9px 12px!important;background:#165a9d!important}
@@ -2459,6 +2473,65 @@ function gnErrorExport191(root){
 function gnRenderSafe189(fn){
  try{fn();}catch(e){gnErrorLog191('render',e);if(Date.now()-(gnRenderSafe189.last||0)>60000){gnRenderSafe189.last=Date.now();console.warn('Gift news render: render-failure');}}
 }
+
+// BEGIN SUMMON GIFT 328
+function summonKind328(e){
+ const n=String(e?.name||'').normalize('NFKC').replace(/\s+/g,'').replace(/[（(]ゴッド[）)]/g,'');
+ if(n==='召喚獣神'||n==='召喚獣ゴッド')return 'god';
+ if(n==='召喚獣改')return 'kai';
+ if(n==='召喚獣'||n==='5色召喚獣'||/^(?:赤|青|緑|白|黒|紫|金|黄)色?召喚獣$/.test(n))return 'normal';
+ return null;
+}
+function createSummonQueue328(seen=new Map()){
+ let pending=[];
+ return {ingest(d,now=Date.now()){
+  for(const [k,t] of seen)if(now-t>600000)seen.delete(k);
+  pending=pending.filter(e=>now-e.at<=45000);
+  if(d?.status!=='ok')return;
+  for(const e of (Array.isArray(d.events)?d.events:[]).slice(0,100)){
+   const kind=summonKind328(e);
+   if(!kind||e.status!=='observed'||typeof e.key!=='string'||!e.key||e.key.length>128||!/^lv\d{5,15}$/.test(e.id||'')||!Number.isSafeInteger(e.point)||e.point<=0||!Number.isFinite(e.at)||e.at>now||now-e.at>25000||seen.has(e.key))continue;
+   seen.set(e.key,e.at);pending.push({...e,kind});
+  }
+  pending.sort((a,b)=>a.at-b.at);pending=pending.slice(-4);
+ },next(now=Date.now()){while(pending.length){const e=pending.shift();if(now-e.at<=45000)return e;}return null;},snapshot(){return [...seen].slice(-200);},clear(){pending=[];}};
+}
+function summonSetup328(){
+ if(document.getElementById('summon-controls328'))return;
+ const box=document.createElement('div');box.id='summon-controls328';box.className='summon-controls328';
+ const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';
+ try{check.checked=localStorage.getItem('summon-enabled328')!=='0';}catch{check.checked=true;}
+ label.append(check,document.createTextNode(' 召喚獣演出'));
+ check.addEventListener('change',()=>{try{localStorage.setItem('summon-enabled328',check.checked?'1':'0');}catch{}if(!check.checked){summonQueue328?.clear();document.getElementById('summon-overlay328')?.remove();}});
+ box.append(label);const host=document.getElementById('gift-news-global180');if(host)host.before(box);else document.body.append(box);
+}
+let summonQueue328=null,summonBusy328=false;
+function summonIngest328(d){
+ summonSetup328();
+ if(!summonQueue328){let seen=[];try{seen=JSON.parse(sessionStorage.getItem('summon-seen328')||'[]');if(!Array.isArray(seen))seen=[];}catch{}try{summonQueue328=createSummonQueue328(new Map(seen));}catch{summonQueue328=createSummonQueue328();}}
+ summonQueue328.ingest(d);
+ try{sessionStorage.setItem('summon-seen328',JSON.stringify(summonQueue328.snapshot()));}catch{}
+ if(d?.status!=='ok'||document.hidden||!document.querySelector('#summon-controls328 input')?.checked){summonQueue328.clear();return;}
+ summonPlay328();
+}
+function summonPlay328(){
+ if(summonBusy328||document.hidden||!document.querySelector('#summon-controls328 input')?.checked)return;
+ const e=summonQueue328?.next();if(!e)return;
+ summonBusy328=true;
+ const panel=document.createElement('aside');panel.id='summon-overlay328';panel.className='summon-overlay328 summon-'+e.kind+'328';panel.setAttribute('role','status');
+ const art=document.createElement('div');art.className='summon-art328';art.setAttribute('aria-hidden','true');
+ art.innerHTML='<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg"><g class="summon-ring328" fill="none" stroke="currentColor"><ellipse cx="160" cy="116" rx="100" ry="22" stroke-width="2"/><ellipse cx="160" cy="116" rx="78" ry="15" stroke-dasharray="6 8"/></g><g class="summon-dragon328" stroke="#dbeafe" stroke-width="1.3" stroke-linejoin="round"><path fill="#273b76" d="M151 76 95 28 26 8 47 47 17 66 82 62 119 105 151 98ZM173 76 225 28 294 8 273 47 303 66 238 62 202 105 173 98Z"/><path fill="#95a8e1" d="M151 88 92 39 47 27 81 56 123 90 148 99ZM174 88 228 39 273 27 239 56 197 90 172 99Z"/><path fill="#dbeafe" d="M132 91 142 68 150 57 147 35 162 45 177 30 176 55 194 64 183 78 173 79 184 102 212 119 185 125 163 108 139 123 116 114Z"/><path fill="#344c8b" d="M150 57 166 51 179 60 190 65 177 73 162 70Z"/><path fill="#b9efff" d="M170 60 179 60 174 65Z"/><path fill="#a5b4fc" d="M162 108 148 137 124 143 139 128 139 123Z"/></g><path class="summon-beam328" d="M185 69 315 105" stroke="#e0f2fe" stroke-width="7" stroke-linecap="round"/></svg>';
+ const text=document.createElement('div');text.className='summon-text328';
+ const title=document.createElement('strong');title.textContent='召喚獣 出現！';
+ const sub=document.createElement('span');sub.textContent=String(e.program||'配信者名未取得').slice(0,100)+' ｜ '+String(e.name)+' ＋'+e.point.toLocaleString('ja-JP')+' pt';
+ const note=document.createElement('small');note.textContent='ギフト受信速報・ランキング独自演出';
+ text.append(title,sub,note);
+ const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','召喚獣演出を閉じる');
+ let timer;const finish=()=>{clearTimeout(timer);panel.remove();summonBusy328=false;summonPlay328();};close.addEventListener('click',finish);
+ panel.append(art,text,close);document.body.append(panel);timer=setTimeout(finish,6500);
+}
+// END SUMMON GIFT 328
+
 function gnPaintAll189(){
  gnRenderSafe189(()=>nicoCardsRefresh305(giftNewsState180));
  gnRenderSafe189(()=>gnTicker180());gnRenderSafe189(()=>gnBoard180());gnRenderSafe189(()=>gnRefreshEventBadges319());gnRenderSafe189(()=>gnRefreshOfficial186());
@@ -2468,7 +2541,7 @@ function gnPaintAll189(){
 }
 async function gnPoll180(){
  if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+10000;
- try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));const named180=nicoEventLabels180(nicoEventDisplay323(d));gnQueue264.ingest(named180);giftNewsState180=named180;gnPaintAll189();}
+ try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));const named180=nicoEventLabels180(nicoEventDisplay323(d));gnQueue264.ingest(named180);giftNewsState180=named180;gnRenderSafe189(()=>summonIngest328(named180));gnPaintAll189();}
  catch(e){gnErrorLog191('fetch',e);if(giftNewsState180){giftNewsState180={...giftNewsState180,status:'stale'};gnPaintAll189();}else{const root=document.getElementById('gift-news-global180');if(root){gnRenderSafe189(()=>gnTicker180());}}}
  finally{giftNewsBusy180=false;}
 }
