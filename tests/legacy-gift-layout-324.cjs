@@ -92,3 +92,28 @@ assert.equal(officialSource('召喚獣',{'召喚獣':{authorized:false,url:permi
 assert.equal(officialSource('召喚獣',{'召喚獣':{authorized:true,url:'https://example.org/test.mp4'}}),null);
 assert.ok(!h.includes('summon-dragon328'));
 console.log('official-only summon media gate regression passed');
+
+const artStart=h.indexOf('function summonArt330('),artEnd=h.indexOf('function summonPlay328(',artStart);
+assert.ok(artStart>=0&&artEnd>artStart);
+const artNode=()=>({setAttribute(k,v){this[k]=v}});
+const buildArt=new Function('document',h.slice(artStart,artEnd)+';return summonArt330;')({createElement:artNode});
+const beast=buildArt('normal');
+assert.match(beast.className,/summon-original330/);
+assert.match(beast.innerHTML,/su-wing-left330/);
+assert.match(beast.innerHTML,/su-breath330/);
+assert.match(beast.innerHTML,/su-circle330/);
+assert.equal(beast['aria-hidden'],'true');
+assert.match(h,/timer=setTimeout\(finish,8500\)/);
+assert.match(h,/summonQueue328\?\.clear\(\);summonFinish330\?\.\(\)/);
+assert.match(h,/prefers-reduced-motion:reduce/);
+assert.ok(!h.includes('video.src=source;'));
+const details330=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.183.json','utf8')).files['details.cjs'];
+const adapterStart=details330.indexOf('function summonDashboard328(html){'),adapterEnd=details330.indexOf('module.exports.summonDashboard328=',adapterStart);
+const adapt330=new Function(details330.slice(adapterStart,adapterEnd)+';return summonDashboard328;')();
+const sample330='<head></head><script>function gnPaintAll189(){};giftNewsState180=named180;gnPaintAll189();</script>';
+const adapted330=adapt330(sample330);
+assert.match(adapted330,/function summonArt330/);
+assert.match(adapted330,/suBreath330/);
+assert.equal(adapt330(adapted330),adapted330);
+assert.ok(!adapted330.includes('video.src=source;'));
+console.log('original summon animation and home adapter regression passed');
