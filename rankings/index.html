@@ -823,6 +823,27 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 #nico-gift-details-168 .gn-ad-rank300,#nico-gift-details-168 .gn-rank10m185{max-height:280px!important}
 @media(min-width:1400px){#nico-gift-details-168 :is(.gn-gift-current299,.gn-ad-current299){grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:759px){#nico-gift-details-168 .gn-event-pair301,#nico-gift-details-168 .gn-cumulative-pair302{grid-template-columns:minmax(0,1fr)!important}#nico-gift-details-168 .gn-event-ribbon320{display:none}#nico-gift-details-168 .gn-user-icon245.gn-event-live319{margin:5px 4px 8px 0}#nico-gift-details-168 .gn-event-live319[data-live=true] .gn-event-label319{bottom:-7px}#nico-gift-details-168 .gn-event-score188{gap:4px!important}#nico-gift-details-168 .gn-event-score188 b{font-size:12px!important}}
+
+/* BEGIN EVENT BADGE ART 322: static, compact on mobile */
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319{--badge-dark:#8b0b3d;--badge-light:#ff8db5;--event-color:#df1759;position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:48px;height:48px;flex:0 0 48px;padding:4px;margin:9px 11px 22px 4px;border:2px solid var(--badge-dark);border-radius:50%;overflow:visible;background:linear-gradient(145deg,#fff 0%,var(--badge-light) 22%,var(--event-color) 48%,var(--badge-dark) 85%,var(--badge-light));box-shadow:inset 0 0 0 2px white,0 1px 2px #21354a26}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-kind=ad]{--event-color:#087bd2;--badge-dark:#073a86;--badge-light:#74d9ff}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-kind=both]{--event-color:#a41cc4;--badge-dark:#64107b;--badge-light:#eaa0ff}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-kind=other]{--event-color:#008b60;--badge-dark:#005136;--badge-light:#79edb4}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319>img{width:100%;height:100%;flex:none;object-fit:cover;border-radius:50%;box-sizing:border-box;border:1px solid #fff;background:#edf3f8}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319::after{content:'✦';position:absolute;top:5px;right:0;font:bold 12px/1 sans-serif;color:#fff5aa;text-shadow:0 0 2px #ac6610;pointer-events:none;z-index:1}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-symbol319{position:absolute;display:flex;align-items:center;justify-content:center;gap:0;right:-7px;bottom:2px;z-index:2;background:none;border:0;padding:0;pointer-events:none;color:inherit;line-height:1}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-symbol319 svg{display:block;width:23px;height:23px;filter:drop-shadow(0 1px 1px #25324755)}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-kind=both] .gn-event-symbol319 svg{width:20px;height:20px}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-symbol319{bottom:2px}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-ribbon320{position:absolute;display:block;left:50%;bottom:-7px;transform:translateX(-50%);background:linear-gradient(180deg,var(--event-color),var(--badge-dark));color:white;border:1px solid white;box-shadow:0 0 0 1px var(--badge-dark);border-radius:50% 50% 20% 20% / 30% 30% 25% 25%;font:bold 8px/12px system-ui,sans-serif;padding:1px 4px;white-space:nowrap;pointer-events:none;z-index:3}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-ribbon320{bottom:-7px}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-crown319{position:absolute;left:50%;top:-15px;transform:translateX(-50%);z-index:4;line-height:1;pointer-events:none}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-crown319 svg{display:block;width:27px;height:27px}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-label319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-label319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=false] .gn-event-label319.event-membership-label{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);padding:1px 6px;border:1px solid #fff;border-radius:20px;background:linear-gradient(#ff4747,#e30025);color:#fff;font:900 9px/12px system-ui,sans-serif;white-space:nowrap;z-index:5;letter-spacing:.3px;pointer-events:none;box-shadow:0 1px 1px #0002}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-label319::before{content:'◉ ';font-size:8px}
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=false] .gn-event-label319.event-membership-label{background:#fff;color:var(--badge-dark);border-color:var(--event-color);letter-spacing:0}
+@media(max-width:759px){#nico-gift-details-168 .gn-user-icon245.gn-event-live319{width:34px;height:34px;flex-basis:34px;padding:3px;margin:5px 6px 9px 1px;box-shadow:inset 0 0 0 1px white}#nico-gift-details-168 .gn-user-icon245.gn-event-live319::after{display:none}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-ribbon320,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-ribbon320{display:none}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-symbol319 svg{width:15px;height:15px;filter:none}#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-kind=both] .gn-event-symbol319 svg{width:13px;height:13px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-symbol319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-symbol319{right:-3px;bottom:3px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-crown319{top:-8px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-crown319 svg{width:17px;height:17px}#nico-gift-details-168 .gn-user-icon245.gn-event-live319 .gn-event-label319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=true] .gn-event-label319,#nico-gift-details-168 .gn-user-icon245.gn-event-live319[data-live=false] .gn-event-label319.event-membership-label{bottom:-8px;font-size:7px;line-height:9px;padding:0 4px;box-shadow:none}}
+/* END EVENT BADGE ART 322 */
 </style>
 </head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
@@ -2009,6 +2030,32 @@ function gnEventBadgeIndex319(d,frame,now,stale){
  const b=out.get(id)||{gift:false,ad:false,other:false,live:live.has(id)};const kind=e.metric==='advertising'||/nicoadevent/i.test(e.key||'')?'ad':e.metric==='gift'||/gift|kohaku/i.test(e.key||'')?'gift':'other';b[kind]=true;out.set(id,b);}
  return out;
 }
+// BEGIN EVENT BADGE ART 322
+function eventBadgeArt322(kind){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 32 32');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+ const add=(tag,attrs)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));svg.append(n);return n;};
+ if(kind==='crown'){
+  add('path',{d:'M4 12 9 15 16 5 23 15 28 12 25 26 7 26Z',fill:'#ffcd45',stroke:'#87400d','stroke-width':2,'stroke-linejoin':'round'});
+  add('path',{d:'M8 22H24L23 25H9Z',fill:'#fff1a2'});add('path',{d:'M9 17 16 8 23 17 20 21H12Z',fill:'#ffe99a'});
+  for(const [cx,cy] of [[4,11],[16,5],[28,11]])add('circle',{cx,cy,r:3,fill:'#fff1a0',stroke:'#87400d','stroke-width':1.5});
+ }else if(kind==='gift'){
+  add('rect',{x:5,y:13,width:22,height:17,rx:3,fill:'#dc174c',stroke:'#8d102b','stroke-width':1.5});
+  add('rect',{x:3,y:10,width:26,height:7,rx:2,fill:'#ff6680',stroke:'#8d102b','stroke-width':1.5});
+  add('path',{d:'M16 11C2 12 4 0 11 5L16 11C30 12 28 0 21 5L16 11Z',fill:'#ffcf36',stroke:'#a66509','stroke-width':1.4});
+  add('path',{d:'M13 10H19V30H13Z',fill:'#ffda47'});
+ }else if(kind==='ad'){
+  add('rect',{x:2,y:5,width:28,height:22,rx:3,fill:'#17263a',stroke:'#fff','stroke-width':1.4});
+  add('rect',{x:6,y:11,width:20,height:10,rx:1,fill:'#fff'});
+  for(const x of [6,13,20]){add('rect',{x,y:7,width:4,height:2,fill:'#fff'});add('rect',{x,y:23,width:4,height:2,fill:'#fff'});}
+  const t=add('text',{x:16,y:19,'text-anchor':'middle','font-size':8,'font-weight':900,fill:'#182436'});t.textContent='広告';
+ }else{
+  add('path',{d:'M6 30V4',stroke:'#e6f6ff','stroke-width':5,'stroke-linecap':'round'});add('path',{d:'M8 5Q18 1 26 8L26 23Q18 16 8 20Z',fill:'#217cdc',stroke:'#fff','stroke-width':1.5});
+  add('path',{d:'m17 7 2 5 5 .5-4 3 1 5-4-3-4 3 1-5-4-3 5-.5Z',fill:'#ffdc3d'});
+ }return svg;
+}
+// END EVENT BADGE ART 322
+
 function gnRefreshEventBadges319(){
  const root=document.getElementById('nico-gift-details-168');if(!root)return;
  const now=Date.now(),frame=(enhancedMode?enhancedFrames:rankPrevious).get('nico'),panel=rankPanels.find(p=>p.dataset.platform==='nico');
@@ -2021,8 +2068,8 @@ function gnRefreshEventBadges319(){
  icon.querySelectorAll('.gn-event-symbol319,.gn-event-crown319,.gn-event-label319,.gn-event-ribbon320').forEach(n=>n.remove());icon.classList.toggle('gn-event-live319',!!b);
  if(!b){delete icon.dataset.kind;delete icon.dataset.live;icon.removeAttribute('title');icon.removeAttribute('aria-label');icon.setAttribute('aria-hidden','true');continue;}
  icon.dataset.kind=kind;icon.dataset.live=String(b.live);const label={gift:'公式ギフトイベント',ad:'ニコニ広告イベント',both:'ギフト・広告イベント',other:'公式イベント'}[kind];icon.title=label+(b.live?'・配信中':'・配信中未確認')+(crown?'・上位3位':'');icon.removeAttribute('aria-hidden');icon.setAttribute('aria-label',icon.title);
- icon.append(gn180('span','gn-event-symbol319',{gift:'🎁',ad:'広告',both:'🎁広告',other:'⚑'}[kind]));
- icon.append(gn180('span','gn-event-ribbon320',{gift:'ギフト',ad:'広告',both:'ギフト＋広告',other:'イベント'}[kind]));if(crown)icon.append(gn180('span','gn-event-crown319','👑'));if(b.live)icon.append(gn180('span','gn-event-label319','LIVE'));else{const status=gn180('span','gn-event-label319 event-membership-label','参加中');status.setAttribute('aria-label',label+'・参加中・配信状況未確認');icon.append(status);}
+ const symbols=gn180('span','gn-event-symbol319');symbols.setAttribute('aria-hidden','true');for(const k of kind==='both'?['gift','ad']:[kind])symbols.append(eventBadgeArt322(k));icon.append(symbols);
+ icon.append(gn180('span','gn-event-ribbon320',{gift:'ギフト',ad:'広告',both:'ギフト＋広告',other:'イベント'}[kind]));if(crown){const c=gn180('span','gn-event-crown319');c.setAttribute('aria-hidden','true');c.append(eventBadgeArt322('crown'));icon.append(c);}if(b.live)icon.append(gn180('span','gn-event-label319','LIVE'));else{const status=gn180('span','gn-event-label319 event-membership-label','参加中');status.setAttribute('aria-label',label+'・参加中・配信状況未確認');icon.append(status);}
  }
 }
 
