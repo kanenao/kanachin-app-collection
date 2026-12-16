@@ -897,6 +897,24 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 @media(max-width:1050px){#nico-gift-details-168 .gn-event-pair301,#nico-gift-details-168 .gn-cumulative-pair302{grid-template-columns:minmax(0,1fr)!important}}
 @media(max-width:600px){#nico-gift-details-168.gn-compact-board272{padding:5px!important;gap:8px!important}#nico-gift-details-168 .gn-box272{padding:6px!important}#nico-gift-details-168 .gn-box272>h4{font-size:13px!important;padding:7px!important}#nico-gift-details-168 .gn-box272 :is(.gn-gift-current299,.gn-ad-current299) .gn-event-score188{grid-template-columns:36px minmax(0,1fr) auto!important;gap:4px!important}#nico-gift-details-168 .gn-box272 :is(.gn-gift-current299,.gn-ad-current299) .gn-event-score188>.gn-status282{grid-column:3;grid-row:2}#nico-gift-details-168 .gn-box272 :is(.gn-rank10m185,.gn-ad-rank300)>.gn-item180{grid-template-columns:36px minmax(0,1fr) auto;gap:3px 5px!important;padding:6px!important}#nico-gift-details-168 .gn-box272 .gn-list180{height:200px!important;max-height:200px!important}}
 /* END LEGACY GIFT LAYOUT 324 */
+
+/* BEGIN COMMON EVENT BADGE 325 */
+.common-event-badge325{display:inline-block!important;position:static!important;width:36px;height:36px;flex:0 0 36px;background:#fff url('/api/event-badge-sprite-325.webp') no-repeat 0 50%;background-size:1100% 100%;border-radius:3px;vertical-align:middle;pointer-events:none}
+.common-event-badge325[data-badge325="gift"]{background-position:0% 50%}
+.common-event-badge325[data-badge325="ad"]{background-position:10% 50%}
+.common-event-badge325[data-badge325="both"]{background-position:20% 50%}
+.common-event-badge325[data-badge325="other"]{background-position:30% 50%}
+.common-event-badge325[data-badge325="open"]{background-position:40% 50%}
+.common-event-badge325[data-badge325="member"]{background-position:50% 50%}
+.common-event-badge325[data-badge325="ended"]{background-position:60% 50%}
+@media(min-width:760px){.common-event-badge325[data-badge325="gift"][data-crown325=true]{background-position:70% 50%;width:48px;height:48px;flex-basis:48px}
+.common-event-badge325[data-badge325="ad"][data-crown325=true]{background-position:80% 50%;width:48px;height:48px;flex-basis:48px}
+.common-event-badge325[data-badge325="both"][data-crown325=true]{background-position:90% 50%;width:48px;height:48px;flex-basis:48px}
+.common-event-badge325[data-badge325="other"][data-crown325=true]{background-position:100% 50%;width:48px;height:48px;flex-basis:48px}}
+@media(max-width:759px){.common-event-badge325{width:28px;height:28px;flex-basis:28px}}
+/* END COMMON EVENT BADGE 325 */
+
+#nico-gift-details-168 .gn-user-icon245.gn-event-live319{display:inline-flex!important;align-items:center!important;gap:4px;width:auto!important;height:auto!important;flex:0 0 auto!important;border:0!important;padding:0!important;margin:0!important;box-shadow:none!important;background:none!important;border-radius:0!important}#nico-gift-details-168 .gn-user-icon245.gn-event-live319::after{display:none!important}#nico-gift-details-168 .gn-user-icon245.gn-event-live319>img{width:28px!important;height:28px!important;border-radius:50%!important;flex:0 0 28px!important}#home-nico-gift-events summary>.common-event-badge325{margin-right:6px}
 </style>
 </head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
@@ -1784,7 +1802,7 @@ function renderHomeGift120(state){
  status.textContent=source+" ／ "+(state.status==="unavailable"?"公式イベント取得に失敗（再確認待ち）":state.events?.length?"公式告知 "+state.events.length+"件 ／ "+(state.checkedAt?new Date(state.checkedAt).toLocaleString("ja-JP"):"確認中"):"公式イベントを確認中・順位未取得");
  status.title=state.fallback?state.reason||"自宅サーバーの復旧待ち":"";
  const key=JSON.stringify(state);if(key===homeGiftKey120)return;homeGiftKey120=key;const known=new Set([...body.querySelectorAll("details")].map(e=>e.dataset.key)),opened=new Set([...body.querySelectorAll("details[open]")].map(e=>e.dataset.key));body.replaceChildren();
- for(const e of state.events||[]){const d=element("details","home-gift-event");d.dataset.key=e.key;d.open=opened.has(e.key)||!known.has(e.key);const label=e.category==="ad-campaign"?"ニコニ広告｜":e.category==="free-gift"?"無料ギフト｜":"";const audition=/\/202611-kohaku-(aka|shiro)(?:[/?#]|$)/.exec(e.url||"");d.append(element("summary","",label+(audition?"紅白歌枠合戦2026 出演者ギフトオーディション・"+(audition[1]==="aka"?"紅組":"白組"):e.title)));const a=element("a","",e.category==="free-gift"?"公式配布ページ":e.category==="ad-campaign"?"公式広告イベント":"公式イベントページ");a.href=e.url;a.target="_blank";a.rel="noopener noreferrer";d.append(a);
+ for(const e of state.events||[]){const d=element("details","home-gift-event");d.dataset.key=e.key;d.open=opened.has(e.key)||!known.has(e.key);const label=e.category==="ad-campaign"?"ニコニ広告｜":e.category==="free-gift"?"無料ギフト｜":"";const audition=/\/202611-kohaku-(aka|shiro)(?:[/?#]|$)/.exec(e.url||"");d.append(element("summary","",label+(audition?"紅白歌枠合戦2026 出演者ギフトオーディション・"+(audition[1]==="aka"?"紅組":"白組"):e.title)));const phaseBadge=eventBadgeImage325('status',false,false,e.final===true?'ended':e.period);if(phaseBadge)d.querySelector('summary').prepend(phaseBadge);const a=element("a","",e.category==="free-gift"?"公式配布ページ":e.category==="ad-campaign"?"公式広告イベント":"公式イベントページ");a.href=e.url;a.target="_blank";a.rel="noopener noreferrer";d.append(a);
  if(e.status==="ok"){d.append(element("p","hint",(e.final?"確定結果":"公式取得順位")+" ／ "+(e.fetchedAt?new Date(e.fetchedAt).toLocaleString("ja-JP"):"取得時刻未確認")));const list=element("ol","");for(const r of e.rows){const li=element("li",""),u=element("a","",r.name||"配信者");u.href="https://www.nicovideo.jp/user/"+r.userId;u.target="_blank";u.rel="noopener noreferrer";li.append(element("strong","",r.rank+"位 "),u,element("span",""," ／ "+r.points.toLocaleString("ja-JP")+" pt"));list.append(li);}d.append(list);}else d.append(element("p","hint",e.category==="free-gift"?"配布ページへのリンク・順位とは別項目":e.category==="ad-campaign"?"広告イベント・ギフト順位とは別項目":"公式告知リンク確認済み・順位未取得"));body.append(d);}
 }
 async function pollHomeGift120(){if(document.hidden||homeGiftBusy120||Date.now()<homeGiftNext120)return;homeGiftBusy120=true;homeGiftNext120=Date.now()+60000;try{const r=await fetch("/api/nico-gift-events",{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error("status");renderHomeGift120(await r.json());}catch{renderHomeGift120({status:"unavailable",events:[]});}finally{homeGiftBusy120=false;}}
@@ -2132,6 +2150,21 @@ function eventBadgeArt322(kind){
 }
 // END EVENT BADGE ART 322
 
+// BEGIN COMMON EVENT BADGE 325
+function eventBadgeSlot325(kind,live,crown,phase){
+ if(phase==='ended')return 'ended';
+ if(phase==='active'&&kind==='status')return 'open';
+ if(!['gift','ad','both','other'].includes(kind))return null;
+ if(live!==true)return 'member';
+ return kind;
+}
+function eventBadgeImage325(kind,live,crown,phase){
+ const slot=eventBadgeSlot325(kind,live,crown,phase);if(!slot)return null;
+ const n=document.createElement('span');n.className='common-event-badge325';n.dataset.badge325=slot;n.dataset.crown325=String(crown===true&&live===true);
+ const title={gift:'公式ギフトイベント・LIVE',ad:'ニコニ広告イベント・LIVE',both:'ギフト＋広告イベント・LIVE',other:'公式イベント・LIVE',open:'イベント開催中',member:'イベント参加中・LIVE未確認',ended:'イベント終了'}[slot];n.setAttribute('role','img');n.setAttribute('aria-label',title);n.title=title;return n;
+}
+// END COMMON EVENT BADGE 325
+
 function gnRefreshEventBadges319(){
  const root=document.getElementById('nico-gift-details-168');if(!root)return;
  const now=Date.now(),frame=(enhancedMode?enhancedFrames:rankPrevious).get('nico'),panel=rankPanels.find(p=>p.dataset.platform==='nico');
@@ -2141,11 +2174,10 @@ function gnRefreshEventBadges319(){
  const b=e?.period==='active'&&!e.stale&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=180000?index.get(String(e.userId)):null;
  const kind=b?(b.gift&&b.ad?'both':b.gift?'gift':b.ad?'ad':'other'):'',crown=!!b&&e.rank<=3,signature=kind+'|'+!!b?.live+'|'+crown;
  if(icon.dataset.eventSig319===signature)continue;icon.dataset.eventSig319=signature;
- icon.querySelectorAll('.gn-event-symbol319,.gn-event-crown319,.gn-event-label319,.gn-event-ribbon320').forEach(n=>n.remove());icon.classList.toggle('gn-event-live319',!!b);
+ icon.querySelectorAll('.gn-event-symbol319,.gn-event-crown319,.gn-event-label319,.gn-event-ribbon320,.common-event-badge325').forEach(n=>n.remove());icon.classList.toggle('gn-event-live319',!!b);
  if(!b){delete icon.dataset.kind;delete icon.dataset.live;icon.removeAttribute('title');icon.removeAttribute('aria-label');icon.setAttribute('aria-hidden','true');continue;}
  icon.dataset.kind=kind;icon.dataset.live=String(b.live);const label={gift:'公式ギフトイベント',ad:'ニコニ広告イベント',both:'ギフト・広告イベント',other:'公式イベント'}[kind];icon.title=label+(b.live?'・配信中':'・配信中未確認')+(crown?'・上位3位':'');icon.removeAttribute('aria-hidden');icon.setAttribute('aria-label',icon.title);
- const symbols=gn180('span','gn-event-symbol319');symbols.setAttribute('aria-hidden','true');for(const k of kind==='both'?['gift','ad']:[kind])symbols.append(eventBadgeArt322(k));icon.append(symbols);
- icon.append(gn180('span','gn-event-ribbon320',{gift:'ギフト',ad:'広告',both:'ギフト＋広告',other:'イベント'}[kind]));if(crown){const c=gn180('span','gn-event-crown319');c.setAttribute('aria-hidden','true');c.append(eventBadgeArt322('crown'));icon.append(c);}if(b.live)icon.append(gn180('span','gn-event-label319','LIVE'));else{const status=gn180('span','gn-event-label319 event-membership-label','参加中');status.setAttribute('aria-label',label+'・参加中・配信状況未確認');icon.append(status);}
+ const badge=eventBadgeImage325(kind,b.live,crown);if(badge)icon.append(badge);
  }
 }
 
