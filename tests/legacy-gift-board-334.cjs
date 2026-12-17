@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const h=fs.readFileSync('rankings/index.html','utf8'),b=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.184.json','utf8'));
+assert.equal(b.version,'0.5.184');for(const [k,v] of Object.entries(b.files))assert.ok(Buffer.byteLength(v)<=512*1024,k);
+for(const x of h.matchAll(/<script(?:\s[^>]*)?>([^]*?)<\/script>/gi))new Function(x[1]);
+const a=h.indexOf('function summonKind328('),z=h.indexOf('function summonSetup328(',a);
+const f=new Function(h.slice(a,z)+';return {summonKind328,summonVariant334,createSummonQueue328}')();
+for(const [name,kind] of [["召喚獣","normal"],["召喚獣 改","kai"],["召喚獣 神（ゴッド）","god"],["5色召喚獣","rainbow"],["赤色召喚獣","red"],["紫召喚獣","purple"],["召喚獣ちびミラー",null]])assert.equal(f.summonKind328({name}),kind);
+assert.equal(new Set(['normal','kai','god','rainbow'].map(k=>f.summonVariant334(k).entry)).size,4);
+assert.ok(f.summonVariant334('god').duration>f.summonVariant334('kai').duration);
+const q=f.createSummonQueue328(),event={name:'5色召喚獣',key:'one',id:'lv123456',point:100,status:'observed',at:100000};q.ingest({status:'ok',events:[event,event]},101000);assert.equal(q.next(101000).kind,'rainbow');assert.equal(q.next(101000),null);
+assert.match(h,/frag\.insertBefore\(pair,frag\.querySelector\(':scope > \[data-gn-section272="cumulative-pair302"\]'\)\|\|giftBox\)/);assert.ok(h.includes('gift-board-334'));assert.ok(h.includes('max-width:599px'));assert.ok(h.includes('プレビュー・ランキングに加算しません'));
+const d=b.files['details.cjs'],i=d.indexOf('function summonDashboard328('),j=d.indexOf('module.exports.summonDashboard328=',i),w=d.indexOf('// Shared reference board styling;'),m={exports:{}};
+new Function('module',d.slice(i,j)+'\nmodule.exports.summonDashboard328=summonDashboard328;\n'+d.slice(w))(m);
+const sample='<head></head><script>function gnPaintAll189(){};giftNewsState180=named180;gnPaintAll189();</script>',out=m.exports.summonDashboard328(sample);
+assert.ok(out.includes('gift-board-334'));assert.ok(out.includes('SUMMON_VARIANTS334'));assert.equal(m.exports.summonDashboard328(out),out);for(const x of out.matchAll(/<script[^>]*>([^]*?)<\/script>/gi))new Function(x[1]);
+console.log('legacy gift board, summon variant routing, queue and home adapter passed');
