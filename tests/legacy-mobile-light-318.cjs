@@ -46,8 +46,10 @@ function fake(mobile){
 {
  const begin=html.indexOf('function gnEventBadgeIndex319('),end=html.indexOf('function gnRefreshEventBadges319(',begin);
  assert.ok(begin>=0&&end>begin);
- const index=new Function(html.slice(begin,end)+';return gnEventBadgeIndex319')();
- const now=Date.parse('2026-12-15T13:00:00Z'),row={userId:'42',rank:1,at:now,period:'active',metric:'gift'},frame={status:'ok',fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',userId:'42'}]},d={status:'ok',eventNews:{standings:[row,{...row,metric:'advertising'}]}};
+ const guard=html.indexOf('// BEGIN LEGACY EVENT PERIOD GUARD 326'),guardEnd=html.indexOf('// END LEGACY EVENT PERIOD GUARD 326',guard);
+ assert.ok(guard>=0&&guardEnd>guard);
+ const index=new Function(html.slice(guard,guardEnd)+'\n'+html.slice(begin,end)+';return gnEventBadgeIndex319')();
+ const now=Date.parse('2026-12-15T13:00:00Z'),row={key:'202612-giftevent-fixture',userId:'42',rank:1,points:100,at:now,period:'active',metric:'gift'},frame={status:'ok',fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',userId:'42'}]},d={status:'ok',eventNews:{standings:[row,{...row,key:'202612-nicoadevent-fixture',metric:'advertising'}]}};
  assert.deepEqual(index(d,frame,now,false).get('42'),{gift:true,ad:true,other:false,live:true});
  assert.equal(index(d,frame,now,true).get('42').live,false);
  assert.equal(index(d,{...frame,entries:[]},now,false).get('42').live,false);
