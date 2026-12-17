@@ -889,6 +889,7 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 @keyframes suPlanet331{0%,25%{opacity:0;transform:scale(.75)}45%,80%{opacity:1;transform:scale(1)}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.summon-reference331 *{animation:none!important}.su-charge331,.su-planet331,.summon-reference331 .su-breath330{display:none}}
 
+.summon-preview332{margin-left:8px;padding:3px 8px;border:1px solid #b9c9de;border-radius:5px;background:#f4f8ff;color:#203b69;cursor:pointer}.summon-preview332:disabled{opacity:.5;cursor:default}
 /* END SUMMON GIFT 328 */
 
 /* BEGIN LEGACY GIFT LAYOUT 324 */
@@ -942,6 +943,7 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 #gift-news-global180 .gn-label180{white-space:nowrap;flex:none;font-size:11px!important}
 @media(max-width:1050px){#nico-gift-details-168 .gn-event-pair301,#nico-gift-details-168 .gn-cumulative-pair302{grid-template-columns:minmax(0,1fr)!important}}
 @media(max-width:600px){#nico-gift-details-168.gn-compact-board272{padding:5px!important;gap:8px!important}#nico-gift-details-168 .gn-box272{padding:6px!important}#nico-gift-details-168 .gn-box272>h4{font-size:13px!important;padding:7px!important}#nico-gift-details-168 .gn-box272 :is(.gn-gift-current299,.gn-ad-current299) .gn-event-score188{grid-template-columns:36px minmax(0,1fr) auto!important;gap:4px!important}#nico-gift-details-168 .gn-box272 :is(.gn-gift-current299,.gn-ad-current299) .gn-event-score188>.gn-status282{grid-column:3;grid-row:2}#nico-gift-details-168 .gn-box272 :is(.gn-rank10m185,.gn-ad-rank300)>.gn-item180{grid-template-columns:36px minmax(0,1fr) auto;gap:3px 5px!important;padding:6px!important}#nico-gift-details-168 .gn-box272 .gn-list180{height:200px!important;max-height:200px!important}}
+.gn-current-score332{display:grid;grid-template-columns:50px minmax(0,1fr) auto auto;align-items:center;gap:5px;font-variant-numeric:tabular-nums}.gn-current-score332 .gn-user-link245{min-width:0;overflow-wrap:anywhere}.gn-current-position332{white-space:nowrap}.gn-current-points332{white-space:nowrap;text-align:right}.gn-current-score332 .gn-user-icon245{flex-shrink:0}@media(max-width:560px){.gn-current-score332{grid-template-columns:44px minmax(0,1fr) auto}.gn-current-score332 .gn-status282{grid-column:2/-1;justify-self:end;font-size:10px}.gn-current-points332{font-size:12px}}
 /* END LEGACY GIFT LAYOUT 324 */
 /* Legacy gift avatar fallback 327 */
 .gn-avatar-fallback327{display:inline-grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:50%;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155}
@@ -2330,11 +2332,11 @@ function gnEventVisible326(e,feed){
  const catalog=[...(Array.isArray(feed?.events)?feed.events:[]),...(Array.isArray(feed?.catalog162)?feed.catalog162:[])];
  return !catalog.some(x=>x?.key===e.key&&(['ended','upcoming'].includes(x.period)||['ended','upcoming','entry'].includes(x.lifecycle164)));
 }
-function gnCurrentEventRows326(feed){
+function gnCurrentEventRows326(feed,now=Date.now()){
  const out=new Map();
  for(const rows of [feed?.standings,feed?.latestStandings]){
   for(const e of Array.isArray(rows)?rows:[]){
-   if(!gnEventVisible326(e,feed)||!/^[1-9]\d{0,14}$/.test(String(e.userId||''))||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isSafeInteger(e.points)||e.points<0||!Number.isFinite(e.at))continue;
+   if(!gnEventVisible326(e,feed)||!/^[1-9]\d{0,14}$/.test(String(e.userId||''))||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isSafeInteger(e.points)||e.points<0||!Number.isFinite(e.at)||e.at>now||now-e.at>600000)continue;
    const k=JSON.stringify([e.key,String(e.userId)]),old=out.get(k);
    if(!old||e.at>old.at||e.at===old.at&&old.stale&&!e.stale)out.set(k,e);
   }
@@ -2356,7 +2358,7 @@ function gnAdRank300(root,d){
 function gnEventNews188(root,d){
  const f=d.eventNews||{},all=gnCurrentEventRows326(f),ad=e=>e?.metric==='advertising'||/^202\d{3}-nicoadevent-/i.test(String(e?.key||'')),gift=all.filter(e=>!ad(e)),advertising=all.filter(ad);
  const giftRoot=document.createElement('div'),adRoot=document.createElement('div');
- gnEventNewsBase299(giftRoot,{...d,eventNews:{...f,standings:gift,latestStandings:Array.isArray(f.latestStandings)?f.latestStandings.filter(e=>!ad(e)):gift}});
+ gnEventNewsBase299(giftRoot,{...d,eventNews:{...f,standings:gift,latestStandings:gift}});
  // Render ad standings without mutating the shared linked-gift history/cache.
  gnEventNewsLegacy274(adRoot,{...d,eventNews:{...f,standings:advertising,latestStandings:advertising,changes:[],history:[]}});
  const gh=giftRoot.querySelector('.gn-event-heading188.gn-current247'),gl=giftRoot.querySelector('.gn-current247.gn-event-news188'),ah=adRoot.querySelector('.gn-event-heading188.gn-current247'),al=adRoot.querySelector('.gn-current247.gn-event-news188');
@@ -2400,11 +2402,11 @@ function gnEventNewsLegacy274(root,d){
  const list=gnScroll185(gn180('div','gn-ranks180 gn-event-news188'+suffix),current?'開催中の公式ギフトランキング':'公式イベント｜順位変動速報');
  const rows=current?gnCurrentEventRows326(feed).filter(valid).sort((a,b)=>String(a.key||a.title).localeCompare(String(b.key||b.title))||a.rank-b.rank):gnEventChanges282(feed).filter(e=>valid(e)&&Number.isInteger(e.previousRank)&&e.previousRank>0&&(e.previousRank!==e.rank||e.deltaPoints>0)).sort((a,b)=>b.at-a.at);
  if(current)list.style.cssText='height:auto;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;background:transparent;border:0';let group='',inner=list;for(const [i,e] of rows.entries()){
-  if(!e||!e.userId)continue;const k=e.key||e.title;if(current&&group!==k){group=k;const h=gn180('div','gn-group252');h.style.cssText='padding:6px 8px;background:#eaf1fa;border-bottom:1px solid #ccd9e8';const card=gn180('section','gn-card253');card.dataset.gnKey185='group:'+k;card.style.cssText='min-width:0;border:1px solid #c7d7e9;border-radius:7px;overflow:hidden';inner=gnScroll185(gn180('div','gn-event-inner253'),e.title);inner.style.cssText='max-height:160px;overflow:auto;overscroll-behavior:contain';const badge=eventBadgeImage325('status',false,false,e.period);if(badge)h.append(badge);h.append(gnEventColor251(e),gn180('div','gn-muted180','取得 '+gnNum180(rows.filter(r=>(r.key||r.title)===k).length)+'人 ／ スクロールで全件 ／ '+gnTime180(e.at)+'確認'+(e.stale||d.status==='stale'?' ／ 更新待ち':'')+(e.period==='unknown'?' ／ 開催期間未確認':'')));card.append(h,inner);list.append(card);}
+  if(!e||!e.userId)continue;const k=e.key||e.title;if(current&&group!==k){group=k;const h=gn180('div','gn-group252');h.style.cssText='padding:6px 8px;background:#eaf1fa;border-bottom:1px solid #ccd9e8';const card=gn180('section','gn-card253');card.dataset.gnKey185='group:'+k;card.style.cssText='min-width:0;border:1px solid #c7d7e9;border-radius:7px;overflow:hidden';inner=gnScroll185(gn180('div','gn-event-inner253'),e.title);inner.style.cssText='max-height:224px;overflow:auto;overscroll-behavior:contain';const badge=eventBadgeImage325('status',false,false,e.period);if(badge)h.append(badge);h.append(gnEventColor251(e),gn180('div','gn-muted180','取得 '+gnNum180(rows.filter(r=>(r.key||r.title)===k).length)+'人 ／ スクロールで全件 ／ '+gnTime180(e.at)+'確認'+(e.stale||d.status==='stale'?' ／ 更新待ち':'')+(e.period==='unknown'?' ／ 開催期間未確認':'')));card.append(h,inner);list.append(card);}
   const line=gn180('div','gn-event-line188'+(e.team==='紅組'?' gn-red181':e.team==='白組'?' gn-white181':''));
   line.dataset.gnKey185=(current?'current:'+JSON.stringify([e.key,String(e.userId)]):'change:'+e.id);line.dataset.gnValue185=JSON.stringify([e,d.status]);line.dataset.gnAt276=String(e.at);
   const top=gn180('div','gn-event-top188'),link=gn180('a','',e.name);link.href='https://www.nicovideo.jp/user/'+e.userId;link.target='_blank';link.rel='noopener noreferrer';
-  if(current){const score=gn180('div','gn-event-score188');line.style.padding='4px 8px';score.style.cssText='display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:5px';const position=gn180('strong','',e.rank+'位');if(e.rank<=3&&e.rank>=1){const medal=gn180('span','gn-rank-medal320',['🥇','🥈','🥉'][e.rank-1]);medal.setAttribute('aria-hidden','true');position.prepend(medal);}score.append(position,gnRaceIcon245(link,e.userId),gn180('b','',gnNum180(e.points)+' pt'));const movement=gnEventMove282({...e,stale:e.stale||d.status!=='ok'});score.append(gn180('span','gn-status282 '+movement.cls,movement.label));line.append(score);inner.append(line);continue;}const move=e.previousRank==null?'現在順位':e.previousRank>e.rank?'▲ '+e.previousRank+'→'+e.rank+'位':e.previousRank<e.rank?'▼ '+e.previousRank+'→'+e.rank+'位':'順位維持';
+  if(current){const score=gn180('div','gn-event-score188');line.style.padding='4px 8px';score.classList.add('gn-current-score332');const position=gn180('strong','gn-current-position332',e.rank+'位');if(e.rank<=3&&e.rank>=1){const medal=gn180('span','gn-rank-medal320',['🥇','🥈','🥉'][e.rank-1]);medal.setAttribute('aria-hidden','true');position.prepend(medal);}score.append(position,gnRaceIcon245(link,e.userId),gn180('b','gn-current-points332',gnNum180(e.points)+' pt'));const movement=gnEventMove282({...e,stale:e.stale||d.status!=='ok'});score.append(gn180('span','gn-status282 '+movement.cls,movement.label));line.append(score);inner.append(line);continue;}const move=e.previousRank==null?'現在順位':e.previousRank>e.rank?'▲ '+e.previousRank+'→'+e.rank+'位':e.previousRank<e.rank?'▼ '+e.previousRank+'→'+e.rank+'位':'順位維持';
   top.append(gnEventColor251(e));if(!current)top.append(gn180('span','gn-event-move188'+(e.previousRank>e.rank?' up':e.previousRank<e.rank?' down':''),move));
   const score=gn180('div','gn-event-score188');score.append(gnRaceIcon245(link,e.userId),gn180('strong','',e.rank+'位'),gn180('b','',gnNum180(e.points)+' pt'+(current||e.deltaPoints==null?'':'（'+(e.deltaPoints>0?'+':'')+gnNum180(e.deltaPoints)+' pt）')));
   line.append(top,score,gn180('small','',(e.scope==='audition-total'?'公式累計':'公式イベントpt')+' ／ '+gnTime180(e.at)+'確認'+(e.period==='unknown'?' ／ 開催期間未確認':'')+(e.history287?' ／ 保存済み順位変動':e.stale||d.status==='stale'?' ／ 更新待ち':'')));list.append(line);
@@ -2535,7 +2537,7 @@ function summonSetup328(){
  try{check.checked=localStorage.getItem('summon-enabled328')!=='0';}catch{check.checked=true;}
  label.append(check,document.createTextNode(' 召喚獣演出'));
  check.addEventListener('change',()=>{try{localStorage.setItem('summon-enabled328',check.checked?'1':'0');}catch{}if(!check.checked){summonQueue328?.clear();summonFinish330?.();}});
- box.append(label);const host=document.getElementById('gift-news-global180');if(host)host.before(box);else document.body.append(box);
+ const preview=document.createElement('button');preview.type='button';preview.className='summon-preview332';preview.textContent='演出テスト';preview.title='テスト表示のみ。ギフト・順位には加算しません';preview.addEventListener('click',()=>{if(!check.checked||summonBusy328)return;summonPlay328({kind:'normal',name:'召喚獣',program:'演出テスト',point:0,demo332:true});});check.addEventListener('change',()=>{preview.disabled=!check.checked;});preview.disabled=!check.checked;box.append(label,preview);const host=document.getElementById('gift-news-global180');if(host)host.before(box);else document.body.append(box);
 }
 let summonQueue328=null,summonBusy328=false,summonFinish330=null;
 function summonIngest328(d){
@@ -2563,16 +2565,16 @@ function summonArt330(kind,thumbnail){
  try{const url=typeof validGiftImage184==='function'?validGiftImage184(thumbnail):null;if(url){const img=document.createElement('img');img.className='su-gift-thumb331';img.alt='';img.decoding='async';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=url;art.append(img);}}catch{}
  return art;
 }
-function summonPlay328(){
+function summonPlay328(preview332=null){
  if(summonBusy328||document.hidden||!document.querySelector('#summon-controls328 input')?.checked)return;
- const e=summonQueue328?.next();if(!e)return;
+ const e=preview332?.demo332===true?preview332:summonQueue328?.next();if(!e)return;
  summonBusy328=true;
  const panel=document.createElement('aside');panel.id='summon-overlay328';panel.className='summon-overlay328 summon-'+e.kind+'328';panel.setAttribute('role','status');
  const art=summonArt330(e.kind,e.thumbnail);
  const text=document.createElement('div');text.className='summon-text328';
  const title=document.createElement('strong');title.textContent=e.kind==='god'?'召喚獣 神 出現！':e.kind==='kai'?'召喚獣 改 出現！':'召喚獣 出現！';
- const sub=document.createElement('span');sub.textContent=String(e.program||'配信者名未取得').slice(0,100)+' ｜ '+String(e.name)+' ＋'+e.point.toLocaleString('ja-JP')+' pt';
- const note=document.createElement('small');note.textContent='ギフト受信速報・かなちん独自演出';
+ const sub=document.createElement('span');sub.textContent=e.demo332?'テスト再生 ｜ 実際のギフト受信ではありません':String(e.program||'配信者名未取得').slice(0,100)+' ｜ '+String(e.name)+' ＋'+e.point.toLocaleString('ja-JP')+' pt';
+ const note=document.createElement('small');note.textContent=e.demo332?'プレビュー・ランキングに加算しません':'ギフト受信速報・かなちん独自演出';
  text.append(title,sub,note);
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','召喚獣演出を閉じる');
  let timer,finished=false;const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);summonFinish330=null;panel.remove();summonBusy328=false;summonPlay328();};summonFinish330=finish;close.addEventListener('click',finish);
