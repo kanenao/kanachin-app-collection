@@ -52,7 +52,9 @@ function fake(mobile){
  assert.ok(guard>=0&&guardEnd>guard);
  const index=new Function(html.slice(guard,guardEnd)+'\n'+html.slice(begin,end)+';return gnEventBadgeIndex319')();
  const now=Date.parse('2026-12-15T13:00:00Z'),row={key:'202612-giftevent-fixture',userId:'42',rank:1,points:100,at:now,period:'active',metric:'gift'},frame={status:'ok',fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',userId:'42'}]},d={status:'ok',eventNews:{standings:[row,{...row,key:'202612-nicoadevent-fixture',metric:'advertising'}]}};
- assert.deepEqual(index(d,frame,now,false).get('42'),{gift:true,ad:true,other:false,live:true});
+ assert.deepEqual(index(d,frame,now,false).get('42'),{gift:true,ad:true,other:false,live:true,crown:true});
+ assert.equal(index({...d,eventNews:{standings:[{...row,rank:3}]}},frame,now,false).get('42').crown,true);
+ assert.equal(index({...d,eventNews:{standings:[{...row,rank:4}]}},frame,now,false).get('42').crown,undefined);
  assert.equal(index(d,frame,now,true).get('42').live,false);
  assert.equal(index(d,{...frame,entries:[]},now,false).get('42').live,false);
  assert.equal(index(d,{...frame,entries:[{id:'lv123456',userId:'42',providerKind:'channel'}]},now,false).get('42').live,false);
