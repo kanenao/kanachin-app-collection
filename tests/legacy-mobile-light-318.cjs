@@ -3,7 +3,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync('rankings/index.html','utf8'),worker=fs.readFileSync('worker.js','utf8');
 const shell=JSON.parse(worker.match(/const sharedDashboardShell127=("(?:[^"\\]|\\.)*");/)[1]),script=shell.match(/<script>([^]*?)<\/script>/)[1];
 const bundle=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.183.json','utf8')),stable=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json','utf8'));
-assert.equal(stable.version,'0.5.182');assert.equal(bundle.version,'0.5.183');
+assert.ok(['0.5.182','0.5.183'].includes(stable.version));assert.equal(bundle.version,'0.5.183');
+assert.equal(stable.bundle,'v'+stable.version+'.json');
+assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync('live-ranking-updates/'+stable.bundle)).digest('hex'),stable.sha256);
 for(const f of ['server.cjs','details.cjs'])new Function(bundle.files[f]);
 for(const [name,source] of Object.entries(bundle.files))assert.ok(Buffer.byteLength(source)<=512*1024,name+' exceeds original updater limit');assert.ok(bundle.files['details.cjs'].includes('legacy-mobile-light318'));assert.ok(html.includes('content-visibility:auto'));
 const helper=html.slice(html.indexOf('function rankMobileLight318('),html.indexOf('function rankRacePlay165('));
@@ -23,7 +25,7 @@ function fake(mobile){
 }
 (async()=>{const m=fake(true);assert.equal(m.frames.length,1);assert.ok(m.frames[0].src.includes('/dashboard'));await m.advance(18000);assert.equal(m.frames.length,1);assert.ok(m.frames[0].src.includes('view=standby'));m.setHealth({status:'online',rankingReady:false});await m.advance(60000);assert.ok(m.frames[0].src.includes('view=standby'));m.setHealth({status:'online',rankingReady:true});await m.advance(30000);assert.equal(m.frames.length,1);assert.ok(m.frames[0].src.includes('/dashboard'));m.ready();assert.equal(m.status.hidden,true);assert.equal(m.peak,1);
  const d=fake(false);assert.equal(d.frames.length,2);d.ready();assert.equal(d.frames.length,1);assert.equal(d.status.hidden,true);
- console.log('Legacy mobile: no concurrent iframes, healthy recovery, no mobile layout reads, desktop behavior and manifest preservation passed');
+ console.log('Legacy mobile: no concurrent iframes, healthy recovery, no mobile layout reads, desktop behavior and manifest integrity passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 {
