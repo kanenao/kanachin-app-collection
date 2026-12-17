@@ -103,7 +103,7 @@ assert.match(beast.innerHTML,/su-wing-left330/);
 assert.match(beast.innerHTML,/su-breath330/);
 assert.match(beast.innerHTML,/su-circle330/);
 assert.equal(beast['aria-hidden'],'true');
-assert.match(h,/timer=setTimeout\(finish,8500\)/);
+assert.match(h,/timer=setTimeout\(finish,variant\.duration\)/);
 assert.match(h,/summonQueue328\?\.clear\(\);summonFinish330\?\.\(\)/);
 assert.match(h,/prefers-reduced-motion:reduce/);
 assert.ok(!h.includes('video.src=source;'));
