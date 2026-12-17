@@ -15,3 +15,22 @@ new Function('module',d.slice(i,j)+'\nmodule.exports.summonDashboard328=summonDa
 const sample='<head></head><script>function gnPaintAll189(){};giftNewsState180=named180;gnPaintAll189();</script>',out=m.exports.summonDashboard328(sample);
 assert.ok(out.includes('gift-board-334'));assert.ok(out.includes('SUMMON_VARIANTS334'));assert.equal(m.exports.summonDashboard328(out),out);for(const x of out.matchAll(/<script[^>]*>([^]*?)<\/script>/gi))new Function(x[1]);
 console.log('legacy gift board, summon variant routing, queue and home adapter passed');
+
+// Source image crops and home fallback are identical to GitHub assets.
+const badgeA=h.indexOf('function eventBadgeSlot325('),badgeZ=h.indexOf('// END COMMON EVENT BADGE 325',badgeA),select=new Function(h.slice(badgeA,badgeZ)+';return {eventBadgeSlot325,eventBadgeAsset335}')();
+assert.equal(select.eventBadgeSlot325('gift',false,true),'member');
+assert.equal(select.eventBadgeSlot325('status',false,false,'ended'),'ended');
+assert.equal(select.eventBadgeAsset335('gift',false,'normal',false),'gift.webp');
+assert.equal(select.eventBadgeAsset335('gift',true,'event',false),'gift-deluxe.webp');
+assert.equal(select.eventBadgeAsset335('gift',true,'event',true),'gift.webp');
+assert.equal(select.eventBadgeAsset335('other',true,'detail',false),'other-deluxe.webp');
+assert.ok(out.includes('HOME_BADGES335'));
+const start335=out.indexOf('const HOME_BADGES335='),end335=out.indexOf('function gnPaintAll189(){',start335),home335=new Function(out.slice(start335,end335)+';return {HOME_BADGES335,homeBadgeState335}')();
+assert.equal(Object.keys(home335.HOME_BADGES335).length,11);
+for(const [name,raw] of Object.entries(home335.HOME_BADGES335))assert.deepEqual(Buffer.from(raw,'base64'),fs.readFileSync('assets/event-badges-335/'+name));
+const now335=1000000,row335={key:'gift',period:'active',userId:'42',rank:1,points:100,at:now335},frame335={niconicoStale:false,niconicoFetchedAt:now335,niconico:[{id:'lv123456',userId:'42'}]},feed335={status:'ok',eventNews:{standings:[row335]}};
+assert.equal(home335.homeBadgeState335(feed335,frame335,now335).get('42').live,true);
+assert.equal(home335.homeBadgeState335(feed335,{...frame335,niconicoStale:true},now335).get('42').live,false);
+assert.equal(home335.homeBadgeState335({...feed335,eventNews:{standings:[row335],endedKeys:['gift']}},frame335,now335).size,0);
+assert.equal(home335.homeBadgeState335(feed335,frame335,now335+180001).size,0);
+console.log('original WebP assets, conservative badge selection and home status checks passed');
