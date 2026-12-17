@@ -1018,6 +1018,18 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 @media(prefers-reduced-motion:reduce){.summon-overlay328 .summon-original330 *{animation:none!important}}
 /* END GIFT BOARD AND SUMMON VARIANTS 334 */
 </style>
+<style id="event-badge-original-335">/* BEGIN ORIGINAL EVENT BADGES 335 */
+.common-event-badge325{display:inline-block!important;position:relative!important;width:40px;height:40px;flex:0 0 40px;vertical-align:middle;background:none!important;pointer-events:none;overflow:hidden;animation:none!important}
+.common-event-badge325[data-size335="normal"]{width:48px;height:48px;flex-basis:48px}
+.common-event-badge325[data-size335="detail"]{width:96px;height:96px;flex-basis:96px}
+.common-event-badge325[data-size335="ticker"]{width:32px;height:32px;flex-basis:32px}
+.common-event-badge325:is([data-badge325=open],[data-badge325=member],[data-badge325=ended]){width:28px!important;height:28px!important;flex-basis:28px!important}
+.common-event-badge325>.event-badge-art335{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;padding:0!important;box-shadow:none!important;max-width:none!important;max-height:none!important}
+.common-event-badge325>.event-badge-photo335{position:absolute!important;left:var(--badge-x335,50%)!important;top:var(--badge-y335,28%)!important;width:var(--badge-head335,25%)!important;height:var(--badge-head335,25%)!important;transform:translate(-50%,-50%)!important;object-fit:cover!important;border:0!important;border-radius:50%!important;max-width:none!important;max-height:none!important;box-shadow:none!important;padding:0!important}
+.event-live-avatar:has(>.common-event-badge325[data-composed335=true])>img,.gn-user-icon245:has(>.common-event-badge325[data-composed335=true])>img{display:none!important}
+.event-live-avatar,.gn-user-icon245.gn-event-live319{display:inline-flex!important;width:auto!important;height:auto!important;align-items:center;gap:3px}
+@media(max-width:759px){.common-event-badge325{width:32px!important;height:32px!important;flex-basis:32px!important}.common-event-badge325:is([data-badge325=open],[data-badge325=member],[data-badge325=ended]){width:28px!important;height:28px!important;flex-basis:28px!important}}
+/* END ORIGINAL EVENT BADGES 335 */</style>
 </head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
@@ -2260,10 +2272,23 @@ function eventBadgeSlot325(kind,live,crown,phase){
  if(live!==true)return 'member';
  return kind;
 }
-function eventBadgeImage325(kind,live,crown,phase){
+function eventBadgeAsset335(slot,crown,size,mobile){
+ if(!['gift','ad','both','other','open','member','ended'].includes(slot))return null;
+ const deluxe=!mobile&&(['gift','ad','both'].includes(slot)&&crown===true||slot==='other'&&size==='detail');
+ return slot+(deluxe?'-deluxe':'')+'.webp';
+}
+function eventBadgeCompose335(badge,src){
+ if(!badge||!src||!['gift','ad','both','other'].includes(badge.dataset.badge325))return;
+ try{const u=new URL(src);if(u.protocol!=='https:'||u.username||u.password)return;}catch{return;}
+ const img=document.createElement('img');img.className='event-badge-photo335';img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';img.loading='lazy';img.onload=()=>{badge.dataset.composed335='true';};img.onerror=()=>img.remove();img.src=src;badge.append(img);
+}
+function eventBadgeImage325(kind,live,crown,phase,size='event'){
  const slot=eventBadgeSlot325(kind,live,crown,phase);if(!slot)return null;
- const n=document.createElement('span');n.className='common-event-badge325';n.dataset.badge325=slot;n.dataset.crown325=String(crown===true&&live===true);
- const title={gift:'公式ギフトイベント・LIVE',ad:'ニコニ広告イベント・LIVE',both:'ギフト＋広告イベント・LIVE',other:'公式イベント・LIVE',open:'イベント開催中',member:'イベント参加中・LIVE未確認',ended:'イベント終了'}[slot];n.setAttribute('role','img');n.setAttribute('aria-label',title);n.title=title;return n;
+ const n=document.createElement('span');n.className='common-event-badge325';n.dataset.badge325=slot;n.dataset.crown325=String(crown===true&&live===true);n.dataset.size335=size;
+ const title={gift:'公式ギフトイベント・LIVE',ad:'ニコニ広告イベント・LIVE',both:'ギフト＋広告イベント・LIVE',other:'公式イベント・LIVE',open:'イベント開催中',member:'イベント参加中・LIVE未確認',ended:'イベント終了'}[slot];n.setAttribute('role','img');n.setAttribute('aria-label',title);n.title=title;
+ const mobile=typeof matchMedia==='function'&&matchMedia('(max-width:759px)').matches,file=eventBadgeAsset335(slot,crown===true&&live===true,size,mobile);
+ const art=document.createElement('img');art.className='event-badge-art335';art.alt='';art.decoding='async';art.loading='lazy';art.src='/assets/event-badges-335/'+file;n.append(art);
+ const pos=file.endsWith('-deluxe.webp')?({gift:[50,29,20],ad:[50,29,20],both:[50,29,20],other:[48,28,22]}[slot]):({gift:[49,28,26],ad:[49,28,26],both:[50,28,26],other:[49,28,26]}[slot]);if(pos){n.style.setProperty('--badge-x335',pos[0]+'%');n.style.setProperty('--badge-y335',pos[1]+'%');n.style.setProperty('--badge-head335',pos[2]+'%');}return n;
 }
 // END COMMON EVENT BADGE 325
 
@@ -2271,7 +2296,7 @@ function gnRefreshEventBadges319(){
  const root=document.getElementById('nico-gift-details-168');if(!root)return;
  const now=Date.now(),frame=(enhancedMode?enhancedFrames:rankPrevious).get('nico'),panel=rankPanels.find(p=>p.dataset.platform==='nico');
  const index=gnEventBadgeIndex319(giftNewsState180,frame,now,!panel?.querySelector('.rank-status')?.hidden);
- for(const line of root.querySelectorAll('.gn-gift-current299 .gn-event-line188,.gn-ad-current299 .gn-event-line188,.gn-rank10m185>.gn-item180,.gn-ad-rank300>.gn-item180,.gn-list180>.gn-item180')){
+ for(const line of root.querySelectorAll('.gn-gift-current299 .gn-event-line188,.gn-ad-current299 .gn-event-line188,.gn-rank10m185>.gn-item180,.gn-ad-rank300>.gn-item180,.gn-list180>.gn-item180,.gn-event-news188:not(.gn-current247) .gn-event-line188')){
  const icon=line.querySelector('.gn-user-icon245');if(!icon)continue;let e;try{e=JSON.parse(line.dataset.gnValue185||'null')?.[0];}catch{}
  const rankedEvent=!!line.closest('.gn-gift-current299,.gn-ad-current299'),owner=/^user:([1-9]\d{0,14})$/.exec(e?.owner||'')?.[1],id=owner||e?.userId;
  const b=(!rankedEvent||e?.period==='active'&&!e.stale&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=180000)?index.get(String(id)):null;
@@ -2280,8 +2305,9 @@ function gnRefreshEventBadges319(){
  icon.querySelectorAll('.gn-event-symbol319,.gn-event-crown319,.gn-event-label319,.gn-event-ribbon320,.common-event-badge325').forEach(n=>n.remove());icon.classList.toggle('gn-event-live319',!!b);
  if(!b){delete icon.dataset.kind;delete icon.dataset.live;icon.removeAttribute('title');icon.removeAttribute('aria-label');icon.setAttribute('aria-hidden','true');continue;}
  icon.dataset.kind=kind;icon.dataset.live=String(b.live);const label={gift:'公式ギフトイベント',ad:'ニコニ広告イベント',both:'ギフト・広告イベント',other:'公式イベント'}[kind];icon.title=label+(b.live?'・配信中':'・配信中未確認')+(crown?'・上位3位':'');icon.removeAttribute('aria-hidden');icon.setAttribute('aria-label',icon.title);
- const badge=eventBadgeImage325(kind,b.live,crown);if(badge)icon.append(badge);
+ const badge=eventBadgeImage325(kind,b.live,crown,undefined,rankedEvent?'event':'ticker');if(badge){eventBadgeCompose335(badge,icon.querySelector('img')?.src);icon.append(badge);}
  }
+ for(const account of panel?.querySelectorAll('.rank-list .rank-nico-account')||[]){const id=/^https:\/\/www\.nicovideo\.jp\/user\/([1-9]\d{0,14})$/.exec(account.href)?.[1],b=index.get(id);const old=account.querySelector(':scope > .common-event-badge325'),kind=b?(b.gift&&b.ad?'both':b.gift?'gift':b.ad?'ad':'other'):'',sig=kind+'|'+!!b?.live;if(old?.dataset.sig335===sig)continue;old?.remove();if(!b)continue;const badge=eventBadgeImage325(kind,b.live,false,undefined,'normal');if(!badge)continue;badge.dataset.sig335=sig;eventBadgeCompose335(badge,'https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(id)/10000)+'/'+id+'.jpg');account.prepend(badge);}
 }
 
 function gnRaceIcon245(link,userId){
