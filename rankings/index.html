@@ -2582,8 +2582,8 @@ function gnRenderSafe189(fn){
 
 // BEGIN SUMMON GIFT 328
 function summonKind328(e){
- const n=String(e?.name||'').normalize('NFKC').replace(/\s+/g,'').replace(/[（(]ゴッド[）)]/g,'');
- if(n==='召喚獣神'||n==='召喚獣ゴッド')return 'god';
+ const n=String(e?.name||'').normalize('NFKC').replace(/\s+/g,'').replace(/\(ゴッド\)$/,'ゴッド');
+ if(n==='召喚獣神'||n==='召喚獣ゴッド'||n==='召喚獣神ゴッド')return 'god';
  if(n==='召喚獣改')return 'kai';
  if(n==='召喚獣')return 'normal';
  if(n==='5色召喚獣')return 'rainbow';
@@ -2606,18 +2606,28 @@ const SUMMON_VARIANTS334=Object.freeze({
 });
 function summonVariant334(kind){return Object.hasOwn(SUMMON_VARIANTS334,kind)?SUMMON_VARIANTS334[kind]:SUMMON_VARIANTS334.normal;}
 function createSummonQueue328(seen=new Map()){
- let pending=[];
+ let pending=[],initialized=false;
  return {ingest(d,now=Date.now()){
-  for(const [k,t] of seen)if(now-t>600000)seen.delete(k);
-  pending=pending.filter(e=>now-e.at<=45000);
-  if(d?.status!=='ok')return;
-  for(const e of (Array.isArray(d.events)?d.events:[]).slice(0,100)){
+  for(const [k,t] of seen)if(!Number.isFinite(t)||now-t>600000)seen.delete(k);
+  pending=pending.filter(e=>now-e.at<=90000);
+  if(d?.status!=='ok'||(Number.isFinite(d.checkedAt)&&(d.checkedAt>now+30000||now-d.checkedAt>60000))){pending=[];return;}
+  const maxAge=initialized?60000:25000;
+  initialized=true;
+  const candidates=(Array.isArray(d.events)?d.events:[]).slice(0,100);
+  // A busy global feed can omit a real receipt; recover from observed per-program gift history.
+  for(const row of (Array.isArray(d.rows)?d.rows:[]).slice(0,300)){
+   if(row?.status!=='observed'||!/^lv\d{5,15}$/.test(row.id||''))continue;
+   for(const e of (Array.isArray(row.recent)?row.recent:[]).slice(0,12)){
+    if(e&&typeof e==='object')candidates.push({...e,id:row.id,program:row.name,status:row.status});
+   }
+  }
+  for(const e of candidates){
    const kind=summonKind328(e);
-   if(!kind||e.status!=='observed'||typeof e.key!=='string'||!e.key||e.key.length>128||!/^lv\d{5,15}$/.test(e.id||'')||!Number.isSafeInteger(e.point)||e.point<=0||!Number.isFinite(e.at)||e.at>now||now-e.at>25000||seen.has(e.key))continue;
+   if(!kind||e.status!=='observed'||typeof e.key!=='string'||!e.key||e.key.length>128||!/^lv\d{5,15}$/.test(e.id||'')||!Number.isSafeInteger(e.point)||e.point<=0||!Number.isFinite(e.at)||e.at>now||now-e.at>maxAge||seen.has(e.key))continue;
    seen.set(e.key,e.at);pending.push({...e,kind});
   }
-  pending.sort((a,b)=>a.at-b.at);pending=pending.slice(-4);
- },next(now=Date.now()){while(pending.length){const e=pending.shift();if(now-e.at<=45000)return e;}return null;},snapshot(){return [...seen].slice(-200);},clear(){pending=[];}};
+  pending.sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key));pending=pending.slice(-8);
+ },next(now=Date.now()){while(pending.length){const e=pending.shift();if(now-e.at<=90000&&e.at<=now)return e;}return null;},snapshot(){return [...seen].slice(-500);},clear(){pending=[];}};
 }
 function summonSetup328(){
  if(document.getElementById('summon-controls328'))return;

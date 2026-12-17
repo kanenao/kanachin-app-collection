@@ -36,3 +36,26 @@ assert.equal(home335.homeBadgeState335(feed335,{...frame335,niconicoStale:true},
 assert.equal(home335.homeBadgeState335({...feed335,eventNews:{standings:[row335],endedKeys:['gift']}},frame335,now335).size,0);
 assert.equal(home335.homeBadgeState335(feed335,frame335,now335+180001).size,0);
 console.log('original WebP assets, conservative badge selection and home status checks passed');
+
+ // Direct live gift feed linkage: no rank/total triggers, no duplicate across global and per-program feeds.
+const receipt=(key,name,at=100000)=>({key,name,at,point:500,status:'observed',id:'lv123456'});
+const live=f.createSummonQueue328();
+live.ingest({status:'ok',events:[],rows:[]},100000);
+const delayed=receipt('delayed','召喚獣（ゴッド）',101000),ordinary=receipt('ordinary','花束',130000);
+live.ingest({status:'ok',checkedAt:140000,events:[ordinary],rows:[{id:delayed.id,name:'配信者A',status:'observed',recent:[delayed]}]},140000);
+assert.equal(live.next(140000).kind,'god');
+live.ingest({status:'ok',events:[delayed],rows:[{id:delayed.id,status:'observed',recent:[delayed]}]},141000);
+assert.equal(live.next(141000),null);
+const next=receipt('next','召喚獣 改',142000);
+live.ingest({status:'ok',events:[next]},143000);
+live.ingest({status:'stale',events:[next]},144000);
+assert.equal(live.next(144000),null);
+const startup=f.createSummonQueue328();
+startup.ingest({status:'ok',events:[delayed],rankings:[next],rows:[{id:next.id,status:'stale',recent:[next]}]},145000);
+assert.equal(startup.next(145000),null);
+const restored=f.createSummonQueue328(new Map(live.snapshot()));
+restored.ingest({status:'ok',events:[next]},145000);
+assert.equal(restored.next(145000),null);
+const homeQueueStart=out.indexOf('function summonKind328('),homeQueueEnd=out.indexOf('function summonSetup328(',homeQueueStart);
+assert.equal(out.slice(homeQueueStart,homeQueueEnd),h.slice(a,z),'web/home gift trigger parity');
+console.log('observed receipt fallback, delayed receipt, stale rejection, exact name and dedupe passed');
