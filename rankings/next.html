@@ -1062,6 +1062,7 @@ function eventBadgeSlot325(kind,live,crown,phase){
 }
 function eventBadgeAsset335(slot,crown,size,mobile){
  if(!['gift','ad','both','other','open','member','ended'].includes(slot))return null;
+ if(!mobile&&size==='detail'&&['gift','ad','both'].includes(slot))return slot+(crown===true?'-deluxe':'-deluxe-no-crown')+'.webp';
  const deluxe=!mobile&&(['gift','ad','both'].includes(slot)&&crown===true||slot==='other'&&size==='detail');
  return slot+(deluxe?'-deluxe':'')+'.webp';
 }
@@ -1076,7 +1077,7 @@ function eventBadgeImage325(kind,live,crown,phase,size='event'){
  const title={gift:'公式ギフトイベント・LIVE',ad:'ニコニ広告イベント・LIVE',both:'ギフト＋広告イベント・LIVE',other:'公式イベント・LIVE',open:'イベント開催中',member:'イベント参加中・LIVE未確認',ended:'イベント終了'}[slot];n.setAttribute('role','img');n.setAttribute('aria-label',title);n.title=title;
  const mobile=typeof matchMedia==='function'&&matchMedia('(max-width:759px)').matches,file=eventBadgeAsset335(slot,crown===true&&live===true,size,mobile);
  const art=document.createElement('img');art.className='event-badge-art335';art.alt='';art.decoding='async';art.loading='lazy';art.src='/assets/event-badges-335/'+file;n.append(art);
- const pos=file.endsWith('-deluxe.webp')?({gift:[50,29,20],ad:[50,29,20],both:[50,29,20],other:[48,28,22]}[slot]):({gift:[49,28,26],ad:[49,28,26],both:[50,28,26],other:[49,28,26]}[slot]);if(pos){n.style.setProperty('--badge-x335',pos[0]+'%');n.style.setProperty('--badge-y335',pos[1]+'%');n.style.setProperty('--badge-head335',pos[2]+'%');}return n;
+ const pos=file.endsWith('-deluxe-no-crown.webp')?[50,23,22]:file.endsWith('-deluxe.webp')?({gift:[50,29,20],ad:[50,29,20],both:[50,29,20],other:[48,28,22]}[slot]):({gift:[49,28,26],ad:[49,28,26],both:[50,28,26],other:[49,28,26]}[slot]);if(pos){n.style.setProperty('--badge-x335',pos[0]+'%');n.style.setProperty('--badge-y335',pos[1]+'%');n.style.setProperty('--badge-head335',pos[2]+'%');}return n;
 }
 // END COMMON EVENT BADGE 325
 function decorateEventLive(avatar,b,size='event'){if(!b)return;const badge=eventBadgeImage325(b.kind,b.live,b.crown,b.phase,size);if(!badge)return;avatar.classList.add('event-live-avatar');avatar.dataset.eventKind=b.kind;avatar.dataset.live=String(b.live);avatar.title=badge.title;eventBadgeCompose335(badge,avatar.querySelector('img')?.src);avatar.append(badge);}
