@@ -150,3 +150,15 @@ assert.match(adapted330,/演出テスト/);
 assert.match(adapted330,/demo332/);
 assert.match(h,/gn-current-score332/);
 console.log('event freshness, responsive layout and isolated summon preview passed');
+
+// Badge evidence must use the same clock as its validated feed.
+const badgeStart333=h.indexOf('function gnEventBadgeIndex319('),badgeEnd333=h.indexOf('// BEGIN EVENT BADGE ART 322',badgeStart333);
+assert.ok(badgeStart333>=0&&badgeEnd333>badgeStart333);
+const badgeIndex333=new Function(h.slice(guardStart,guardEnd)+'\n'+h.slice(badgeStart333,badgeEnd333)+';return gnEventBadgeIndex319;')();
+const badgeRow333={key:'gift-active',metric:'gift',userId:'123',period:'active',rank:2,points:200,at:100000};
+const frame333={status:'ok',fetchedAt:new Date(100000).toISOString(),entries:[{id:'lv123456',userId:'123'}]};
+assert.equal(badgeIndex333({status:'ok',eventNews:{standings:[badgeRow333]}},frame333,101000,false).get('123').live,true);
+assert.equal(badgeIndex333({status:'ok',eventNews:{standings:[badgeRow333]}},frame333,101000,true).get('123').live,false);
+assert.equal(badgeIndex333({status:'ok',eventNews:{standings:[badgeRow333]}},frame333,281001,false).size,0);
+assert.match(h,/gn-badge-avatar-fallback333/);
+console.log('badge clock and missing-avatar regression passed');
