@@ -18,8 +18,13 @@ for(const file of ['index.html','rankings/index.html']){
  const makeNode=()=>({classList:{add(){},remove(){}},setAttribute(){},querySelector(){return null;}});
  const fake=()=>{const head=makeNode(),list=makeNode();return {children:[head,list],querySelector(s){return s.includes('heading')?head:list;}};};
  const render=(r,d)=>calls.push(d.eventNews.standings.map(e=>e.metric).join(','));
- const context={document:{createElement:fake},gnEventNewsBase299:render,gnEventNewsLegacy274:render,gnAdStatus300:()=>{}};
- vm.runInNewContext(script.slice(p,q)+'\ngnEventNews188',context)(root,{eventNews:{standings:[ad,banner,gift]}});
+ const context={document:{createElement:fake},gnEventNewsBase299:render,gnEventNewsLegacy274:render,gnAdStatus300:()=>{},Date:{now:()=>now}};
+ let helper='';
+ if(script.slice(p,q).includes('gnCurrentEventRows326(')){
+  const h=script.indexOf('// BEGIN LEGACY EVENT PERIOD GUARD 326'),e=script.indexOf('// END LEGACY EVENT PERIOD GUARD 326',h);
+  a.ok(h>=0&&e>h,file+' event guard helper missing');helper=script.slice(h,e)+'\n';
+ }
+ vm.runInNewContext(helper+script.slice(p,q)+'\ngnEventNews188',context)(root,{eventNews:{standings:[ad,banner,gift]}});
  a.equal(calls.join('|'),'gift|advertising,advertising');a.equal(root.children.length,4);
 }
 console.log('Nico ad relay allowlist, metric isolation, ended/stale rejection and web board routing passed');
