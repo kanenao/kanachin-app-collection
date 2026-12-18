@@ -99,3 +99,15 @@ const doc338={getElementById:()=>({querySelectorAll:()=>[mockLink]}),createEleme
 const paint338=new Function('document','Date','giftNewsState180',h.slice(fixStart,fixEnd)+';return cumulativeLiveRefresh337')(doc338,clock338,state338);
 paint338(rank338,true);assert.equal(mockLink.mark.textContent,'LIVE');paint338(rank338,true);assert.equal(mockLink.mark.textContent,'LIVE');state338.liveRoster338={status:'ok',at:now338,ids:[]};paint338(rank338);assert.equal(mockLink.mark,null);
 console.log('v186 full live roster, Cloudflare relay, 101st user, independent DOM LIVE and removal passed');
+
+const start339=h.indexOf('function eventBadgeMembers339('),end339=h.indexOf('function gnRefreshEventBadges319(',start339);
+const fn339=new Function(h.slice(h.indexOf('function cumulativeLiveIds337('),h.indexOf('function cumulativeLiveRefresh337('))+h.slice(start339,end339)+';return {eventBadgeMembers339,newsRank339}')();
+const row339={key:'202612-giftevent-orison8',userId:'42',rank:2,points:100,at:now338,period:'active',metric:'gift'};
+const feed339={status:'ok',checkedAt:now338,events:[],rows:[],eventNews:{standings:[row339]},liveRoster338:{status:'ok',at:now338,ids:['42']},adNews:{status:'ok',events:[{id:'lv123456',key:'ad',at:now338,points:100,delta:20,userId:'42'}]}};
+const transported339=relay338(feed339,now338);assert.equal(transported339.eventNews.standings.length,1);assert.equal(transported339.adNews.events.length,1);
+assert.equal(fn339.eventBadgeMembers339(transported339,null,now338).get('42').live,true);
+assert.equal(fn339.eventBadgeMembers339({...feed339,eventNews:{standings:[{...row339,period:'unknown'}]}},null,now338).get('42').live,false);
+assert.equal(fn339.eventBadgeMembers339({...feed339,eventNews:{standings:[row339],endedKeys:[row339.key]}},null,now338).size,0);
+assert.deepEqual(fn339.newsRank339({userId:'42'},{status:'ok',revenueRankings:[{owner:'user:42',rank:3}]},'gift',new Map([['user:42',['▲ UP 2']]])),{rank:3,move:'▲ UP 2'});
+assert.ok(out.includes('function newsPanels339('));assert.ok(h.includes('gn-news-pair339'));
+console.log('December event transport, confirmed badge, unknown phase, ad feed and current rank movement passed');
