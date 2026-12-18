@@ -149,3 +149,20 @@ console.log('three panels, 24h SQLite advertising history, dedupe, source change
  assert.equal(idx341({status:'stale',events:[gift341]}).size,0);
  assert.ok(out.includes('homeGiftBadgeState341'));
  console.log('independent official event badge membership and expiry passed');
+
+
+ // The public next ranking is older than PR 224; restore badges without importing its unfinished features.
+ {
+ const next342=fs.readFileSync('rankings/next.html','utf8');
+ for(const x of next342.matchAll(/<script(?:\s[^>]*)?>([^]*?)<\/script>/gi))new Function(x[1]);
+ const core342=next342.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1],members342=new Function(core342+';return publicBadgeMembers342')();
+ const now342=1000000,frame342={status:'ok',fetchedAt:new Date(now342).toISOString(),entries:[{id:'lv123456',userId:'42'}]},e342={status:'ok',period:'active',key:'202612-giftevent-test',fetchedAt:now342,rows:[{userId:'42',rank:1,points:20}]};
+ const idx342=(event,frame=frame342,now=now342)=>members342({status:'ok',events:event},frame,now);
+ assert.deepEqual(idx342([e342,{...e342,key:'202612-nicoadevent-test'}]).get('42'),{gift:true,ad:true,other:false,live:true,crown:true});
+ assert.equal(idx342([e342],{...frame342,stale:true}).get('42').live,false);
+ assert.equal(idx342([{...e342,period:'ended'}]).size,0);
+ assert.equal(idx342([e342],frame342,now342+180001).size,0);
+ const i342=next342.indexOf('const WEB_BADGES337='),z342=next342.indexOf(';\n',i342);
+ assert.deepEqual(JSON.parse(next342.slice(i342+'const WEB_BADGES337='.length,z342)),webAssets337);
+ console.log('public next ranking badge membership and original asset parity passed');
+ }
