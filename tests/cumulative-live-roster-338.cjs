@@ -166,3 +166,16 @@ console.log('three panels, 24h SQLite advertising history, dedupe, source change
  assert.deepEqual(JSON.parse(next342.slice(i342+'const WEB_BADGES337='.length,z342)),webAssets337);
  console.log('public next ranking badge membership and original asset parity passed');
  }
+
+
+ // Standings can refresh more slowly than the independently verified LIVE status.
+ {
+ const recent={...row339,at:now338-181000,stale:true};
+ const retained=fn339.eventBadgeMembers339({...feed339,eventNews:{standings:[recent]}},null,now338).get('42');
+ assert.equal(retained.live,true);assert.notEqual(retained.crown,true);
+ assert.equal(fn339.eventBadgeMembers339({...feed339,eventNews:{standings:[{...recent,at:now338-600001}]}},null,now338).size,0);
+ const next=fs.readFileSync('rankings/next.html','utf8'),core=next.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1],fn=new Function(core+';return publicBadgeMembers342')(),frame={status:'ok',fetchedAt:new Date(now338).toISOString(),entries:[{id:'lv123456',userId:'42'}]};
+ assert.equal(fn({status:'unavailable'},frame,now338,{status:'ok',eventNews:{standings:[recent]}}).get('42').live,true);
+ assert.equal(fn({status:'unavailable'},frame,now338,{status:'ok',eventNews:{standings:[recent],endedKeys:[recent.key]}}).size,0);
+ console.log('active event badge retained across standings refresh delay; expired and ended evidence rejected');
+ }
