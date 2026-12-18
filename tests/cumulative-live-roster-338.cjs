@@ -134,3 +134,18 @@ assert.equal(store340.adHistoryFeed340(db340,{status:'ok'},90000000).history.len
 db340.close();
 assert.ok(h.includes('pair.append(changes340)'));assert.ok(out.includes('news-triple-340'));
 console.log('three panels, 24h SQLite advertising history, dedupe, source change, relay and 10m ticker passed');
+
+
+ // Fresh official event standings must restore badges even with an unavailable news feed.
+ const badge341=new Function('homeGiftBadgeState341','cumulativeLiveSelect338',h.slice(h.indexOf('function eventBadgeMembers339('),h.indexOf('function newsRank339('))+';return eventBadgeMembers339');
+ const at341=1000000,event341=(key,rank=1)=>({key,status:'ok',period:'active',fetchedAt:at341,rows:[{userId:'42',rank,points:100}]});
+ const gift341=event341('202612-giftevent-test'),ad341=event341('202612-nicoadevent-test',4),doc341={status:'ok',events:[gift341,ad341]};
+ const idx341=(doc,news={status:'stale'},at=at341)=>badge341(doc,()=>new Set(['42']))(news,null,at);
+ assert.deepEqual(idx341(doc341).get('42'),{gift:true,ad:true,other:false,live:true,uncertain:false,crown:true});
+ assert.equal(idx341(doc341,{status:'ok',eventNews:{endedKeys:[gift341.key]}}).get('42').gift,false);
+ assert.equal(idx341(doc341,undefined,at341+180001).size,0);
+ assert.equal(idx341({status:'ok',events:[{...gift341,period:'upcoming'}]}).size,0);
+ assert.equal(idx341({status:'ok',events:[{...gift341,final:true}]}).size,0);
+ assert.equal(idx341({status:'stale',events:[gift341]}).size,0);
+ assert.ok(out.includes('homeGiftBadgeState341'));
+ console.log('independent official event badge membership and expiry passed');
