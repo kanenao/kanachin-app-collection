@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync('rankings/index.html','utf8'),worker=fs.readFileSync('worker.js','utf8');
 const shell=JSON.parse(worker.match(/const sharedDashboardShell127=("(?:[^"\\]|\\.)*");/)[1]),script=shell.match(/<script>([^]*?)<\/script>/)[1];
 const bundle=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.183.json','utf8')),stable=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json','utf8'));
-assert.ok(['0.5.182','0.5.183','0.5.184'].includes(stable.version));assert.equal(bundle.version,'0.5.183');
+assert.ok(['0.5.182','0.5.183','0.5.184','0.5.185'].includes(stable.version));assert.equal(bundle.version,'0.5.183');
 assert.equal(stable.bundle,'v'+stable.version+'.json');
 assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync('live-ranking-updates/'+stable.bundle)).digest('hex'),stable.sha256);
 for(const f of ['server.cjs','details.cjs'])new Function(bundle.files[f]);
