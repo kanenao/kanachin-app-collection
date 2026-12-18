@@ -1922,7 +1922,7 @@ function enhancedNicoImages120(row){
  }catch{}}
  return [...new Set([...out,...fallback])].slice(0,6);
 }
-let homeGiftNext120=0,homeGiftBusy120=false,homeGiftKey120="";
+let homeGiftNext120=0,homeGiftBusy120=false,homeGiftKey120="",homeGiftBadgeState341=null;
 // BEGIN NICO EVENT DISPLAY NAME 323
 function nicoEventDisplay323(value,reference=null){
  const pattern=/^20\d{2}(?:0[1-9]|1[0-2])-(?:giftevent|nicoadevent|kohaku)-[a-z0-9_-]{1,100}(?::final)?$/i;
@@ -1946,6 +1946,7 @@ function nicoEventDisplay323(value,reference=null){
 // END NICO EVENT DISPLAY NAME 323
 
 function renderHomeGift120(state){
+ homeGiftBadgeState341=state;queueMicrotask(()=>{if(typeof gnRefreshEventBadges319==="function")gnRefreshEventBadges319();});
  state=nicoEventDisplay323(state,typeof giftNewsState180==='undefined'?null:giftNewsState180);
  const box=document.getElementById("home-nico-gift-events"),body=document.getElementById("home-nico-gift-list"),status=document.getElementById("home-nico-gift-status");
  if(!box||!body||!status)return;box.hidden=false;
@@ -2374,13 +2375,16 @@ function cumulativeLiveRefresh337(frame,stale=false){
 
 function eventBadgeMembers339(d,frame,now=Date.now(),stale=false){
  const result=new Map(),live=cumulativeLiveSelect338(d,frame,now,stale),f=d?.eventNews||{},ended=new Set(f.endedKeys||[]),catalog=new Map();
- if(d?.status!=='ok')return result;
  for(const e of [...(f.events||[]),...(f.catalog162||[])])if(e?.key){const prev=catalog.get(e.key)||{};catalog.set(e.key,{...prev,...e,blocked:prev.blocked||['ended','upcoming','entry'].includes(e.period)||['ended','upcoming','entry'].includes(e.lifecycle164)});}
  const time=v=>typeof v==='number'?v:Date.parse(v),seen=new Map();
- for(const e of [...(f.standings||[]),...(f.latestStandings||[])]){
+ const official=typeof homeGiftBadgeState341==='undefined'?null:homeGiftBadgeState341;
+ const direct=[];
+ if(['ok','partial'].includes(official?.status))for(const e of Array.isArray(official.events)?official.events:[]){const at=time(e?.fetchedAt);if(e?.status!=='ok'||e.final===true||e.period!=='active'||!Number.isFinite(at)||at>now||now-at>180000||!Array.isArray(e.rows))continue;for(const row of e.rows)direct.push({...row,key:e.key,metric:e.metric,period:'active',start:e.start,end:e.end,at,stale:false});}
+ const news=d?.status==='ok'?[...(f.standings||[]),...(f.latestStandings||[])]:[];
+ for(const e of [...direct,...news]){
   const id=String(e?.userId||''),key=String(e?.key||''),c=catalog.get(key)||{},start=time(e.start??c.start),end=time(e.end??c.end);
   if(!/^[1-9]\d{0,14}$/.test(id)||!/^20\d{2}(?:0[1-9]|1[0-2])-(?:giftevent|nicoadevent|event)-[a-z0-9_-]+$/i.test(key)||ended.has(key)||c.blocked||['ended','upcoming','entry'].includes(e.period)||e.finalConfirmed||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isSafeInteger(e.points)||e.points<0||!Number.isFinite(e.at)||e.at>now||now-e.at>600000||Number.isFinite(start)&&now<start||Number.isFinite(end)&&now>=end)continue;
-  const k=key+'|'+id,prior=seen.get(k);if(!prior||e.at>=prior.at)seen.set(k,e);
+  const k=key+'|'+id,prior=seen.get(k);if(!prior||e.at>prior.at||e.at===prior.at&&prior.stale&&!e.stale)seen.set(k,e);
  }
  for(const e of seen.values()){
   const id=String(e.userId),c=catalog.get(e.key)||{},start=time(e.start??c.start),end=time(e.end??c.end),active=!e.stale&&now-e.at<=180000&&(e.period==='active'||c.period==='active'||Number.isFinite(start)&&Number.isFinite(end)&&start<=now&&now<end);
