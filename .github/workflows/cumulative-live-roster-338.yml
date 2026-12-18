@@ -1,0 +1,39 @@
+name: v0.5.186 cumulative LIVE roster validation
+on:
+  pull_request:
+    paths:
+      - 'rankings/index.html'
+      - 'worker.js'
+      - 'live-ranking-updates/v0.5.186.json'
+      - 'tests/cumulative-live-roster-338.cjs'
+      - 'assets/event-badges-335/**'
+      - '.github/workflows/cumulative-live-roster-338.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/cumulative-live-roster-338.cjs
+      - name: Validate home candidate without promoting manifest
+        env:
+          RANKING_OFFLINE_TEST: '1'
+        run: |
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
+          unzip -q /tmp/base.zip -d /tmp
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn,spawnSync}=require('node:child_process');
+          const root='/tmp/live-ranking-server-v0.4.7',u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.186.json'),m={schema:1,channel:'stable',version:'0.5.186',bundle:'v0.5.186.json',sha256:u.sha(raw)};
+          const dir=path.join(root,'.updates','stage-mobile');fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,u.manifest(m))))fs.writeFileSync(path.join(dir,k),s);
+          for(const f of u.TESTS){const r=spawnSync(process.execPath,[path.join(dir,f)],{cwd:dir,env:{...process.env,RANKING_DATA_DIR:'/tmp/mobile-ci-tests'},stdio:'inherit',timeout:20000});assert.equal(r.status,0,f);}
+          u.testFiles(dir);
+          (async()=>{const p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/mobile-ci-health'},stdio:'inherit'});try{let health;for(let i=0;i<50;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}assert.equal(health?.mode,'hybrid-v0.5.186');const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();assert.ok(html.includes('legacy-mobile-light318'));assert.ok(html.includes('content-visibility:auto'));assert.ok(html.includes('nico-gift-events'));assert.ok(html.includes('gift-board-334'));assert.ok(html.includes('SUMMON_VARIANTS334'));assert.ok(html.includes('HOME_BADGES335'));assert.ok(html.includes('LEGACY GIFT FIX 337'));assert.ok(html.includes('cumulativeLiveRefresh337'));assert.ok(html.includes('cumulativeLiveSelect338'));const gift=await(await fetch('http://127.0.0.1:31991/api/nico-gift-news')).json();assert.ok(gift.liveRoster338);for(const m of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(m[1]);}finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE

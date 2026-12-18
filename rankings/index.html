@@ -2332,9 +2332,16 @@ function cumulativeLiveIds337(frame,now=Date.now(),stale=false){
  for(const r of Array.isArray(entries)?entries:[]){const a=uid(r?.userId),b=uid(r?.publicProfile?.id);if(!/^lv\d{5,15}$/.test(r?.id||'')||r.held||r.stale||r.live===false||r.channelId||r.providerKind==='channel'||r.programKind==='channel'||a&&b&&a!==b)continue;if(a||b)out.add(a||b);}
  return out;
 }
+function cumulativeLiveSelect338(feed,frame,now=Date.now(),stale=false){
+ const roster=feed?.liveRoster338;
+ if(feed?.status==='ok'&&roster?.status==='ok'&&Number.isFinite(roster.at)&&roster.at<=now&&now-roster.at<=180000&&Array.isArray(roster.ids)){
+  return new Set(roster.ids.slice(0,2000).filter(id=>typeof id==='string'&&/^[1-9]\d{0,14}$/.test(id)));
+ }
+ return cumulativeLiveIds337(frame,now,stale);
+}
 function cumulativeLiveRefresh337(frame,stale=false){
  const root=document.getElementById('nico-gift-details-168');if(!root)return;
- const live=cumulativeLiveIds337(frame,Date.now(),stale);
+ const live=cumulativeLiveSelect338(typeof giftNewsState180==='undefined'?null:giftNewsState180,frame,Date.now(),stale);
  for(const a of root.querySelectorAll(':is(.gn-rank10m185,.gn-ad-rank300)>.gn-item180>a')){
   const id=/^https:\/\/www\.nicovideo\.jp\/user\/([1-9]\d{0,14})$/.exec(a.href)?.[1];
   const old=a.querySelector(':scope > .gn-live337');
