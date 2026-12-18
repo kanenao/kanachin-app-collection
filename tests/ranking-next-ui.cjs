@@ -703,3 +703,15 @@ console.log('Opt-in next ranking cutover, explicit rollback, platform preservati
  assert.ok(ui.includes('eventBadgeSig'));
  console.log('Official event LIVE avatar evidence checks passed');
  }
+
+
+ // Embed byte-identical original artwork so no static asset route is required.
+ {
+ const start=ui.indexOf('const WEB_BADGES337='),end=ui.indexOf(';\nfunction eventBadgeImage325(',start);
+ assert.ok(start>=0&&end>start);
+ const assets=JSON.parse(ui.slice(start+'const WEB_BADGES337='.length,end));
+ assert.equal(Object.keys(assets).length,14);
+ for(const [name,raw] of Object.entries(assets))assert.deepEqual(Buffer.from(raw,'base64'),fs.readFileSync('assets/event-badges-335/'+name));
+ assert.ok(ui.includes("art.src='data:image/webp;base64,'"));
+ console.log('Original event badge artwork embedded and byte-identical');
+ }
