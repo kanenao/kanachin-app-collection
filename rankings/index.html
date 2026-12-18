@@ -2387,9 +2387,9 @@ function eventBadgeMembers339(d,frame,now=Date.now(),stale=false){
   const k=key+'|'+id,prior=seen.get(k);if(!prior||e.at>prior.at||e.at===prior.at&&prior.stale&&!e.stale)seen.set(k,e);
  }
  for(const e of seen.values()){
-  const id=String(e.userId),c=catalog.get(e.key)||{},start=time(e.start??c.start),end=time(e.end??c.end),active=!e.stale&&now-e.at<=180000&&(e.period==='active'||c.period==='active'||Number.isFinite(start)&&Number.isFinite(end)&&start<=now&&now<end);
+  const id=String(e.userId),c=catalog.get(e.key)||{},start=time(e.start??c.start),end=time(e.end??c.end),active=(e.period==='active'||c.period==='active'||Number.isFinite(start)&&Number.isFinite(end)&&start<=now&&now<end)&&(!e.stale&&now-e.at<=180000||live.has(id));
   const x=result.get(id)||{gift:false,ad:false,other:false,live:false,uncertain:true};
-  if(active){if(x.uncertain){x.gift=x.ad=x.other=false;}x.uncertain=false;x.live=live.has(id);if(e.rank<=3)x.crown=true;}
+  if(active){if(x.uncertain){x.gift=x.ad=x.other=false;}x.uncertain=false;x.live=live.has(id);if(e.rank<=3&&!e.stale&&now-e.at<=180000)x.crown=true;}
   if(active||x.uncertain)x[e.metric==='advertising'||/nicoadevent/.test(e.key)?'ad':e.metric==='gift'||/giftevent/.test(e.key)?'gift':'other']=true;
   result.set(id,x);
  }
