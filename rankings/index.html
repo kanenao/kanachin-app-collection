@@ -1064,7 +1064,10 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 #nico-gift-details-168 .gn-news-move339.gn-down324{color:#1d4ed8}
 #nico-gift-details-168 .gn-user-icon245:has(.common-event-badge325){overflow:visible!important;width:auto!important;height:auto!important}
 @media(max-width:759px){#nico-gift-details-168 .gn-news-pair339{grid-template-columns:minmax(0,1fr)}}
-</style></head>
+</style><style id="news-triple-340">#nico-gift-details-168 .gn-news-pair339{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:start}
+#nico-gift-details-168 .gn-news-pair339>.gn-box272{grid-column:auto!important;min-width:0}
+#nico-gift-details-168 .gn-news-pair339 .gn-list180,#nico-gift-details-168 .gn-news-pair339 .gn-event-news188:not(.gn-current247){height:220px!important;max-height:220px!important;overflow-y:auto!important}
+@media(max-width:1000px){#nico-gift-details-168 .gn-news-pair339{grid-template-columns:minmax(0,1fr)!important}}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page"><section id="kick-extra172" hidden aria-label="Kick公式イベント・ギフト速報・収益ランキング" style="display:block;box-sizing:border-box;margin:10px 0;padding:8px;border:1px solid #a7cbb2;border-radius:8px;background:#f1faf4;color:#17472a;min-width:0"><h2 style="font-size:16px;margin:0 0 6px">Kick｜公式イベント・ギフト・収益</h2><div id="kick-events-placeholder172"><strong>公式イベント一覧</strong>　<a href="https://kick.com/events/browse/live" target="_blank" rel="noopener noreferrer">開催中</a> ／ <a href="https://kick.com/events/browse/upcoming" target="_blank" rel="noopener noreferrer">開催予定</a>　<small>取得待ち</small></div><div id="kick-news-placeholder172"><strong>Kick ギフト速報</strong>　取得待ち</div><div id="kick-rank-placeholder172"><strong>Kick ギフト・収益ランキング</strong>　保存データ確認待ち</div></section>
@@ -2154,7 +2157,7 @@ function gnTicker180(reset=false){
  if(!e)content.append(gn180('span','','新着ギフト取得待ち'));
  else{const link=gn180('a','',e.program);link.href=e.userId?'https://www.nicovideo.jp/user/'+e.userId:'https://live.nicovideo.jp/watch/'+e.id;link.target='_blank';link.rel='noopener noreferrer';content.append(gn180('span','gn-time180',gnTime180(e.at)),link,gnGiftImage184(e),gn180('strong','gn-point180',e.name+' +'+gnNum180(e.point)+' pt'),gnRevenueText254(e));for(const ev of gnGiftEvents282(e))content.append(gnGiftEventNode282(ev));if(e.status!=='observed')content.append(gn180('span','',e.status==='saved'?'保存分':'更新待ち'));}
  giftLane.append(content);if((queued||reset&&fresh)&&giftNewsState180?.status==='ok')content.classList.add('gn-flash180');
- const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnEventTicker192());gnErrorExport191(root);
+ const status=gn180('span','gn-time180',giftNewsState180?.status==='ok'?'取得分':giftNewsState180?.status==='stale'?'前回取得分・再接続中':'接続待ち');giftLane.append(status);root.append(gnEventTicker192(),adTicker340());gnErrorExport191(root);
 }
 
 function gnScroll185(node,label){
@@ -2198,7 +2201,7 @@ function gnCompact272(root,next){
    for(const item of n.children){const r=rows.get(item.dataset.gnKey185);if(!r)continue;const date=Number.isFinite(r.since)&&r.since>0&&r.since<=Date.now()?new Date(r.since).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'未取得';const label=document.createElement('small');label.className='gn-muted180 gn-since272';label.textContent='保存開始：'+date;item.append(label);}
   }
  }
- const giftFeed339=frag.querySelector('[data-gn-section272=feed]'),adFeed339=frag.querySelector('[data-gn-section272=ad-feed]');if(giftFeed339&&adFeed339){const pair=make('div','gn-news-pair339','news-pair339');frag.insertBefore(pair,giftFeed339);pair.append(giftFeed339,adFeed339);}
+ const giftFeed339=frag.querySelector('[data-gn-section272=feed]'),adFeed339=frag.querySelector('[data-gn-section272=ad-feed]');const changes340=frag.querySelector('[data-gn-section272=changes]');if(giftFeed339&&adFeed339){const pair=make('div','gn-news-pair339','news-pair339');frag.insertBefore(pair,giftFeed339);pair.append(giftFeed339);if(changes340)pair.append(changes340);pair.append(adFeed339);}
  const revenueBox=frag.querySelector(':scope > [data-gn-section272="revenue"]'),adRankBox=frag.querySelector(':scope > [data-gn-section272="ad-rank"]');
  if(revenueBox&&adRankBox){const pair=make('div','gn-cumulative-pair302','cumulative-pair302');frag.insertBefore(pair,revenueBox);pair.append(revenueBox,adRankBox);}
  const giftBox=frag.querySelector(':scope > [data-gn-section272="events"]'),adBox=frag.querySelector(':scope > [data-gn-section272="ad-events"]');
@@ -2396,13 +2399,31 @@ function newsRank339(e,d,kind,moves){
 function newsRankNode339(info){
  const n=gn180('span','gn-news-rank339'),p=gn180('strong','',info.rank?info.rank+'位':'順位未取得'),m=gn180('small','gn-news-move339 '+gnMoveClass324(info.move),info.move);n.append(p,m);return n;
 }
+
+function adHistoryRows340(f,now=Date.now(),age=86400000){
+ const map=new Map();
+ for(const e of [...(Array.isArray(f?.history)?f.history:[]),...(Array.isArray(f?.events)?f.events:[])]){
+  if(!e||!/^lv\d{5,15}$/.test(e.id)||!Number.isSafeInteger(e.delta)||e.delta<=0||!Number.isSafeInteger(e.points)||e.points<e.delta||!Number.isFinite(e.at)||e.at>now||now-e.at>age)continue;
+  map.set(e.id+':'+e.at+':'+e.points,e);
+ }
+ return [...map.values()].sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id)).slice(0,500);
+}
+function adTicker340(){
+ const lane=gn180('div','gn-lane192 gn-ad-lane293'),body=gn180('div','gn-ticker-content180'),d=giftNewsState180||{},f=d.adNews||{},rows=adHistoryRows340(f,Date.now(),600000);
+ lane.append(gn180('strong','gn-label180','ニコニ広告速報'),body);
+ const e=rows[Math.abs(eventNewsCursor192||0)%Math.max(1,rows.length)];
+ if(!e)body.append(gn180('span','','広告pt増加の観測待ち'));
+ else{const a=gn180('a','',e.name||'配信者');a.href='https://live.nicovideo.jp/watch/'+e.id;a.target='_blank';a.rel='noopener noreferrer';body.append(gn180('time','gn-time180',gnTime180(e.at)),a,gn180('strong','gn-point180','+'+gnNum180(e.delta)+' pt'),gn180('span','','番組広告累計 '+gnNum180(e.points)+' pt'),newsRankNode339(newsRank339(e,d,'ad',gnAdMoves303(d))));if(f.status!=='ok'||d.status!=='ok')body.append(gn180('small','gn-muted180','前回取得分'));}
+ return lane;
+}
+
 function newsPanels339(next,d){
  const gifts=next.querySelector('.gn-list180'),heading=next.querySelector('.gn-feed-heading239');if(!gifts||!heading||next.querySelector('.gn-ad-feed339'))return;
  heading.textContent='🎁 ギフト・収益ランキング速報｜リアルタイム';
  const gm=gnGiftMoves304(d),am=gnAdMoves303(d),now=Date.now();
  for(const row of gifts.children){let e;try{e=JSON.parse(row.dataset.gnValue185||'null')?.[0];}catch{}if(!e)continue;const info=newsRank339(e,d,'gift',gm),node=newsRankNode339(info);row.append(node);row.dataset.gnValue185=JSON.stringify([e,info]);}
- const head=gn180('h4','gn-ad-feed-heading339','📣 ニコニ広告速報ランキング｜リアルタイム'),list=gnScroll185(gn180('div','gn-list180 gn-ad-feed339'),'ニコニ広告速報ランキング');
- const f=d.adNews||{},rows=(Array.isArray(f.events)?f.events:[]).filter(e=>e&&/^lv\d{5,15}$/.test(e.id)&&Number.isSafeInteger(e.delta)&&e.delta>0&&Number.isSafeInteger(e.points)&&e.points>=e.delta&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=600000).sort((a,b)=>b.at-a.at).slice(0,100);
+ const head=gn180('h4','gn-ad-feed-heading339','📣 ニコニ広告速報ランキング・保存履歴'),list=gnScroll185(gn180('div','gn-list180 gn-ad-feed339'),'ニコニ広告速報ランキング');
+ const f=d.adNews||{},rows=adHistoryRows340(f,now,86400000);
  for(const e of rows){const row=gn180('div','gn-item180'),a=gn180('a','',e.name||'配信者');a.href=e.userId?'https://www.nicovideo.jp/user/'+e.userId:'https://live.nicovideo.jp/watch/'+e.id;a.target='_blank';a.rel='noopener noreferrer';const info=newsRank339(e,{...d,status:f.status==='ok'?d.status:'stale'},'ad',am);row.dataset.gnKey185=e.key||e.id+':'+e.at;row.dataset.gnValue185=JSON.stringify([e,info]);row.append(gn180('time','gn-time180',gnTime180(e.at)),e.userId?gnRaceIcon245(a,e.userId):a,gn180('strong','gn-point180','+'+gnNum180(e.delta)+' pt'),gn180('small','gn-muted180','番組広告累計 '+gnNum180(e.points)+' pt（観測差分）'),newsRankNode339(info));list.append(row);}
  if(!list.children.length)list.append(gn180('p','gn-muted180',f.status==='ok'?'広告pt増加の観測待ち':'広告速報取得待ち'));
  gifts.after(head,list);

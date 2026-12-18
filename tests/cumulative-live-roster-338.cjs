@@ -113,3 +113,24 @@ assert.ok(out.includes('function newsPanels339('));assert.ok(h.includes('gn-news
 console.log('December event transport, confirmed badge, unknown phase, ad feed and current rank movement passed');
 
 assert.ok(h.includes('row.dataset.gnValue185=JSON.stringify([e,info]);'));assert.ok(out.includes('row.dataset.gnValue185=JSON.stringify([e,info]);'));
+
+const history340=new Function(h.slice(h.indexOf('function adHistoryRows340('),h.indexOf('function newsPanels339('))+';return adHistoryRows340')();
+const past340={id:'lv123456',at:now338-700000,points:100,delta:20},new340={...past340,at:now338-1000};
+assert.equal(history340({history:[past340,new340],events:[new340]},now338).length,2);
+assert.equal(history340({history:[past340,new340],events:[new340]},now338,600000).length,1);
+assert.equal(relay338({status:'ok',checkedAt:now338,rows:[],events:[],adNews:{status:'ok',history:[past340,new340],events:[new340]}},now338).adNews.history.length,2);
+const {DatabaseSync}=require('node:sqlite'),db340=new DatabaseSync(':memory:');
+const sql340=d.slice(d.indexOf('function ensureAdHistory340('),d.indexOf('Object.assign(module.exports,{recordAdHistory340,adHistoryFeed340});'));
+const store340=new Function(sql340+';return {recordAdHistory340,adHistoryFeed340}')(),row340={id:'lv123456',name:'A',advertisingSource:'公式一覧'};
+store340.recordAdHistory340(db340,row340,'user:42',100000,100);
+store340.recordAdHistory340(db340,row340,'user:42',110000,130);
+store340.recordAdHistory340(db340,row340,'user:42',110000,130);
+assert.equal(store340.adHistoryFeed340(db340,{status:'ok'},120000).events[0].delta,30);
+assert.equal(store340.adHistoryFeed340(db340,{status:'ok'},900000).history.length,1);
+assert.equal(store340.adHistoryFeed340(db340,{status:'ok'},900000).events.length,0);
+store340.recordAdHistory340(db340,{...row340,advertisingSource:'公式番組ページ'},'user:42',120000,200);
+assert.equal(store340.adHistoryFeed340(db340,{status:'ok'},130000).history.length,1);
+assert.equal(store340.adHistoryFeed340(db340,{status:'ok'},90000000).history.length,0);
+db340.close();
+assert.ok(h.includes('pair.append(changes340)'));assert.ok(out.includes('news-triple-340'));
+console.log('three panels, 24h SQLite advertising history, dedupe, source change, relay and 10m ticker passed');
