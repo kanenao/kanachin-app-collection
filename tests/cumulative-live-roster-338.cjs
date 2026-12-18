@@ -111,3 +111,5 @@ assert.equal(fn339.eventBadgeMembers339({...feed339,eventNews:{standings:[row339
 assert.deepEqual(fn339.newsRank339({userId:'42'},{status:'ok',revenueRankings:[{owner:'user:42',rank:3}]},'gift',new Map([['user:42',['▲ UP 2']]])),{rank:3,move:'▲ UP 2'});
 assert.ok(out.includes('function newsPanels339('));assert.ok(h.includes('gn-news-pair339'));
 console.log('December event transport, confirmed badge, unknown phase, ad feed and current rank movement passed');
+
+assert.ok(h.includes('row.dataset.gnValue185=JSON.stringify([e,info]);'));assert.ok(out.includes('row.dataset.gnValue185=JSON.stringify([e,info]);'));
