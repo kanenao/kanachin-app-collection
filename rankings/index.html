@@ -1067,7 +1067,7 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 </style><style id="news-triple-340">#nico-gift-details-168 .gn-news-pair339{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:start}
 #nico-gift-details-168 .gn-news-pair339>.gn-box272{grid-column:auto!important;min-width:0}
 #nico-gift-details-168 .gn-news-pair339 .gn-list180,#nico-gift-details-168 .gn-news-pair339 .gn-event-news188:not(.gn-current247){height:220px!important;max-height:220px!important;overflow-y:auto!important}
-@media(max-width:1000px){#nico-gift-details-168 .gn-news-pair339{grid-template-columns:minmax(0,1fr)!important}}</style></head>
+@media(max-width:759px){#nico-gift-details-168 .gn-news-pair339{grid-template-columns:minmax(0,1fr)!important}}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page"><section id="kick-extra172" hidden aria-label="Kick公式イベント・ギフト速報・収益ランキング" style="display:block;box-sizing:border-box;margin:10px 0;padding:8px;border:1px solid #a7cbb2;border-radius:8px;background:#f1faf4;color:#17472a;min-width:0"><h2 style="font-size:16px;margin:0 0 6px">Kick｜公式イベント・ギフト・収益</h2><div id="kick-events-placeholder172"><strong>公式イベント一覧</strong>　<a href="https://kick.com/events/browse/live" target="_blank" rel="noopener noreferrer">開催中</a> ／ <a href="https://kick.com/events/browse/upcoming" target="_blank" rel="noopener noreferrer">開催予定</a>　<small>取得待ち</small></div><div id="kick-news-placeholder172"><strong>Kick ギフト速報</strong>　取得待ち</div><div id="kick-rank-placeholder172"><strong>Kick ギフト・収益ランキング</strong>　保存データ確認待ち</div></section>
@@ -2436,12 +2436,12 @@ function newsPanels339(next,d){
 function gnRefreshEventBadges319(){
  const root=document.getElementById('nico-gift-details-168');if(!root)return;
  const now=Date.now(),frame=(enhancedMode?enhancedFrames:rankPrevious).get('nico'),panel=rankPanels.find(p=>p.dataset.platform==='nico');
- const statusStale=!panel?.querySelector('.rank-status')?.hidden;cumulativeLiveRefresh337(frame,statusStale);const index=eventBadgeMembers339(giftNewsState180,frame,now,statusStale);
+ const statusStale=!panel||panel.querySelector('.rank-status')?.hidden===false;cumulativeLiveRefresh337(frame,statusStale);const index=eventBadgeMembers339(giftNewsState180,frame,now,statusStale);
  for(const line of root.querySelectorAll('.gn-gift-current299 .gn-event-line188,.gn-ad-current299 .gn-event-line188,.gn-rank10m185>.gn-item180,.gn-ad-rank300>.gn-item180,.gn-list180>.gn-item180,.gn-event-news188:not(.gn-current247) .gn-event-line188')){
  const icon=line.querySelector('.gn-user-icon245');if(!icon)continue;let e;try{e=JSON.parse(line.dataset.gnValue185||'null')?.[0];}catch{}
  const rankedEvent=!!line.closest('.gn-gift-current299,.gn-ad-current299'),owner=/^user:([1-9]\d{0,14})$/.exec(e?.owner||'')?.[1],id=owner||e?.userId;
  const b=index.get(String(id));
- const kind=b?(b.gift&&b.ad?'both':b.gift?'gift':b.ad?'ad':'other'):'',crown=!!b&&rankedEvent&&Number.isSafeInteger(e.rank)&&e.rank>=1&&e.rank<=3,signature=kind+'|'+!!b?.live+'|'+crown;
+ const kind=b?(b.gift&&b.ad?'both':b.gift?'gift':b.ad?'ad':'other'):'',crown=!!b&&rankedEvent&&Number.isSafeInteger(e.rank)&&e.rank>=1&&e.rank<=3&&b.crown===true,signature=kind+'|'+!!b?.live+'|'+crown+'|'+!!b?.uncertain;
  if(icon.dataset.eventSig319===signature&&(!b||icon.querySelector('.common-event-badge325')))continue;icon.dataset.eventSig319=signature;
  icon.querySelectorAll('.gn-event-symbol319,.gn-event-crown319,.gn-event-label319,.gn-event-ribbon320,.common-event-badge325').forEach(n=>n.remove());icon.classList.toggle('gn-event-live319',!!b);
  if(!b){delete icon.dataset.kind;delete icon.dataset.live;icon.removeAttribute('title');icon.removeAttribute('aria-label');icon.setAttribute('aria-hidden','true');continue;}
