@@ -1,0 +1,42 @@
+name: v0.5.188 recovered-home validation
+on:
+  pull_request:
+    paths:
+      - 'live-ranking-updates/v0.5.188.json'
+      - 'tests/recovered-home-188.cjs'
+      - '.github/workflows/recovered-home-188.yml'
+  push:
+    paths:
+      - 'live-ranking-updates/v0.5.188.json'
+      - 'live-ranking-updates/manifest.json'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Validate original updater, HTTP endpoints, CSP and populated news regression
+        run: |
+          set -e
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
+          unzip -q /tmp/base.zip -d /tmp
+          node - <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),u=require('/tmp/live-ranking-server-v0.4.7/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.188.json'),m=u.manifest({schema:1,channel:'stable',version:'0.5.188',bundle:'v0.5.188.json',sha256:u.sha(raw)});
+          const dir='/tmp/live-ranking-server-v0.4.7/.updates/v0.5.188';fs.mkdirSync(dir,{recursive:true});for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);u.testFiles(dir);
+          NODE
+          RANKING_OFFLINE_TEST=1 RANKING_PORT=31992 RANKING_DATA_DIR=/tmp/home188-data node /tmp/live-ranking-server-v0.4.7/.updates/v0.5.188/server.cjs > /tmp/home188.log 2>&1 &
+          pid=$!; trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:31992/health -o /tmp/health188.json && break; sleep .2; done
+          node -e "require('node:assert/strict').equal(require('/tmp/health188.json').mode,'hybrid-v0.5.188')"
+          curl -fsS -D /tmp/headers188.txt http://127.0.0.1:31992/dashboard -o /tmp/home188.html
+          grep -i "img-src 'self' data:" /tmp/headers188.txt
+          curl -fsS http://127.0.0.1:31992/api/nico-gift-news -o /tmp/news188.json
+          node -e "require('node:assert/strict').ok(require('/tmp/news188.json').adNews)"
+          node tests/recovered-home-188.cjs /tmp/home188.html /tmp/live-ranking-server-v0.4.7/.updates/v0.5.188/details.cjs
