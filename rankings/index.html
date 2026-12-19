@@ -1067,7 +1067,7 @@ html[data-rank-layout222=list] .rankings .rank-panel[data-platform] .rank-trend-
 </style><style id="news-triple-340">#nico-gift-details-168 .gn-news-pair339{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:start}
 #nico-gift-details-168 .gn-news-pair339>.gn-box272{grid-column:auto!important;min-width:0}
 #nico-gift-details-168 .gn-news-pair339 .gn-list180,#nico-gift-details-168 .gn-news-pair339 .gn-event-news188:not(.gn-current247){height:220px!important;max-height:220px!important;overflow-y:auto!important}
-@media(max-width:759px){#nico-gift-details-168 .gn-news-pair339{grid-template-columns:minmax(0,1fr)!important}}</style></head>
+@media(max-width:759px){#nico-gift-details-168 .gn-news-pair339{grid-template-columns:minmax(0,1fr)!important}}</style><style>.np189{position:relative;display:inline-grid;place-items:center;flex:none;width:46px;height:46px;vertical-align:middle;margin-right:5px;isolation:isolate}.np189>img,.npEmpty189{position:absolute!important;inset:10%!important;width:80%!important;height:80%!important;object-fit:cover;border-radius:50%;margin:0!important}.npEmpty189{background:#363636;color:white;display:grid;place-items:center;font:7px Arial}.np189.gold189{width:64px;height:64px}.np189>i{position:absolute;top:49%;left:47%;width:6%;height:10%;background:#e9ad06;border-radius:100% 0;transform-origin:50% 0}.np189>b{position:absolute;bottom:-3px;font-size:15px;line-height:18px}.rank-program-info a.npResult189,.rank-program-info a.npWait189{display:block!important;max-width:100%;width:fit-content;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;background:#fff8dd!important;color:#72500a!important;border-radius:6px;padding:4px 7px;font-size:12px;line-height:1.5;margin:3px 0}.rank-program-info a.npWait189{background:transparent!important;color:#466483!important;font-size:11px;padding:0}.rank-program-info .np189>img{z-index:1}.np189>b{z-index:2}@media(max-width:759px){.np189,.np189.gold189{width:42px;height:42px}.np189>b{font-size:11px}}</style></head>
 <body><aside id="gift-news-global180" class="gift-news-global180" aria-label="ニコニコギフト速報">ギフト速報 ／ 接続待ち</aside>
 <header><div class="wrap top"><a class="brand" href="/">かなちんの作成アプリ集</a><nav aria-label="メインメニュー"><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page" aria-current="page">LIVE配信ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap ranking-page"><section id="kick-extra172" hidden aria-label="Kick公式イベント・ギフト速報・収益ランキング" style="display:block;box-sizing:border-box;margin:10px 0;padding:8px;border:1px solid #a7cbb2;border-radius:8px;background:#f1faf4;color:#17472a;min-width:0"><h2 style="font-size:16px;margin:0 0 6px">Kick｜公式イベント・ギフト・収益</h2><div id="kick-events-placeholder172"><strong>公式イベント一覧</strong>　<a href="https://kick.com/events/browse/live" target="_blank" rel="noopener noreferrer">開催中</a> ／ <a href="https://kick.com/events/browse/upcoming" target="_blank" rel="noopener noreferrer">開催予定</a>　<small>取得待ち</small></div><div id="kick-news-placeholder172"><strong>Kick ギフト速報</strong>　取得待ち</div><div id="kick-rank-placeholder172"><strong>Kick ギフト・収益ランキング</strong>　保存データ確認待ち</div></section>
@@ -1607,6 +1607,31 @@ function rankRacePlay165(list,before,enabled=true){
 }
 
 const cardMotions=rankRaceMotions165;
+function nicoPortrait189(name,body,id,p){
+ if(!/^[1-9]\d{0,14}$/.test(id)||name.href!=='https://www.nicovideo.jp/user/'+id)return;
+ const now=Date.now(),at=p?.achievementAt159??p?.checkedAt;
+ const result=p?.id===id&&Number.isSafeInteger(at)&&at<=now+30000&&now-at<=86400000&&typeof p.achievement==='string'?p.achievement.trim().slice(0,180):'';
+ const legend=!!result&&p.legend159===true;
+ const make=(tag,cls,t)=>{const n=document.createElement(tag);n.className=cls;if(t)n.textContent=t;return n};
+ const wrap=make('span','np189'+(legend?' gold189':''));
+ wrap.setAttribute('aria-hidden','true');
+ const src='https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(id)/10000)+'/'+id+'.jpg';
+ const img=name.querySelector('.rank-profile-icon-147')||make('img','');
+ img.classList.remove('nico-legend159');img.alt='';img.referrerPolicy='no-referrer';img.loading='lazy';
+ wrap.append(make('span','npEmpty189','no image'),img);
+ if(!img.src){img.onerror=()=>img.remove();img.src=src}
+ if(legend){
+ for(const side of [-1,1])for(let i=0;i<8;i++){
+ const leaf=make('i','');leaf.style.transform='rotate('+side*(19+i*14)+'deg) translateY(389%) skewX('+side*24+'deg)';wrap.append(leaf)}
+ wrap.append(make('b','','🏆'))}
+ name.querySelector('.nico-legend-mark159')?.remove();name.prepend(wrap);if(img.complete&&!img.naturalWidth)img.remove();
+ const box=body.querySelector('.nico-profile-meta157')||body;
+ const old=box.querySelector('a[href="'+name.href+'/achievement"]');
+ const a=old||make('a','');a.className=result?'npResult189':'npWait189';
+ a.href=name.href+'/achievement';a.target='_blank';a.rel='noopener noreferrer';
+ a.textContent=result?'🏆 代表実績　'+result+(p.achievementStatus==='stale'?'（前回取得）':''):'代表実績を公式で確認 ↗';
+ if(!old)name.after(a);else box.append(a);
+}
 function nicoDisplayIdentity(row){const ids=new Set();const m=typeof row.profileUrl==="string"?/^https:\/\/(?:www\.)?nicovideo\.jp\/user\/([1-9]\d{0,14})\/?$/.exec(row.profileUrl):null;if(m)ids.add(m[1]);if(/^[1-9]\d{0,14}$/.test(String(row.userId??"")))ids.add(String(row.userId));if(/^[1-9]\d{0,14}$/.test(String(row.historyOwner??"")))ids.add(String(row.historyOwner));if(row.providerKind==="channel"||row.channelOwner||row.channelId){const id=String(row.channelId||row.channelOwner||"");return {userId:"",channelId:/^[1-9]\d{0,14}$/.test(id)?id:""};}return {userId:ids.size===1?[...ids][0]:"",channelId:""};}
 // Start notices reuse the ranking snapshot, not a second polling loop.
 const liveStartNews237=new Map();
@@ -1710,7 +1735,7 @@ function renderRanking(panel,data,stale=false){
    account.href=ids.userId?"https://www.nicovideo.jp/user/"+ids.userId:ids.channelId?"https://ch.nicovideo.jp/ch"+ids.channelId:"/api/live-profile?id="+encodeURIComponent(row.id);
    account.title="配信者ページを開く";account.target="_blank";account.rel="noopener noreferrer";
    account.append(profile);
-   heading.append(account);
+   heading.append(account);if(ids.userId&&row.providerKind!=="official")nicoPortrait189(account,heading,ids.userId,row.nicoProfile157);
   }else{const account=element("a","rank-kick-account");account.href="https://kick.com/"+encodeURIComponent(row.id);account.target="_blank";account.rel="noopener noreferrer";account.append(element("span","rank-channel",row.name||row.id));if(row.kickOriginalName&&row.kickOriginalName!==row.name){account.title="参考日本語活動名 / Kick ID: "+row.id;const original=element("small","kick-original-id-197"," @"+row.id);original.style.cssText="font-size:10px;opacity:.75;font-weight:400;overflow-wrap:anywhere";account.append(original);}if(row.kickVerified===true){const badge=element("span","kick-verified-195","✓");badge.title="Kick認証済み（KPP参加とは別）";badge.setAttribute("role","img");badge.setAttribute("aria-label","Kick認証済み");badge.style.cssText="display:inline-flex;align-items:center;justify-content:center;background:#53fc18;color:#102309;border-radius:50%;width:1.1em;height:1.1em;font-size:.9em;font-weight:900;margin-left:5px;vertical-align:middle;flex-shrink:0";account.append(badge);}heading.append(account);}
   const thumb=thumbnail(row,type),existing=existingRows.get(row.id);
   if(existing&&existing.querySelector(".rank-thumbbox")===thumb){top.append(heading);}else{top.append(thumb,heading);}
