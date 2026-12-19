@@ -1,0 +1,29 @@
+name: Nico profile 190
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v0.5.190.json','tests/nico-portrait-190.cjs','.github/workflows/nico-portrait-190.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      RANKING_OFFLINE_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: |
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  /tmp/base.zip' | sha256sum -c
+          unzip -q /tmp/base.zip -d /tmp
+          node tests/nico-portrait-190.cjs /tmp/live-ranking-server-v0.4.7
+          node - <<'NODE'
+          const r=require('/tmp/live-ranking-server-v0.4.7/.updates/test190/image-relay.cjs');
+          require('fs').writeFileSync('/tmp/card.html','<!doctype html><meta charset=utf-8><style>'+r.style189+'</style><div class="rank-program-info"><a href="https://www.nicovideo.jp/user/36867326">User</a></div><script>'+r.portrait189+';nicoPortrait189(document.querySelector("a"),document.querySelector("div"),"36867326",{id:"36867326",achievement:null});</script>')
+          NODE
+          google-chrome --headless --disable-gpu --host-resolver-rules="MAP * ~NOTFOUND" --dump-dom file:///tmp/card.html >/tmp/card.out
+          grep -q 'class="np189 gold189"' /tmp/card.out
+          grep -q 'class="npResult189"' /tmp/card.out
