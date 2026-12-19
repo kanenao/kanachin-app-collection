@@ -1,0 +1,21 @@
+name: Latest ranking trial validation
+on:
+  pull_request:
+    paths:
+      - 'rankings/next-trial.html'
+      - 'index.html'
+      - 'worker.js'
+      - 'tests/latest-ranking-trial.mjs'
+      - '.github/workflows/latest-ranking-trial.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/latest-ranking-trial.mjs
+      - run: node --check worker.js
