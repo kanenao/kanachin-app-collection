@@ -1947,7 +1947,7 @@ function setRankView(view){
   const hidden=view!=="all"&&panel.dataset.platform!==view;
   if(hidden!==panel.hidden){
    const wasHidden=panel.hidden;
-   for(const card of panel.querySelectorAll(".rank-list li")){cardMotions.get(card)?.cancel();card.classList.remove("rank-moved-up","rank-moved-down","rank-race-up-165","rank-race-down");}
+   for(const card of panel.querySelectorAll(".rank-list li")){cardMotions.get(card)?.cancel();card.classList.remove("rank-moved-up","rank-moved-down","rank-race-up-165","rank-race-down-165");}
    panel.hidden=hidden;
    if(rankMobileLight318()&&!hidden&&wasHidden){const frame=(enhancedMode?enhancedFrames:rankPrevious).get(panel.dataset.platform);if(frame)renderRanking(panel,frame,frame.stale===true);}
   }
