@@ -1347,7 +1347,7 @@ const numeric=v=>Number.isSafeInteger(v)&&v>=0;
 const format=v=>v.toLocaleString("ja-JP");
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function durationLabel(r,now=Date.now()){const start=Date.parse(r.startedAt);if(Number.isFinite(start)&&start<=now){const sec=Math.floor((now-start)/1000),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),ss=sec%60;return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(ss).padStart(2,"0");}return typeof r.duration==="string"&&r.duration?r.duration:"未取得";}
-function tickDurations(now=Date.now()){if(document.hidden)return;for(const dd of document.querySelectorAll(".rank-duration[data-started-at]")){const text=durationLabel({startedAt:dd.dataset.startedAt},now);if(dd.textContent!==text)dd.textContent=text;}}
+function tickDurations(now=Date.now()){if(document.hidden)return;if(rankMobileLight318()){if(now-(tickDurations.lastMobileAt||0)<15000)return;tickDurations.lastMobileAt=now;}for(const dd of document.querySelectorAll(".rank-duration[data-started-at]")){const text=durationLabel({startedAt:dd.dataset.startedAt},now);if(dd.textContent!==text)dd.textContent=text;}}
 function kickExplicitImage(raw){
  if(typeof raw!=="string"||raw.length>2048)return "";
  try{const u=new URL(raw.trim().replaceAll("&amp;","&"));if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash||/profile|avatar|usericon|channel-icon|category|banner|\/icons?\//i.test(u.pathname))return "";return u.hostname==="kick.com"||u.hostname.endsWith(".kick.com")?u.href:"";}catch{return "";}
@@ -1429,7 +1429,7 @@ function nicoThumbnail(row){
  let state=nicoThumbStates.get(row.id);
  if(!state){
   const box=element("div","rank-thumbbox nico-preview-thumb"),message=element("span","nico-thumb-message","画像取得中"),img=element("img"),badge=element("span","nico-preview-badge","画像更新中");
-  img.alt="";img.referrerPolicy="no-referrer";img.hidden=true;badge.hidden=true;
+  img.alt="";img.referrerPolicy="no-referrer";img.loading="lazy";img.decoding="async";img.hidden=true;badge.hidden=true;
   box.append(message,img,badge);box.tabIndex=0;box.setAttribute("role","button");box.setAttribute("aria-label","配信サムネイルを10秒間コマ送り");box.title="マウスを合わせる・タップで10秒コマ送り";
   state={id:row.id,box,img,message,badge,direct,frames:[],slot:-1,loading:false,preview:null,disposed:false,controller:null};
   nicoThumbStates.set(row.id,state);
@@ -1442,7 +1442,7 @@ function nicoThumbnail(row){
  state.direct=direct;
  if(!state.frames.length&&direct.length&&(!state.img.getAttribute("src")||state.img.hidden)){state.img.src=direct[0];}
  const slot=Math.floor(Date.now()/30000);
- if(state.slot!==slot){state.slot=slot;nicoFetchFrame(state);}
+ if(state.slot!==slot){state.slot=slot;if(rankMobileLight318()){if(!direct.length){state.img.src="/api/home-ranking-thumbnail?service=nico&id="+encodeURIComponent(row.id)+"&slot="+Math.floor(Date.now()/120000);state.img.hidden=false;}}else nicoFetchFrame(state);}
  return state.box;
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&activeNicoPreview)nicoPreviewStop(activeNicoPreview);});
@@ -1479,6 +1479,18 @@ function kickThumbnail(row){
  }
  const slot=Math.floor(Date.now()/(state.loaded?60000:15000));
  const direct=[...new Set([row.thumbnail,...(Array.isArray(row.thumbnailCandidates)?row.thumbnailCandidates:[])].map(v=>imageUrl(v,"kick")||(row.thumbnailVerified===true?kickExplicitImage(v):"")).filter(Boolean))].slice(0,3);
+ if(rankMobileLight318()){
+  const id=encodeURIComponent(row.id),mobileSlot=Math.floor(Date.now()/120000),urls=[...direct,"/api/home-ranking-thumbnail?service=kick&id="+id+"&slot="+mobileSlot,"/api/live-thumbnail?service=kick&id="+id+"&slot="+mobileSlot],signature=urls.join("\n");
+  if(state.mobileSignature!==signature){
+   clearTimeout(state.timer);state.probe=null;state.loading=false;state.mobileSignature=signature;state.mobileUrls=urls;state.mobileIndex=0;
+   state.img.loading="lazy";state.img.decoding="async";state.img.hidden=false;state.msg.hidden=true;
+   state.img.onload=()=>{state.loaded=true;state.msg.hidden=true;};
+   state.img.onerror=()=>{if(kickThumbStates.get(state.id)!==state)return;state.mobileIndex++;if(state.mobileIndex<state.mobileUrls.length)state.img.src=state.mobileUrls[state.mobileIndex];else{state.img.hidden=true;state.msg.hidden=false;}};
+   state.img.src=urls[0];
+  }
+  return state.box;
+ }
+ state.img.onerror=null;state.img.onload=null;state.mobileSignature="";
  const signature=direct.join("\n");
  if(!state.loading&&(state.slot!==slot||state.signature!==signature)){state.slot=slot;state.signature=signature;const id=encodeURIComponent(row.id),relay="/api/home-ranking-thumbnail?service=kick&id="+id+"&slot="+slot,edge="/api/live-thumbnail?service=kick&id="+id+"&slot="+slot;kickThumbLoad(state,[...direct,relay,edge]);}
  return state.box;
@@ -1713,6 +1725,7 @@ function revenueCard242(type,r,stale=false){
 }
 
 function renderRanking(panel,data,stale=false){
+ if(rankMobileLight318()&&panel.hidden)return;
  queueMicrotask(()=>{if(typeof gnPublicRows180==='function')gnPublicRows180();if(typeof gnRefreshEventBadges319==='function')gnRefreshEventBadges319();});
  if(enhancedMode!==!!data.home)return;
  updateLiveStart237(panel,data,stale);
@@ -1932,12 +1945,17 @@ function setRankView(view){
  for(const button of rankViewButtons)button.setAttribute("aria-pressed",String(button.dataset.rankView===view));
  for(const panel of rankPanels){
   const hidden=view!=="all"&&panel.dataset.platform!==view;
-  if(hidden!==panel.hidden){for(const card of panel.querySelectorAll(".rank-list li")){cardMotions.get(card)?.cancel();card.classList.remove("rank-moved-up","rank-moved-down","rank-race-up-165","rank-race-down-165");}panel.hidden=hidden;}
+  if(hidden!==panel.hidden){
+   const wasHidden=panel.hidden;
+   for(const card of panel.querySelectorAll(".rank-list li")){cardMotions.get(card)?.cancel();card.classList.remove("rank-moved-up","rank-moved-down","rank-race-up-165","rank-race-down");}
+   panel.hidden=hidden;
+   if(rankMobileLight318()&&!hidden&&wasHidden){const frame=(enhancedMode?enhancedFrames:rankPrevious).get(panel.dataset.platform);if(frame)renderRanking(panel,frame,frame.stale===true);}
+  }
  }
- try{localStorage.setItem("kanachin-ranking-view",view);}catch{}
+ try{localStorage.setItem(rankMobileLight318()?"kanachin-ranking-view-mobile":"kanachin-ranking-view",view);}catch{}
 }
 for(const button of rankViewButtons)button.addEventListener("click",()=>setRankView(button.dataset.rankView));
-let savedView="all";try{savedView=localStorage.getItem("kanachin-ranking-view")||"all";}catch{}
+let savedView=rankMobileLight318()?"nico":"all";try{savedView=localStorage.getItem(rankMobileLight318()?"kanachin-ranking-view-mobile":"kanachin-ranking-view")||savedView;}catch{}
 setRankView(savedView);
 
 function enhancedGraph(type,row){
@@ -2049,10 +2067,10 @@ async function checkEnhanced(){
   const valid=(f,max)=>f?.home===true&&f.status==="ok"&&Array.isArray(f.entries)&&f.entries.length<=max&&Number.isFinite(Date.parse(f.fetchedAt))&&Date.parse(f.fetchedAt)<=now+30000;
   if(d.status!=="ok"||!Number.isFinite(d.checkedAt)||now-d.checkedAt>30000||d.checkedAt-now>30000||!valid(d.frames?.nico,100)||!valid(d.frames?.kick,50))throw Error("data");
   homeConditional233=/^W\/"[a-f0-9]{64}"$/.test(tag)?{tag,data:d}:null;
-  checkEnhanced.lastGoodAt=now;enhancedChecked230=true;enhancedNextAt=now+10000;setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
+  checkEnhanced.lastGoodAt=now;enhancedChecked230=true;enhancedNextAt=now+(rankMobileLight318()?30000:10000);setEnhancedMode(true);const detail=document.getElementById("rank-hybrid-detail");if(/^hybrid-v\d+\.\d+\.\d+$/.test(d.serverVersion||""))detail.textContent+=" ／ "+d.serverVersion;if(Number.isFinite(Date.parse(d.snapshotAt)))detail.textContent+=" ／ サーバー集計 "+new Date(d.snapshotAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"});void pollHomeGift120();
   for(const p of rankPanels){const type=p.dataset.platform,data=d.frames[type],previous=enhancedFrames.get(type);const paint=shouldPaintHome230(previous,data,enhancedPaint230.get(type),now);enhancedFrames.set(type,data);if(paint){renderRanking(p,data,data.stale===true);enhancedPaint230.set(type,now);}const count=p.querySelector(".rank-count"),label="TOP "+(type==="nico"?100:50)+" / "+data.entries.length+"件";if(count.textContent!==label)count.textContent=label;}
  }catch{homeConditional233=null;const first=!enhancedChecked230;enhancedChecked230=true;const age=Date.now()-checkEnhanced.lastGoodAt;if(enhancedMode&&Number.isFinite(age)&&age>=0&&age<30000){const detail=document.getElementById("rank-hybrid-detail");if(detail)detail.textContent="一時的な通信エラー｜最後に取得したランキングを保持しています（更新停止・再接続中）。";return;}setEnhancedMode(false,"自宅サーバーの停止・起動待ち・取得異常時は通常ランキングに戻ります。復旧を自動確認中です。");if(first){autoNextAt=Date.now()+1000;connectLive();}}
- finally{enhancedBusy=false;enhancedNextAt=Date.now()+(enhancedMode?10000:30000);if(!document.hidden)enhancedTimer=setTimeout(checkEnhanced,enhancedMode?10000:30000);showAutoCountdown();}
+ finally{enhancedBusy=false;const delay=enhancedMode?(rankMobileLight318()?30000:10000):30000;enhancedNextAt=Date.now()+delay;if(!document.hidden)enhancedTimer=setTimeout(checkEnhanced,delay);showAutoCountdown();}
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(enhancedTimer);else{requestStartupSnapshot312();void checkEnhanced();}});
 
@@ -2867,12 +2885,12 @@ function gnPaintAll189(){
  if(typeof gnPublicRows180==='function')gnRenderSafe189(()=>gnPublicRows180());
 }
 async function gnPoll180(){
- if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+10000;
+ if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+(rankMobileLight318()?30000:10000);
  try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));const named180=nicoEventLabels180(nicoEventDisplay323(d));gnQueue264.ingest(named180);giftNewsState180=legacyGiftView337(named180);gnRenderSafe189(()=>summonIngest328(named180));gnPaintAll189();}
  catch(e){gnErrorLog191('fetch',e);if(giftNewsState180){giftNewsState180={...giftNewsState180,status:'stale'};gnPaintAll189();}else{const root=document.getElementById('gift-news-global180');if(root){gnRenderSafe189(()=>gnTicker180());}}}
  finally{giftNewsBusy180=false;}
 }
-setInterval(gnPoll180,10000);setInterval(()=>{if(!document.hidden){giftNewsCursor180++;eventNewsCursor192++;gnRenderSafe189(()=>gnTicker180());}},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){gnPoll180();}});gnPoll180();
+setInterval(gnPoll180,rankMobileLight318()?30000:10000);setInterval(()=>{if(!document.hidden){giftNewsCursor180++;eventNewsCursor192++;gnRenderSafe189(()=>gnTicker180());}},rankMobileLight318()?12000:4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){gnPoll180();}});gnPoll180();
 
 function gnPublicRows180(){
  nicoCardsRefresh305(giftNewsState180);
