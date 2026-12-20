@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const old=fs.readFileSync('rankings/index.html','utf8');
+const next=fs.readFileSync('rankings/next.html','utf8');
+const wrangler=JSON.parse(fs.readFileSync('wrangler.jsonc','utf8'));
+const core=next.match(/<script id="ranking-next-core">([^]*?)<\/script>/)?.[1];
+const ui=next.match(/<script id="ranking-next-ui">([^]*?)<\/script>/)?.[1];
+assert.ok(core&&ui);new Function(core);new Function(ui);
+assert.equal(wrangler.assets.directory,'./');
+assert.ok(Buffer.byteLength(next)<60000,'next HTML must not include inline badge sprites');
+assert.doesNotMatch(next,/data:image\/webp;base64,/);
+assert.match(next,/img\.src='\/assets\/event-badges-335\/'\+file/);
+for(const name of ['gift.webp','ad.webp','both.webp','other.webp','member.webp','gift-deluxe.webp','ad-deluxe.webp','both-deluxe.webp','gift-deluxe-no-crown.webp','ad-deluxe-no-crown.webp','both-deluxe-no-crown.webp']){
+ assert.ok(fs.statSync(path.join('assets/event-badges-335',name)).size>100,'missing image '+name);
+}
+assert.match(next,/let mobileLimit=20/);
+assert.match(next,/allItems\.slice\(0,mobileLimit\)/);
+assert.match(next,/by\('moreRows'\)\.addEventListener\('click'/);
+assert.match(next,/mobileLite\?30000:15000/);
+assert.match(next,/img\.loading='lazy'/);
+assert.match(old,/function rankMobileLight318/);
+assert.match(old,/if\(rankMobileLight318\(\)&&panel\.hidden\)return;/);
+assert.match(old,/kanachin-ranking-view-mobile/);
+assert.match(old,/function kickThumbnail\(row\)/);
+assert.match(old,/state\.img\.loading="lazy"/);
+assert.match(old,/if\(!direct\.length\).*home-ranking-thumbnail/);
+assert.match(old,/rankMobileLight318\(\)\?30000:10000/);
+assert.match(old,/rankMobileLight318\(\)\?12000:4000/);
+assert.match(old,/content-visibility:auto/);
+assert.match(old,/if\(now-\(tickDurations\.lastMobileAt\|\|0\)<15000\)return/);
+console.log('Mobile ranking optimization: external assets, paginated cards, mobile-only refresh and legacy lazy loading passed');
