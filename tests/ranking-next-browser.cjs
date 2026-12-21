@@ -32,9 +32,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await phone.setViewportSize({width:390,height:844});
  const sample=Array.from({length:50},(_,i)=>({...entry,home:true,id:'lv'+(123456+i),userId:String(50+i),name:'配信者'+i,title:'番組'+i,overallScore:100-i}));
  const roster={...frame,entries:sample};
+ phone.on('request',req=>{const u=new URL(req.url());phoneRequests.push(u.pathname+u.search);});
  await phone.route('**/*',route=>{
   const u=new URL(route.request().url()),path=u.pathname;
-  phoneRequests.push(path+u.search);
+
   if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
   if(path==='/api/home-ranking-data')return route.fulfill({json:{status:'ok',frames:u.searchParams.get('lite')==='nico'?{nico:roster}:{kick}}});
   if(path==='/api/ranking-brief')return route.fulfill({json:{news:{status:'ok',eventNews:{standings:[{key:'202612-giftevent-test',userId:'50',period:'active',rank:2,points:100,at:now}]}}}});
@@ -49,7 +50,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  assert.equal(await phone.locator('#rows .thumb img').count(),0);
  assert.deepEqual(phoneRequests.filter(u=>u.startsWith('/api/')).map(u=>u.split('?')[0]),['/api/home-ranking-data','/api/ranking-brief']);
  await Promise.all([phone.waitForRequest(r=>r.url().includes('/api/home-ranking-thumbnail?')),phone.locator('#rows summary').first().click()]);
- assert.equal(phoneRequests.filter(u=>u.includes('/api/home-ranking-thumbnail')).length,1);
+ assert.deepEqual(phoneRequests.filter(u=>u.includes('/api/home-ranking-thumbnail')),['/api/home-ranking-thumbnail?service=nico&id=lv123456']);
  await phone.locator('#moreRows').click();assert.equal(await phone.locator('#rows>li').count(),20);
  await phone.locator('#search').fill('配信者43');
  assert.equal(await phone.locator('#rows .rank').getAttribute('data-pos'),'44');
