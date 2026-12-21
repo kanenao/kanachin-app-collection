@@ -76,7 +76,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await phone.route('**/api/ranking-fallback*',route=>route.fulfill({json:{nico:{...roster,fromSnapshot:true,home:false,entries:[{id:'lv123457',name:'未集計の配信者'}]}}}));
  await phone.reload();
  await phone.locator('#rows').getByText('未集計の配信者',{exact:true}).waitFor();
- assert.equal(await phone.locator('#rows .rank').innerText(),'—');
+ assert.equal(await phone.locator('#rows .rank').textContent(),'—');
  assert.match(await phone.locator('#notice').innerText(),/集計待ち/);
  assert.equal(await phone.locator('#rows [data-live]').count(),0);
  assert.deepEqual(errors,[]);
