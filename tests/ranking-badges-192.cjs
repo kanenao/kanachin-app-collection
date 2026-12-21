@@ -34,6 +34,10 @@ async function test(browser){
  const news={status:'ok',observed:1,checkedAt:now,rows:[],rankings:[],events:[],adRankings:[],revenueRankings:[],eventNews:{standings:[],latestStandings:[gift,ad],changes:[],history:[],events:[]}};
  const kick={id:'kickdemo',name:'Kick配信者',title:'Kick番組',rank:1,viewers:246,overallScore:40,trend:'DOWN',kickEventMatches155:[{url:'https://kick.com/events/demo',title:'テストイベント',expiresAt:now+90000}]};
  const snap={server:'LIVE Ranking Server',status:'OK',mode:'hybrid-v'+manifest.version,updatedAt:stamp,niconicoFetchedAt:stamp,kickFetchedAt:stamp,niconicoStale:false,kickStale:false,niconico:[entry],kick:[kick],nicoGiftEvents:events,officialCampaigns142:[],jobs:{}};
+ const worker=read('worker.js'),adapter=new Function(worker.slice(worker.indexOf('function enhancedHomeFrames('),worker.indexOf('function homeThumbnailTarget('))+';return enhancedHomeFrames')();
+ const homeFrame={...snap,niconicoSource:'ニコニコ生放送・公式直接取得'};
+ assert.equal(adapter(homeFrame,now).frames.kick.entries[0].kickEvent192.title,'テストイベント');
+ assert.equal(adapter({...homeFrame,kickStale:true},now).frames.kick.entries[0].kickEvent192,undefined);
  const frame={home:true,status:'ok',fetchedAt:stamp,entries:[entry],stale:false},data={status:'ok',checkedAt:now,frames:{nico:frame,kick:{...frame,entries:[kick]}}};
  for(const html of [dashboard,old,next])for(const m of html.matchAll(/<script[^>]*>([^]*?)<\/script>/gi))new Function(m[1]);
  const extract=(html,start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
@@ -90,6 +94,16 @@ async function test(browser){
    }
    await page.setViewportSize({width:390,height:844});
    assert.ok(await icon.evaluate(n=>n.getBoundingClientRect().width>=32));
+   if(name==='home'){
+    const state=await page.evaluate(({news,gift})=>{
+     giftEventCached=null;giftNewsState180={...news,eventNews:{standings:[{...gift,period:'unknown'}]}};
+     const badge=()=>document.querySelector('[data-platform=nico] .rank-list .home-badge335');
+     homeBadgeRefresh335();const active=[badge()?.dataset.kind,badge()?.title];
+     window.homeBadgeFrame335.niconicoStale=true;homeBadgeRefresh335();const offline=badge()?.dataset.kind;
+     giftNewsState180.eventNews.endedKeys=[gift.key];homeBadgeRefresh335();return {active,offline,ended:!badge()};
+    },{news,gift});
+    assert.equal(state.active[0],'gift');assert.match(state.active[1],/開催期間未確認/);assert.equal(state.offline,'member');assert.ok(state.ended);
+   }
    assert.deepEqual(errors,[]);console.log(name,'portrait + art rendered on desktop and mobile');
   }catch(e){
    console.error(name,errors.slice(0,3),await page.evaluate(()=>[...document.querySelectorAll('.rank-list,.gn-event-line188,#home-nico-gift-list,#nico-gift-event-list,#rows')].slice(0,10).map(n=>[n.className,n.textContent.slice(0,80),n.querySelectorAll('img').length])));
