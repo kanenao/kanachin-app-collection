@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import {validateApproved,matchLiveSessions,reviewedAiRoute} from '../rankings/reviewed-ai.mjs';
 const now=1800000000000,token='0123456789012345678901234567890123456789';
-const row={platform:'nico',id:'lv123456',key:'nico|lv123456|'+(now-60000),startedAt:now-60000,observedAt:now,generatedAt:now,approvedAt:now,expiresAt:now+300000,model:'test',scope:'metadata-only',title:'配信',summary:'観測した数値の説明',reason:'コメント観測',scores:{content:null,comments:12,interaction:null,viewers:null,change:null,support:null},coverage:['comments'],points:12,maxPoints:20,references:[{field:'commentDelta',source:'取得済み数値'}]};
+const row={platform:'nico',id:'lv123456',key:'nico|lv123456|'+(now-60000),startedAt:now-60000,observedAt:now,generatedAt:now,approvedAt:now,expiresAt:now+300000,model:'test',scope:'metadata-only',title:'配信',summary:'観測した数値の説明',reason:'コメント観測',scores:{content:null,comments:12,interaction:null,viewers:null,change:null,support:null},coverage:['comments'],points:12,maxPoints:20,references:[{field:'commentDelta',source:'取得済み数値'}],article:{headline:'番組分析｜配信',lede:'観測した数値の説明',category:'コメント',section:'ニコニコ生放送',paragraphs:['観測した数値の説明','コメント観測','評価項目：コメント 12/20（合計 12/20点・参考評価）','資料範囲：タイトルと取得済み数値のみ。実際の映像・発言は観測していません ／ 観測 '+new Date(now).toISOString()]}};
 const doc={schema:1,publication:'human-reviewed',generatedAt:now,expiresAt:now+90000,rows:[{...row,excerpt:'private',digest:'private'}]};
 const frame={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:row.id,startedAt:new Date(row.startedAt).toISOString()}]};
 const safe=validateApproved(doc,now);assert.ok(safe);assert.equal(safe.rows[0].excerpt,undefined);assert.equal(safe.rows[0].digest,undefined);
+assert.equal(safe.rows[0].article.category,'コメント');assert.equal(safe.rows[0].article.paragraphs.length,4);assert.match(safe.rows[0].article.paragraphs[3],/実際の映像・発言は観測していません/);
+// Tampered article text (even one character in a paragraph or the headline) is rejected; a legacy row without article stays readable for rolling deploy.
+assert.equal(validateApproved({...doc,rows:[{...row,article:{...row.article,paragraphs:[...row.article.paragraphs.slice(0,3),'改ざんされた本文']}}]},now),null);
+assert.equal(validateApproved({...doc,rows:[{...row,article:{...row.article,headline:'盛られた見出し'}}]},now),null);
+assert.equal(validateApproved({...doc,rows:[{...row,article:{...row.article,category:'盛られた分類'}}]},now),null);
+const legacyRow={...row};delete legacyRow.article;const legacy=validateApproved({...doc,rows:[legacyRow]},now);assert.ok(legacy);assert.equal(legacy.rows[0].article,undefined);
 assert.equal(validateApproved({...doc,publication:'review-required'},now),null);assert.equal(validateApproved(doc,now+90001),null);assert.equal(validateApproved({...doc,rows:[row,row]},now),null);
 assert.equal(validateApproved({...doc,rows:[{...row,id:'bad',key:'nico|bad|'+row.startedAt}]},now),null);
 assert.equal(validateApproved({...doc,rows:[{...row,points:100}]},now),null);assert.equal(validateApproved({...doc,rows:[{...row,summary:'<script>'}]},now),null);

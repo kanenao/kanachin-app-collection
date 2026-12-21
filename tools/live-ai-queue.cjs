@@ -1,6 +1,6 @@
 'use strict';
 // Single-worker, opt-in analysis queue. In-memory only; nothing is published.
-const {evidence,analyze,rankDrafts,newspaperDraft}=require('./live-ai-analysis.cjs');
+const {evidence,analyze,rankDrafts,newspaperDraft,buildEdition}=require('./live-ai-analysis.cjs');
 const MAX_ROWS=150,MAX_AGE=300000,RETRY=60000;
 function createAnalysisQueue({enabled=false,model,run=analyze,clock=Date.now,minGapMs=15000,revisitMs=180000}={}){
  if(!Number.isSafeInteger(minGapMs)||minGapMs<5000||!Number.isSafeInteger(revisitMs)||revisitMs<60000)throw Error('invalid analysis budget');
@@ -56,7 +56,8 @@ function createAnalysisQueue({enabled=false,model,run=analyze,clock=Date.now,min
   const current=[...drafts.values()].filter(d=>active.has(d.key)&&d.observedAt<=now&&now-d.observedAt<=MAX_AGE).map(copy);
   const groups=new Map();
   for(const d of current){if(!d.coverage?.length)continue;const key=d.platform+'|'+d.coverage.join(',');if(!groups.has(key))groups.set(key,{platform:d.platform,coverage:d.coverage});}
-  return {publication:'review-required',active:active.size,analyzed:current.length,busy,model,drafts:current,rankings:[...groups.values()].map(g=>({...g,rows:rankDrafts(current,{...g,model,now})})),news:current.map(d=>newspaperDraft(d,now)).filter(Boolean)};
+  const news=current.map(d=>newspaperDraft(d,now)).filter(Boolean);
+  return {publication:'review-required',active:active.size,analyzed:current.length,busy,model,drafts:current,rankings:[...groups.values()].map(g=>({...g,rows:rankDrafts(current,{...g,model,now})})),news,edition:buildEdition(news,now)};
  }
  return {replace,tick,view};
 }

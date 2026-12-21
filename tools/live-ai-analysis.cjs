@@ -61,8 +61,51 @@ function rankDrafts(drafts,{platform,model,coverage,now=Date.now()}={}){
  }
  return [...fresh.values()].sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id)).map((d,i)=>({...d,aiRank:i+1}));
 }
-function newspaperDraft(draft,now=Date.now()){
- if(draft?.kind!=='ai-draft'||draft.publication!=='review-required'||!num(draft.observedAt)||draft.observedAt>now||now-draft.observedAt>TTL)return null;
- return {kind:'ai-news-draft',publication:'review-required',source:draft.platform==='nico'?'https://live.nicovideo.jp/watch/'+draft.id:'https://kick.com/'+draft.id,observedAt:draft.observedAt,generatedAt:draft.generatedAt,headline:'番組分析｜'+draft.title,body:draft.summary,analysisReason:draft.reason,scope:draft.scope,model:draft.model,references:draft.references};
+const AXIS_NAMES={content:'内容',comments:'コメント',interaction:'交流',viewers:'視聴者',change:'展開',support:'応援'};
+// An article is assembled only from already-validated draft fields. The body
+// templates never add facts: lede/reason are the reviewed summary/reason, the
+// score line is recomputed from scores, and the scope line states what was
+// (and was not) observed. The same templates are rebuilt in the public API
+// (rankings/reviewed-ai.mjs) and must match exactly.
+function articleParagraphs(d){
+ const scoreLine='評価項目：'+d.coverage.map(k=>AXIS_NAMES[k]+' '+d.scores[k]+'/'+AXES[k]).join(' ／ ')+'（合計 '+d.points+'/'+d.maxPoints+'点・参考評価）';
+ const scopeLine='資料範囲：'+(d.scope==='content-excerpt'?'許可済み抜粋と取得済み数値':'タイトルと取得済み数値のみ。実際の映像・発言は観測していません')+' ／ 観測 '+new Date(d.observedAt).toISOString();
+ return [d.summary,d.reason,scoreLine,scopeLine];
 }
-module.exports={AXES,evidence,validateDraft,analyze,rankDrafts,newspaperDraft};
+function topCategory(scores,coverage){
+ let best=null,bestRatio=-1;
+ for(const k of Object.keys(AXES)){if(!coverage.includes(k))continue;const ratio=scores[k]/AXES[k];if(ratio>bestRatio){bestRatio=ratio;best=k;}}
+ return best?AXIS_NAMES[best]:'総合';
+}
+function buildArticle(draft,now=Date.now()){
+ if(draft?.kind!=='ai-draft'||draft.publication!=='review-required'||!['nico','kick'].includes(draft.platform)||typeof draft.id!=='string'||!draft.id||typeof draft.key!=='string'||!num(draft.startedAt)||!num(draft.observedAt)||draft.observedAt>now||now-draft.observedAt>TTL||!num(draft.generatedAt)||draft.generatedAt<draft.observedAt||!['metadata-only','content-excerpt'].includes(draft.scope)||!text(draft.title,250)||!text(draft.summary,240)||!text(draft.reason,180)||!draft.scores||Object.keys(draft.scores).length!==Object.keys(AXES).length||!Array.isArray(draft.coverage)||!draft.coverage.length||!Array.isArray(draft.references)||!draft.references.length)return null;
+ const coverage=Object.keys(AXES).filter(k=>draft.scores[k]!==null),scores={};
+ if(coverage.join(',')!==draft.coverage.join(',')||draft.scope==='metadata-only'&&coverage.some(k=>['content','interaction','change'].includes(k)))return null;
+ for(const [k,max] of Object.entries(AXES)){const v=draft.scores[k];if(v!==null&&(!num(v)||v<0||v>max))return null;scores[k]=v;}
+ const points=coverage.reduce((n,k)=>n+scores[k],0),maxPoints=coverage.reduce((n,k)=>n+AXES[k],0);
+ if(draft.points!==points||draft.maxPoints!==maxPoints)return null;
+ const base={platform:draft.platform,id:draft.id,key:draft.key,startedAt:draft.startedAt,title:draft.title.trim(),summary:draft.summary.trim(),reason:draft.reason.trim(),scores,coverage,points,maxPoints,scope:draft.scope,observedAt:draft.observedAt};
+ return {kind:'ai-news-draft',publication:'review-required',platform:draft.platform,id:draft.id,key:draft.key,startedAt:draft.startedAt,title:base.title,source:draft.platform==='nico'?'https://live.nicovideo.jp/watch/'+draft.id:'https://kick.com/'+draft.id,observedAt:draft.observedAt,generatedAt:draft.generatedAt,headline:'番組分析｜'+base.title,lede:base.summary,body:base.summary,analysisReason:base.reason,paragraphs:articleParagraphs(base),category:topCategory(scores,coverage),section:draft.platform==='nico'?'ニコニコ生放送':'Kick',scope:draft.scope,model:draft.model,scores,coverage,points,maxPoints,references:draft.references};
+}
+// Backward-compatible alias: the former newspaperDraft() returned only
+// headline+summary; it now returns the full article with the same validity
+// window (review-required, observed within TTL).
+function newspaperDraft(draft,now=Date.now()){return buildArticle(draft,now);}
+// One newspaper edition （号） from fresh articles. The lead article is the
+// most recently observed one; points are never compared across different
+// models, scopes or evidence coverage to pick the lead.
+function buildEdition(articles,now=Date.now()){
+ if(!Array.isArray(articles)||!Number.isFinite(now))return null;
+ const fresh=new Map();
+ for(const a of articles){
+  if(a?.kind!=='ai-news-draft'||a.publication!=='review-required'||typeof a.key!=='string'||!a.key||!['nico','kick'].includes(a.platform)||typeof a.id!=='string'||!a.id||!num(a.observedAt)||a.observedAt>now||now-a.observedAt>TTL)continue;
+  const old=fresh.get(a.key);if(!old||a.observedAt>old.observedAt)fresh.set(a.key,a);
+ }
+ const list=[...fresh.values()].sort((a,b)=>b.observedAt-a.observedAt||a.platform.localeCompare(b.platform)||a.id.localeCompare(b.id)).slice(0,150);
+ if(!list.length)return null;
+ let dateLabel=new Date(now).toISOString().slice(0,10);
+ try{dateLabel=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(new Date(now));}catch{}
+ const sections=[['nico','ニコニコ生放送'],['kick','Kick']].map(([platform,section])=>({platform,section,count:list.filter(a=>a.platform===platform).length})).filter(s=>s.count);
+ return {kind:'ai-newspaper-edition',publication:'review-required',editionAt:now,dateLabel,lead:list[0],articles:list,sections,digest:list.map(a=>a.headline),total:list.length,expiresAt:list[0].observedAt+TTL};
+}
+module.exports={AXES,AXIS_NAMES,evidence,validateDraft,analyze,rankDrafts,newspaperDraft,buildArticle,buildEdition,articleParagraphs,topCategory};

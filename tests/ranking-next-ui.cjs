@@ -49,9 +49,13 @@ assert.equal(publicAiGroups({...publicDoc,publication:'review-required'},live,'n
 assert.ok(worker.includes('"/api/live-ai-reviewed"'));
 console.log('Public AI UI: reviewed only, current home session, model and expiry checks passed');
 
-const editorial=aiEditorial({...publicDoc,rows:[{...a,title:'番組A',references:[{field:'commentDelta',source:'取得数値'}],approvedAt:now,expiresAt:now+300000},{...b,title:'番組B',approvedAt:now,expiresAt:now+300000}]},live,'nico',now);
+const editorial=aiEditorial({...publicDoc,rows:[{...a,title:'番組A',references:[{field:'commentDelta',source:'取得数値'}],approvedAt:now,expiresAt:now+300000,article:{headline:'番組分析｜番組A',lede:a.summary,category:'コメント',section:'ニコニコ生放送',paragraphs:[a.summary,a.reason,'評価項目：コメント 12/20（合計 12/20点・参考評価）','資料範囲：タイトルと取得済み数値のみ。実際の映像・発言は観測していません ／ 観測 '+new Date(now).toISOString()]}},{...b,title:'番組B',approvedAt:now,expiresAt:now+300000}]},live,'nico',now);
 assert.equal(editorial.total,2);assert.equal(editorial.recommendations.length,1);assert.deepEqual(editorial.recommendations[0].items.map(x=>x.id),[b.id,a.id]);assert.equal(editorial.articles[0].url,'https://live.nicovideo.jp/watch/'+a.id);
 assert.deepEqual(editorial.articles[0].references,['commentDelta']);
+assert.equal(editorial.articles[0].headline,'番組分析｜番組A');assert.equal(editorial.articles[0].category,'コメント');assert.equal(editorial.articles[0].paragraphs[2],'評価項目：コメント 12/20（合計 12/20点・参考評価）');
+const tamperedArticleDoc={...publicDoc,rows:[{...a,title:'番組A',approvedAt:now,expiresAt:now+300000,article:{headline:'盛られた見出し',lede:a.summary,category:'コメント',section:'ニコニコ生放送',paragraphs:[a.summary]}}]};
+const tamperedArticle=aiEditorial(tamperedArticleDoc,live,'nico',now);assert.equal(tamperedArticle.articles[0].paragraphs.length,2);assert.equal(tamperedArticle.articles[0].category,'');
+assert.ok(html.includes('AI新聞｜'));assert.ok(html.includes('editorialArticle'));
 assert.equal(aiEditorial({...publicDoc,publication:'review-required'},live,'nico',now).total,0);
 assert.equal(aiEditorial(publicDoc,live,'nico',now+90000).total,0);
 assert.equal(aiEditorial(publicDoc,{...live,stale:true},'nico',now).total,0);

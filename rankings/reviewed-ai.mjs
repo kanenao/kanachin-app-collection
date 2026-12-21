@@ -1,6 +1,17 @@
 // Opt-in reviewed AI publication. Dedicated singleton table; existing gift tables are untouched.
 const AXES={content:25,comments:20,interaction:15,viewers:15,change:15,support:10};
 const TTL=300000,MAX=150,MAX_BYTES=1024*1024,integer=Number.isSafeInteger;
+const AXIS_NAMES={content:'内容',comments:'コメント',interaction:'交流',viewers:'視聴者',change:'展開',support:'応援'};
+// Rebuild the article from validated row fields with the same templates as
+// the local exporter. A supplied article that differs in any character is
+// rejected, so only the exact human-reviewed text can be published.
+function expectedArticle(r,scores,coverage){
+ let best=null,bestRatio=-1;
+ for(const k of Object.keys(AXES)){if(!coverage.includes(k))continue;const ratio=scores[k]/AXES[k];if(ratio>bestRatio){bestRatio=ratio;best=k;}}
+ const scoreLine='評価項目：'+coverage.map(k=>AXIS_NAMES[k]+' '+scores[k]+'/'+AXES[k]).join(' ／ ')+'（合計 '+r.points+'/'+r.maxPoints+'点・参考評価）';
+ const scopeLine='資料範囲：'+(r.scope==='content-excerpt'?'許可済み抜粋と取得済み数値':'タイトルと取得済み数値のみ。実際の映像・発言は観測していません')+' ／ 観測 '+new Date(r.observedAt).toISOString();
+ return {headline:'番組分析｜'+r.title,lede:r.summary,category:best?AXIS_NAMES[best]:'総合',section:r.platform==='nico'?'ニコニコ生放送':'Kick',paragraphs:[r.summary,r.reason,scoreLine,scopeLine]};
+}
 const clean=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>]/u.test(v)?v.trim():null;
 const idOk=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/.test(id):p==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id));
 const fields=['title','viewers','visitors','commentDelta','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'];
@@ -17,7 +28,14 @@ export function validateApproved(d,now=Date.now()){
   const points=coverage.reduce((n,k)=>n+scores[k],0),maxPoints=coverage.reduce((n,k)=>n+AXES[k],0);
   if(r.points!==points||r.maxPoints!==maxPoints||!Array.isArray(r.references)||!r.references.length||r.references.length>8)return null;
   const refs=r.references.map(x=>({field:x?.field,source:clean(x?.source,100)}));if(refs.some(x=>!fields.includes(x.field)||!x.source||x.field==='excerpt'&&r.scope!=='content-excerpt')||new Set(refs.map(x=>x.field)).size!==refs.length)return null;
-  seen.add(r.platform+'|'+r.id);rows.push({platform:r.platform,id:r.id,key:r.key,startedAt:r.startedAt,observedAt:r.observedAt,generatedAt:r.generatedAt,approvedAt:r.approvedAt,expiresAt:r.expiresAt,model:r.model,scope:r.scope,title:clean(r.title,250),summary:clean(r.summary,240),reason:clean(r.reason,180),scores,coverage,points,maxPoints,references:refs});
+  let article=null;
+  if(r.article!==undefined){
+   const exp=expectedArticle({platform:r.platform,title:clean(r.title,250),summary:clean(r.summary,240),reason:clean(r.reason,180),scope:r.scope,observedAt:r.observedAt,points,maxPoints},scores,coverage);
+   const a=r.article;
+   if(!a||typeof a!=='object'||a.headline!==exp.headline||a.lede!==exp.lede||a.category!==exp.category||a.section!==exp.section||!Array.isArray(a.paragraphs)||a.paragraphs.length!==exp.paragraphs.length||a.paragraphs.some((x,i)=>x!==exp.paragraphs[i]))return null;
+   article=exp;
+  }
+  seen.add(r.platform+'|'+r.id);rows.push({platform:r.platform,id:r.id,key:r.key,startedAt:r.startedAt,observedAt:r.observedAt,generatedAt:r.generatedAt,approvedAt:r.approvedAt,expiresAt:r.expiresAt,model:r.model,scope:r.scope,title:clean(r.title,250),summary:clean(r.summary,240),reason:clean(r.reason,180),scores,coverage,points,maxPoints,references:refs,...(article?{article}:{})});
  }
  return {schema:1,publication:'human-reviewed',generatedAt:d.generatedAt,expiresAt:d.expiresAt,rows};
 }
