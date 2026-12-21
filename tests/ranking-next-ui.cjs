@@ -82,3 +82,12 @@ console.log('v23: single-service fixture bytes',JSON.stringify(big).length,'->',
 const route=new Function('url',worker.slice(worker.indexOf('const mainRanking='),worker.indexOf('if(url.pathname==="/rankings/next"'))+';return mainRanking;');
 for(const path of ['/api/ranking-page','/rankings','/live-ranking/'])assert.ok(route(new URL(path,'https://fixture.local')));
 for(const path of ['/api/ranking-page?view=classic','/api/ranking-page?view=standby','/embed/rankings'])assert.ok(!route(new URL(path,'https://fixture.local')));
+const backup=new Function(worker.slice(worker.indexOf('function unlimitedMomentum175('),worker.indexOf('function legacyScoreOverall175('))+worker.slice(worker.indexOf('function rankedBackup('),worker.indexOf('async function rankingBriefResponse('))+';return rankedBackup;')();
+const counters={nico:{status:'ok',fetchedAt:f.fetchedAt,entries:[{id:'lv123456',visitors:50,comments:10},{id:'lv123457',visitors:140},{id:'lv123458'}]},kick:{status:'ok',fetchedAt:f.fetchedAt,entries:[{id:'kickdemo',viewers:37}]}};
+const saved=backup(counters,'nico',now);
+assert.equal(saved.kick,undefined);
+assert.deepEqual(rankRows(saved.nico,'nico','momentum',now).map(x=>x.v),[140,100]);
+assert.equal(saved.nico.entries[2].overallScore,null);
+assert.equal(counters.nico.entries[0].overallScore,undefined);
+assert.equal(backup(counters,'kick',now).kick.entries[0].overallScore,370);
+console.log('Raw snapshot scores for Nico and Kick, missing metrics and service selection passed');
