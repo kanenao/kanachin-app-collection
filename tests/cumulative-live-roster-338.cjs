@@ -141,7 +141,7 @@ console.log('three panels, 24h SQLite advertising history, dedupe, source change
  const at341=1000000,event341=(key,rank=1)=>({key,status:'ok',period:'active',fetchedAt:at341,rows:[{userId:'42',rank,points:100}]});
  const gift341=event341('202612-giftevent-test'),ad341=event341('202612-nicoadevent-test',4),doc341={status:'ok',events:[gift341,ad341]};
  const idx341=(doc,news={status:'stale'},at=at341)=>badge341(doc,()=>new Set(['42']))(news,null,at);
- assert.deepEqual(idx341(doc341).get('42'),{gift:true,ad:true,other:false,live:true,uncertain:false,crown:true});
+ assert.deepEqual(idx341(doc341).get('42'),{gift:true,ad:true,other:false,live:true,uncertain:false,crown:true,events:{[gift341.key]:{active:true,rank:1,crown:true},[ad341.key]:{active:true,rank:4,crown:false}}});
  assert.equal(idx341(doc341,{status:'ok',eventNews:{endedKeys:[gift341.key]}}).get('42').gift,false);
  assert.equal(idx341(doc341,undefined,at341+180001).size,0);
  assert.equal(idx341({status:'ok',events:[{...gift341,period:'upcoming'}]}).size,0);
@@ -158,12 +158,12 @@ console.log('three panels, 24h SQLite advertising history, dedupe, source change
  const core342=next342.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1],members342=new Function(core342+';return publicBadgeMembers342')();
  const now342=1000000,frame342={status:'ok',fetchedAt:new Date(now342).toISOString(),entries:[{id:'lv123456',userId:'42'}]},e342={status:'ok',period:'active',key:'202612-giftevent-test',fetchedAt:now342,rows:[{userId:'42',rank:1,points:20}]};
  const idx342=(event,frame=frame342,now=now342)=>members342({status:'ok',events:event},frame,now);
- assert.deepEqual(idx342([e342,{...e342,key:'202612-nicoadevent-test'}]).get('42'),{gift:true,ad:true,other:false,live:true,crown:true});
+ assert.deepEqual(idx342([e342,{...e342,key:'202612-nicoadevent-test'}]).get('42'),{gift:true,ad:true,other:false,live:true,uncertain:false,crown:true,events:{[e342.key]:{active:true,rank:1,crown:true},'202612-nicoadevent-test':{active:true,rank:1,crown:true}}});
  assert.equal(idx342([e342],{...frame342,stale:true}).get('42').live,false);
  assert.equal(idx342([{...e342,period:'ended'}]).size,0);
  assert.equal(idx342([e342],frame342,now342+180001).size,0);
- const i342=next342.indexOf('const WEB_BADGES337='),z342=next342.indexOf(';\n',i342);
- assert.deepEqual(JSON.parse(next342.slice(i342+'const WEB_BADGES337='.length,z342)),webAssets337);
+ assert.ok(next342.includes("img.src='/assets/event-badges-335/'+file"));
+ for(const [file,bytes] of Object.entries(webAssets337))assert.equal(fs.readFileSync('assets/event-badges-335/'+file).toString('base64'),bytes,file);
  console.log('public next ranking badge membership and original asset parity passed');
  }
 
