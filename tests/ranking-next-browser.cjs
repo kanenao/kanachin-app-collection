@@ -22,7 +22,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  // A cumulative tab must continue refreshing the live AI sidebar.
  allowAI=false;await page.waitForTimeout(16000);await page.locator('#aiHeadlines').getByText('確認済みニュースはまだありません。',{exact:true}).waitFor();assert.ok(await page.locator('#extraPanel').isVisible());allowAI=true;
  await page.getByRole('button',{name:'Kick',exact:true}).click();await page.getByRole('button',{name:'公式イベント',exact:true}).click();await page.getByText('国内テストイベント',{exact:true}).waitFor();
- await page.getByRole('button',{name:'同時視聴',exact:true}).click();await page.getByText('Kick試験配信者',{exact:true}).waitFor();assert.ok(await page.locator('#rows').isVisible());assert.ok(!(await page.locator('#extraPanel').isVisible()));
+ await page.getByRole('button',{name:'同時視聴',exact:true}).click();await page.locator('#rows').getByText('Kick試験配信者',{exact:true}).waitFor();assert.ok(await page.locator('#rows').isVisible());assert.ok(!(await page.locator('#extraPanel').isVisible()));
  assert.equal(await page.getByRole('button',{name:'累計ニコニ広告',exact:true}).isVisible(),false);
  await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'mobile horizontal overflow');
  assert.deepEqual(errors,[]);assert.ok(hits.includes('/api/live-ai-reviewed'));assert.ok(hits.includes('/api/nico-gift-news'));assert.ok(hits.includes('/api/kick-events'));
@@ -48,6 +48,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  assert.equal(await phone.locator('#rows>li').count(),10);
  assert.equal(await phone.locator('#rows .thumb img').count(),0);
  assert.deepEqual(phoneRequests.filter(u=>u.startsWith('/api/')).map(u=>u.split('?')[0]),['/api/home-ranking-data','/api/ranking-brief']);
+ await Promise.all([phone.waitForRequest(r=>r.url().includes('/api/home-ranking-thumbnail?')),phone.locator('#rows summary').first().click()]);
+ assert.equal(phoneRequests.filter(u=>u.includes('/api/home-ranking-thumbnail')).length,1);
  await phone.locator('#moreRows').click();assert.equal(await phone.locator('#rows>li').count(),20);
  await phone.locator('#search').fill('配信者43');
  assert.equal(await phone.locator('#rows .rank').getAttribute('data-pos'),'44');
@@ -67,7 +69,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  }
  assert.deepEqual(errors,[]);console.log('v23: mobile request budget, 10/50 pagination, original position, saved favorite, badges, event pages, Kick and 320-430px passed');
  await phone.close();
- allowAI=false;const fallback=await context.newPage();await fallback.goto(base+'/rankings/next');await fallback.getByRole('button',{name:'AI総合',exact:true}).click();await fallback.locator('#aiHeadlines p').first().waitFor();await fallback.getByText('ニコ試験配信者',{exact:true}).waitFor();assert.match(await fallback.locator('#notice').innerText(),/従来の総合勢い/);assert.ok(!(await fallback.locator('#aiLocal').isVisible()));await fallback.getByRole('button',{name:'AIニュース',exact:true}).click();assert.match(await fallback.locator('#editorialRows').innerText(),/確認済みAI分析を取得できていません/);await context.close();
+ allowAI=false;const fallback=await context.newPage();await fallback.goto(base+'/rankings/next');await fallback.getByRole('button',{name:'AI総合',exact:true}).click();await fallback.locator('#aiHeadlines p').first().waitFor();await fallback.locator('#rows').getByText('ニコ試験配信者',{exact:true}).waitFor();assert.match(await fallback.locator('#notice').innerText(),/従来の総合勢い/);assert.ok(!(await fallback.locator('#aiLocal').isVisible()));await fallback.getByRole('button',{name:'AIニュース',exact:true}).click();assert.match(await fallback.locator('#editorialRows').innerText(),/確認済みAI分析を取得できていません/);await context.close();
  console.log('Next ranking browser: approved AI, fallback, separate cumulative and event tabs, mobile overflow, and no JS errors passed');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

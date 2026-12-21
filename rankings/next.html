@@ -60,13 +60,13 @@ body[data-layout=vertical-compact] #rows{grid-template-columns:repeat(auto-fit,m
  header{padding:8px 10px;gap:6px}header small,.nav,.services a,#layout,.stats .stat:nth-child(2),.spark{display:none}
  header strong{font-size:16px}.services{width:100%;gap:5px}.services button{flex:1;min-height:40px;padding:5px}
  header>a{display:block;font-size:12px}.wrap{display:block;padding:6px}.panel{padding:9px}.side{margin-top:10px;grid-template-columns:1fr}
- .quick{display:flex;gap:4px;margin:0 0 10px}.quick>*{flex:1;padding:6px 2px;font-size:13px;min-height:40px}.quick select{flex:1.25}
+ #support,.side .analysis{display:none}.quick{display:flex;gap:4px;margin:0 0 10px}.quick>*{flex:1;padding:6px 2px;font-size:13px;min-height:40px}.quick select{flex:1.25}
  .heading h1{font-size:17px}.heading p{font-size:11px;margin:3px 0 0}.stats{gap:10px;padding:3px 7px;justify-content:space-between;margin:5px 0}
  .toolbar{gap:5px}.toolbar input{font-size:16px;padding:6px}.toolbar button{font-size:13px;padding:8px 6px}.list li{gap:5px}.score,.rank{font-size:16px}.score{max-width:92px}
  .who a{font-size:15px}.who p{font-size:13px;line-height:1.4}.who .muted{font-size:12px}.who summary{padding:5px 0}.who .extended{display:none}
  body[data-layout] #rows{grid-template-columns:1fr}
  body[data-layout] #rows>li{grid-template-columns:26px minmax(0,1fr) minmax(60px,auto);gap:6px;padding:9px 6px;contain-intrinsic-size:auto 124px}
- body[data-layout] #rows .thumb{display:none}#rows .star{height:40px;width:40px}
+ body[data-layout] #rows .thumb{display:none}#rows .preview{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px;margin-top:6px}#rows .star{height:40px;width:40px}
  .avatar{width:32px;height:32px}.rank small,.score small{font-size:10px}
  #extraRows .score{font-size:14px}.list .who a{font-size:14px}
 }
@@ -121,7 +121,7 @@ a:has(>.home-badge335[data-ready191])>:is(.gn-user-icon245,.gn-avatar337),.gn-us
  <select id="layout" aria-label="表示形式"><option value="horizontal">横型詳細</option><option value="horizontal-compact">横型コンパクト</option><option value="vertical">縦型詳細</option><option value="vertical-compact">縦型コンパクト</option></select>
 </div>
 <section id="aiEditorial" hidden aria-label="AIおすすめ・ニュース"><p id="editorialNote" class="muted" role="status"></p><div id="editorialRows"></div></section><section id="extraPanel" hidden aria-label="累計・公式ランキング"><p id="extraNote" class="muted" role="status"></p><div id="extraRows"></div></section><section id="aiLocal" hidden aria-label="非公開AI評価"><h2 id="aiModeLabel">AI評価</h2><label for="aiCoverage">比較する評価項目</label> <select id="aiCoverage"></select><p id="aiLocalMeta" class="muted"></p><ol id="aiRows" class="list"></ol></section><ol id="rows" class="list" aria-label="順位一覧"></ol><button type="button" id="moreRows" class="refresh" hidden>さらに10件表示</button><p class="empty" id="empty">データ取得中です。</p></main>
-<aside class="side"><div id="support" class="side"></div><section class="panel"><h2>順位変動速報</h2><p class="muted" id="newsStatus">総合勢いの前回比較</p><ol id="news"></ol></section><section class="panel"><h2>AI注目配信</h2><p class="muted">確認済みAI分析から選出。</p><div id="aiSpotlight"></div><button id="openRecommend" class="refresh" type="button">おすすめをもっと見る</button><h2 style="margin-top:14px">AIニュース速報</h2><div id="aiHeadlines"></div><button id="openAiNews" class="refresh" type="button">ニュース一覧</button><hr><details><summary>AI分析のローカル確認</summary><p>未承認の下書きは公開・送信せず、現在のブラウザー内だけで使用します。</p><label for="aiFile">live-ai-drafts.json</label><input id="aiFile" type="file" accept=".json,application/json" style="max-width:100%"><button id="aiClear" type="button" class="refresh">解除</button><p id="aiImportStatus" role="status">未読込</p></details><details><summary>集計と取得状況について</summary><p>ニコニコとKickは別集計。未取得は0と区別し、指標別順位は取得できた番組の範囲で表示します。急上昇は総合順位の前回比較です。AI評価とは別です。</p></details></section></aside></div>
+<aside class="side"><div id="support" class="side"></div><section class="panel"><h2>順位変動速報</h2><p class="muted" id="newsStatus">総合勢いの前回比較</p><ol id="news"></ol></section><section class="panel analysis"><h2>AI注目配信</h2><p class="muted">確認済みAI分析から選出。</p><div id="aiSpotlight"></div><button id="openRecommend" class="refresh" type="button">おすすめをもっと見る</button><h2 style="margin-top:14px">AIニュース速報</h2><div id="aiHeadlines"></div><button id="openAiNews" class="refresh" type="button">ニュース一覧</button><hr><details><summary>AI分析のローカル確認</summary><p>未承認の下書きは公開・送信せず、現在のブラウザー内だけで使用します。</p><label for="aiFile">live-ai-drafts.json</label><input id="aiFile" type="file" accept=".json,application/json" style="max-width:100%"><button id="aiClear" type="button" class="refresh">解除</button><p id="aiImportStatus" role="status">未読込</p></details><details><summary>集計と取得状況について</summary><p>ニコニコとKickは別集計。未取得は0と区別し、指標別順位は取得できた番組の範囲で表示します。急上昇は総合順位の前回比較です。AI評価とは別です。</p></details></section></aside></div>
 <script id="ranking-next-core">
 const METRICS={comments:'コメント',visitors:'来場者',followers:'フォロワー',guide:'電子番組表',ai:'AI総合（準備中）',recommend:'AIおすすめ配信',aiNews:'AIニュース',momentum:'総合勢い',hot:'急上昇（総合順位の前回比較）',viewers:'同時視聴',active:'アクティブ',gift:'番組ギフトpt',ad:'番組ニコニ広告pt',revenue:'累計ギフト・収益',adTotal:'累計ニコニ広告',events:'公式イベント'};
 const number=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
@@ -328,6 +328,7 @@ function decorate(who,r){
 }
 const extraLimits=new Map();
 function choose(m){
+ if(platform==='kick'&&['visitors','gift','ad','adTotal'].includes(m))m='momentum';
  metric=m;mobileLimit=10;paint();void update();
 }
 function navState(){
@@ -365,10 +366,10 @@ function sidebar(f,now,stale){
  const event=nico?events?.events?.find(e=>!e.final&&e.period==='active'):extraData('kick','events',events,now).groups.find(g=>!g.collapsed)?.rows[0];
  const title=nico?event?.title:event?.name;
  const banner=el('button',null,'feature'),image=el('img'),label=el('span',title||'イベント一覧を見る');
- image.alt='';image.src='/assets/event-badges-335/'+(nico&&event?(event.category==='ad-campaign'?'ad':'gift')+'-deluxe-no-crown': 'open')+'.webp';
+ image.alt='開催中';if(title)image.src='/assets/event-badges-335/open.webp';
  image.onerror=()=>image.remove();
  label.prepend(el('small',nico?'ニコニコ生放送':'Kick 国内イベント'));
- banner.append(image,label);banner.onclick=()=>choose('events');section.append(banner);
+ if(title)banner.append(image);banner.append(label);banner.onclick=()=>choose('events');section.append(banner);
  if(nico&&news?.status==='ok'&&now-news.checkedAt<=60000){
   const latest=rows=>rows?.filter(r=>now-r.at<600000).sort((a,b)=>b.at-a.at)[0];
   const gift=latest(news.revenueNews),ad=latest(news.adNews?.events),change=latest(news.eventNews?.changes);
@@ -392,7 +393,19 @@ function sidebar(f,now,stale){
 const clock=v=>new Date(v).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
 
 function publicBadgeNode342(id,members,group,rank){let b=members.get(String(id??'').replace(/^user:/,''));if(!b)return null;if(b.uncertain&&b.broadcast)b={...b,live:true};if(group){const item=b.events[group.eventKey];if(group.phase==='ended'||!item||!item.active&&!b.uncertain)return null;b={...b,crown:item.crown&&item.rank===rank};}const kind=b.gift&&b.ad?'both':b.gift?'gift':b.ad?'ad':'other',slot=b.live?kind:'member',file=slot+(b.live&&kind!=='other'&&!matchMedia('(max-width:759px)').matches?(b.crown?'-deluxe':'-deluxe-no-crown'):'')+'.webp',title=({gift:'公式ギフトイベント',ad:'ニコニ広告イベント',both:'ギフト＋広告イベント',other:'公式イベント',member:'イベント参加中'})[slot]+(b.live?'・LIVE':'・LIVE未確認')+(b.uncertain?'（開催期間未確認）':'');const wrap=el('span',null,'public-event-badge342'),img=el('img');wrap.title=title;img.alt=title;img.loading='lazy';img.onerror=()=>wrap.replaceChildren(el('small',title));img.src='/assets/event-badges-335/'+file;wrap.append(img);if(b.live){const photo=el('img',null,'badge-photo342');photo.alt='';photo.decoding='async';photo.loading='lazy';photo.referrerPolicy='no-referrer';photo.onerror=()=>photo.remove();const uid=String(id).replace(/^user:/,'');photo.src='https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(uid)/10000)+'/'+uid+'.jpg';if(file.includes('no-crown'))wrap.classList.add('badge-no-crown191');else if(file.includes('deluxe'))wrap.classList.add('badge-deluxe342');wrap.append(photo);}return wrap;}
-function publicBadges342(now,board=null){if(mobileLite&&!isExtra(metric)&&brief)return publicBadgeMembers342(brief.official,frames.nico,now,brief.news,board);const c=extraCache.get('nico|events');const n=extraCache.get('nico|revenue');return publicBadgeMembers342(c?.failed?null:c?.doc,frames.nico,now,n?.failed?null:n?.doc,board);}
+let badgeCache;
+function publicBadges342(now,board=null){
+ const c=extraCache.get('nico|events'),n=extraCache.get('nico|revenue');
+ const light=mobileLite&&!isExtra(metric)&&brief;
+ const official=light?brief.official:c?.failed?null:c?.doc;
+ const news=light?brief.news:n?.failed?null:n?.doc;
+ const f=frames.nico;
+ // Reuse the join during search keystrokes only. Re-evaluate timestamps at refresh.
+ if(!board&&badgeCache&&badgeCache.f===f&&badgeCache.official===official&&badgeCache.news===news&&now-badgeCache.at<1000)return badgeCache.value;
+ const value=publicBadgeMembers342(official,f,now,news,board);
+ if(!board)badgeCache={at:now,official,news,f,value};
+ return value;
+}
 function addPublicBadge342(who,id,members,group,rank){const badge=publicBadgeNode342(id,members,group,rank);if(badge)who.prepend(badge);}
 
 const fmt=v=>number(v)===null?'—':v.toLocaleString('ja-JP',{maximumFractionDigits:1});
@@ -477,18 +490,26 @@ function paint(){const now=Date.now(),f=frames[platform],ok=validFrame(f,now),st
  allItems=ranked.filter(({r})=>(metric==='ai'||!only||favorites.has(favoriteId(r)))&&(metric==='ai'||!query||[r.name,r.title,r.kickOriginalName,r.id].join(' ').normalize('NFKC').toLowerCase().includes(query))),items=mobileLite?allItems.slice(0,mobileLimit):allItems,list=by('rows');document.body.dataset.platform=platform;
 for(const b of document.querySelectorAll('button[data-platform]'))b.setAttribute('aria-pressed',String(b.dataset.platform===platform));for(const b of document.querySelectorAll('button[data-metric]')){b.setAttribute('aria-pressed',String(b.dataset.metric===metric));b.hidden=platform==='kick'&&['visitors','gift','ad','adTotal'].includes(b.dataset.metric);}
 navState();
- by('title').textContent=metric==='guide'?'電子番組表｜開始が新しい順':isEditorial(metric)?METRICS[metric]:METRICS[metric]+(platform==='kick'&&metric==='comments'?'（10秒）':platform==='kick'&&metric==='followers'?'（参考）':'')+'ランキング';by('eventsLink').href='/api/ranking-page?rankView='+platform;
-by('source').textContent=ok?(f.home?'自宅サーバー連携':'Cloudflare保存分')+' ／ '+new Date(f.fetchedAt).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'})+(stale?'（前回取得）':''):'取得待ち・未取得';
+ by('title').textContent=metric==='guide'?'電子番組表｜配信中・開始順':isEditorial(metric)?METRICS[metric]:METRICS[metric]+(platform==='kick'&&metric==='comments'?'（10秒）':platform==='kick'&&metric==='followers'?'（参考）':'')+'ランキング';by('eventsLink').href='/api/ranking-page?rankView='+platform;
+by('source').textContent=ok?(f.home?'更新':'保存データ')+' ／ '+new Date(f.fetchedAt).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'})+(stale?'（前回取得）':''):'取得待ち・未取得';
 by('notice').hidden=metric!=='ai'&&!stale;by('notice').textContent=(metric==='ai'?'AI分析は準備中。従来の総合勢いを参考表示しています。':'')+(stale?' 最新取得が確認できないため前回取得分を表示します。':'');
 by('count').textContent=ok?String(f.entries.length):'—';by('known').textContent=ok?String(f.entries.filter(r=>r&&validId(platform,r.id)&&(metric==='hot'?(!stale&&delta(r.rankChange)!==null):value(platform,metric,r,now)!==null)).length):'—';by('shown').textContent=ok?String(items.length):'—';const more=by('moreRows');more.hidden=!mobileLite||isExtra(metric)||isEditorial(metric)||items.length>=allItems.length;more.textContent='さらに'+Math.min(10,Math.max(0,allItems.length-items.length))+'件表示';
-const members=platform==='nico'&&items.length?publicBadges342(now):new Map();const signature=JSON.stringify([platform,metric,stale,items.map(x=>[members.get(userId(x.r)),ranked.indexOf(x),x.r,x.v,value(platform,'viewers',x.r,now),value(platform,'active',x.r,now)])]);if(signature!==lastPaint){lastPaint=signature;list.replaceChildren();for(const [i,x] of items.entries()){const r=x.r,li=el('li'),pos=ranked.indexOf(x)+1,rk=el('div',String(pos),'rank'),movement=delta(r.rankChange);rk.dataset.pos=pos;if(!stale&&(metric==='ai'||metric==='momentum')&&movement!==null)rk.append(el('small',movement>0?'▲'+movement:movement<0?'▼'+Math.abs(movement):'KEEP',movement>0?'up':movement<0?'down':'muted'));
+const members=platform==='nico'&&items.length?publicBadges342(now):new Map();const signature=JSON.stringify([platform,metric,stale,Math.floor(now/60000),items.map(x=>[members.get(userId(x.r)),ranked.indexOf(x),x.r,x.v,value(platform,'viewers',x.r,now),value(platform,'active',x.r,now)])]);if(signature!==lastPaint){lastPaint=signature;list.replaceChildren();for(const [i,x] of items.entries()){const r=x.r,li=el('li'),pos=ranked.indexOf(x)+1,rk=el('div',String(pos),'rank'),movement=delta(r.rankChange);rk.dataset.pos=pos;if(!stale&&(metric==='ai'||metric==='momentum')&&movement!==null)rk.append(el('small',movement>0?'▲'+movement:movement<0?'▼'+Math.abs(movement):'KEEP',movement>0?'up':movement<0?'down':'muted'));
 const thumb=el('div','画像未取得','thumb'),src=mobileLite?null:thumbnailUrl(platform,r);if(src){const img=el('img');img.alt='';img.decoding='async';img.loading='lazy';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>{thumb.textContent='画像未取得';},{once:true});img.src=src;thumb.replaceChildren(img);}
 const who=el('div',null,'who'),link=el('a',r.name||r.id);link.href=(platform==='nico'?'https://live.nicovideo.jp/watch/':'https://kick.com/')+r.id;link.target='_blank';link.rel='noopener noreferrer';if(!stale&&!r.held&&!r.stale&&r.live!==false)thumb.dataset.live='';
  const isNico=platform==='nico',details=isNico?'来場 '+fmt(r.visitors)+'　コメント '+fmt(r.comments)+'　ギフト '+fmt(r.gift)+' pt　広告 '+fmt(r.advertising)+' pt':'コメント（10秒） '+fmt(value(platform,'comments',r,now))+'　フォロワー（参考） '+fmt(r.followers);
- const since=Date.parse(r.startedAt),time=Number.isFinite(since)&&now>=since?clock(since)+' 開始　'+Math.floor((now-since)/60000)+'分経過':'';
+ const since=Date.parse(r.startedAt),mins=Math.floor((now-since)/60000);
+ const time=Number.isFinite(since)&&mins>=0?clock(since)+' 開始'+(stale?'':'　'+(mins>=60?Math.floor(mins/60)+'時間':'')+mins%60+'分経過'):'';
  who.append(link,el('p',r.title||'番組タイトル未取得'),el('p',(isNico?'推定同接 ':'同接 ')+fmt(value(platform,'viewers',r,now))+'　'+(isNico&&number(r.active10m)===null?'推定アクティブ ':'アクティブ ')+fmt(value(platform,'active',r,now)),'muted'),el('p',details,'extended muted'));
  if(time)who.append(el('p',time,'muted'));
- const detail=el('details'),detailKey=platform+'|'+r.id;detail.open=openDetails.has(detailKey);detail.addEventListener('toggle',()=>{if(detail.open)openDetails.add(detailKey);else openDetails.delete(detailKey);if(openDetails.size>300)openDetails.delete(openDetails.values().next().value);});detail.append(el('summary','詳細・観測項目'),el('p','総合勢い '+fmt(r.overallScore)+' ／ 採点項目 '+fmt(r.overallUsed)+' / '+fmt(r.overallTotal)));detail.append(el('p',details));who.append(detail);
+ const detail=el('details'),detailKey=platform+'|'+r.id;detail.open=openDetails.has(detailKey);
+ function preview(){
+  if(!mobileLite||!detail.open||detail.querySelector('img'))return;
+  const src=thumbnailUrl(isNico?'nico':'kick',r);if(!src)return;
+  const img=el('img',null,'preview');img.alt='番組サムネイル';img.loading='lazy';img.decoding='async';
+  img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=src;detail.append(img);
+ }
+ detail.addEventListener('toggle',()=>{if(!detail.isConnected)return;preview();if(detail.open)openDetails.add(detailKey);else openDetails.delete(detailKey);if(openDetails.size>300)openDetails.delete(openDetails.values().next().value);});detail.append(el('summary',mobileLite?'詳細・サムネイル':'詳細を見る'),el('p','総合勢い '+fmt(r.overallScore)+' ／ 採点項目 '+fmt(r.overallUsed)+' / '+fmt(r.overallTotal)));detail.append(el('p',details));preview();who.append(detail);
  if(isNico)addPublicBadge342(who,userId(r),members);
  decorate(who,r);
  if(platform==='kick'&&!stale&&r.kickEvent192?.expiresAt>now&&r.kickEvent192.expiresAt<=now+180000){
@@ -502,7 +523,9 @@ const who=el('div',null,'who'),link=el('a',r.name||r.id);link.href=(platform==='
 const score=el('div',metric==='guide'?clock(x.v):metric==='hot'?'+'+x.v:fmt(x.v),'score');
  const unit=metric==='guide'?'開始':metric==='momentum'?'勢い':metric==='ai'?'勢い（AIではない）':metric==='hot'?'順位上昇':platform==='nico'&&(metric==='viewers'||metric==='active'&&number(r.active10m)===null)?'推定値':METRICS[metric];
  score.append(el('small',unit));if(!mobileLite){const graph=trend(r);if(graph)score.append(graph);}
- if(metric!=='ai')addStar(score,r);li.append(rk,thumb,who,score);list.append(li);}}
+ if(metric!=='ai')addStar(score,r);
+ li.append(rk,thumb,who,score);list.append(li);
+ }}
 by('empty').hidden=items.length>0;by('empty').textContent=ranked.length&&only?'お気に入りに一致する配信がありません。':ranked.length&&query?'検索に一致する配信がありません。':ok?'この指標の比較可能なデータがありません。':'ランキングデータを取得できません。更新をお試しください。';
 sidebar(f,now,stale||!ok);const news=by('news');news.replaceChildren();by('newsStatus').textContent=stale||!ok?'最新の順位比較は未確認':'総合勢いの前回比較（最新取得分）';if(ok&&!stale){const moved=f.entries.filter(r=>r&&validId(platform,r.id)&&delta(r.rankChange)!==null&&r.rankChange!==0).sort((a,b)=>Math.abs(b.rankChange)-Math.abs(a.rankChange)).slice(0,5);for(const r of moved)news.append(el('li',(r.rankChange>0?'▲':'▼')+Math.abs(r.rankChange)+'　'+(r.name||r.id),r.rankChange>0?'up':'down'));}if(!news.children.length)news.append(el('li','変動情報なし・未取得','muted'));paintLocalAI(f,now);if(paintExtra(now))void updateExtra();paintEditorial(f,now);}
 async function request(url){
@@ -511,7 +534,8 @@ async function request(url){
 }
 async function loadBrief(frame,now){
  const ids=[...new Set([...cumulativeLiveIds337(frame,now,staleFrame(frame,now))])].sort().join(',');
- if(!ids||briefBusy||ids===briefKey&&now-briefAt<60000)return;
+ if(!ids){brief=null;briefKey='';return;}
+ if(briefBusy||ids===briefKey&&now-briefAt<60000)return;
  briefBusy=true;
  try{
   const result=await request('/api/ranking-brief?ids='+ids);
