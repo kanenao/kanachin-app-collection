@@ -49,6 +49,8 @@ async function test(browser){
  const ignore=path.resolve('.assetsignore'),ignored=file=>{try{execFileSync('git',['-c','core.excludesFile='+ignore,'check-ignore','-q','--no-index',file]);return true;}catch(e){if(e.status===1)return false;throw e;}};
  if(fs.existsSync('.git')){assert.equal(ignored('assets/event-badges-335/both.webp'),false);assert.equal(ignored('live-ranking-updates/manifest.json'),true);assert.equal(ignored('worker.js'),true);}
  console.log('Stable package, complete LIVE roster, zero gift, latest standings, event dates and provider freshness passed');
+ const unconfirmed=fn({status:'ok',eventNews:{standings:[{...gift,period:'unknown'}]}},snap,now).get(id);
+ assert.ok(unconfirmed.broadcast&&unconfirmed.uncertain&&!unconfirmed.crown&&!unconfirmed.live);
  if(!browser)return;
  const routes={'/api/nico-gift-events':events,'/api/nico-gift-news':news,'/api/home-ranking-data':data,'/api/rankings/compact':snap};
  for(const [name,html] of [['home',dashboard],['old',old],['next',next]]){
@@ -70,7 +72,7 @@ async function test(browser){
    await page.locator(card).first().waitFor({state:'attached',timeout:5000});
    if(name!=='next'){
     const direct=(name==='home'?'#nico-gift-event-list table':'#home-nico-gift-list li')+' '+badge;
-    for(const target of [direct,'.gn-gift-current299 '+badge,'.gn-ad-current299 '+badge,card]){
+    for(const target of [direct,'.gn-gift-current299 .gn-event-line188 '+badge,'.gn-ad-current299 .gn-event-line188 '+badge,card]){
      const icon=page.locator(target).first();await icon.waitFor({state:'attached',timeout:4000});
      assert.equal(await icon.getAttribute(name==='home'?'data-kind':'data-badge325'),'both',target);
      assert.equal(await icon.locator('img').count(),2,target);
@@ -81,6 +83,11 @@ async function test(browser){
    const icon=page.locator(card).first();await icon.scrollIntoViewIfNeeded({timeout:4000});
    await page.waitForFunction(selector=>[...document.querySelectorAll(selector+' img')].filter(i=>i.complete&&i.naturalWidth>0).length>=2,card,{timeout:4000});
    const width=await icon.evaluate(n=>n.getBoundingClientRect().width);assert.ok(width>=32,'badge width '+width);
+   if(name==='next'){
+    await page.getByRole('button',{name:'公式イベント',exact:true}).click();
+    const rows=page.locator('#extraRows .public-event-badge342');await rows.first().waitFor();assert.equal(await rows.count(),2);
+    await page.getByRole('button',{name:'総合勢い',exact:true}).click();
+   }
    await page.setViewportSize({width:390,height:844});
    assert.ok(await icon.evaluate(n=>n.getBoundingClientRect().width>=32));
    assert.deepEqual(errors,[]);console.log(name,'portrait + art rendered on desktop and mobile');
