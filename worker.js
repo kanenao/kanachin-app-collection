@@ -2747,6 +2747,20 @@ function rankingBrief(official,news,ids){
    eventNews:{events:feed.events,endedKeys:feed.endedKeys,standings:pick(feed.standings),latestStandings:pick(feed.latestStandings)}}
  };
 }
+// The shared snapshot contains raw counters. Score a copy for the web
+// ranking only, leaving legacy consumers and stored data untouched.
+function rankedBackup(data,service,now=Date.now()){
+ const out={};
+ for(const kind of ['nico','kick']){
+  if(service&&kind!==service)continue;
+  const frame=data?.[kind];
+  if(frame?.status!=='ok'||!Array.isArray(frame.entries)||frame.entries.length>150)continue;
+  const rows=frame.entries.some(r=>Number.isFinite(r.overallScore))?frame.entries:scoreOverall(frame.entries,kind,now).entries;
+  const entries=rows.map(({scoreBreakdown,scoreContributions,thumbnailCandidates,recentRankHistory,programThumbnails,...r})=>r);
+  out[kind]={status:'ok',fetchedAt:frame.fetchedAt,stale:frame.stale,fromSnapshot:true,entries};
+ }
+ return out;
+}
 async function rankingBriefResponse(request,ctx){
  if(request.method!=='GET')return json({status:'error'},405);
  const input=new URL(request.url).searchParams.get('ids')||'';
@@ -2820,6 +2834,13 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/rankings/next"||url.pathname==="/rankings/next.html"||mainRanking){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:rankingAudienceHtml(rankingNextHtml,await rankingAnalyticsEnv(env),"next"),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'"}});}
  if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings")){const analytics=await rankingAnalyticsEnv(env);return rankingPageResponse(request,html=>rankingAudienceHtml(html,analytics,"legacy"));}
  if(url.pathname==="/"||url.pathname==="/index.html")return homePageResponse(request);
+ if(url.pathname==="/api/ranking-fallback"&&request.method==="GET"){
+  try{
+   const ns=ctx.exports.RankingLiveHub;
+   const result=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot");
+   return json(rankedBackup(await result.json(),url.searchParams.get("service")));
+  }catch{return json({status:"pending"});}
+ }
  if(["/api/nico-snapshot","/api/rankings-snapshot"].includes(url.pathname)&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal"+(url.pathname==="/api/nico-snapshot"?"/nico-snapshot":"/rankings-snapshot"));}catch{return json({status:"pending",entries:[]},200,"no-store");}}
  if(url.pathname==="/api/ranking-notices"&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/ranking-notices");}catch{return json({status:"unavailable"},503,"no-store");}}
  if(url.pathname==="/api/rankings-live"){

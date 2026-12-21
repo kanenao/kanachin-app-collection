@@ -69,6 +69,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow at '+width);
  }
  assert.deepEqual(errors,[]);console.log('v23: mobile request budget, 10/50 pagination, original position, saved favorite, badges, event pages, Kick and 320-430px passed');
+ await phone.route('**/api/home-ranking-data*',route=>route.fulfill({json:{status:'unavailable'}}));
+ await phone.route('**/api/ranking-fallback*',route=>route.fulfill({json:{nico:{...roster,fromSnapshot:true,home:false,entries:[{id:'lv123457',name:'未集計の配信者'}]}}}));
+ await phone.reload();
+ await phone.locator('#rows').getByText('未集計の配信者',{exact:true}).waitFor();
+ assert.equal(await phone.locator('#rows .rank').innerText(),'—');
+ assert.match(await phone.locator('#notice').innerText(),/集計待ち/);
+ assert.equal(await phone.locator('#rows [data-live]').count(),0);
+ assert.deepEqual(errors,[]);
  await phone.close();
  allowAI=false;const fallback=await context.newPage();await fallback.goto(base+'/rankings/next');await fallback.getByRole('button',{name:'AI総合',exact:true}).click();await fallback.locator('#aiHeadlines p').first().waitFor();await fallback.locator('#rows').getByText('ニコ試験配信者',{exact:true}).waitFor();assert.match(await fallback.locator('#notice').innerText(),/従来の総合勢い/);assert.ok(!(await fallback.locator('#aiLocal').isVisible()));await fallback.getByRole('button',{name:'AIニュース',exact:true}).click();assert.match(await fallback.locator('#editorialRows').innerText(),/確認済みAI分析を取得できていません/);await context.close();
  console.log('Next ranking browser: approved AI, fallback, separate cumulative and event tabs, mobile overflow, and no JS errors passed');
