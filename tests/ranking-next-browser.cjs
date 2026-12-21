@@ -39,7 +39,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
   if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
   if(path==='/api/home-ranking-data')return route.fulfill({json:{status:'ok',frames:u.searchParams.get('lite')==='nico'?{nico:roster}:{kick}}});
   if(path==='/api/ranking-brief')return route.fulfill({json:{news:{status:'ok',eventNews:{standings:[{key:'202612-giftevent-test',userId:'50',period:'active',rank:2,points:100,at:now}]}}}});
-  if(path==='/api/nico-gift-events')return route.fulfill({json:{status:'ok',events:[{status:'ok',title:'大会',url:'https://koken.nicovideo.jp/campaign/event/test',period:'active',fetchedAt:now,rows:sample.map((r,i)=>({userId:r.userId,name:r.name,rank:i+1,points:100-i}))}]}});
+  if(path==='/api/nico-gift-events')return route.fulfill({json:{status:'ok',events:[...[1,2].map(i=>({status:'pending',title:'未取得'+i,url:'https://koken.nicovideo.jp/campaign/event/pending'+i,rows:[]})),{status:'ok',title:'大会',url:'https://koken.nicovideo.jp/campaign/event/test',period:'active',fetchedAt:now,rows:sample.map((r,i)=>({userId:r.userId,name:r.name,rank:i+1,points:100-i}))}]}});
   if(path==='/api/nico-gift-news')return route.fulfill({json:{status:'ok',checkedAt:now}});
   if(path.startsWith('/assets/event-badges-335/'))return route.fulfill({path:'.'+path});
   return route.abort();
@@ -60,6 +60,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await phone.locator('#fav').click();
  await phone.locator('[data-quick=events]').click();await phone.locator('#extraRows button').waitFor();
  assert.equal(await phone.locator('#extraRows li').count(),10);
+ assert.match(await phone.locator('#extraRows summary').first().innerText(),/大会/);
+ assert.equal(await phone.locator('#extraRows details[open]').count(),1);
+ assert.equal(await phone.locator('#shown').innerText(),'10');
  await phone.locator('#extraRows button').click();assert.equal(await phone.locator('#extraRows li').count(),20);
  await phone.locator('[data-quick=momentum]').click();
  await phone.getByRole('button',{name:'Kick',exact:true}).click();
@@ -73,7 +76,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await phone.route('**/api/ranking-fallback*',route=>route.fulfill({json:{nico:{...roster,fromSnapshot:true,home:false,entries:[{id:'lv123457',name:'未集計の配信者'}]}}}));
  await phone.reload();
  await phone.locator('#rows').getByText('未集計の配信者',{exact:true}).waitFor();
- assert.equal(await phone.locator('#rows .rank').innerText(),'—');
+ assert.equal(await phone.locator('#rows .rank').textContent(),'—');
  assert.match(await phone.locator('#notice').innerText(),/集計待ち/);
  assert.equal(await phone.locator('#rows [data-live]').count(),0);
  assert.deepEqual(errors,[]);
