@@ -21,8 +21,10 @@ module.exports=async function testSummon(browser){
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);
   let events=[],rows=[],status='ok',hits=0;
-  const frame={status:'ok',home:true,fetchedAt:new Date().toISOString(),entries:[{id:'lv123456',userId:'123',name:'テスト配信者',title:'テスト',startedAt:new Date(now-600000).toISOString(),overallScore:10}]};
-  await page.route('**/*',r=>{const path=new URL(r.request().url()).pathname;if(path==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(path==='/api/nico-gift-news'){hits++;return r.fulfill({json:{status,checkedAt:Date.now(),events,rows}});}if(path==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico:frame,kick:{...frame,entries:[]}}}});return r.fulfill({json:{status:'unavailable',rows:[]}});});
+  const icon=(kind,updated=1)=>'https://ir.cdn.nimg.jp/res/nage/thumbnail/summon_'+kind+'_fixture.png?updatedAt='+updated;
+  const giftWithIcon=(name,key,kind,updated=1)=>({...receipt(name,key,Date.now()-100),thumbnail:icon(kind,updated)});
+  const frame={status:'ok',home:true,fetchedAt:new Date().toISOString(),entries:[{id:'lv123456',userId:'123',name:'テスト配信者',title:'テスト',startedAt:new Date(now-600000).toISOString(),overallScore:10},{id:'lv654321',userId:'456',name:'別の配信者',title:'別番組',startedAt:new Date(now-600000).toISOString(),overallScore:5}]};
+  await page.route('**/*',r=>{const u=new URL(r.request().url()),path=u.pathname;if(u.hostname==='ir.cdn.nimg.jp'&&path.endsWith('_fixture.png'))return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#946bff"/></svg>'});if(path==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(path==='/api/nico-gift-news'){hits++;return r.fulfill({json:{status,checkedAt:Date.now(),events,rows}});}if(path==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico:frame,kick:{...frame,entries:[]}}}});return r.fulfill({json:{status:'unavailable',rows:[]}});});
   try{
    await page.goto('https://fixture.local/rankings/next');
    await page.locator('#summon-controls328').waitFor();
@@ -33,13 +35,20 @@ module.exports=async function testSummon(browser){
    await page.locator('.summon-preview332').click();await overlay.waitFor();assert.match(await overlay.innerText(),/テスト再生/);assert.equal(await page.locator('#rows .summon-card-mark275').count(),0,'demo must not mark real cards');assert.equal(await overlay.getAttribute('data-summon-entry334'),'descend');
    assert.equal(await overlay.locator('svg').count(),1);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await overlay.getByRole('button',{name:'召喚獣演出を閉じる'}).click();
-   events=[receipt('召喚獣・改','e'.repeat(24),Date.now()-100)];await refresh();await overlay.waitFor();const marker=page.locator('#rows .summon-card-mark275');await marker.waitFor();assert.match(await marker.innerText(),/召喚獣 改 受信/);assert.match(await overlay.innerText(),/テスト配信者.*100 pt/s);assert.equal(await overlay.getAttribute('data-summon-entry334'),'dash');
+   events=[giftWithIcon('召喚獣・改','e'.repeat(24),'kai')];await refresh();await overlay.waitFor();const marker=page.locator('#rows .summon-card-mark275');await marker.waitFor();assert.equal(await marker.locator('img').count(),1);assert.equal(await marker.locator('img').getAttribute('alt'),'召喚獣・改');assert.equal(await marker.locator('img').getAttribute('src'),icon('kai'));assert.doesNotMatch(await marker.innerText(),/🐉/);assert.match(await overlay.innerText(),/テスト配信者.*100 pt/s);assert.equal(await overlay.getAttribute('data-summon-entry334'),'dash');
    await overlay.locator('button').click();await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.count(),1,'marker persists after animation');
-   await check.uncheck();events=[receipt('召喚獣','f'.repeat(24),Date.now()-100)];await refresh();assert.equal(await overlay.count(),0);assert.equal(await page.locator('.summon-preview332').isDisabled(),true);await check.check();
+   await check.uncheck();events=[giftWithIcon('召喚獣','f'.repeat(24),'normal')];await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.locator('img').count(),2,'different actual icons remain together');assert.equal(await page.locator('.summon-preview332').isDisabled(),true);await check.check();
    // A receipt received while disabled remains seen, so re-enabling is not a replay.
-   await refresh();assert.equal(await overlay.count(),0);
+   await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.locator('img').count(),2);
+   // Duplicate distinct receipts of the same gift graphic update one icon, not a duplicate.
+   await check.uncheck();events=[giftWithIcon('召喚獣','a'.repeat(24),'normal',2)];await refresh();assert.equal(await marker.locator('img').count(),2);assert.equal(await marker.locator('img[alt="召喚獣"]').getAttribute('src'),icon('normal',2));await check.check();
    status='stale';events=[receipt('召喚獣','1'.repeat(24),Date.now()-100)];await refresh();assert.equal(await overlay.count(),0);
-   status='ok';events=[receipt('5色召喚獣','2'.repeat(24),Date.now()-100)];await refresh();await overlay.waitFor();assert.equal(await overlay.getAttribute('data-summon-entry334'),'spiral');
+   status='ok';events=[giftWithIcon('5色召喚獣','2'.repeat(24),'rainbow')];await refresh();await overlay.waitFor();assert.equal(await overlay.getAttribute('data-summon-entry334'),'spiral');assert.equal(await marker.locator('img').count(),3);assert.equal(await marker.locator('img[alt="5色召喚獣"]').getAttribute('src'),icon('rainbow'));
+   await overlay.locator('button').click();await page.reload();await marker.waitFor();assert.equal(await marker.locator('img').count(),3,'icons persist while same live program remains');
+   await check.uncheck();events=[{...receipt('赤召喚獣','3'.repeat(24),Date.now()-100),thumbnail:'https://untrusted.example/fake.png'}];await refresh();assert.equal(await marker.locator('img').count(),3);assert.match(await marker.locator('.summon-gift-missing278').innerText(),/赤召喚獣.*画像未取得/);assert.doesNotMatch(await marker.innerText(),/🐉/);await check.check();
+   await check.uncheck();events=[{...giftWithIcon('白召喚獣','4'.repeat(24),'white'),id:'lv654321',program:'別の配信者'}];await refresh();
+   const second=page.locator('#rows>li').filter({hasText:'別の配信者'}).locator('.summon-card-mark275');await second.waitFor();assert.equal(await second.locator('img').count(),1);assert.equal(await second.locator('img').getAttribute('alt'),'白召喚獣');
+   const firstCard=page.locator('#rows>li').filter({hasText:'テスト配信者'}).locator('.summon-card-mark275');assert.equal(await firstCard.locator('img').count(),3);assert.equal(await firstCard.locator('img[alt="白召喚獣"]').count(),0);await check.check();
    await page.locator('button[data-platform="kick"]').click();assert.equal(await overlay.count(),0);assert.equal(await page.locator('#rows .summon-card-mark275:visible').count(),0);assert.equal(await page.locator('#summon-controls328').isVisible(),false);
    assert.deepEqual(errors,[]);
   }finally{await page.close();}
