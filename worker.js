@@ -3669,16 +3669,21 @@ async function cfKickEvents143(request){
 }
 
 async function cfThumbHistory175(request){
- const u=new URL(request.url),kind=u.searchParams.get('platform'),id=u.searchParams.get('id')||'',image=u.pathname==='/api/thumb-history-image',frame=u.searchParams.get('frame')||'';
+ const u=new URL(request.url),kind=u.searchParams.get('platform'),id=u.searchParams.get('id')||'',image=u.pathname==='/api/thumb-history-image',frame=u.searchParams.get('frame')||'',beforeRaw=u.searchParams.get('before'),before=beforeRaw===null?null:Number(beforeRaw);
  if(request.method!=='GET')return new Response(null,{status:405});
- if(!(kind==='niconico'?/^lv\d{5,15}$/.test(id):kind==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id))||image&&!/^[a-f0-9]{32}$/.test(frame))return new Response(null,{status:400});
- const path=u.pathname+'?platform='+kind+'&id='+encodeURIComponent(id)+(image?'&frame='+frame:'');
+ if(!(kind==='niconico'?/^lv\d{5,15}$/.test(id):kind==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id))||image&&!/^[a-f0-9]{32}$/.test(frame)||beforeRaw!==null&&(image||!/^\d{1,15}$/.test(beforeRaw)||!Number.isSafeInteger(before)||before<=0))return new Response(null,{status:400});
+ const path=u.pathname+'?platform='+kind+'&id='+encodeURIComponent(id)+(image?'&frame='+frame:before!==null?'&before='+before:'');
  try{
   if(image){const response=await fetch(HOME_RANKING_ORIGIN+path,{redirect:'error',signal:AbortSignal.timeout(6000),headers:{accept:'image/jpeg,image/png,image/webp'}});const result=await readHomeImage(response,524288);return result?new Response(result.bytes,{headers:{'Content-Type':result.type,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}}):new Response(null,{status:404});}
-  const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},16384));
-  if(d?.schema!==1||!Array.isArray(d.frames)||d.frames.length>30)throw Error();
-  const now=Date.now(),start=d.startedAt;
-  const frames=Number.isSafeInteger(start)&&start<=now?d.frames.filter(f=>/^[a-f0-9]{32}$/.test(f?.id||'')&&Number.isSafeInteger(f.at)&&f.at>=start&&f.at<=now+30000&&now-f.at<=43200000&&f.elapsed===Math.floor((f.at-start)/1000)).map(({id,at,elapsed})=>({id,at,elapsed})):[];
-  return json({schema:1,startedAt:Number.isSafeInteger(start)?start:null,frames},200,'no-store');
+  const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},32768));
+  if(d?.schema!==1||!Array.isArray(d.frames)||d.frames.length>120)throw Error('invalid history');
+  const now=Date.now(),start=d.startedAt,seen=new Set();
+  if(!Number.isSafeInteger(start)||start<=0||start>now)throw Error('invalid start');
+  const frames=d.frames.map(f=>{if(!/^[a-f0-9]{32}$/.test(f?.id||'')||seen.has(f.id)||!Number.isSafeInteger(f.at)||f.at<start||f.at>now+30000||before!==null&&f.at>=before||f.elapsed!==Math.floor((f.at-start)/1000))throw Error('invalid frame');seen.add(f.id);return {id:f.id,at:f.at,elapsed:f.elapsed};}).sort((a,b)=>a.at-b.at);
+  const total=Number.isSafeInteger(d.total)&&d.total>=frames.length?d.total:null;
+  const olderBefore=Number.isSafeInteger(d.olderBefore)&&d.olderBefore>0&&frames.length&&d.olderBefore===frames[0].at&&(before===null||d.olderBefore<before)?d.olderBefore:null;
+  // The home API returns up to 120 frames per page, not 30. Preserve the verified
+  // cursor and total, and never drop older pictures from the same broadcast.
+  return json({schema:1,startedAt:start,frames,total,olderBefore,unlimited:d.unlimited===true,storageError:!!d.storageError},200,'no-store');
  }catch{return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});}
 }
