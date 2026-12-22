@@ -2209,6 +2209,7 @@ function directHomeWebhook(d,now=Date.now()){
  const age=now-Date.parse(d?.updatedAt);
  return d?.server==="LIVE Ranking Server"&&/^hybrid-v\d+\.\d+\.\d+$/.test(d.mode||"")&&Number.isFinite(age)&&age>=-30000&&age<=45000&&d.kickHomeWebhook?.enabled===true&&d.kickHomeWebhook?.configured===true;
 }
+
 function enhancedHomeFrames(d,now=Date.now()){
  if(d?.server!=="LIVE Ranking Server"||!/^hybrid-v\d+\.\d+\.\d+$/.test(d.mode||"")||!["OK","partial"].includes(d.status))return null;
  const age=now-Date.parse(d.updatedAt);if(!Number.isFinite(age)||age< -30000||age>45000)return null;
@@ -2243,6 +2244,7 @@ function enhancedHomeFrames(d,now=Date.now()){
    const validLedgerTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now+60000;
    if(type==="nico"){
     const p=r.nicoProfile157,at=p?.achievementAt159??p?.checkedAt;
+    const uid=nicoPublicIdentity265(row),publicProfile=nicoPublicProof265(p,uid,now);if(publicProfile){row.userId=uid;row.publicProfile=publicProfile;}
     if(p&&p.id===row.userId&&/^[1-9]\d{0,14}$/.test(p.id)&&!row.channelId&&!['official','channel'].includes(row.providerKind)&&validLedgerTime(at)&&now-at<=86400000&&typeof p.achievement==='string'&&p.achievement.trim())row.nicoProfile157={id:p.id,achievement:text(p.achievement,180),achievementAt159:at,legend159:p.legend159===true,achievementStatus:p.achievementStatus==='stale'?'stale':'verified'};
     const g=r.nicoGiftLifetime;if(g?.schema===1&&g.complete===false&&num(g.points)!==null&&num(g.programs)>0&&validLedgerTime(g.since)&&validLedgerTime(g.checkedAt))row.nicoGiftLifetime={schema:1,points:g.points,programs:g.programs,since:g.since,checkedAt:g.checkedAt,complete:false};}
    else{const g=r.kickGiftLifetime;if(g?.schema===1&&g.complete===false){const out={schema:1,complete:false};for(const k of ["kicks","subscriptions"]){const v=g[k];if(v&&["total","today","week","month"].every(x=>num(v[x])!==null&&v[x]<=v.total)&&validLedgerTime(v.since)&&validLedgerTime(v.checkedAt))out[k]={total:v.total,today:v.today,week:v.week,month:v.month,since:v.since,checkedAt:v.checkedAt};}if(out.kicks||out.subscriptions)row.kickGiftLifetime=out;}}
@@ -2284,6 +2286,60 @@ function enhancedHomeFrames(d,now=Date.now()){
   frames[type]={home:true,status:"ok",stale:d[kind+"Stale"]!==false,source:"自宅サーバー / "+text(d[kind+"Source"],100),metric:"自宅サーバー総合勢い",fetchedAt:new Date(at).toISOString(),snapshotAt:text(d.updatedAt,50),overallUsed:new Set(used).size,overallTotal:total,entries};
  }
  return Object.keys(frames).length===2?{status:"ok",frames,checkedAt:now,snapshotAt:text(d.updatedAt,50)}:null;
+}
+
+function nicoPublicSns265(type,raw){
+ if(typeof raw!=="string"||raw.length>400)return "";
+ try{const u=new URL(raw);if(u.protocol!=="https:"||u.username||u.password||u.port)return "";
+ const h=u.hostname.toLowerCase(),p=u.pathname;
+ if(type==="twitter"&&["x.com","www.x.com","twitter.com","www.twitter.com"].includes(h)&&/^\/[a-zA-Z0-9_]{1,15}\/?$/.test(p)&&!/^\/(?:home|search|explore|intent|share|settings|messages)\/?$/i.test(p))return "https://x.com"+p.replace(/\/$/,"");
+ if(type==="youtube"&&["youtube.com","www.youtube.com","m.youtube.com"].includes(h)&&/^\/(?:channel\/[a-zA-Z0-9_-]+|(?:c|user)\/[a-zA-Z0-9_.-]+|@[a-zA-Z0-9_.-]+)\/?$/.test(p))return "https://www.youtube.com"+p.replace(/\/$/,"");
+ if(type==="instagram"&&["instagram.com","www.instagram.com"].includes(h)&&/^\/[a-zA-Z0-9_.]{1,30}\/?$/.test(p)&&!/^\/(?:accounts|explore|reels|direct|p|stories)\/?$/i.test(p))return "https://www.instagram.com"+p.replace(/\/$/,"");
+ }catch{}return "";
+}
+function nicoPublicChannel265(value){
+ if(!value||typeof value!=="object"||Array.isArray(value)||value.status==="none")return null;
+ let url="";try{const u=new URL(value.url??value.channelUrl??value.pageUrl);if(u.origin==="https://ch.nicovideo.jp"&&!u.username&&!u.password&&!u.port&&/^\/(?:channel\/)?[a-zA-Z0-9_-]{1,100}\/?$/.test(u.pathname)&&!/^\/(?:channel|static|search|ranking|login|my|help|terms)\/?$/i.test(u.pathname))url=u.origin+u.pathname.replace(/\/$/,"");}catch{}
+ const id=String(value.id??value.channelId??"");if(!url&&/^(?:ch)?[1-9]\d{0,14}$/.test(id))url="https://ch.nicovideo.jp/ch"+id.replace(/^ch/,"");
+ if(!url)return null;const name=typeof(value.name??value.title)==="string"?(value.name??value.title).replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,100):"";
+ return {url,...(name?{name}:{})};
+}
+function nicoPublicIdentity265(row){
+ const uid=String(row?.userId??""),p=String(row?.profileUrl??"");
+ if(row?.channelId||["channel","official"].includes(String(row?.providerKind??"").toLowerCase())||/^https:\/\/ch\.nicovideo\.jp\//.test(p))return "";
+ const url=/^https:\/\/(?:www\.)?nicovideo\.jp\/user\/([1-9]\d{0,14})(?:\/live_programs)?\/?$/.exec(p)?.[1]||"";
+ if(uid&&url&&uid!==url)return "";const id=uid||url;return /^[1-9]\d{0,14}$/.test(id)?id:"";
+}
+function nicoPublicProof265(raw,id,now=Date.now()){
+ if(!/^[1-9]\d{0,14}$/.test(id)||String(raw?.id)!==id||raw?.partial168===true||!Number.isSafeInteger(raw?.checkedAt)||raw.checkedAt>now||now-raw.checkedAt>=86400000)return null;
+ const socials={};for(const kind of ["twitter","youtube","instagram"]){const url=nicoPublicSns265(kind,raw.socialLinks?.[kind]);if(url)socials[kind]=url;}
+ const channel=nicoPublicChannel265(raw.userChannel159);
+ return {id,url:"https://www.nicovideo.jp/user/"+id,source:"ニコニコ公式プロフィール",profileCheckedAt:raw.checkedAt,checkedAt:raw.checkedAt,premium:typeof raw.premium==="boolean"?raw.premium:null,socials,channel,...(Number.isSafeInteger(raw.followers)&&raw.followers>=0&&raw.followers<=1e9?{followers:raw.followers}:{})};
+}
+function parseNicoPublic265(html,id,now=Date.now()){
+ if(typeof html!=="string"||html.length>2500000||!/^[1-9]\d{0,14}$/.test(id))return null;
+ const tags=[...html.matchAll(/<div\b[^>]*\bid\s*=\s*["']js-initial-userpage-data["'][^>]*>/gi)];
+ if(tags.length!==1)return null;const raw=/\bdata-initial-data\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tags[0][0]);if(!raw)return null;
+ const decode=s=>s.replace(/&(?:quot|amp|lt|gt|apos|#\d{1,7}|#x[0-9a-f]{1,6});/gi,x=>{const v=x.slice(1,-1).toLowerCase(),fixed={quot:'"',amp:'&',lt:'<',gt:'>',apos:"'"};if(Object.hasOwn(fixed,v))return fixed[v];const n=v.startsWith("0x")?parseInt(v.slice(2),16):v.startsWith("#x")?parseInt(v.slice(2),16):Number(v.slice(1));return Number.isInteger(n)&&n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):x;});
+ let data;try{data=JSON.parse(decode(raw[1]??raw[2]));}catch{return null;}
+ const details=data?.state?.userDetails?.userDetails,u=details?.user;if(details?.type!=="user"||String(u?.id)!==id)return null;
+ const socialLinks={};for(const item of Array.isArray(u.sns)?u.sns:[]){const url=nicoPublicSns265(item?.type,item?.url);if(url&&!socialLinks[item.type])socialLinks[item.type]=url;}
+ return nicoPublicProof265({id,checkedAt:now,premium:u.isPremium,socialLinks,userChannel159:u.userChannel,followers:u.followerCount},id,now);
+}
+async function nicoPublicProfiles265(request){
+ if(request.method!=="GET")return json({status:"error"},405);
+ const input=new URL(request.url).searchParams.get("ids")||"";
+ if(!/^[1-9]\d{0,14}(,[1-9]\d{0,14}){0,5}$/.test(input))return json({status:"error",profiles:[]},400);
+ const now=Date.now(),ids=[...new Set(input.split(","))];
+ const profiles=await Promise.all(ids.map(async id=>{
+  const key=new Request(new URL("/__cache/nico-public-profile-265/"+id,request.url));
+  try{const cached=await caches.default.match(key);if(cached){const d=await cached.json();if(d.id===id&&Number.isFinite(d.at)&&d.at<=now&&now-d.at<(d.profile?1800000:120000))return d.profile;}}catch{}
+  let profile=null;
+  try{const html=await fetchBounded("https://www.nicovideo.jp/user/"+id,{headers:{accept:"text/html","accept-language":"ja"}},2500000);profile=parseNicoPublic265(html,id,Date.now());}catch{}
+  try{await caches.default.put(key,json({id,at:Date.now(),profile},200,profile?"public, max-age=1800":"public, max-age=120"));}catch{}
+  return profile;
+ }));
+ return json({status:"ok",profiles:profiles.filter(Boolean)},200,"no-store");
 }
 
 function homeThumbnailTarget(service,id){
@@ -2736,7 +2792,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
- const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 chatCounts chatWindowSeconds chatPartial sampledAt'.split(' ');
+ const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,entries}}};
 }
@@ -2819,6 +2875,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==="/api/nico-public-profiles")return nicoPublicProfiles265(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
