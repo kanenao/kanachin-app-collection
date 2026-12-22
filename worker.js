@@ -3674,7 +3674,13 @@ async function cfThumbHistory175(request){
  if(!(kind==='niconico'?/^lv\d{5,15}$/.test(id):kind==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id))||image&&!/^[a-f0-9]{32}$/.test(frame)||beforeRaw!==null&&(image||!/^\d{1,15}$/.test(beforeRaw)||!Number.isSafeInteger(before)||before<=0))return new Response(null,{status:400});
  const path=u.pathname+'?platform='+kind+'&id='+encodeURIComponent(id)+(image?'&frame='+frame:before!==null?'&before='+before:'');
  try{
-  if(image){const response=await fetch(HOME_RANKING_ORIGIN+path,{redirect:'error',signal:AbortSignal.timeout(6000),headers:{accept:'image/jpeg,image/png,image/webp'}});const result=await readHomeImage(response,524288);return result?new Response(result.bytes,{headers:{'Content-Type':result.type,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}}):new Response(null,{status:404});}
+  if(image){
+   // Use the same fixed-origin manual relay as current ranking thumbnails.
+   // Redirects are not followed; every returned byte is still verified.
+   const response=await fetch(HOME_RANKING_ORIGIN+path,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{accept:'image/webp,image/jpeg,image/png'}});
+   const result=await readHomeImage(response,524288);
+   return result?new Response(result.bytes,{headers:{'Content-Type':result.type,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}}):new Response(null,{status:response.status===404?404:503,headers:{'Cache-Control':'no-store'}});
+  }
   const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},32768));
   if(d?.schema!==1||!Array.isArray(d.frames)||d.frames.length>120)throw Error('invalid history');
   const now=Date.now(),start=d.startedAt,seen=new Set();

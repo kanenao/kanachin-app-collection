@@ -19,6 +19,12 @@ module.exports=async function testV23(browser){
  for(let i=0;i<3;i++){const res=await proxy267(new Request('https://fixture.local'+historyPath+(cursor267?'&before='+cursor267:'')));assert.equal(res.status,200);const d=await res.json();assert.equal(d.total,247);assert.equal(d.unlimited,true);assert.equal(d.frames.length,i===2?7:120);all267.push(...d.frames.map(f=>f.id));cursor267=d.olderBefore;}
  assert.equal(cursor267,null);assert.equal(new Set(all267).size,247);assert.ok(calls267[1].includes('&before='));
  assert.equal((await proxy267(new Request('https://fixture.local'+historyPath+'&before=bad'))).status,400);
+ const image267=Uint8Array.from([255,216,255,224,0,16,74,70,73,70,0,1,255,217]);
+ const imgStart=worker.indexOf('function homeImageType('),imgEnd=worker.indexOf('const AUTO_GIFT_KINDS',imgStart);
+ const imageProxy267=vm.runInNewContext(worker.slice(imgStart,imgEnd)+worker.slice(worker.indexOf('async function cfThumbHistory175('))+';cfThumbHistory175',{URL,Request,Response,Uint8Array,AbortSignal,HOME_RANKING_ORIGIN:'https://home.example',fetch:async(url,options)=>{assert.equal(options.redirect,'manual');assert.equal(options.method,'GET');assert.ok(url.startsWith('https://home.example/api/thumb-history-image?'));return new Response(image267,{headers:{'Content-Type':'image/jpeg'}});}});
+ const img=await imageProxy267(new Request('https://fixture.local'+historyPath.replace('history?','history-image?')+'&frame='+history267[0].id));
+ assert.equal(img.status,200);assert.equal(img.headers.get('Content-Type'),'image/jpeg');assert.equal((await img.arrayBuffer()).byteLength,image267.length);
+
  const current=Date.now(),banner='https://nicolive-img.cdn.nimg.jp/s/nicolive/program-pictures/prod-signpost_banner_wide_picture-883/event-banner-wide_1796692163667.png/r1280x720l.png?key=abc';
  const card=(id,state,url,image)=>({id,displayName:'公式イベント '+id,currentStatus:state,links:{url},schedule:{endTime:new Date(current+60000).toISOString()},images:[{imageType:'WIDE',url:image}]});
  const raw={meta:{status:200},data:{eventBanners:[card(1,'ACTIVE','https://blog.nicovideo.jp/niconews/17825',banner),card(2,'ENDED','https://blog.nicovideo.jp/niconews/16422',banner),card(3,'ACTIVE','https://bad.example/x',banner),card(4,'ACTIVE','https://blog.nicovideo.jp/niconews/18369','https://bad.example/x.png')]}};
