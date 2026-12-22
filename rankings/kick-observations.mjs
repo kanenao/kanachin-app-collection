@@ -9,7 +9,8 @@ export function kickObservationInput(frame,now=Date.now()){
  for(const r of frame.entries.slice(0,MAX)){
   const at=r.viewerObservedAt287,start=Date.parse(r.startedAt);
   if(!validId(r.id)||seen.has(r.id)||r.held||r.stale||r.live===false||!time(at)||at>now||now-at>90000||!time(start)||start>at||!count(r.viewers))continue;
-  seen.add(r.id);out.push({id:r.id,start,at,value:r.viewers,name:String(r.name||r.id).slice(0,100),broadcaster:r.viewerBroadcasterId288??null});
+  const chatAt=Date.parse(r.webhookChatSampledAt),engagement=r.chatSubscriptionVerified===true&&r.webhookChatWindowSeconds===30&&r.webhookActiveWindowSeconds===600&&count(r.webhookChatReceived)&&count(r.webhookActiveReceived)&&time(chatAt)&&chatAt>=start&&chatAt<=now&&now-chatAt<=45000&&Math.abs(chatAt-at)<=45000?[chatAt,r.viewers,r.webhookChatReceived,r.webhookActiveReceived]:null;
+  seen.add(r.id);out.push({id:r.id,start,at,value:r.viewers,name:String(r.name||r.id).slice(0,100),broadcaster:r.viewerBroadcasterId288??null,engagement});
  }return out;
 }
 function validSample(r,now){return validId(r?.id)&&time(r.start)&&time(r.at)&&r.start<=r.at&&r.at<=now&&now-r.at<=90000&&count(r.value);}
@@ -30,7 +31,10 @@ export function nextKickObservations(old,input,now=Date.now()){
    }
    points.push([r.at,r.value]);changed=true;
   }
-  rows.push({id:r.id,start:r.start,name:String(r.name||r.id).slice(0,100),broadcaster:Number.isSafeInteger(r.broadcaster)&&r.broadcaster>0?r.broadcaster:null,points:points.slice(-61)});
+  const engagement=p?.start===r.start&&Array.isArray(p.engagement)?p.engagement.filter(x=>Array.isArray(x)&&x[0]>=now-12*60000&&x[0]<=now):[];
+  const q=r.engagement,lastEngagement=engagement.at(-1);
+  if(Array.isArray(q)&&q.length===4&&time(q[0])&&q[0]>=r.start&&q[0]<=now&&Math.abs(q[0]-r.at)<=45000&&now-q[0]<=45000&&q.slice(1).every(count)&&q[1]===r.value&&(!lastEngagement||q[0]-lastEngagement[0]>=30000)){engagement.push(q);changed=true;}
+  rows.push({id:r.id,start:r.start,name:String(r.name||r.id).slice(0,100),broadcaster:Number.isSafeInteger(r.broadcaster)&&r.broadcaster>0?r.broadcaster:null,points:points.slice(-61),engagement:engagement.slice(-24)});
  }
  if(!changed)return {state:prev,changed:false,newEvents:[]};
  const newEvents=correlateKickSurges288(surges,drops);
@@ -39,14 +43,23 @@ export function nextKickObservations(old,input,now=Date.now()){
  const pending=newEvents.map(e=>e.sourceStatus==='unknown'?missing.filter(x=>departureMatches288(e,x)):[]);
  const used=new Map();for(const arr of pending)for(const x of arr)used.set(x.id,(used.get(x.id)||0)+1);
  let checks=0;for(let i=0;i<newEvents.length;i++){const arr=pending[i];if(arr.length===1&&used.get(arr[0].id)===1&&checks<3){newEvents[i].departureCheck=arr[0];checks++;}const e=newEvents[i];events.set(e.id+'|'+e.start+'|'+e.at,e);}
+ const followups=[];const current=new Map(rows.map(r=>[r.id,r]));
+ // Measure the receiver's actual total viewer count 15/30 minutes after the observed increase.
+ // Same-session, actual points only; never infer individual raid arrivals or departures.
+ for(const e of events.values()){const tr=current.get(e.id);if(!tr||tr.start!==e.start)continue;
+  for(const minutes of [15,30]){const target=e.at+minutes*60000;if(e.followups?.[minutes]||target>now)continue;const p=tr.points.find(p=>p[0]>=target&&p[0]<=target+90000);if(!p)continue;
+   e.followups={...e.followups,[minutes]:{at:p[0],viewers:p[1]}};followups.push({id:e.id,start:e.start,at:e.at,minutes,observedAt:p[0],viewers:p[1]});
+  }
+ }
  const state={schema:1,lastWrite:now,tracks:rows,events:[...events.values()].sort((a,b)=>b.at-a.at).slice(0,100)};
  // A single bounded persisted record; avoid per-channel writes and extra upstream traffic.
  if(JSON.stringify(state).length>115000)for(const r of state.tracks)r.points=r.points.slice(-30);
- return {state,changed:true,newEvents,growthEvents:growth.sort((a,b)=>b.delta-a.delta||a.id.localeCompare(b.id)).slice(0,5)};
+ if(JSON.stringify(state).length>115000)for(const r of state.tracks)r.engagement=r.engagement.slice(-16);
+ return {state,changed:true,newEvents,followups,growthEvents:growth.sort((a,b)=>b.delta-a.delta||a.id.localeCompare(b.id)).slice(0,5)};
 }
 export function publicKickObservations(state,now=Date.now()){
  const ok=state?.schema===1&&time(state.lastWrite)&&state.lastWrite<=now&&now-state.lastWrite<=3*H;
- return {status:ok?'ok':'waiting',checkedAt:now,observedAt:ok?state.lastWrite:null,tracks:ok?state.tracks.map(r=>({...r,points:r.points.filter(p=>p[0]>=now-TTL&&p[0]<=now)})).filter(r=>r.points.length):[],events:ok?state.events.filter(e=>e.at>=now-3*H&&e.at<=now).map(({departureCheck,...e})=>e):[]};
+ return {status:ok?'ok':'waiting',checkedAt:now,observedAt:ok?state.lastWrite:null,tracks:ok?state.tracks.map(r=>({...r,points:r.points.filter(p=>p[0]>=now-TTL&&p[0]<=now),engagement:(r.engagement||[]).filter(p=>p[0]>=now-12*60000&&p[0]<=now)})).filter(r=>r.points.length):[],events:ok?state.events.filter(e=>e.at>=now-3*H&&e.at<=now).map(({departureCheck,...e})=>e):[]};
 }
 
 // Archive keys sort by real observation time. No TTL, age pruning, or fixed record limit.
@@ -66,6 +79,7 @@ function archiveEvent288(e){
   out.sourceStatus='correlated';
  }else if(e.sourceStatus==='ambiguous')out.sourceStatus='ambiguous';
  if(out.sourceStatus==='unknown'&&departureMatches288(out,e.departureCheck))out.departureCheck=e.departureCheck;
+ for(const m of [15,30]){const q=e.followups?.[m];if(q&&time(q.at)&&q.at>=e.at+m*60000&&q.at<=e.at+m*60000+90000&&count(q.viewers))out.followups={...out.followups,[m]:{at:q.at,viewers:q.viewers}};}
  const ref=suppliedReference288(out);if(ref)out.reference=ref;
  return out;
 }
@@ -142,4 +156,20 @@ export async function readGrowthArchive289(storage,cursor,now=Date.now()){
  const data=await storage.list({prefix:GROWTH289,reverse:true,limit:PAGE289+1,...(cursor?{end:cursor}:{})});
  const entries=[...data.entries()],page=entries.slice(0,PAGE289),rows=page.flatMap(([,rs])=>rs).filter(e=>growthRecord289(e)).sort((a,b)=>b.at-a.at||b.delta-a.delta||a.id.localeCompare(b.id));
  return {status:'ok',retention:'no-expiry',checkedAt:now,rows,nextCursor:entries.length>PAGE289?page.at(-1)[0]:null};
+}
+
+// Recent correction evidence is independent of which archive page is visible.
+export async function recentRaidEvidence290(storage,state,now=Date.now()){
+ const events=(state?.events||[]).filter(e=>e.at<=now&&now-e.at<3*H&&(e.sourceStatus==='correlated'||e.departureCheck||suppliedReference288(e))).slice(0,100);
+ if(!events.length)return [];
+ const saved=await storage.get(events.map(archiveKey288));
+ return events.flatMap(e=>{const row=saved.get(archiveKey288(e))||archiveEvent288(e);if(!row||!(row.sourceStatus==='correlated'||row.sourceStatus==='ended-candidate'||row.reference))return [];const {departureCheck,...out}=row;return [out];});
+}
+
+export async function saveRaidFollowups290(storage,updates){
+ if(!Array.isArray(updates)||!updates.length)return;
+ const grouped=new Map();for(const q of updates){if(!validId(q?.id)||!time(q.start)||!time(q.at)||q.start>q.at||![15,30].includes(q.minutes)||!time(q.observedAt)||q.observedAt<q.at+q.minutes*60000||q.observedAt>q.at+q.minutes*60000+90000||!count(q.viewers))continue;const k=archiveKey288(q);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(q);}
+ const keys=[...grouped.keys()];if(!keys.length)return;const saved=await storage.get(keys),write={};
+ for(const [key,qs] of grouped){const row=saved.get(key);if(!row)continue;const followups={...row.followups};let changed=false;for(const q of qs)if(!followups[q.minutes]){followups[q.minutes]={at:q.observedAt,viewers:q.viewers};changed=true;}if(changed)write[key]={...row,followups};}
+ if(Object.keys(write).length)await storage.put(write);
 }

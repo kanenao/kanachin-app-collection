@@ -4,6 +4,7 @@ module.exports=async function testV23(browser){
  await import('./kick-observations-287.mjs');
  await import('./kick-raid-archive-288.mjs');
  await import('./kick-growth-archive-289.mjs');
+ await import('./kick-estimates-290.mjs');
  await import('./kick-followers-286.mjs');
  await import('./ai-desk.test.mjs');
  await import('./live-reporter.test.mjs');
@@ -415,6 +416,7 @@ module.exports=async function testV23(browser){
    assert.match(await savedRaid288.innerText(),/提供資料の参考値/);assert.equal(await page.locator('#kiSide a[href*="shobon-ranking.com"]').count(),0);
    const savedGrowth=page.locator('#kiSide .ki-growth287').getByText('3日前の増加記録',{exact:true});await savedGrowth.waitFor();await page.locator('#kiSide [data-growth-older289]').click();await page.locator('#kiSide .ki-growth287').getByText('4日前の増加記録',{exact:true}).waitFor();assert.ok(await savedGrowth.count());
    await page.locator('#kiSide [data-raid-older288]').click();const older=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'さらに古い保存記録'});await older.waitFor();assert.match(await older.innerText(),/送信元不明/);assert.ok(await savedRaid288.count());
+   await page.locator('[data-ki-metric=raidIn]').click();assert.match(await page.locator('#kiCenter').innerText(),/受信先候補/);await page.locator('[data-ki-metric=raidOut]').click();assert.match(await page.locator('#kiCenter').innerText(),/送信元候補/);await page.locator('button[data-metric=ai]').click();
 
    for(const m of ['real','power']){await page.locator('[data-ki-metric="'+m+'"]').click();const line=page.locator('#kiCenter .ki-viewer-rank-row[data-id="kicktest"]');await line.waitFor();assert.notEqual(await line.getAttribute('data-rank'),'unknown');assert.ok(Number(await line.getAttribute('data-value'))>=0);}
    // The graph renders actual distinct observations.
@@ -422,6 +424,7 @@ module.exports=async function testV23(browser){
    await page.locator('[data-ki-metric="raw"]').click();
    await page.locator('#kiCenter').getByRole('button',{name:'視聴者推移・AI分析'}).first().click();
    assert.match(await page.locator('.ki-dialog').innerText(),/同時視聴者の観測推移/);
+   assert.match(await page.locator('.ki-dialog').innerText(),/現在の推定・観測平均・最大/);assert.match(await page.locator('.ki-dialog').innerText(),/レイド候補補正/);assert.match(await page.locator('.ki-dialog').innerText(),/この配信のレイド受送信候補・保存履歴/);
    assert.match(await page.locator('.ki-dialog').innerText(),/人・[2-9][0-9]*観測/);
    await page.locator('.ki-dialog').getByRole('button',{name:'閉じる ×'}).click();
    await page.locator('button[data-metric="momentum"]').click();
