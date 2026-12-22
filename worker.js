@@ -3372,11 +3372,11 @@ function safeOfficialEventCards257(raw,now=Date.now()){
   if(!['active','entry','upcoming'].includes(period)||seen.has(url))continue;seen.add(url);
   out.push({id:e.id,title:clean(e.displayName,180),url,period,start,end,bannerUrl,source:'ニコニコ公式イベント一覧'});
  }
- return out.sort((a,b)=>({active:0,entry:1,upcoming:2,unknown:3}[a.period]-({active:0,entry:1,upcoming:2,unknown:3}[b.period]))||a.title.localeCompare(b.title,'ja')).slice(0,80);
+ return out.sort((a,b)=>({active:0,entry:1,upcoming:2,unknown:3}[a.period]-({active:0,entry:1,upcoming:2,unknown:3}[b.period]))||a.title.localeCompare(b.title,'ja'));
 }
 async function publicEventCards257(request){
  if(request.method!=='GET')return json({status:'error',cards:[]},405,'no-store');
- const key=new Request(new URL('/__cache/event-cards-official264',request.url));
+ const key=new Request(new URL('/__cache/event-cards-official268',request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let result;
  try{const r=await fetch('https://api.live2.nicovideo.jp/api/v1/search/event-banners/history?limit=100&pageType=PC_HISTORY',{redirect:'manual',signal:AbortSignal.timeout(5000),headers:{accept:'application/json'}});
@@ -3425,12 +3425,12 @@ function activeRankPage266(raw){
 }
 async function activeEventRanks266(request){
  if(request.method!=="GET")return json({status:"error",events:[]},405);
- const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks266b");
+ const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks268");
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  try{
   const list=await (await publicEventCards257(request)).json();
   if(list?.status!=="ok")return json({status:"unavailable",events:[]},200,"no-store");
-  const cards=list.cards.filter(c=>c?.period==="active").slice(0,12);
+  const cards=list.cards.filter(c=>c?.period==="active");
   const discovered=await Promise.all(cards.map(async card=>{
    let direct=activeRankKey266(card);if(direct)return {card,key:direct};
    if(!/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(card.url||""))return null;
@@ -3440,10 +3440,10 @@ async function activeEventRanks266(request){
    try{await caches.default.put(lookup,json({key:k},200,k?"public, max-age=1800":"public, max-age=300"));}catch{}
    return k?{card,key:k}:null;
   }));
-  const seen=new Set(),targets=discovered.filter(e=>e&&!seen.has(e.key)&&seen.add(e.key)).slice(0,6);
+  const seen=new Set(),targets=discovered.filter(e=>e&&!seen.has(e.key)&&seen.add(e.key));
   const events=await Promise.all(targets.map(async ({card,key:k})=>{
    const metric=k.includes("-nicoadevent-")?"advertising":"gift",base={key:k,title:card.title,url:card.url,articleUrl163:card.url,officialArticleUrl266:card.url,period:"active",category:metric==="gift"?"gift":"ad-campaign",metric,scoreScope:"event",start:card.start,end:card.end,bannerUrl:card.bannerUrl,source:"ニコニコ公式イベントランキング"};
-   const saved=cache("active-event-rows266b/"+k);
+   const saved=cache("active-event-rows268/"+k);
    const read=async page=>activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+k+"/rankings?limit=100&page="+page,2097152)));
    try{
     const first=await read(1);if(!first)throw Error("rankings");
