@@ -7,6 +7,18 @@ module.exports=async function testV23(browser){
  assert.doesNotMatch(html,/KANACHIN TV|テレビ中継モード|window\.fetch\s*=|window\.previewRankingWatch|sample_streamer_|id="broadcast|id="independentTvPreviewCard/);
  for(const token of ['ranking-masthead','large-thumb-patch','v9-kick-appearance','NICO_HEADER_MARKS','officialEventCenterFactory','supportRankingCenterFactory','programGuideFactory','featuredLiveFactory','kickIntelligenceFactory','platformLegendFactory','nicoEventCarouselFactory','liveBulletins','savedLedgerPanel','discoveryQuery'])assert.ok(html.includes(token),token);
  const vm=require('node:vm');
+ const clockCode=html.slice(html.indexOf('function durationText272('),html.indexOf('function detailMetricData('));
+ const clock272=vm.runInNewContext(clockCode+';durationClock272',{Date,Number,Math,String});
+ const testNow=Date.now(),started=testNow-3605000,observed=testNow-5000,stream={startedAt:started};
+ const tick=clock272(stream,observed,false,testNow,180000);
+ assert.equal(tick.value,'01:00:00');assert.equal(tick.clockStart,started);assert.equal(tick.clockUntil,observed+180000);
+ assert.equal(clock272({...stream,held:true},observed,false,testNow).clockStart,undefined);
+ assert.equal(clock272(stream,observed,true,testNow).clockStart,undefined);
+ assert.equal(clock272(stream,testNow-180001,false,testNow,180000).clockStart,undefined);
+ assert.equal(clock272({duration:'01:05:20'},observed,false,testNow).value,'01:05:20');
+ assert.equal(clock272({duration:'01:05:20'},observed,false,testNow).clockStart,undefined);
+ assert.equal(clock272({startedAt:testNow+5000},observed,false,testNow).value,null);
+
  const start=worker.indexOf('function safeOfficialEventCards257('),end=worker.indexOf('async function publicEventCards257(',start);
  const imageStart=worker.indexOf('function eventImage257('),imageEnd=worker.indexOf('function eventCards257(',imageStart);
  const parse=vm.runInNewContext(worker.slice(imageStart,imageEnd)+worker.slice(start,end)+';safeOfficialEventCards257',{URL,clean:(v,n)=>v.slice(0,n)});
@@ -96,6 +108,10 @@ module.exports=async function testV23(browser){
    assert.equal(await page.locator('iframe').count(),0,'official player deferred');
    assert.equal(await page.locator('.official-player-controls').count(),0);
    const profileA=page.locator('#rows>li').filter({hasText:'配信者A'}).first();
+   const tickLocator=p=>p.locator('#rows [data-metric-label="配信時間"][data-clock-start272]:visible').first();
+   const verifyClock=async()=>{const line=tickLocator(page);await line.waitFor();const first=await line.locator('[data-clock-value272]').innerText();await page.waitForFunction(({first})=>{const n=[...document.querySelectorAll('#rows [data-metric-label="配信時間"][data-clock-start272] [data-clock-value272]')].find(el=>el.getClientRects().length);if(!n)return false;const seconds=v=>v.split(':').map(Number).reduce((a,b)=>a*60+b,0);return seconds(n.textContent)>=seconds(first)+1;},{first},{timeout:4000});};
+   await verifyClock();
+
    await profileA.locator('.nico-premium-badge').waitFor();
    assert.equal(await profileA.locator('.card-program-title').innerText(),'テスト番組');
    assert.equal(await profileA.locator('.card-program-title + div .account-identity a').innerText(),'配信者A');
@@ -213,6 +229,7 @@ module.exports=async function testV23(browser){
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
+   await verifyClock();
    await page.waitForTimeout(8200);
    kick.fetchedAt=new Date().toISOString();kick.entries[0].viewers=103;
    await page.locator('#refresh').click();
