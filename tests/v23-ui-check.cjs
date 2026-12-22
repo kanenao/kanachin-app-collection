@@ -268,6 +268,7 @@ module.exports=async function testV23(browser){
    assert.equal(await page.locator('#extraRows .extra-section:visible').count(),events.length);
    await page.locator('#extraRows .other-events266>summary').click();
    await page.locator('#officialBannerRows img').waitFor();
+   const firstBanner=page.locator('#officialBannerPanel .official-banner-dot').first();if(await firstBanner.isVisible())await firstBanner.click();
    assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
    assert.match(await page.locator('#officialBannerRows').innerText(),/開催中/);
    assert.equal(await page.locator('#officialBannerPage').innerText(),'1 / 3');
@@ -431,6 +432,7 @@ module.exports=async function testV23(browser){
    data['/api/nico-event-cards'].cards=[{source:'ニコニコ公式イベント一覧',period:'active',title:'公式画像復旧',url:events[0].url,bannerUrl:photo}];
    await page.locator('#refresh').click();
    await page.locator('#officialBannerRows img').waitFor();
+   const recoveredBanner=page.locator('#officialBannerPanel .official-banner-dot').first();if(await recoveredBanner.isVisible())await recoveredBanner.click();
    assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
    assert.doesNotMatch(await page.locator('#officialBannerRows').innerText(),/参加者の配信画像/);
    console.log('Unknown periods, no participant fallback, official banner recovery passed',width);
