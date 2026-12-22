@@ -64,7 +64,7 @@ module.exports=async function testV23(browser){
   const now=Date.now(),stamp=new Date(now).toISOString(),startedAt=new Date(now-600000).toISOString();
   const row={home:true,userId:'36867326',id:'lv123456',overallScore:980,name:'配信者A',title:'テスト番組',visitors:950,comments:641,advertising:300,gift:300,startedAt,followers:998,followersAt:now,nicoProfile157:{id:'36867326',legend159:true,achievement:'累計来場者 20,000,000 達成'}};
   const frame={home:true,fetchedAt:stamp,stale:false,status:'ok',entries:[row,...Array.from({length:19},(_,i)=>({...row,id:'lv'+(200000+i),name:'配信者B'+i,userId:String(2000+i),overallScore:900-i,comments:500-i,visitors:600-i,nicoProfile157:null}))]};
-  row.publicProfile={...verified,profileCheckedAt:now,checkedAt:now};frame.entries[1].publicProfile=undefined;frame.entries[2].publicProfile={...missing,id:'2001',profileCheckedAt:now,checkedAt:now};frame.entries[2].channelId='123';frame.entries[2].providerKind='channel';
+  row.publicProfile={...verified,profileCheckedAt:now,checkedAt:now};frame.entries[1].publicProfile=undefined;frame.entries[1].nicoProfile157={id:'2000',legend159:false,achievement:'ニコニコ生放送 累計来場者数 90,000 達成'};frame.entries[2].publicProfile={...missing,id:'2001',profileCheckedAt:now,checkedAt:now};frame.entries[2].channelId='123';frame.entries[2].providerKind='channel';
   const kick={...frame,entries:[{id:'kicktest',title:'生配信テスト',name:'Kick配信者',overallScore:880,viewers:99,kickVerified:true,home:true,startedAt,followers:999,followersAt:now}]};
   kick.entries.push({...kick.entries[0],name:'Kick配信者2',id:'kicksecond',viewers:55,kickVerified:false});
   const key='202612-giftevent-test',event={key,period:'active',metric:'gift',title:'確認イベント',url:'https://audition.nicovideo.jp/embedded/ranking?key='+key,rows:frame.entries.map((r,i)=>({name:r.name,userId:r.userId,rank:i+1,points:100-i})),status:'ok',fetchedAt:stamp};
@@ -113,6 +113,16 @@ module.exports=async function testV23(browser){
    assert.equal(await profileA.locator('[data-social-kind="instagram"]').getAttribute('href'),'https://www.instagram.com/fixture_user');
    assert.equal(await profileA.locator('[data-social-kind="channel"]').getAttribute('href'),'https://ch.nicovideo.jp/ch123');
    await page.locator('#rows>li').filter({hasText:'配信者B0'}).locator('.nico-premium-badge').waitFor();
+   const normal=page.locator('#rows>li').filter({hasText:'配信者B0'}).first(),ordinaryAchievement=normal.locator('.nico-achievement-box269');
+   await ordinaryAchievement.waitFor();
+   assert.equal(await ordinaryAchievement.locator('.nico-achievement-text269').innerText(),'ニコニコ生放送 累計来場者数 90,000 達成');
+   assert.equal(await ordinaryAchievement.locator('[data-symbol="trophy"]').count(),1);
+   assert.equal(await normal.locator('.nico-legend-avatar').count(),0,'ordinary achievement must not imply legendary account');
+   const gold=await ordinaryAchievement.evaluate(n=>[getComputedStyle(n).backgroundColor,n.getBoundingClientRect().width,n.parentElement.getBoundingClientRect().width]);
+   assert.equal(gold[0],'rgb(252, 245, 219)');assert.ok(gold[1]>=gold[2]-2);
+   await page.locator('button[data-card-layout="horizontal-compact"]').click();assert.ok(await ordinaryAchievement.isVisible());
+   await page.locator('button[data-card-layout="horizontal-full"]').click();
+
    assert.equal(await page.locator('#rows>li').filter({hasText:'配信者B1'}).first().locator('.nico-premium-badge').count(),0);
 
    await page.locator('#rows .public-event-badge342').first().waitFor();
