@@ -88,6 +88,7 @@ export async function inferReport(ai,d,comments){
 
 // Durable Object input gates serialize the single shared budget and article updates.
 export async function reportStore(storage,action,payload={},now=Date.now()){
+ if(action.startsWith('device-'))return deviceStore(storage,action,payload,now);
  const state=(await storage.get('reports-v1'))||{items:[],pending:[],count:0};
  const valid=x=>x.expires>now&&x.at<=now+5000;
  state.items=state.items.filter(valid);state.pending=state.pending.filter(valid);
@@ -102,8 +103,14 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
   return {left:48-state.count,lease:now};
  }
  const replace=item=>{
-  state.items=[item,...state.items.filter(x=>key(x)!==key(item))].slice(0,12);
+  state.items=[item,...state.items.filter(x=>key(x)!==key(item))].slice(0,26);
  };
+ if(action==='local-article'){
+  const item=payload.item;
+  if(!valid(item)||item.at<=(state.cancelled||0))return {error:'expired'};
+  if(state.items.some(x=>key(x)===key(item)&&(x.approved||x.at>=item.at)))return {published:false};
+  replace(item);await storage.put('reports-v1',state);return {published:true};
+ }
  if(action==='save'){
   const {meta,auto,lease}=payload;
   if(state.last!==lease||!valid(meta)||lease<=(state.cancelled||0))return {error:'expired'};
@@ -149,6 +156,11 @@ export async function reportRoute(request,io){
  if(request.method!=='POST'||url.pathname!=='/admin/live-reporter')return json({error:'method'},405);
  if(request.headers.get('origin')!==url.origin||request.headers.get('x-live-reporter')!=='1'||!/^application\/json\b/i.test(request.headers.get('content-type')||''))return json({error:'origin'},403);
  const d=await readReportBody(request);
+ if(d?.action==='agent-issue'||d?.action==='agent-revoke'){
+  const token=d.action==='agent-issue'?(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-',''):'';
+  await io.store('device-reset',{hash:token?await deviceId(token):null});
+  return json({token});
+ }
  if(!d||!['nico','kick'].includes(d.p)||!validId(d.p,d.id)||!Number.isSafeInteger(d.start))return json({error:'input'},400);
  if(d.action==='remove')return json(await io.store('remove',d));
  if(!['sample','approve'].includes(d.action))return json({error:'input'},400);
@@ -167,4 +179,63 @@ export async function reportRoute(request,io){
  const saved=await io.store('save',{meta,auto:d.automatic===true?auto:null,lease:quota.lease});
  if(saved.error)return json(saved,409);
  return json({...review,meta,published:saved.published,left:quota.left});
+}
+// Local runner credential grants exactly the three operations here, never admin login.
+const deviceId=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),v=>v.toString(16).padStart(2,'0')).join('');
+async function deviceStore(storage,action,payload,now){
+ const id='report-device-v1';
+ if(action==='device-reset'){
+  await storage.put(id,{hash:payload.hash,expires:now+30*86400000});
+  return {ok:true};
+ }
+ const state=await storage.get(id);
+ if(!state?.hash||state.expires<=now||state.hash!==payload.hash)return {error:'auth'};
+ if(action==='device-check'){
+  if(payload.reserve){
+   if(state.last&&now-state.last<12000)return {error:'busy'};
+   state.last=now;state.pending=null;await storage.put(id,state);
+  }
+  return {ok:true};
+ }
+ if(action==='device-pending'){
+  state.pending=payload.meta;
+  await storage.put(id,state);
+  return {ok:true};
+ }
+ if(action==='device-publish'){
+  const pending=state.pending;
+  if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000))return {error:'expired'};
+  const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-12000,to:pending.to};
+  const comments=pending.times.map(at=>({at}));
+  const {auto}=composeReport({...session,comments,speech:true},payload.codes||{});
+  if(!auto)return {error:'input'};
+  state.pending=null;
+  await storage.put(id,state);
+  return reportStore(storage,'local-article',{item:{...auto,model:'Whisper ＋ Ollama（自宅PC）'}},now);
+ }
+ return {error:'action'};
+}
+export async function agentRoute(request,io){
+ const json=(data,status=200)=>io.reply(JSON.stringify(data),status,{'content-type':'application/json; charset=utf-8'});
+ const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+ if(request.method!=='POST'||request.headers.has('origin')||!token||!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'auth'},401);
+ const hash=await deviceId(token);
+ const d=await readReportBody(request);
+ if(!['list','comments','report'].includes(d?.action))return json({error:'input'},400);
+ const check=await io.store('device-check',{hash,reserve:d.action==='comments'});
+ if(check.error)return json(check,check.error==='auth'?401:429);
+ const sessions=await io.list();
+ if(d.action==='list')return json({sessions:sessions.map(({id,p,start})=>({id,p,start}))});
+ const session=sessions.find(x=>x.p===d.p&&x.id===d.id&&x.start===d.start);
+ if(!session||d.to-12000<session.start||!okTime(d.to,Date.now(),d.action==='report'?180000:45000))return json({error:'ended'},409);
+ if(d.action==='comments'){
+  const rows=await io.comments({...session,from:d.to-12000,to:d.to});
+  if(rows.length){
+   const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at)}});
+   if(!saved.ok)return json({error:'auth'},401);
+  }
+  return json({texts:rows.map(x=>x.body)});
+ }
+ const result=await io.store('device-publish',{hash,p:d.p,id:d.id,start:d.start,to:d.to,codes:d.codes});
+ return json(result,result.error?409:200);
 }

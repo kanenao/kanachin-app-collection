@@ -34,6 +34,17 @@ small,.note,details{font-size:13px;color:#48617b}.note{line-height:1.75}details 
 <header><div><h1>配信取材室　AIニュース・AI新聞</h1><a href="/rankings/next" target="_blank" rel="noopener noreferrer">公開ランキング ↗</a></div></header>
 <main>
 <section class="full" role="status"><span id="phase">待機中</span><span id="status">配信一覧を取得しています。</span></section>
+<section style="grid-column:1/-1">
+<details>
+<summary style="font-size:16px;font-weight:bold;cursor:pointer;color:var(--accent)">全番組の自動取材を設定（自宅PC）</summary>
+<p>番組名と数値のAI分析は設定不要です。映像・音声・コメントも順番に分析する場合は、許可された配信を対象に自宅PCで取材プログラムを起動してください。タブの共有は不要です。</p>
+<p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noopener noreferrer">自動取材の設定手順 ↗</a></p>
+<p>接続キーは30日間有効で、公開コメントの抜粋取得と定型記事の掲載に使えます。発行すると前のキーは無効になります。秘密のまま自宅PCに入力し、不要になったら解除してください。</p>
+<div class="actions"><button id="issue">接続キーを発行</button><button class="stop" id="revoke">接続を解除</button></div>
+<input readonly id="deviceToken" type="password" autocomplete="off" hidden aria-label="自動取材の接続キー">
+<button hidden id="copyToken">キーをコピー</button><p id="deviceMsg" role="status"></p>
+</details>
+</section>
 <section>
 <div class="line"><h2>1　配信を選ぶ</h2><button id="refresh">一覧更新</button></div>
 <div class="actions"><select id="service" aria-label="サービス"><option value="nico">ニコニコ生放送</option><option value="kick">Kick</option></select></div>
@@ -247,6 +258,20 @@ async function publish(remove){
   say(remove?'記事を取り下げました。':'確認済み原稿を掲載しました。');resetDraft();editing=!!capture?.running;controls();
  }catch(e){say(errors[e.message]||'掲載状態を変更できませんでした。',true);}
 }
+async function device(issue){
+ if(!confirm(issue?'以前のキーを無効化して接続キーを発行しますか？':'自宅PCからの自動取材を解除しますか？'))return;
+ const input=by('deviceToken');
+ try{
+  const data=await api({action:issue?'agent-issue':'agent-revoke'});
+  input.value=data.token||'';input.hidden=by('copyToken').hidden=!input.value;
+  by('deviceMsg').textContent=issue?'キーはこの画面で一度だけ取得できます。':'接続を解除しました。';
+ }catch{by('deviceMsg').textContent='操作に失敗しました。再ログインしてください。';}
+}
+by('issue').onclick=()=>device(true);by('revoke').onclick=()=>device(false);
+by('copyToken').onclick=async()=>{
+ try{await navigator.clipboard.writeText(by('deviceToken').value);by('deviceMsg').textContent='コピーしました。取材プログラムに貼り付けてください。';}
+ catch{by('deviceMsg').textContent='ブラウザのクリップボード権限を確認してください。';}
+};
 by('refresh').onclick=refresh;by('service').onchange=filter;by('query').oninput=filter;by('program').onchange=choose;
 by('share').onclick=share;by('stop').onclick=()=>stop('取材を停止しました。掲載済みの記事は個別に取り下げられます。');
 by('consent').onchange=controls;by('start').onclick=start;

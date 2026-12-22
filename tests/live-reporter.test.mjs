@@ -78,3 +78,29 @@ assert.equal((await store('read'))[0].paper,raw.paper);
 assert.equal((await reportStore(storage,'read',{},now+300001)).length,0);
 await send({...show,action:'remove'});assert.deepEqual(await store('read'),[]);
 console.log('Live reporter passed: verified sessions, public chat, private capture, automatic summaries, review, expiry, removal');
+
+// Automatic local capture uses a revocable, publication-only device credential.
+const {agentRoute}=await import('../rankings/live-reporter.mjs');
+const issued=await (await send({action:'agent-issue'})).json();
+assert.match(issued.token,/^[a-f0-9]{64}$/);
+assert.ok(!JSON.stringify([...storage.values()]).includes(issued.token));
+const runner=async (data,token=issued.token)=>agentRoute(new Request('https://example.org/api/live-reporter-agent',{
+ method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(data)
+}),io);
+assert.equal((await runner({action:'list'},'0'.repeat(64))).status,401);
+assert.deepEqual((await (await runner({action:'list'})).json()).sessions,[{id:show.id,p:show.p,start}]);
+const req={p:show.p,id:show.id,start,to:now+1};
+assert.equal((await runner({...req,action:'report',codes:raw})).status,409);
+assert.deepEqual((await (await runner({...req,action:'comments'})).json()).texts,['いいね']);
+assert.equal((await runner({...req,action:'comments'})).status,429);
+assert.equal((await runner({...req,action:'report',codes:{...raw,scene:'untrusted text'}})).status,409);
+assert.ok((await (await runner({...req,action:'report',codes:raw})).json()).published);
+const autoItems=await store('read');
+assert.equal(autoItems.length,1);
+assert.match(autoItems[0].model,/Ollama/);
+assert.equal(autoItems[0].approved,false);
+assert.doesNotMatch(JSON.stringify([...storage.values()]),/untrusted text|いいね|ルールを説明|private transcript/);
+assert.equal((await runner({...req,action:'report',codes:raw})).status,409);
+await send({action:'agent-revoke'});
+assert.equal((await runner({action:'list'})).status,401);
+console.log('Automatic operator connection, session-bound comments, classification-only publication and revoke passed');

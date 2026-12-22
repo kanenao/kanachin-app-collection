@@ -1,5 +1,31 @@
 # AIニュース・AI新聞のリアルタイム取材
 
+## 全番組を対象にした自動取材
+
+全番組のAI記事、AIニュース速報、おすすめ、AI総合、AI新聞は、公開ランキングの番組名と観測数値を使って自動更新します。次の設定は、映像・音声・コメントの取材も自動化する場合に使います。
+
+1. 自宅PCに Python 3.11 または 3.12、FFmpeg、Ollama を用意し、[live-report-agent.py](https://raw.githubusercontent.com/kanenao/kanachin-app-collection/main/tools/live-report-agent.py) を保存します。ファイルのあるフォルダーで以下を実行します。初回にモデルのダウンロードが発生します。
+
+```powershell
+py -3.11 -m venv .reporter
+.\.reporter\Scripts\python.exe -m pip install "streamlink>=8.0" faster-whisper numpy
+ollama pull gemma3:4b
+ffmpeg -version
+```
+
+2. [管理画面](https://kanachin-app-collection.kanenao0224.workers.dev/admin) にログインし、[配信取材室](https://kanachin-app-collection.kanenao0224.workers.dev/admin/live-reporter) で「全番組の自動取材を設定」を開きます。接続キーを発行し、自宅PCの取材プログラムの入力欄にだけ貼り付けます。キーは30日間有効で、発行し直すと以前のキーは無効になります。ブラウザのタブ共有や番組ごとの操作は不要です。
+3. 取材、AI分析、掲載が許可された公開番組のみを対象にします。全対象の許可を確認済みの場合、次のコマンドで連続巡回を開始します。個別に選ぶ場合は `all` を `nico:lv123456,kick:channel` のように置き換えてください。既定のWhisperモデルはbaseです。初回起動後は端末を開いたままにします。停止するには Ctrl+C を押します。
+
+```powershell
+.\.reporter\Scripts\python.exe .\live-report-agent.py --targets all --authorized
+```
+
+ニコニコとKickを交互に、長く未取材の番組から1件ずつ巡回します。公開再生できる配信をStreamlinkとFFmpegで読み取り、映像2枚、約12秒の音声、受信時刻付近の公開コメント最大10件を使います。再生の遅延によりコメントと映像に時差が生じることがあります。音声認識と分類にはPC内のfaster-whisperとOllamaの画像対応モデルを使用します。録画ファイルは作りません。モデルの自由記述や元映像、文字起こしはサイトに送らず、事前に定義した分類コードだけで記事を構成します。確認済み原稿を優先します。3種類を分類できない番組では数値・番組名ベースの記事を継続します。
+
+自宅PCの能力と配信の状態により巡回に時間がかかります。同時収録ではありません。自動取材はクラウド推論の手動取材枠を消費しません。取材室で接続を解除するとPCから再取得できなくなります。接続キーを共有・公開しないでください。既存の自宅版ランキングサーバーへの自動インストールは行いません。
+
+## 1番組を手動で取材する場合
+
 公開先は [新ランキング](https://kanachin-app-collection.kanenao0224.workers.dev/rankings/next) です。取材には既存の [管理画面](https://kanachin-app-collection.kanenao0224.workers.dev/admin) にログインし、[配信取材室](https://kanachin-app-collection.kanenao0224.workers.dev/admin/live-reporter) を開きます。
 
 1. PCのChromeまたはEdgeを使います。取材・AI分析・掲載を許可された公開番組を一覧から1件選び、リンク先の公式ページで再生します。
