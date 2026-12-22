@@ -1,4 +1,4 @@
-import {kickObservationInput,nextKickObservations,publicKickObservations} from "./rankings/kick-observations.mjs";
+import {kickObservationInput,nextKickObservations,publicKickObservations,saveKickArchive288,migrateKickArchive288,readKickArchive288,validArchiveCursor288,departureRequests288,verifyDepartures288} from "./rankings/kick-observations.mjs";
 import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter.html";
@@ -2279,7 +2279,7 @@ function enhancedHomeFrames(d,now=Date.now()){
     if(validWebhook&&wm?.receivedOnly===true&&wm.source==='公式Webhook受信分'&&wm.status==='fresh'&&wm.at===obs&&wm.seconds===30&&obs-begin>=30000&&num(wm.value)!==null&&wm.value===row.webhookChatReceived)row.webhookChatWindowSeconds=30;
     if(validWebhook&&wa?.receivedOnly===true&&wa.source==='公式Webhook受信分'&&wa.status==='fresh'&&wa.at===obs&&wa.seconds===600&&obs-begin>=600000&&num(wa.value)!==null&&wa.value===row.webhookActiveReceived)row.webhookActiveWindowSeconds=600;
     row.viewerChange=Number.isSafeInteger(r.viewerDelta)?r.viewerDelta:null;
-    row.viewerObservationVerified287=false;const viewAt=r.rankViewerObservedAt,viewStart=Date.parse(row.startedAt);
+    row.viewerObservationVerified287=false;const broadcaster288=Number(r.kickBroadcasterId??r.kickOfficialId);if(Number.isSafeInteger(broadcaster288)&&broadcaster288>0)row.viewerBroadcasterId288=broadcaster288;const viewAt=r.rankViewerObservedAt,viewStart=Date.parse(row.startedAt);
     if(d.kickSource==='Kick公式API'&&d.kickStale===false&&!r.held&&!r.stale&&r.live!==false&&!r.rankObservationHeld?.viewers&&Number.isSafeInteger(viewAt)&&viewAt<=now&&now-viewAt<=90000&&Number.isFinite(viewStart)&&viewAt>=viewStart&&num(r.viewers)!==null){row.viewerObservedAt287=viewAt;row.viewerObservationVerified287=true;}
     row.sampledAt=text(r.chatSampledAt??r.sampledAt,50);row.activeSampledAt=text(r.activeSampledAt,50);
     const sec=r.chatWindowSeconds;const ca=now-Date.parse(row.sampledAt),aa=now-Date.parse(row.activeSampledAt);
@@ -2847,6 +2847,15 @@ async function rankingBriefResponse(request,ctx){
  return json(rankingBrief(official,news,new Set(input.split(','))),200,'no-store');
 }
 
+async function recordKickObservations288(ctx,env,observations){
+ const ns=ctx.exports.RankingLiveHub,hub=ns.get(ns.idFromName("kick-observations-v1"));
+ const res=await hub.fetch("https://internal/kick-observations",{method:"POST",body:JSON.stringify(observations)});if(!res.ok)return;
+ const d=await res.json().catch(()=>null),checks=(Array.isArray(d?.checks)?d.checks:[]).slice(0,3);if(!checks.length)return;
+ const access=await kickToken(env),url=new URL("https://api.kick.com/public/v1/channels");for(const c of checks)if(/^[a-z0-9_-]{1,40}$/.test(c.id))url.searchParams.append("slug",c.id);
+ const data=JSON.parse(await fetchBounded(url,{headers:{authorization:"Bearer "+access,accept:"application/json"}},1024*1024)),checkedAt=Date.now(),verified=[];
+ for(const c of checks){const x=(data?.data||[]).find(r=>r.slug===c.id);if(x?.stream?.is_live===false&&Number.isSafeInteger(x.broadcaster_user_id)&&x.broadcaster_user_id>0)verified.push({key:c.key,id:c.id,lastAt:c.lastAt,checkedAt,broadcaster:x.broadcaster_user_id,offline:true});}
+ if(verified.length)await hub.fetch("https://internal/kick-raid-departures",{method:"POST",body:JSON.stringify(verified)});
+}
 async function enhancedHomeRanking(request,ctx,env){
  if(request.method!=="GET")return json({status:"error"},405);
  // Opt-in conditional transfer: legacy applications still receive ordinary JSON.
@@ -2876,7 +2885,7 @@ async function enhancedHomeRanking(request,ctx,env){
   const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok")result.serverVersion=home.mode;
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
   // Reuse the already-read official home snapshot. Scheduled newsroom refreshes also seed the shared history.
-  if(ctx?.exports?.RankingLiveHub&&result.frames?.kick){const observations=kickObservationInput(result.frames.kick);if(observations.length)ctx.waitUntil(ctx.exports.RankingLiveHub.get(ctx.exports.RankingLiveHub.idFromName("kick-observations-v1")).fetch("https://internal/kick-observations",{method:"POST",body:JSON.stringify(observations)}).catch(()=>{}));}
+  if(ctx?.exports?.RankingLiveHub&&result.frames?.kick){const observations=kickObservationInput(result.frames.kick);if(observations.length)ctx.waitUntil(recordKickObservations288(ctx,env,observations).catch(()=>{}));}
 
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
@@ -2950,6 +2959,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==="/api/kick-raid-archive"){if(request.method!=="GET")return json({status:"error"},405);const cursor=url.searchParams.get("before");if(cursor!==null&&!validArchiveCursor288(cursor))return json({status:"error"},400);const key=new Request(new URL("/__cache/kick-raid-archive-288"+(cursor?"?before="+encodeURIComponent(cursor):""),url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub,u=new URL("https://internal/kick-raid-archive");if(cursor)u.searchParams.set("before",cursor);const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch(u)).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",rows:[],nextCursor:null},200,"no-store");}}
  if(url.pathname==="/api/kick-viewer-observations"){if(request.method!=="GET")return json({status:"error"},405);const key=new Request(new URL("/__cache/kick-viewer-observations-287",url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub;const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch("https://internal/kick-observations")).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",tracks:[],events:[]},200,"no-store");}}
  if(url.pathname==="/api/kick-followers")return kickFollowersResponse(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==="/api/kick-team-rosters")return teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json});
@@ -3265,7 +3275,9 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
-  if(internal.hostname==="internal"&&internal.pathname==="/kick-observations"){const key="kick-observations-287";if(request.method==="GET")return Response.json(publicKickObservations(await this.ctx.storage.get(key)));if(request.method!=="POST")return new Response(null,{status:405});const payload=await request.json();await this.ctx.storage.transaction(async txn=>{const old=await txn.get(key),next=nextKickObservations(old,payload);if(next.changed)await txn.put(key,next.state);});return new Response(null,{status:204});}
+  if(internal.hostname==="internal"&&internal.pathname==="/kick-raid-archive"&&request.method==="GET"){const cursor=internal.searchParams.get("before");if(cursor!==null&&!validArchiveCursor288(cursor))return new Response(null,{status:400});await this.ctx.storage.transaction(async txn=>{await migrateKickArchive288(txn,await txn.get("kick-observations-287"));});return Response.json(await readKickArchive288(this.ctx.storage,cursor));}
+  if(internal.hostname==="internal"&&internal.pathname==="/kick-observations"){const key="kick-observations-287";if(request.method==="GET")return Response.json(publicKickObservations(await this.ctx.storage.get(key)));if(request.method!=="POST")return new Response(null,{status:405});const payload=await request.json();const checks=await this.ctx.storage.transaction(async txn=>{const old=await txn.get(key),next=nextKickObservations(old,payload);await migrateKickArchive288(txn,old);if(next.changed){await saveKickArchive288(txn,next.newEvents);await txn.put(key,next.state);return departureRequests288(next.newEvents);}return [];});return Response.json({checks});}
+  if(internal.hostname==="internal"&&internal.pathname==="/kick-raid-departures"&&request.method==="POST"){const payload=await request.json();const updated=await this.ctx.storage.transaction(txn=>verifyDepartures288(txn,payload));return Response.json({updated});}
   if(internal.hostname==="internal"&&internal.pathname.startsWith("/desk-")){
    const action=internal.pathname.slice(6);
    const payload=request.method==="POST"?await request.json():null;
