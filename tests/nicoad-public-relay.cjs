@@ -28,3 +28,15 @@ for(const file of ['index.html','rankings/index.html']){
  a.equal(calls.join('|'),'gift|advertising,advertising');a.equal(root.children.length,4);
 }
 console.log('Nico ad relay allowlist, metric isolation, ended/stale rejection and web board routing passed');
+
+// Keep event thumbnails and dates, but not unrelated URLs or closed events.
+{
+ const parse=vm.runInNewContext(src.slice(start,end)+'\neventCards257',{URL,clean:t=>t,officialEventUrl120:s=>s.startsWith('https://blog.nicovideo.jp/niconews/')?s:''});
+ const active=(n,phase,image)=>'<li class="event-EventList_Item" data-status="'+phase+'"><a class="event-Card" href="https://blog.nicovideo.jp/niconews/'+n+'"><img data-src="'+image+'"><span class="event-Card_Title">公式企画</span></a></li>';
+ const img='https://secure-dcdn.cdn.nimg.jp/event/example.webp';
+ const cards=parse(active(1,'open',img)+active(2,'ended',img)+active(3,'preparing',img)+active(4,'open','https://evil.invalid/abc.jpg')+active(5,'open',img)+active(5,'ended',img));
+ a.equal(cards.length,2);a.equal(cards[0].bannerUrl,img);a.equal(cards[1].bannerUrl,null);
+ const data=safe({status:'ok',checkedAt:now,events:[],rows:[],eventNews:{catalog162:[{key:gift.key,title:'イベント',metric:'gift',scoreScope:'event',start:now-1000,end:now+10000,articleUrl163:'https://blog.nicovideo.jp/niconews/123'},{key:ad.key,metric:'advertising',lifecycle164:'active',end:now-1},{key:'bad',metric:'gift'}]}},now);
+ a.equal(data.eventNews.catalog162.length,2);a.equal(data.eventNews.catalog162[0].period,'active');a.equal(data.eventNews.catalog162[1].period,'ended');
+ console.log('Active thumbnail selection and event catalog relay passed');
+}
