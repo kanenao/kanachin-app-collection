@@ -1,3 +1,4 @@
+import {kickObservationInput,nextKickObservations,publicKickObservations} from "./rankings/kick-observations.mjs";
 import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter.html";
@@ -2278,6 +2279,8 @@ function enhancedHomeFrames(d,now=Date.now()){
     if(validWebhook&&wm?.receivedOnly===true&&wm.source==='公式Webhook受信分'&&wm.status==='fresh'&&wm.at===obs&&wm.seconds===30&&obs-begin>=30000&&num(wm.value)!==null&&wm.value===row.webhookChatReceived)row.webhookChatWindowSeconds=30;
     if(validWebhook&&wa?.receivedOnly===true&&wa.source==='公式Webhook受信分'&&wa.status==='fresh'&&wa.at===obs&&wa.seconds===600&&obs-begin>=600000&&num(wa.value)!==null&&wa.value===row.webhookActiveReceived)row.webhookActiveWindowSeconds=600;
     row.viewerChange=Number.isSafeInteger(r.viewerDelta)?r.viewerDelta:null;
+    row.viewerObservationVerified287=false;const viewAt=r.rankViewerObservedAt,viewStart=Date.parse(row.startedAt);
+    if(d.kickSource==='Kick公式API'&&d.kickStale===false&&!r.held&&!r.stale&&r.live!==false&&!r.rankObservationHeld?.viewers&&Number.isSafeInteger(viewAt)&&viewAt<=now&&now-viewAt<=90000&&Number.isFinite(viewStart)&&viewAt>=viewStart&&num(r.viewers)!==null){row.viewerObservedAt287=viewAt;row.viewerObservationVerified287=true;}
     row.sampledAt=text(r.chatSampledAt??r.sampledAt,50);row.activeSampledAt=text(r.activeSampledAt,50);
     const sec=r.chatWindowSeconds;const ca=now-Date.parse(row.sampledAt),aa=now-Date.parse(row.activeSampledAt);
     row.chatWindowSeconds=Number.isSafeInteger(sec)&&sec>0&&sec<=600?sec:null;
@@ -2804,7 +2807,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
- const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified'.split(' ');
+ const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,entries}}};
 }
@@ -2872,6 +2875,8 @@ async function enhancedHomeRanking(request,ctx,env){
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2097152){await reader.cancel();throw Error("home size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
   const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok")result.serverVersion=home.mode;
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
+  // Reuse the already-read official home snapshot. Scheduled newsroom refreshes also seed the shared history.
+  if(ctx?.exports?.RankingLiveHub&&result.frames?.kick){const observations=kickObservationInput(result.frames.kick);if(observations.length)ctx.waitUntil(ctx.exports.RankingLiveHub.get(ctx.exports.RankingLiveHub.idFromName("kick-observations-v1")).fetch("https://internal/kick-observations",{method:"POST",body:JSON.stringify(observations)}).catch(()=>{}));}
 
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
@@ -2945,6 +2950,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==="/api/kick-viewer-observations"){if(request.method!=="GET")return json({status:"error"},405);const key=new Request(new URL("/__cache/kick-viewer-observations-287",url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub;const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch("https://internal/kick-observations")).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",tracks:[],events:[]},200,"no-store");}}
  if(url.pathname==="/api/kick-followers")return kickFollowersResponse(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==="/api/kick-team-rosters")return teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==="/api/nico-public-profiles")return nicoPublicProfiles265(request);
@@ -3259,6 +3265,7 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
+  if(internal.hostname==="internal"&&internal.pathname==="/kick-observations"){const key="kick-observations-287";if(request.method==="GET")return Response.json(publicKickObservations(await this.ctx.storage.get(key)));if(request.method!=="POST")return new Response(null,{status:405});const payload=await request.json();await this.ctx.storage.transaction(async txn=>{const old=await txn.get(key),next=nextKickObservations(old,payload);if(next.changed)await txn.put(key,next.state);});return new Response(null,{status:204});}
   if(internal.hostname==="internal"&&internal.pathname.startsWith("/desk-")){
    const action=internal.pathname.slice(6);
    const payload=request.method==="POST"?await request.json():null;
