@@ -1,3 +1,4 @@
+import { topicBatch, titleStamp } from './program-topics.mjs';
 // One newsroom for both service feeds. Never accept caller-provided prompts or data.
 const platforms = ['nico','kick'];
 const model = '@cf/ibm-granite/granite-4.0-h-micro';
@@ -27,7 +28,7 @@ export function sampleDesk(primary,backup,now){
     (!r.chatPartial && secs>0 && num(r.chatCounts?.[secs])!=null?r.chatCounts[secs]*10/secs:null);
    const A=nico?num(r.active10m):!r.activePartial&&r.activeWindowSeconds===600?num(r.activeUsers):null;
    const G=num(nico?r.gift:r.kicksGift), S=num(nico?r.advertising:r.giftedSubscriptions);
-   if([V,C,A,G,S].some(v=>v!=null))rows.push({id:r.id,start,V,C,A,G,S,comments});
+   rows.push({id:r.id,start,V,C,A,G,S,comments,title:typeof r.title==='string'?r.title.slice(0,250):''});
   }
   const clean=rows.filter(x=>!dup.has(x.id));
   if(clean.length)data[p]={at,home:f.home===true,rows:clean};
@@ -77,9 +78,10 @@ export function candidatesDesk(data,changes){
    }
    groups.push(column.filter(x=>x.weights[k]>0));
   }
-  // Include niche leaders even when they are outside the overall top 10.
+  // Interleave leaders, then include the entire roster, including ties and zero values.
   const chosen=new Set();
-  for(let i=0;i<10 && chosen.size<10;i++)for(const g of groups)if(g[i] && chosen.size<10)chosen.add(g[i]);
+  for(const g of groups)if(g[0])chosen.add(g[0]);
+  for(const row of rows)chosen.add(row);
   let i=0;
   for(const x of chosen)result.set(prefix(p)+(++i),{p,id:x.id,start:x.start,weights:x.weights});
  }
@@ -95,7 +97,7 @@ export function promptDesk(candidates){
 export function decodeDesk(raw,candidates,data,now){
  const plans={};
  if(typeof raw!=='string')return plans;
- for(const [,code,axis] of raw.toUpperCase().slice(0,1200).matchAll(/\b([NK](?:10|[1-9]))[\s"':=,>*-]*([VRACGSM])\b/g)){
+ for(const [,code,axis] of raw.toUpperCase().slice(0,1200).matchAll(/\b([NK][1-9]\d{0,2})[\s"':=,>*-]*([VRACGSM])\b/g)){
   const item=candidates.get(code);
   if(!item || !(item.weights[axis]>=60))continue;
   const {p,id,start}=item;
@@ -126,7 +128,12 @@ export async function dispatchDesk(storage,action,payload,now=Date.now()){
   const prev=await storage.get('sample'),changes=compareDesk(data,prev);
   const old=await storage.get('publication');
   const plans=old?.plans||{};
-  const pub={status:'ok',at:now,plans,changes,state:old?.state||'waiting'};
+  const roster=platforms.flatMap(p=>(data[p]?.rows||[]).map(r=>({p,id:r.id,start:r.start,sig:r.sig})));
+  const topicKey=x=>[x.p,x.id,x.start,x.sig].join('|');
+  const known=new Map((old?.topics||[]).filter(t=>ageOK(t.at,now,360*minute)).map(t=>[topicKey(t),t]));
+  const topics=roster.map(t=>known.get(topicKey(t))).filter(Boolean);
+  const missing=roster.filter(t=>t.sig&&!known.has(topicKey(t)));
+  const pub={status:'ok',at:now,plans,changes,topics,state:old?.state||'waiting'};
   const day=Math.floor(now/86400000);
   const b=await storage.get('budget')||{};
   const count=b.day===day?b.count:0;
@@ -141,8 +148,19 @@ export async function dispatchDesk(storage,action,payload,now=Date.now()){
    write.budget={day,count:count+1,last:now};
    pub.state='editing';
   }
+  // Bound refresh churn independently of the lead-selection budget.
+  const meter=await storage.get('title-meter')||{};
+  const used=meter.day===day?meter.used:0;
+  const scan=payload.enabled?missing.slice(0,Math.max(0,9000-used)):[];
+  if(scan.length)write['title-meter']={day,used:used+scan.length};
   await storage.put(write);
-  return run?{candidates:[...candidates]}:{};
+  return {...(run?{candidates:[...candidates]}:{}),...(scan.length?{scan}:{})};
+ }
+ if(action==='topics'){
+  const pub=await storage.get('publication');
+  if(!pub||!Array.isArray(payload.results))return {};
+  pub.topics=[...(pub.topics||[]),...payload.results.map(x=>({...x,at:now}))].slice(-300);
+  await storage.put('publication',pub);return {};
  }
  if(action==='finish'){
   const pub=await storage.get('publication');
@@ -159,8 +177,18 @@ export async function updateDesk(hub,ai,readFrames){
  const post=async(action,payload={})=>(await hub.fetch('https://internal/desk-'+action,{method:'POST',body:JSON.stringify(payload)})).json();
  const {lease}=await post('reserve');
  if(!lease)return;
- const data=await readFrames();
+ const data=await readFrames(),titles=new Map();
+ // Keep titles only in the requesting worker. The hub receives change stamps.
+ for(const p of platforms)if(data[p])data[p]={...data[p],rows:data[p].rows.map(({title,...x})=>{
+  if(title)titles.set(p+'|'+x.id,title);
+  return {...x,sig:titleStamp(title)};
+ })};
  const job=await post('observe',{lease,data,enabled:!!ai?.run});
+ if(job.scan){
+  const items=job.scan.map(x=>({...x,title:titles.get(x.p+'|'+x.id)}));
+  const results=await topicBatch(ai,items).catch(()=>[]);
+  if(results.length)await post('topics',{lease,results});
+ }
  if(!job.candidates)return;
  const candidates=new Map(job.candidates);
  let plans={},failure=false;
