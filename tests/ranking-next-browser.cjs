@@ -8,10 +8,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  const server=http.createServer((req,res)=>{hits.push(req.url);res.setHeader('cache-control','no-store');if(req.url==='/rankings/next'){res.setHeader('content-type','text/html; charset=utf-8');return res.end(html);}const routes={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/live-ai-reviewed':allowAI?ai:{status:'unavailable',rows:[]},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[{owner:'user:123',rank:1,name:'保存累計テスト',points:1000}],adRankings:[{owner:'user:123',rank:1,name:'広告テスト',points:400,since:started}]},'/api/kick-events':{live:{status:'ok',checkedAt:now,rows:[{phase:'live',japanDomestic:true,title:'国内テストイベント',url:'https://kick.com/events/test'}]}}};if(!Object.hasOwn(routes,req.url)){res.statusCode=404;return res.end();}res.setHeader('content-type','application/json');res.end(JSON.stringify(routes[req.url]));});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser;try{browser=await chromium.launch({headless:true});
- // Exercise the production layout, start links, campaign image fallback, manual refresh and local analysis.
- await require('./v23-ui-check.cjs')(browser);
- await require('./v23-summon.cjs')(browser);
- await require('./ranking-badges-192.cjs')(browser);const base='http://127.0.0.1:'+server.address().port,context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/rankings/next');
+ const base='http://127.0.0.1:'+server.address().port,context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/rankings/next');
  await page.locator('#rows li').first().waitFor();
  for(const layout of ['vertical','vertical-compact','horizontal-compact','horizontal']){
   await page.locator('#layout').selectOption(layout);
@@ -87,5 +84,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await phone.close();
  allowAI=false;const fallback=await context.newPage();await fallback.goto(base+'/rankings/next');await fallback.getByRole('button',{name:'AI総合',exact:true}).click();await fallback.locator('#aiHeadlines p').first().waitFor();await fallback.locator('#rows').getByText('ニコ試験配信者',{exact:true}).waitFor();assert.match(await fallback.locator('#notice').innerText(),/従来の総合勢い/);assert.ok(!(await fallback.locator('#aiLocal').isVisible()));await fallback.getByRole('button',{name:'AIニュース',exact:true}).click();assert.match(await fallback.locator('#editorialRows').innerText(),/確認済みAI分析を取得できていません/);await context.close();
  console.log('Next ranking browser: approved AI, fallback, separate cumulative and event tabs, mobile overflow, and no JS errors passed');
+ // Run the longer independent suites after the time-limited lite-page fixtures.
+ await require('./v23-ui-check.cjs')(browser);
+ await require('./v23-summon.cjs')(browser);
+ await require('./ranking-badges-192.cjs')(browser);
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
