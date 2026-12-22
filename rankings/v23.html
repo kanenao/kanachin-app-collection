@@ -1993,7 +1993,7 @@ async function update(){
  void updateBulletins();void updateExtra('overview');
  if(p==='nico'&&now>=activeEventDue266){
   activeEventDue266=now+60000;
-  fetch('/api/nico-active-event-rankings',{cache:'no-store',signal:AbortSignal.timeout(18000)}).then(r=>{if(!r.ok)throw Error('HTTP');return r.json();}).then(d=>{if(d?.status==='ok'&&Array.isArray(d.events)){activeEventFeed266=d;if(platform==='nico')requestPaint();}else activeEventDue266=Date.now()+30000;},()=>{activeEventDue266=Date.now()+30000;});
+  fetch('/api/nico-active-event-rankings',{cache:'no-store',signal:AbortSignal.timeout(24000)}).then(r=>{if(!r.ok)throw Error('HTTP');return r.json();}).then(d=>{if(d?.status==='ok'&&Array.isArray(d.events)){activeEventFeed266=d;if(platform==='nico')requestPaint();}else activeEventDue266=Date.now()+30000;},()=>{activeEventDue266=Date.now()+30000;});
  }
  if(p==='nico'&&now>=deckDue){
   deckDue=now+180000;

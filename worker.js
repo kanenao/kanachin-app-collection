@@ -3425,7 +3425,7 @@ function activeRankPage266(raw){
 }
 async function activeEventRanks266(request){
  if(request.method!=="GET")return json({status:"error",events:[]},405);
- const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks266");
+ const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks266b");
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  try{
   const list=await (await publicEventCards257(request)).json();
@@ -3443,15 +3443,21 @@ async function activeEventRanks266(request){
   const seen=new Set(),targets=discovered.filter(e=>e&&!seen.has(e.key)&&seen.add(e.key)).slice(0,6);
   const events=await Promise.all(targets.map(async ({card,key:k})=>{
    const metric=k.includes("-nicoadevent-")?"advertising":"gift",base={key:k,title:card.title,url:card.url,articleUrl163:card.url,officialArticleUrl266:card.url,period:"active",category:metric==="gift"?"gift":"ad-campaign",metric,scoreScope:"event",start:card.start,end:card.end,bannerUrl:card.bannerUrl,source:"ニコニコ公式イベントランキング"};
-   const saved=cache("active-event-rows266/"+k);
+   const saved=cache("active-event-rows266b/"+k);
    const read=async page=>activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+k+"/rankings?limit=100&page="+page,2097152)));
    try{
     const first=await read(1);if(!first)throw Error("rankings");
-    const rows=[...first.rows],ids=new Set(rows.map(r=>r.userId));
-    // At most 300 standings per event, fetch additional pages concurrently. Never fabricate a score.
-    const more=await Promise.all(Array.from({length:Math.min(2,Math.max(0,Math.ceil(first.total/100)-1))},(_,i)=>read(i+2).catch(()=>null)));
-    for(const part of more){if(!part||part.total!==first.total||part.rows.some(r=>ids.has(r.userId)))continue;for(const r of part.rows){ids.add(r.userId);rows.push(r);}}
-    const event={...base,status:"ok",fetchedAt:Date.now(),rows:rows.sort((a,b)=>a.rank-b.rank),totalCount:first.total,partial:rows.length<first.total};
+    const rows=[...first.rows],ids=new Set(rows.map(r=>r.userId)),ranks=new Map(rows.map(r=>[r.rank,r.points]));let total=first.total;
+    // Pages can change while the event is running. Keep consistent observed rows rather than discarding
+    // the entire second page when a user crosses the page boundary. Never invent a rank or a score.
+    const pages=Math.min(2,Math.max(0,Math.ceil(first.total/100)-1));
+    const more=await Promise.all(Array.from({length:pages},(_,i)=>read(i+2).catch(()=>null)));
+    const add=part=>{if(!part)return;total=Math.max(total,part.total);for(const r of part.rows){if(ids.has(r.userId)||ranks.has(r.rank)&&ranks.get(r.rank)!==r.points||rows.length>=300)continue;ids.add(r.userId);ranks.set(r.rank,r.points);rows.push(r);}};
+    for(const part of more)add(part);
+    // An alternative official representation can recover an incomplete page from a transient cache
+    // or upstream error. Bound the retry to one missing page and preserve the first observation.
+    if(rows.length<Math.min(total,300)&&pages){const page=more.findIndex(x=>!x||x.rows.every(r=>first.rows.some(f=>f.userId===r.userId)))+2, retryPage=page>=2?page:pages+1;try{add(activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+k+"/rankings?limit=100&page="+retryPage+"&related_items=owned_contents",2097152))));}catch{}}
+    const event={...base,status:"ok",fetchedAt:Date.now(),rows:rows.sort((a,b)=>a.rank-b.rank),totalCount:total,partial:rows.length<total};
     try{await caches.default.put(saved,json(event,200,"public, max-age=600"));}catch{}
     return event;
    }catch{
@@ -3479,9 +3485,10 @@ function campaignPeriod259(html,url){
  const text=clean(source.replace(/<(?:style|script)\b[^>]*>[\s\S]*?<\/(?:style|script)\s*>/gi,''),160000).normalize('NFKC');
  const match=/(?:開催期間|イベント期間|ランキング集計期間|実施期間)\s*[:：]?\s*(20\d\d)[年\/.\-](\d\d?)[月\/.\-](\d\d?)日?\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)\s*(?:~|〜|から|－|–|-)\s*(?:(20\d\d)[年\/.\-])?(\d\d?)[月\/.\-](\d\d?)日?\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)/g;
  const stamp=(y,m,d,h,n)=>{const t=Date.UTC(+y,+m-1,+d,+h,+n),dt=new Date(t);return dt.getUTCMonth()===+m-1&&dt.getUTCDate()===+d&&dt.getUTCHours()===+h&&dt.getUTCMinutes()===+n?t-32400000:NaN;};
- for(const m of text.matchAll(match))save(stamp(...m.slice(1,6)),stamp(m[6]||m[1],...m.slice(7,11))+60000);
+ const endYear=m=>m[6]||String(+m[1]+(+m[2]===12&&+m[7]===1?1:0));
+ for(const m of text.matchAll(match))save(stamp(...m.slice(1,6)),stamp(endYear(m),...m.slice(7,11))+60000);
  const statement=/ニコニコでは\s*(20\d\d)年\s*(\d\d?)月\s*(\d\d?)日\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)\s*(?:~|〜|から|－|–|-)\s*(?:(20\d\d)年\s*)?(\d\d?)月\s*(\d\d?)日\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)\s*の期間に/g;
- for(const m of text.matchAll(statement))save(stamp(...m.slice(1,6)),stamp(m[6]||m[1],...m.slice(7,11))+60000);
+ for(const m of text.matchAll(statement))save(stamp(...m.slice(1,6)),stamp(endYear(m),...m.slice(7,11))+60000);
  const times=dates.length&&dates.every(t=>t.start===dates[0].start&&t.end===dates[0].end)?dates[0]:{};
  const title=clean(source.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1]||'',500).normalize('NFKC');
  const resultAnnounced=/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d+$/.test(url)&&/(?:ギフトイベント|ニコニ広告イベント)/.test(title)&&/結果発表\s*[|｜]\s*ニコニコインフォ\s*$/.test(title);
@@ -3499,7 +3506,7 @@ function campaignPeriod259(html,url){
 async function campaignDetails259(request){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
  const cache=name=>new Request(new URL('/__cache/'+name,request.url));
- const key=cache('campaign-details266');
+ const key=cache('campaign-details266b');
  try{
   const hit=await caches.default.match(key);if(hit)return hit;
   const doc=await caches.default.match(cache('nico-gift-news-last-good-ad338'));

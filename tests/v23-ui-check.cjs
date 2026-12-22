@@ -39,6 +39,7 @@ module.exports=async function testV23(browser){
  assert.equal(campaign('<title>【ギフトイベント】結果発表予定｜ニコニコインフォ</title>','https://blog.nicovideo.jp/niconews/16537').period,undefined);
  const period=campaign('<p>ニコニコでは2026年12月7日（月）12:00～12月20日（日）23:59の期間に「イベント」を実施します。</p>','https://blog.nicovideo.jp/niconews/16537');
  assert.equal(period.start,Date.parse('2026-12-07T12:00:00+09:00'));assert.equal(period.end,Date.parse('2026-12-21T00:00:00+09:00'));
+ const cross=campaign('<p>開催期間：2026年12月21日（月）12:00～1月4日（月）23:59</p>','https://blog.nicovideo.jp/niconews/17735');assert.equal(cross.end,Date.parse('2027-01-05T00:00:00+09:00'));
  const rows=parse(raw,current);assert.equal(rows.length,2);assert.equal(rows[0].bannerUrl,banner);assert.equal(rows[0].source,'ニコニコ公式イベント一覧');assert.equal(rows[1].bannerUrl,null);
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
