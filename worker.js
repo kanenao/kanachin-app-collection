@@ -1,3 +1,4 @@
+import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter.html";
 import { reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
@@ -2272,6 +2273,10 @@ function enhancedHomeFrames(d,now=Date.now()){
     row.kickOriginalName=text(r.kickOriginalName,100);
     row.kickVerified=typeof r.kickVerified==="boolean"&&Number.isFinite(r.kickVerifiedAt)&&r.kickVerifiedAt<=now+60000&&now-r.kickVerifiedAt<=86400000?r.kickVerified:null;row.kickVerifiedAt=row.kickVerified===null?null:r.kickVerifiedAt;const rev=r.kickRevenueEstimate;if(d.kickStale===false&&rev?.windowHours===24){const rate=rev.rate,day=Date.parse(rev.rateDate+'T00:00:00Z'),validFx=typeof rate==='number'&&Number.isFinite(rate)&&rate>=10&&rate<=1000&&/^\d{4}-\d{2}-\d{2}$/.test(rev.rateDate||'')&&Number.isFinite(day)&&day<=now&&now-day<=7*86400000;if(validFx){const subJpy=num(rev.subJpy),kicksJpy=num(rev.kicksJpy),sum=(subJpy??0)+(kicksJpy??0);row.kickRevenueEstimate={windowHours:24,subJpy,kicksJpy,totalJpy:(subJpy!==null||kicksJpy!==null)&&Number.isSafeInteger(sum)?sum:null,partial:rev.partial===true||subJpy===null||kicksJpy===null,rate,rateDate:rev.rateDate};}}const kpp=r.kickKppEstimate;if(kpp&&["estimated","waiting","unconfirmed"].includes(kpp.status)){const amount=num(kpp.jpy),seconds=num(kpp.observedSeconds),checked=kpp.participationCheckedAt,valid=["confirmed","verified-only","legacy-review","identity-review","expired","revoked","reference","unconfirmed"],p=valid.includes(kpp.participation)?kpp.participation:"unconfirmed",confirmed=p==="confirmed"&&Number.isFinite(checked)&&checked<=now&&now-checked<=30*86400000;row.kickKppEstimate={status:confirmed?(kpp.status==="estimated"&&amount!==null&&seconds>0?"estimated":"waiting"):"unconfirmed",jpy:confirmed&&kpp.status==="estimated"&&seconds>0?amount:null,observedSeconds:confirmed?seconds??0:0,participation:p==="confirmed"&&!confirmed?"expired":p,participationCheckedAt:Number.isFinite(checked)&&checked<=now?checked:null};}row.kicksGiftSubscriptionVerified=r.kicksGiftSubscriptionVerified===true;row.kicksGiftRecordCount=num(r.kicksGiftRecordCount);row.giftSubSubscriptionVerified=r.giftSubSubscriptionVerified===true;row.chatSubscriptionVerified=r.chatSubscriptionVerified===true;row.webhookChatStage=text(r.webhookChatStage,160);row.webhookChatSampledAt=text(r.webhookChatSampledAt,50);
     const webhookAge=now-Date.parse(row.webhookChatSampledAt);// The home server already chooses the active measurement. Preserve it.
+    const wm=r.kickRealtime217?.metrics?.receivedComments,wa=r.kickRealtime217?.metrics?.activeUsers;
+    const obs=Date.parse(row.webhookChatSampledAt),begin=Date.parse(row.startedAt),validWebhook=d.kickStale===false&&!r.stale&&!r.held&&r.live!==false&&row.chatSubscriptionVerified&&webhookAge>=0&&webhookAge<=45000&&Number.isFinite(begin)&&obs>=begin;
+    if(validWebhook&&wm?.receivedOnly===true&&wm.source==='公式Webhook受信分'&&wm.status==='fresh'&&wm.at===obs&&wm.seconds===30&&obs-begin>=30000&&num(wm.value)!==null&&wm.value===row.webhookChatReceived)row.webhookChatWindowSeconds=30;
+    if(validWebhook&&wa?.receivedOnly===true&&wa.source==='公式Webhook受信分'&&wa.status==='fresh'&&wa.at===obs&&wa.seconds===600&&obs-begin>=600000&&num(wa.value)!==null&&wa.value===row.webhookActiveReceived)row.webhookActiveWindowSeconds=600;
     row.viewerChange=Number.isSafeInteger(r.viewerDelta)?r.viewerDelta:null;
     row.sampledAt=text(r.chatSampledAt??r.sampledAt,50);row.activeSampledAt=text(r.activeSampledAt,50);
     const sec=r.chatWindowSeconds;const ca=now-Date.parse(row.sampledAt),aa=now-Date.parse(row.activeSampledAt);
@@ -2799,7 +2804,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
- const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt'.split(' ');
+ const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,entries}}};
 }
@@ -2940,6 +2945,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==="/api/kick-followers")return kickFollowersResponse(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==="/api/kick-team-rosters")return teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==="/api/nico-public-profiles")return nicoPublicProfiles265(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
