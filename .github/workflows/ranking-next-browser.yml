@@ -1,10 +1,10 @@
 name: v0.6.0 ranking browser integration
 on:
   pull_request:
-    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/ranking-next-browser.cjs', '.github/workflows/ranking-next-browser.yml']
+    paths: ['rankings/next.html', 'rankings/v23.html', 'rankings/reviewed-ai.mjs', 'tests/ranking-next-browser.cjs', 'tests/v23-ui-check.cjs', 'tests/v23-summon.cjs', '.github/workflows/ranking-next-browser.yml']
   push:
     branches: [main]
-    paths: ['rankings/next.html', 'rankings/reviewed-ai.mjs', 'tests/ranking-next-browser.cjs', '.github/workflows/ranking-next-browser.yml']
+    paths: ['rankings/next.html', 'rankings/v23.html', 'rankings/reviewed-ai.mjs', 'tests/ranking-next-browser.cjs', 'tests/v23-ui-check.cjs', 'tests/v23-summon.cjs', '.github/workflows/ranking-next-browser.yml']
 permissions:
   contents: read
 jobs:
