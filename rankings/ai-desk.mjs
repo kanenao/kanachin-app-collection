@@ -3,6 +3,8 @@ import { topicBatch, titleStamp } from './program-topics.mjs';
 const platforms = ['nico','kick'];
 const model = '@cf/ibm-granite/granite-4.0-h-micro';
 const maxCalls = 260;
+const selectionInterval = 12*60000; // two independent calls per cycle, at most 240/day
+const planLifetime = 16*60000;
 const minute = 60000;
 const num = v => Number.isSafeInteger(v) && v>=0 ? v : null;
 const clock = v => typeof v==='number' ? v : Date.parse(v);
@@ -111,7 +113,7 @@ export async function dispatchDesk(storage,action,payload,now=Date.now()){
  if(action==='read'){
   const d=await storage.get('publication');
   if(!d || !ageOK(d.at,now,12*minute))return {status:'waiting',plans:{},changes:{}};
-  const plans=Object.fromEntries(Object.entries(d.plans).filter(([,x])=>ageOK(x.edited,now,12*minute)));
+  const plans=Object.fromEntries(Object.entries(d.plans).filter(([,x])=>ageOK(x.edited,now,planLifetime)));
   return {...d,plans};
  }
  // DO input gates serialize the reservation. The lease also bounds failed requests.
@@ -127,34 +129,41 @@ export async function dispatchDesk(storage,action,payload,now=Date.now()){
   if(!data || !Object.keys(data).length)return {};
   const prev=await storage.get('sample'),changes=compareDesk(data,prev);
   const old=await storage.get('publication');
-  const plans=old?.plans||{};
+  const plans=old?.plans||{},states={...(old?.states||{})};
   const roster=platforms.flatMap(p=>(data[p]?.rows||[]).map(r=>({p,id:r.id,start:r.start,sig:r.sig})));
   const topicKey=x=>[x.p,x.id,x.start,x.sig].join('|');
   const known=new Map((old?.topics||[]).filter(t=>ageOK(t.at,now,360*minute)).map(t=>[topicKey(t),t]));
   const topics=roster.map(t=>known.get(topicKey(t))).filter(Boolean);
   const missing=roster.filter(t=>t.sig&&!known.has(topicKey(t)));
-  const pub={status:'ok',at:now,plans,changes,topics,state:old?.state||'waiting'};
+  const pub={status:'ok',at:now,plans,changes,topics,states,state:old?.state||'waiting'};
   const day=Math.floor(now/86400000);
   const b=await storage.get('budget')||{};
   const count=b.day===day?b.count:0;
   const write={publication:pub,sample:data};
   const candidates=candidatesDesk(data,changes);
-  let run=false;
-  if(!payload.enabled)pub.state='disabled';
-  else if(count>=maxCalls)pub.state='limit';
-  else if(!candidates.size)pub.state='waiting';
-  else if(!b.last || now-b.last>=330000){
-   run=true;
-   write.budget={day,count:count+1,last:now};
-   pub.state='editing';
+  // Each service gets an independent model response. One malformed or missing
+  // response cannot suppress the other service. Charge the existing shared
+  // daily budget per actual inference, not per pair of services.
+  const jobs=[],lastBy={...(b.lastBy||{})};
+  for(const p of platforms){
+   if(!data[p]){states[p]='waiting';continue;}
+   if(!payload.enabled){states[p]='disabled';continue;}
+   if(count+jobs.length>=maxCalls){states[p]='limit';continue;}
+   if(lastBy[p]&&now-lastBy[p]<selectionInterval)continue;
+   const choices=[...candidates].filter(([,x])=>x.p===p);
+   if(!choices.length){states[p]='waiting';continue;}
+   jobs.push({p,candidates:choices});lastBy[p]=now;states[p]='editing';
   }
+  if(jobs.length)write.budget={day,count:count+jobs.length,last:now,lastBy};
+  pub.state=jobs.length?'editing':!payload.enabled?'disabled':count>=maxCalls?'limit':
+   platforms.some(p=>states[p]==='ready')?'ready':platforms.some(p=>states[p]==='unavailable')?'unavailable':'waiting';
   // Bound refresh churn independently of the lead-selection budget.
   const meter=await storage.get('title-meter')||{};
   const used=meter.day===day?meter.used:0;
   const scan=payload.enabled?missing.slice(0,Math.max(0,9000-used)):[];
   if(scan.length)write['title-meter']={day,used:used+scan.length};
   await storage.put(write);
-  return {...(run?{candidates:[...candidates]}:{}),...(scan.length?{scan}:{})};
+  return {...(jobs.length?{jobs}:{}),...(scan.length?{scan}:{})};
  }
  if(action==='topics'){
   const pub=await storage.get('publication');
@@ -164,10 +173,12 @@ export async function dispatchDesk(storage,action,payload,now=Date.now()){
  }
  if(action==='finish'){
   const pub=await storage.get('publication');
-  if(!pub || pub.state!=='editing')return {};
-  const fresh=payload.plans||{};
-  Object.assign(pub.plans,fresh);
-  pub.state=Object.keys(fresh).length?'ready':payload.failure?'unavailable':'no-selection';
+  if(!pub || !platforms.includes(payload.p) || pub.states?.[payload.p]!=='editing')return {};
+  const p=payload.p,fresh=payload.plans?.[p];
+  if(fresh)pub.plans[p]=fresh;
+  pub.states[p]=fresh?'ready':payload.failure?'unavailable':'no-selection';
+  pub.state=Object.values(pub.states).includes('editing')?'editing':
+   Object.values(pub.states).includes('ready')?'ready':Object.values(pub.states).includes('unavailable')?'unavailable':'no-selection';
   await storage.put('publication',pub);
  }
  return {};
@@ -184,17 +195,23 @@ export async function updateDesk(hub,ai,readFrames){
   return {...x,sig:titleStamp(title)};
  })};
  const job=await post('observe',{lease,data,enabled:!!ai?.run});
- if(job.scan){
+ // Start both service jobs immediately; title embedding batches may take longer.
+ // Collect the model results first, then publish the combined topic results.
+ const scan=job.scan?(async()=>{
   const items=job.scan.map(x=>({...x,title:titles.get(x.p+'|'+x.id)}));
-  const results=await topicBatch(ai,items).catch(()=>[]);
-  if(results.length)await post('topics',{lease,results});
- }
- if(!job.candidates)return;
- const candidates=new Map(job.candidates);
- let plans={},failure=false;
- try{
-  const answer=await ai.run(model,{messages:promptDesk(candidates),max_tokens:112,temperature:0.15});
-  plans=decodeDesk(answer?.response??answer?.choices?.[0]?.message?.content,candidates,data,Date.now());
- }catch{failure=true;}
- await post('finish',{lease,plans,failure});
+  return topicBatch(ai,items).catch(()=>[]);
+ })():Promise.resolve([]);
+ const edit=async({p,candidates:entries})=>{
+  const candidates=new Map(entries);
+  let plans={},failure=false;
+  try{
+   const messages=promptDesk(candidates);
+   messages[1].content=messages[1].content.replace('Independently rank 3 distinct streams per available service.','Rank 3 distinct streams for this service only.').replace('e.g. N2:R N5:C N1:G K3:A K7:G K2:V','e.g. '+prefix(p)+'2:R '+prefix(p)+'5:C '+prefix(p)+'1:G');
+   const answer=await ai.run(model,{messages,max_tokens:112,temperature:0.15});
+   plans=decodeDesk(answer?.response??answer?.choices?.[0]?.message?.content,candidates,data,Date.now());
+  }catch{failure=true;}
+  return {lease,p,plans,failure};
+ };
+ for(const result of await Promise.all((job.jobs||[]).map(edit)))await post('finish',result);
+ const results=await scan;if(results.length)await post('topics',{lease,results});
 }
