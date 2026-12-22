@@ -2822,6 +2822,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
  if(url.pathname==="/api/nico-channel-icon")return cfChannelIconResponse121(request);
  if(url.pathname==="/api/thumb-history"||url.pathname==="/api/thumb-history-image")return cfThumbHistory175(request);if(url.pathname==="/api/kick-events")return cfKickEvents143(request);
+ if(url.pathname==="/api/nico-campaign-details")return campaignDetails259(request);
  if(url.pathname==="/api/nico-event-cards")return publicEventCards257(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
@@ -3314,6 +3315,64 @@ async function publicEventCards257(request){
  }catch{result=json({status:'unavailable',cards:[]},200,'public, max-age=45');}
  try{await caches.default.put(key,result.clone());}catch{}
  return result;
+}
+
+// An individual campaign or its announcement may supply dates even when the
+// aggregate data has none. Only accept a bounded, explicitly labelled period.
+function campaignPeriod259(html,url){
+ const source=String(html||'').slice(0,1048576),dates=[];
+ const save=(start,end)=>{if(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start<end&&end-start<100*86400000)dates.push({start,end});};
+ for(const m of source.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script\s*>/gi)){
+  try{
+   const x=JSON.parse(m[1]);if(x?.['@type']!=='Event'||x.url&&x.url!==url)continue;
+   if([x.startDate,x.endDate].every(d=>typeof d==='string'&&/T\d\d:\d\d.*(?:Z|[+-]\d\d:\d\d)$/.test(d)))save(Date.parse(x.startDate),Date.parse(x.endDate));
+  }catch{}
+ }
+ const text=clean(source.replace(/<(?:style|script)\b[^>]*>[\s\S]*?<\/(?:style|script)\s*>/gi,''),160000).normalize('NFKC');
+ const match=/(?:開催期間|イベント期間|ランキング集計期間|実施期間)\s*[:：]?\s*(20\d\d)[年\/.\-](\d\d?)[月\/.\-](\d\d?)日?\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)\s*(?:~|〜|から|－|–|-)\s*(?:(20\d\d)[年\/.\-])?(\d\d?)[月\/.\-](\d\d?)日?\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)/g;
+ const stamp=(y,m,d,h,n)=>{const t=Date.UTC(+y,+m-1,+d,+h,+n),dt=new Date(t);return dt.getUTCMonth()===+m-1&&dt.getUTCDate()===+d&&dt.getUTCHours()===+h&&dt.getUTCMinutes()===+n?t-32400000:NaN;};
+ for(const m of text.matchAll(match))save(stamp(...m.slice(1,6)),stamp(m[6]||m[1],...m.slice(7,11))+60000);
+ const times=dates.length&&dates.every(t=>t.start===dates[0].start&&t.end===dates[0].end)?dates[0]:{};
+ let bannerUrl=null;
+ for(const m of source.matchAll(/<meta\b[^>]*>/gi)){
+  const attrs=Object.fromEntries([...m[0].matchAll(/\s([\w:-]+)\s*=\s*(["'])(.*?)\2/g)].map(t=>[t[1].toLowerCase(),t[3]]));
+  if(!['og:image','twitter:image','og:image:secure_url'].includes(attrs.property||attrs.name)||!attrs.content)continue;
+  try{
+   const candidate=eventImage257(new URL(attrs.content,url).href);
+   if(candidate&&!/default|usericon|dummy|common\/ogp/i.test(candidate)){bannerUrl=candidate;break;}
+  }catch{}
+ }
+ return {...times,bannerUrl};
+}
+async function campaignDetails259(request){
+ if(request.method!=='GET')return json({status:'error'},405,'no-store');
+ const cache=name=>new Request(new URL('/__cache/'+name,request.url));
+ const key=cache('campaign-details259');
+ try{
+  const hit=await caches.default.match(key);if(hit)return hit;
+  const doc=await caches.default.match(cache('nico-gift-news-last-good-ad338'));
+  if(!doc)return json({status:'pending',items:[]},200,'no-store');
+  const data=await doc.json(),feed=data.eventNews||{},now=Date.now(),seen=new Set(),items=[];
+  if(data.status!=='ok'||now-data.checkedAt>300000)return json({status:'pending',items:[]},200,'no-store');
+  for(const row of feed.standings||[]){
+   const k=row.key;
+   if(!/^20\d{4}-(?:giftevent|nicoadevent)-[a-z0-9_-]{1,90}$/.test(k)||seen.has(k)||feed.endedKeys?.includes(k)||now-row.at>600000)continue;
+   const meta=feed.catalog162?.find(x=>x.key===k);
+   if(['ended','upcoming','entry'].includes(meta?.period))continue;
+   items.push({key:k,article:meta?.articleUrl163});seen.add(k);
+  }
+  const allowed=items.sort((a,b)=>Number(a.key.includes('nicoadevent'))-Number(b.key.includes('nicoadevent'))).slice(0,5);
+  const details=await Promise.all(allowed.map(async e=>{
+   const page='https://koken.nicovideo.jp/campaign/event/'+e.key;
+   const url=/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(e.article||'')?e.article:page;
+   try{return {key:e.key,...campaignPeriod259(await cfNicoPublicRead121(url,1048576),url)};}catch{return {key:e.key};}
+  }));
+  // Ignore a shared brand image returned on several unrelated campaign pages.
+  const filtered=details.filter(x=>x.start||x.bannerUrl).map(x=>x.bannerUrl&&details.some(y=>x!==y&&x.bannerUrl===y.bannerUrl)?{...x,bannerUrl:null}:x);
+  const result=json({status:'ok',checkedAt:now,items:filtered},200,'public, max-age=300');
+  try{await caches.default.put(key,result.clone());}catch{}
+  return result;
+ }catch{return json({status:'unavailable',items:[]},200,'no-store');}
 }
 
 async function cfGiftNews180(request,ctx){
