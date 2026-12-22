@@ -3301,21 +3301,33 @@ function eventCards257(raw){
  }
  return [...results.values()].filter(x=>!conflict.has(x.url)).slice(0,80);
 }
+// Official Nico event banners: read the exact public endpoint used by event.html,
+// then expose only validated active/entry event metadata and the official image.
+function safeOfficialEventCards257(raw,now=Date.now()){
+ const rows=raw?.data?.eventBanners;if(raw?.meta?.status!==200||!Array.isArray(rows)||rows.length>150)return [];
+ const time=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
+ const out=[],seen=new Set(),phase={ACTIVE:'active',PREPARING:'upcoming',OPEN:'active',ENTRY:'entry',ENDED:'ended'};
+ for(const e of rows){if(!e||typeof e.displayName!=='string')continue;const url=e.links?.url;if(typeof url!=='string'||!/^https:\/\/(?:blog\.nicovideo\.jp\/niconews\/\d{1,12}|koken\.nicovideo\.jp\/campaign\/event\/[a-z0-9_-]{2,101})$/.test(url))continue;
+  const schedule=e.schedule||{},end=time(schedule.endTime),start=time(schedule.activeTime)||time(schedule.prepareTime),current=phase[e.currentStatus];
+  let period=end!==null&&end<=now?'ended':start!==null&&start>now?'upcoming':current||'unknown';
+  const image=Array.isArray(e.images)?e.images.find(x=>x?.imageType==='WIDE')||e.images.find(x=>x?.imageType==='STANDARD'):null,bannerUrl=eventImage257(image?.url);
+  if(!['active','entry','upcoming'].includes(period)||seen.has(url))continue;seen.add(url);
+  out.push({id:e.id,title:clean(e.displayName,180),url,period,start,end,bannerUrl,source:'ニコニコ公式イベント一覧'});
+ }
+ return out.sort((a,b)=>({active:0,entry:1,upcoming:2,unknown:3}[a.period]-({active:0,entry:1,upcoming:2,unknown:3}[b.period]))||a.title.localeCompare(b.title,'ja')).slice(0,80);
+}
 async function publicEventCards257(request){
- if(request.method!=='GET')return json({status:'error'},405,'no-store');
- const key=new Request(new URL('/__cache/event-cards257',request.url));
+ if(request.method!=='GET')return json({status:'error',cards:[]},405,'no-store');
+ const key=new Request(new URL('/__cache/event-cards-official264',request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let result;
- try{
-  const r=await fetch('https://site.live.nicovideo.jp/event.html',{redirect:'error',signal:AbortSignal.timeout(4800),headers:{accept:'text/html'}});
-  if(!r.ok||!r.body||!/^text\/html/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('listing');}
-  let size=0,raw='';const decoder=new TextDecoder();
-  for await(const chunk of r.body){if((size+=chunk.length)>2097152)throw Error('size');raw+=decoder.decode(chunk,{stream:true});}
-  const cards=eventCards257(raw+decoder.decode());
-  result=json({status:'ok',checkedAt:Date.now(),cards},200,'public, max-age=180');
- }catch{result=json({status:'unavailable',cards:[]},200,'public, max-age=45');}
- try{await caches.default.put(key,result.clone());}catch{}
- return result;
+ try{const r=await fetch('https://api.live2.nicovideo.jp/api/v1/search/event-banners/history?limit=100&pageType=PC_HISTORY',{redirect:'manual',signal:AbortSignal.timeout(5000),headers:{accept:'application/json'}});
+  if(!r.ok||!r.body||!/application\/json/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();throw Error('official event feed');}
+  const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2097152){await reader.cancel();throw Error('event feed size');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
+  const cards=safeOfficialEventCards257(JSON.parse(raw),Date.now());
+  result=json({status:'ok',checkedAt:Date.now(),cards},200,'public, max-age=90');
+ }catch{result=json({status:'unavailable',cards:[]},200,'public, max-age=20');}
+ try{await caches.default.put(key,result.clone());}catch{}return result;
 }
 
 // An individual campaign or its announcement may supply dates even when the
