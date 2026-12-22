@@ -140,10 +140,10 @@ module.exports=async function testV23(browser){
    assert.ok(locations[0]<locations[1]&&locations[1]<locations[2],'Banner, active events and cumulative support must remain in that order');
    assert.equal(await page.locator('#extraRows details[data-active-gift]').count(),2);
    assert.equal(await page.locator('#extraHeading').innerText(),'ニコニコ｜公式イベント・累計支援ランキング');
-   assert.equal(await page.locator('#extraRows .extra-section:visible').count(),2);
+   assert.equal(await page.locator('#extraRows .extra-section:visible').count(),3);assert.equal(await page.locator('#extraRows details[data-active-ad][open]').count(),1);
    assert.equal(await page.locator('#extraRows .other-events266').getAttribute('open'),null);
-   assert.equal(await page.locator('#extraRows .other-events266 .extra-section').count(),events.length-2);
-   assert.match(await page.locator('#extraRows .active-gift-heading266').innerText(),/開催中の公式ギフトイベント/);
+   assert.equal(await page.locator('#extraRows .other-events266 .extra-section').count(),events.length-3);
+   assert.match(await page.locator('#extraRows .active-gift-heading266').innerText(),/開催中の公式ギフトイベント/);assert.match(await page.locator('#extraRows .active-ad-heading270').innerText(),/開催中の公式ニコニ広告イベント（1件）/);
    await page.locator('#extraRows .other-events266>summary').click();
    assert.equal(await page.locator('#extraRows .extra-section:visible').count(),events.length);
    await page.locator('#extraRows .other-events266>summary').click();
@@ -174,13 +174,19 @@ module.exports=async function testV23(browser){
    await page.locator('#officialEventCenter').getByRole('button',{name:'さらに'+batch+'件表示',exact:true}).click();
    assert.equal(await list.locator('li').count(),2*batch);
    assert.equal(await page.locator('#extraRows ul li').count(),7*batch);
-   const boards=page.locator('#extraRows [data-active-gift] .tv-board');
-   assert.equal(await boards.count(),2);
+   const boards=page.locator('#extraRows [data-active-support] .tv-board');
+   assert.equal(await boards.count(),3);
    const box=await boards.first().evaluate(n=>({height:n.clientHeight,row:n.firstElementChild.getBoundingClientRect().height,overflow:getComputedStyle(n).overflowY,scrollHeight:n.scrollHeight}));
    assert.ok(box.height>=box.row*2.9&&box.height<=box.row*3.1,JSON.stringify(box));assert.equal(box.overflow,'auto');assert.ok(box.scrollHeight>box.height);
    const independent=await boards.nth(1).evaluate(n=>n.scrollTop);
    await boards.first().evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'));});
    assert.equal(await boards.nth(1).evaluate(n=>n.scrollTop),independent);
+   const adBoard=page.locator('#extraRows [data-active-ad] .tv-board');
+   const adBox=await adBoard.evaluate(n=>({height:n.clientHeight,row:n.firstElementChild.getBoundingClientRect().height,scrollHeight:n.scrollHeight,overflow:getComputedStyle(n).overflowY}));
+   assert.ok(adBox.height>=adBox.row*2.9&&adBox.height<=adBox.row*3.1,JSON.stringify(adBox));assert.equal(adBox.overflow,'auto');assert.ok(adBox.scrollHeight>adBox.height);
+   const giftTop=await boards.first().evaluate(n=>n.scrollTop);await adBoard.evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'));});
+   assert.equal(await boards.first().evaluate(n=>n.scrollTop),giftTop);
+
 
    assert.equal(await page.locator('[data-signature], [data-lane-sig]').count(),0);
    console.log('7200 event standings, matching profile and independent pagination passed',width);
@@ -251,7 +257,7 @@ module.exports=async function testV23(browser){
    await directGift.waitFor();assert.match(await directGift.innerText(),/59,030 pt/);
    assert.equal(await directGift.getAttribute('data-active-gift'),'true');
    assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').count(),1);
-   assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').isVisible(),false);
+   assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').isVisible(),true);assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').getAttribute('data-active-ad'),'true');
    await page.locator('#allEvents257').click();
    await page.locator('#officialEventCenter').waitFor();
    const newEvent=page.locator('#officialEventCenter .event-choices').getByRole('button',{name:/VTuber配信チャレンジ/});
@@ -259,10 +265,15 @@ module.exports=async function testV23(browser){
    assert.match(await page.locator('#officialEventCenter .event-center-result').innerText(),/59,030 pt/);
    console.log('Active event direct standings and central selection passed',width);
    const allGifts=Array.from({length:9},(_,i)=>({...vtuber,key:'202612-giftevent-all'+i,title:'開催中 '+i,url:'https://blog.nicovideo.jp/niconews/'+(100000+i),rows:i===8?[]:vtuber.rows,status:i===8?'pending':'ok'}));
-   data['/api/nico-active-event-rankings']={status:'ok',checkedAt:Date.now(),events:[...allGifts,ads]};
+   const allAds=Array.from({length:7},(_,i)=>({...ads,key:'202612-nicoadevent-all'+i,title:'広告開催中 '+i,url:'https://blog.nicovideo.jp/niconews/'+(200000+i),rows:i===6?[]:ads.rows,status:i===6?'pending':'ok'}));
+   data['/api/nico-active-event-rankings']={status:'ok',checkedAt:Date.now(),events:[...allGifts,...allAds,ads]};
    await page.reload();await page.waitForFunction(()=>document.querySelectorAll('#extraRows [data-active-gift][data-group*=giftevent-all]').length===9);
    assert.equal(await page.locator('#extraRows [data-active-gift][data-group*="giftevent-all"]').count(),9);assert.equal(await page.locator('#extraRows [data-active-gift][data-group*="giftevent-all"][open]').count(),9);
    assert.match(await page.locator('#extraRows [data-group="nico|202612-giftevent-all8"]').innerText(),/順位未取得/);
+   await page.waitForFunction(()=>document.querySelectorAll('#extraRows [data-active-ad][data-group*=nicoadevent-all]').length===7);
+   assert.equal(await page.locator('#extraRows [data-active-ad][data-group*="nicoadevent-all"][open]').count(),7);
+   assert.match(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-all6"]').innerText(),/順位未取得/);
+
 
    assert.deepEqual(errors,[]);console.log('Production v23 passed at',width);
   }catch(e){console.log((await page.locator('body').innerText()).slice(0,650),errors.slice(0,2));throw e;}
