@@ -1,4 +1,5 @@
-import {dailyRanks293,saveDailyRanks293,readDailyRanks293,validDailyCursor293} from "./rankings/creator-daily.mjs";
+import {readCreatorInsights294} from "./rankings/creator-insights.mjs";
+import {dailyRanks293,saveDailyRanks293,readDailyRanks293,validDailyCursor293,jstDay293} from "./rankings/creator-daily.mjs";
 import creatorHtml292 from "./rankings/creator.html";
 import {validCreator292,validCreatorCursor292,creatorObservation292,saveCreatorObservations292,readCreatorRecords292,nicoOfficialHistory292,kickOfficialHistory292} from "./rankings/creator-history.mjs";
 import {kickObservationInput,nextKickObservations,publicKickObservations,saveKickArchive288,migrateKickArchive288,readKickArchive288,validArchiveCursor288,departureRequests288,verifyDepartures288,saveGrowthArchive289,migrateGrowthArchive289,readGrowthArchive289,validGrowthCursor289,recentRaidEvidence290,saveRaidFollowups290} from "./rankings/kick-observations.mjs";
@@ -2955,24 +2956,32 @@ async function liveDeskResponse(request,env,ctx){
 }
 
 function dailyHub293(ctx,p){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('creator-daily-293-'+p));}
-async function refreshCreatorDaily293(ctx,frames){
- if(!frames?.nico&&!frames?.kick)return;
- // Existing three-minute cron wakes this; one observation batch per fifteen-minute JST-aligned interval.
- const lease=await dailyHub293(ctx,'control').fetch('https://internal/creator-daily-lease',{method:'POST'});if(!lease.ok||!(await lease.json()).granted)return;
+async function refreshCreatorDaily293(ctx,frames,env){
+ // Cron and the first daily-page read share one global lease. Retry a failed/abandoned run, never double-record.
+ const control=dailyHub293(ctx,'control'),lease=await (await control.fetch('https://internal/creator-daily-lease',{method:'POST'})).json();if(!lease.granted)return;
  const root='https://kanachin-app-collection.kanenao0224.workers.dev',req=path=>new Request(root+path),safe=async f=>{try{const r=await f();if(!r.ok)return null;return await r.json();}catch{return null;}};
- const [news,active,kickGift,events,obs,followers]=await Promise.all([
-  frames.nico?safe(()=>cfGiftNews180(req('/api/nico-gift-news'),ctx)):null,
-  frames.nico?safe(()=>activeEventRanks266(req('/api/nico-active-event-rankings'))):null,
-  frames.kick?safe(()=>cfKickGiftRelay146(req('/api/kick-gift-ranking'))):null,
-  frames.kick?safe(()=>cfKickEvents143(req('/api/kick-events'))):null,
-  frames.kick?safe(()=>{const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('kick-observations-v1')).fetch('https://internal/kick-observations');}):null,
-  frames.kick?safe(()=>dailyHub293(ctx,'kick').fetch('https://internal/creator-daily-followers')):null
- ]);
- const now=Date.now();await Promise.allSettled(['nico','kick'].map(async p=>{const rows=dailyRanks293(p,frames[p],{now,news,activeEvents:active,kickGift,kickEvents:events,obs,followers:followers?.profiles||{}});if(rows.length)await dailyHub293(ctx,p).fetch('https://internal/creator-daily?platform='+p,{method:'POST',body:JSON.stringify(rows)});}));
+ let base={nico:0,kick:0},extra={nico:0,kick:0},complete=false;
+ const write=async(p,rows)=>{if(!rows.length)return 0;const res=await dailyHub293(ctx,p).fetch('https://internal/creator-daily?platform='+p,{method:'POST',body:JSON.stringify(rows)});if(!res.ok)throw Error('daily write');await res.json();return rows.length;};
+ try{
+  if(!frames&&env)frames=(await safe(()=>enhancedHomeRanking(req('/api/home-ranking-data'),ctx,env)))?.frames||{};
+  frames=frames||{};
+  // Persist independently verified ranking samples before any slow supplementary source.
+  const first=await Promise.allSettled(['nico','kick'].map(async p=>{base[p]=await write(p,dailyRanks293(p,frames[p],{now:Date.now()}));}));
+  const [news,active,kickGift,events,obs,followers]=await Promise.all([
+   safe(()=>cfGiftNews180(req('/api/nico-gift-news'),ctx)),
+   safe(()=>activeEventRanks266(req('/api/nico-active-event-rankings'))),
+   safe(()=>cfKickGiftRelay146(req('/api/kick-gift-ranking'))),
+   frames.kick?safe(()=>cfKickEvents143(req('/api/kick-events'))):null,
+   frames.kick?safe(()=>{const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('kick-observations-v1')).fetch('https://internal/kick-observations');}):null,
+   frames.kick?safe(()=>dailyHub293(ctx,'kick').fetch('https://internal/creator-daily-followers')):null
+  ]);
+  const now=Date.now(),second=await Promise.allSettled(['nico','kick'].map(async p=>{const rows=dailyRanks293(p,frames[p],{now,news,activeEvents:active,kickGift,kickEvents:events,obs,followers:followers?.profiles||{}});extra[p]=await write(p,rows);}));
+  complete=base.nico>0&&base.kick>0&&first.every(r=>r.status==='fulfilled')&&second.every(r=>r.status==='fulfilled');
+ }finally{try{await control.fetch('https://internal/creator-daily-finish',{method:'POST',body:JSON.stringify({leaseAt:lease.at,complete,base,extra})});}catch{}}
 }
-async function creatorDailyRoute293(request,ctx){const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before');
+async function creatorDailyRoute293(request,ctx,env){const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before');
  if(request.method!=='GET')return json({status:'error'},405);if(!validCreator292(p,id)||cursor!==null&&!validDailyCursor293(p,id,cursor))return json({status:'error'},400);
- try{const target=new URL('https://internal/creator-daily');target.searchParams.set('platform',p);target.searchParams.set('id',id);if(cursor)target.searchParams.set('before',cursor);const r=await dailyHub293(ctx,p).fetch(target);if(!r.ok)throw Error('daily');return json(await r.json(),200,'no-store');}catch{return json({status:'unavailable',rows:[]},503,'no-store');}
+ try{const target=new URL('https://internal/creator-daily');target.searchParams.set('platform',p);target.searchParams.set('id',id);if(cursor)target.searchParams.set('before',cursor);const r=await dailyHub293(ctx,p).fetch(target);if(!r.ok)throw Error('daily');const data=await r.json();if(cursor===null&&!data.rows?.some(x=>x.date===jstDay293(Date.now())))ctx.waitUntil(refreshCreatorDaily293(ctx,null,env).catch(()=>{}));return json(data,200,'no-store');}catch{return json({status:'unavailable',rows:[]},503,'no-store');}
 }
 async function kickFollowerDailyRelay293(request,ctx){const response=await kickFollowersResponse(request,{read:fetchBounded,cache:caches.default,json});if(response.ok&&ctx?.exports?.RankingLiveHub){try{const d=await response.clone().json();if(d.status==='ok'&&d.profiles?.length)ctx.waitUntil(dailyHub293(ctx,'kick').fetch('https://internal/creator-daily-followers',{method:'POST',body:JSON.stringify(d.profiles)}).catch(()=>{}));}catch{}}return response;}
 function creatorHub292(ctx,p){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('creator-records-292-'+p));}
@@ -2986,6 +2995,16 @@ async function creatorRecordsRoute292(request,ctx){
  const target=new URL('https://internal/creator-records');target.searchParams.set('platform',p);target.searchParams.set('id',id);if(cursor)target.searchParams.set('before',cursor);
  try{const r=await creatorHub292(ctx,p).fetch(target);if(!r.ok)throw Error('archive');return json(await r.json(),200,'no-store');}catch{return json({status:'unavailable',rows:[]},503,'no-store');}
 }
+async function creatorInsightsRoute294(request,ctx){
+ const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before');
+ if(request.method!=='GET')return json({status:'error'},405);if(p!=='kick'||!validCreator292(p,id)||cursor!==null&&!validArchiveCursor288(cursor))return json({status:'error'},400);
+ try{const profile=await (await creatorHub292(ctx,'kick').fetch('https://internal/creator-records?platform=kick&id='+encodeURIComponent(id))).json(),latest=profile.rows?.slice().sort((a,b)=>b.lastSeen-a.lastSeen)[0],handle=profile.profile?.slug||(id[0]==='s'?id.slice(1):'');
+  // Numeric channel identity must come from the stored actual creator record, never an unverified URL slug.
+  if(!/^[a-z0-9_-]{1,40}$/.test(handle||''))return json({status:'waiting',session:null,raids:[],nextCursor:null},200,'no-store');
+  const ns=ctx.exports.RankingLiveHub,target=new URL('https://internal/creator-kick-insights');target.searchParams.set('slug',handle);if(latest?.slug===handle&&latest.startedAt)target.searchParams.set('start',String(latest.startedAt));if(cursor)target.searchParams.set('before',cursor);
+  const res=await ns.get(ns.idFromName('kick-observations-v1')).fetch(target);if(!res.ok)throw Error('insight');return json(await res.json(),200,'no-store');
+ }catch{return json({status:'unavailable',session:null,raids:[],nextCursor:null},503,'no-store');}
+}
 async function creatorOfficialRoute292(request){
  const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),handle=u.searchParams.get('slug')||'',raw=u.searchParams.get('offset')||'0',offset=Number(raw);
  if(request.method!=='GET')return json({status:'error'},405);
@@ -2997,7 +3016,7 @@ async function creatorOfficialRoute292(request){
  }catch{}
  const result=json(data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]},200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return result;
 }
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames),refreshLiveDesk(env,ctx,snapshot)]);})());if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  if(url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
@@ -3008,7 +3027,8 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
  if(url.pathname==='/api/creator-records')return creatorRecordsRoute292(request,ctx);
- if(url.pathname==='/api/creator-daily')return creatorDailyRoute293(request,ctx);
+ if(url.pathname==='/api/creator-daily')return creatorDailyRoute293(request,ctx,env);
+ if(url.pathname==='/api/creator-insights')return creatorInsightsRoute294(request,ctx);
  if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request);
  if(url.pathname==='/rankings/creator'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:creatorHtml292,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
 
@@ -3328,7 +3348,15 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
-  if(internal.hostname==='internal'&&internal.pathname==='/creator-daily-lease'&&request.method==='POST'){const granted=await this.ctx.storage.transaction(async txn=>{const bucket=Math.floor(Date.now()/900000),old=await txn.get('daily-lease-293');if(old===bucket)return false;await txn.put('daily-lease-293',bucket);return true;});return Response.json({granted});}
+  if(internal.hostname==='internal'&&internal.pathname==='/creator-kick-insights'&&request.method==='GET'){
+   const handle=internal.searchParams.get('slug'),raw=internal.searchParams.get('start'),start=raw===null?null:Number(raw),cursor=internal.searchParams.get('before');try{return Response.json(await readCreatorInsights294(this.ctx.storage,handle,start,cursor));}catch{return new Response(null,{status:400});}
+  }
+  if(internal.hostname==='internal'&&internal.pathname==='/creator-daily-lease'&&request.method==='POST'){
+   const result=await this.ctx.storage.transaction(async txn=>{const now=Date.now(),bucket=Math.floor(now/900000),old=await txn.get('daily-lease-293');if(old?.bucket===bucket&&(old.complete||now-old.at<120000||(old.attempts||1)>=2))return {granted:false};await txn.put('daily-lease-293',{bucket,at:now,complete:false,attempts:old?.bucket===bucket?(old.attempts||1)+1:1});return {granted:true,at:now};});return Response.json(result);
+  }
+  if(internal.hostname==='internal'&&internal.pathname==='/creator-daily-finish'&&request.method==='POST'){
+   const d=await request.json();await this.ctx.storage.transaction(async txn=>{const old=await txn.get('daily-lease-293');if(old?.at===d.leaseAt)await txn.put('daily-lease-293',{...old,complete:d.complete===true,finishedAt:Date.now(),base:d.base,extra:d.extra});});return Response.json({ok:true});
+  }
   if(internal.hostname==='internal'&&internal.pathname==='/creator-daily-followers'){
    const key='daily-followers-293';if(request.method==='GET')return Response.json({profiles:await this.ctx.storage.get(key)||{}});
    if(request.method==='POST'){const payload=await request.json();await this.ctx.storage.transaction(async txn=>{const now=Date.now(),old=await txn.get(key)||{},map=new Map(Object.entries(old).filter(([k,v])=>now-v.checkedAt<86400000));let changed=false;for(const q of (Array.isArray(payload)?payload:[]).slice(0,5)){if(!/^[a-z0-9_-]{1,40}$/.test(q?.slug||'')||q.source!=='Kick公式チャンネルページ'||!Number.isSafeInteger(q.count)||q.count<0||!Number.isSafeInteger(q.checkedAt)||q.checkedAt>now||now-q.checkedAt>86400000)continue;if((map.get(q.slug)?.checkedAt||0)>=q.checkedAt)continue;map.set(q.slug,{count:q.count,checkedAt:q.checkedAt});changed=true;}if(changed)await txn.put(key,Object.fromEntries([...map].sort((a,b)=>b[1].checkedAt-a[1].checkedAt).slice(0,200)));});return Response.json({ok:true});}

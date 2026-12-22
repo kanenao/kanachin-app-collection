@@ -47,7 +47,7 @@ export async function saveCreatorObservations292(storage,p,rows,now=Date.now()){
  if(!by.size)return 0;
  const old=await storage.get([...by.keys()]),write={};let saved=0;
  for(const [k,q] of by){const prev=old.get(k);if(prev&&prev.lastSeen>=q.at)continue;const metrics={...(prev?.metrics||{})};
-  for(const [name,value] of Object.entries(q.metrics)){const m=metrics[name];metrics[name]={last:value,peak:Math.max(m?.peak??value,value),at:q.at};}
+  for(const [name,value] of Object.entries(q.metrics)){const m=metrics[name],priorSamples=Number.isSafeInteger(m?.averageSamples)&&m.averageSamples>0?m.averageSamples:count(m?.last)!==null?1:0,priorSum=Number.isFinite(m?.sum)&&m.sum>=0?m.sum:priorSamples?(m.last??0):0,sum=priorSum+value,n=priorSamples+1;metrics[name]={last:value,peak:Math.max(m?.peak??value,value),at:q.at,average:Math.round(sum/n*10)/10,averageSamples:n,sum};}
   write[k]={platform:p,creator:q.creator,program:q.program,slug:q.slug,name:q.name,title:q.title,avatar:q.avatar||prev?.avatar||'',startedAt:prev?.startedAt??q.startedAt,firstSeen:prev?.firstSeen??q.at,lastSeen:q.at,samples:(prev?.samples||0)+1,bestRank:Math.min(prev?.bestRank??q.rank,q.rank),lastRank:q.rank,metrics};
   saved++;
  }

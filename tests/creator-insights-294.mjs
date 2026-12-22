@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readCreatorInsights294} from '../rankings/creator-insights.mjs';
+import {creatorObservation292,saveCreatorObservations292,readCreatorRecords292} from '../rankings/creator-history.mjs';
+const now=Date.now(),start=now-600000,at=now-1000,handle='creator',key=e=>'kick-raid-archive-288:'+String(e.at).padStart(13,'0')+':'+e.id+':'+e.start;
+const mem=new Map(),storage={get:async k=>Array.isArray(k)?new Map(k.filter(x=>mem.has(x)).map(x=>[x,mem.get(x)])):mem.get(k),put:async o=>{for(const [k,v] of Object.entries(o))mem.set(k,v);},list:async opts=>new Map([...mem.entries()].filter(([k])=>k.startsWith(opts.prefix)&&(!opts.end||k<opts.end)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,opts.limit))};
+const raid={id:handle,start,at:now-60000,before:100,after:200,delta:100,name:'受信側',sourceStatus:'correlated',senderCandidate:{id:'sender',start:now-700000,before:150,after:70,drop:80,name:'送信候補'},confirmed:false};
+const out={id:'receiver',start:now-500000,at:now-120000,before:30,after:80,delta:50,name:'別配信',senderCandidate:{id:handle,name:'送信候補'},sourceStatus:'correlated'};
+const ref={id:'other',start:now-800000,at:now-180000,delta:20,before:40,after:60,reference:{kind:'provided-public-reference',sender:handle,senderName:'参考',source:'外部参照',url:'https://example.invalid/',reportedCount:22,confirmed:false},sourceStatus:'unknown'};
+mem.set(key(raid),raid);mem.set(key(out),out);mem.set(key(ref),ref);
+mem.set('kick-observations-287',{schema:1,lastWrite:at,tracks:[{id:handle,start,points:[[now-120000,100],[now-60000,200],[at,200]],engagement:[[at,200,12,40]]},{id:'other',start,points:[[at,999]],engagement:[]}],events:[raid]});
+const d=await readCreatorInsights294(storage,handle,start,null,now);assert.equal(d.session.raw,200);assert.equal(d.session.samples,3);assert.equal(d.session.peak,200);assert.equal(d.session.average,166.7);assert.ok(d.session.power<d.session.real);assert.equal(d.raids.length,3);assert.ok(d.raids.every(r=>r.confirmed===false));assert.equal(d.raids.find(r=>r.reference).reference.url,undefined);assert.ok(!d.session.points.some(x=>x[1]===999));assert.equal((await readCreatorInsights294(storage,handle,start-1000,null,now)).session,null);
+for(let i=1;i<=100;i++){const x={id:'unrelated',start:now-200000,at:now+i,before:20,after:40,delta:20};mem.set(key(x),x);}
+const p=await readCreatorInsights294(storage,handle,start,null,now);assert.equal(p.raids.length,0);assert.ok(p.nextCursor);const p2=await readCreatorInsights294(storage,handle,start,p.nextCursor,now);assert.equal(p2.raids.length,3);assert.equal(p2.session,null);assert.equal(p2.nextCursor,null);
+const k={id:handle,name:'配信者',startedAt:new Date(start).toISOString(),viewerBroadcasterId288:123,viewerObservationVerified287:true,viewerObservedAt287:at,viewers:100};const frame={home:true,status:'ok',fetchedAt:new Date(at).toISOString(),entries:[k]};
+const q=creatorObservation292('kick',frame,now)[0];await saveCreatorObservations292(storage,'kick',[q],now);const n=now+180000;await saveCreatorObservations292(storage,'kick',[{...q,at:n,metrics:{viewers:200}}],n);
+const metric=(await readCreatorRecords292(storage,'kick','u123')).rows[0].metrics.viewers;assert.equal(metric.average,150);assert.equal(metric.averageSamples,2);assert.equal(metric.peak,200);
+console.log('Creator insights: exact session isolation, actual averages/peaks, candidate-only incoming/outgoing/neutral reference, bounded archive pagination, no external link, persisted sampled mean passed');
