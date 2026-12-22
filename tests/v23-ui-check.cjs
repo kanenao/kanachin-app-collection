@@ -95,6 +95,9 @@ module.exports=async function testV23(browser){
   const large=Array.from({length:1180},(_,i)=>({rank:21+i,points:0,userId:String(80000+i),name:'参加者 '+(21+i)}));
   const events=Array.from({length:6},(_,i)=>({...event,key:key+i,url:event.url+i,title:event.title+i,rows:event.rows.concat(large)}));
   const data={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/nico-gift-events':{status:'ok',events},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[],adRankings:[],events:[],rows:[],eventNews:{standings:[],changes:[]}}};
+  const ledgerRows=Array.from({length:8},(_,i)=>({owner:'user:'+String(2000+i),rank:i+1,name:i===1?'長い配信者名を含む累計ランキングのテスト配信者'+i:'累計配信者'+i,points:900000-i*8000,since:now-86400000}));
+  data['/api/nico-gift-news'].revenueRankings=ledgerRows;
+  data['/api/nico-gift-news'].adRankings=ledgerRows.map(r=>({...r,points:r.points/2}));
   const plan=id=>({at:now,home:true,edited:now,model:'Granite 4.0 H Micro',picks:[{id,start:Date.parse(startedAt),axis:'V'}]});
   data['/api/live-ai-desk']={status:'ok',plans:{nico:plan(row.id),kick:plan('kicktest')},changes:{}};
   const reviewedTail=frame.entries.at(-1);
@@ -170,6 +173,32 @@ module.exports=async function testV23(browser){
    assert.equal(await start.count(),3);
    assert.equal(await start.first().getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
    assert.equal(await start.first().getAttribute('target'),'_blank');
+   assert.equal(await start.first().locator('.ns-name').innerText(),'配信者A');
+   assert.equal(await start.first().locator('.ns-title').innerText(),'テスト番組');
+   assert.match(await start.first().getAttribute('aria-label'),/配信者A｜テスト番組/);
+   assert.match(await start.first().locator('time').innerText(),/開始/);
+   assert.ok(await start.first().locator('.ns-avatar img').count());
+   const ledgerBoards=page.locator('#ledgerPanel [data-ledger-three281]');
+   await page.waitForFunction(()=>document.querySelectorAll('#ledgerPanel [data-ledger-three281] > li').length===32);
+   assert.equal(await ledgerBoards.count(),4);
+   for(const board of await ledgerBoards.all()){
+    await board.evaluate(n=>{n.scrollTop=0;});
+    const dims=await board.evaluate(n=>{const row=n.children,top=row[0].offsetTop;return {height:n.clientHeight,three:row[2].offsetTop-top+row[2].offsetHeight,four:row[3].offsetTop-top,all:n.scrollHeight,overflow:getComputedStyle(n).overflowY};});
+    assert.ok(Math.abs(dims.height-dims.three)<=2,JSON.stringify(dims));
+    assert.ok(Math.abs(dims.height-dims.four)<=2,JSON.stringify(dims));
+    assert.ok(dims.all>dims.height);assert.equal(dims.overflow,'auto');
+   }
+   for(let i=0;i<4;i++){
+    await ledgerBoards.nth(i).evaluate(n=>{n.scrollTop=100;});
+    assert.ok(await ledgerBoards.nth(i).evaluate(n=>n.scrollTop>0));
+    for(let j=i+1;j<4;j++)assert.equal(await ledgerBoards.nth(j).evaluate(n=>n.scrollTop),0);
+   }
+   const ledgerScroll=await ledgerBoards.evaluateAll(ns=>ns.map(n=>n.scrollTop));
+   await page.locator('button[data-metric="momentum"]').click();
+   await page.locator('button[data-metric="ai"]').click();
+   assert.deepEqual(await ledgerBoards.evaluateAll(ns=>ns.map(n=>n.scrollTop)),ledgerScroll);
+   await ledgerBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
+
    assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,4).map(n=>n.id)),['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel']);
    const locations=await page.evaluate(()=>['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
    assert.ok(locations[0]<locations[1]&&locations[1]<locations[2]&&locations[2]<locations[3],'Banner, live bulletins, active events and cumulative support must remain in that order');
