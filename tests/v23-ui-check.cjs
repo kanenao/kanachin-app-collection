@@ -154,9 +154,9 @@ module.exports=async function testV23(browser){
    assert.equal(await start.count(),3);
    assert.equal(await start.first().getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
    assert.equal(await start.first().getAttribute('target'),'_blank');
-   assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,3).map(n=>n.id)),['officialBannerPanel','extraPanel','ledgerPanel']);
-   const locations=await page.evaluate(()=>['officialBannerPanel','extraPanel','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
-   assert.ok(locations[0]<locations[1]&&locations[1]<locations[2],'Banner, active events and cumulative support must remain in that order');
+   assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,4).map(n=>n.id)),['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel']);
+   const locations=await page.evaluate(()=>['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
+   assert.ok(locations[0]<locations[1]&&locations[1]<locations[2]&&locations[2]<locations[3],'Banner, live bulletins, active events and cumulative support must remain in that order');
    assert.equal(await page.locator('#extraRows details[data-active-gift]').count(),2);
    assert.equal(await page.locator('#extraHeading').innerText(),'ニコニコ｜公式イベント・累計支援ランキング');
    assert.equal(await page.locator('#extraRows .extra-section:visible').count(),3);assert.equal(await page.locator('#extraRows details[data-active-ad][open]').count(),1);
