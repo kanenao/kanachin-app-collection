@@ -847,7 +847,6 @@ const teamSources285={kickers:{url:'https://kickers.tokyo/members',teams:['キ�
 const teamRoster285=new Map();let teamRosterDue285=0,teamRosterBusy285=false;
 function cardKickTeams(r,p){if(p!=='kick'||!validId('kick',r.id))return [];const now=Date.now(),out=[];for(const t of Array.isArray(r?.publicProfile?.teams)?r.publicProfile.teams:[]){const source=Object.values(teamSources285).find(x=>x.url===t?.url&&x.teams.includes(t.name));if(!source||t.official!==true||!Number.isSafeInteger(t.checkedAt)||t.checkedAt>now||now-t.checkedAt>=604800000)continue;out.push(t);}return out;}
 function applyKickTeams285(r,now=Date.now()){const teams=[];for(const [kind,data] of teamRoster285){if(now-data.checkedAt>=604800000||data.checkedAt>now)continue;const source=teamSources285[kind];for(const name of source.teams)if(data.teams[name]?.includes(r.id))teams.push({name,official:true,url:source.url,checkedAt:data.checkedAt});}return teams;}
-async function updateKickTeams285(now){if(platform!=='kick'||document.hidden||teamRosterBusy285||now<teamRosterDue285)return;teamRosterBusy285=true;teamRosterDue285=now+300000;try{const d=await request('/api/kick-team-rosters');if(!['ok','partial'].includes(d?.status)||!Array.isArray(d.sources))throw Error('roster');for(const data of d.sources){const src=teamSources285[data?.kind];if(!src||data.source!==src.url||!Number.isSafeInteger(data.checkedAt)||data.checkedAt>Date.now()||Date.now()-data.checkedAt>=604800000||!src.teams.every(name=>Array.isArray(data.teams?.[name])&&data.teams[name].length<=80&&data.teams[name].every(id=>validId('kick',id))))continue;teamRoster285.set(data.kind,{checkedAt:data.checkedAt,teams:data.teams});}frames.kick=liveProfile(frames.kick,'kick');if(platform==='kick')requestPaint();}catch{teamRosterDue285=Date.now()+60000;}finally{teamRosterBusy285=false;}}
 
 function nicoAchievement269(r,p){const profile=r?.publicProfile||{},id=String(r?.userId||'');return p==='nico'&&!r.channelId&&!['official','channel'].includes(r.providerKind)&&/^[1-9]\d{0,14}$/.test(id)&&String(profile.id)===id?safeText(profile.achievement,180)||null:null;}
 function nicoLegendAchievement(r,p){return r?.publicProfile?.legend===true?nicoAchievement269(r,p):null;}
@@ -1921,6 +1920,9 @@ function liveProfile(frame,p){
   return {...r,...(p==='nico'&&id?{userId:id}:{}),publicProfile:profile};
  })};
 }
+async function updateKickTeams285(now){if(platform!=='kick'||document.hidden||teamRosterBusy285||now<teamRosterDue285)return;teamRosterBusy285=true;teamRosterDue285=now+300000;try{const d=await request('/api/kick-team-rosters');if(!['ok','partial'].includes(d?.status)||!Array.isArray(d.sources))throw Error('roster');for(const data of d.sources){const src=teamSources285[data?.kind];if(!src||data.source!==src.url||!Number.isSafeInteger(data.checkedAt)||data.checkedAt>Date.now()||Date.now()-data.checkedAt>=604800000||!src.teams.every(name=>Array.isArray(data.teams?.[name])&&data.teams[name].length<=80&&data.teams[name].every(id=>validId('kick',id))))continue;teamRoster285.set(data.kind,{checkedAt:data.checkedAt,teams:data.teams});}frames.kick=liveProfile(frames.kick,'kick');if(platform==='kick')requestPaint();}catch{teamRosterDue285=Date.now()+60000;}finally{teamRosterBusy285=false;}}
+
+
 const small=matchMedia('(max-width:850px)').matches,showMore=el('button','さらに10件表示','refresh');
 let pageCount=10,editorialCount=10,selection='',badgeIndex=new Map(),badgeKey='';
 const eventBatch=small?10:20,eventDepth=new Map(),eventPages=new WeakMap();
