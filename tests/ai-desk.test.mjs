@@ -7,7 +7,7 @@ const now=Date.now(), minute=60000, start=now-10*minute;
 const frame=(p,at=now)=>({status:'ok',home:true,fetchedAt:new Date(at).toISOString(),
  entries:Array.from({length:8},(_,i)=>({id:p==='nico'?'lv56780'+i:'secretchannel'+i,startedAt:new Date(start).toISOString(),
   name:'secret creator',title:'secret title',visitors:500-i*10,comments:10+i*4,gift:i*5,advertising:10,viewers:100+i*10,
-  activeWindowSeconds:600,activeUsers:10-i,kicksGift:10*i}))});
+  activeWindowSeconds:600,activePartial:false,activeSampledAt:new Date(at).toISOString(),activeUsers:10-i,kicksGift:10*i}))});
 const frames={nico:frame('nico'),kick:frame('kick')};
 const data=sampleDesk(frames,{},now);
 const prev=sampleDesk({nico:frame('nico',now-3*minute),kick:frame('kick',now-3*minute)},null,now-3*minute);

@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {parseKickFollowerPage,kickFollowersResponse} from '../rankings/kick-followers.mjs';
+const now=Date.now(),name='tester',q=(slug,count)=>({queryKey:['Channel','info',slug],state:{data:{id:123,slug,followers_count:count}}});
+const html=(...queries)=>'<html><link rel="canonical" href="https://kick.com/'+queries[0].queryKey[2]+'"><script>self.__next_f.push('+JSON.stringify([1,'a:'+JSON.stringify({queries})])+')</script></html>';
+assert.deepEqual(parseKickFollowerPage(html(q(name,1234)),name,now),{slug:name,count:1234,checkedAt:now,source:'Kick公式チャンネルページ'});
+assert.equal(parseKickFollowerPage(html(q(name,0)),name,now).count,0);
+assert.equal(parseKickFollowerPage(html(q('other',1234)),name,now),null);
+assert.equal(parseKickFollowerPage(html(q(name,1),q(name,2)),name,now),null);
+assert.equal(parseKickFollowerPage(html(q(name,-1)),name,now),null);
+assert.equal(parseKickFollowerPage(html(q(name,123)), '../test',now),null);
+let calls=0,clock=now;const cacheMap=new Map(),cache={match:async r=>cacheMap.get(r.url)?.clone(),put:async (r,v)=>cacheMap.set(r.url,v.clone())};
+const opts={read:async url=>{calls++;return html(q(new URL(url).pathname.slice(1),0));},cache,json:(v,status)=>new Response(JSON.stringify(v),{status}),clock:()=>clock};
+const req=new Request('https://test.invalid/api/kick-followers?ids=tester,other');
+let v=await (await kickFollowersResponse(req,opts)).json();assert.equal(v.profiles.length,2);assert.equal(calls,2);
+v=await (await kickFollowersResponse(req,opts)).json();assert.equal(v.profiles[0].checkedAt,now);assert.equal(calls,2);
+clock+=1800001;v=await (await kickFollowersResponse(req,opts)).json();assert.equal(v.profiles[0].checkedAt,clock);assert.equal(calls,4);
+assert.equal((await kickFollowersResponse(new Request('https://test.invalid/api/kick-followers?ids=bad/slug'),opts)).status,400);
+console.log('Kick official followers: exact identity, zero, conflict, bounded input and cache verified');
