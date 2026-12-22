@@ -68,6 +68,17 @@ for(const p of ['nico','kick']){
  assert.ok(item.feature);
  assert.equal(item.id,plans[p].picks[0].id);
  assert.equal(online.focusLabel,'ギフト');
+ assert.match(item.recommendation,/ギフトでの応援/);
+ const sparse=structuredClone(f);
+ sparse.entries.forEach((r,i)=>{r.active10m=r.activeUsers=i===0?250:null;});
+ const mixed=structuredClone(plans);
+ mixed[p].picks.unshift({id:sparse.entries[0].id,start,axis:'A'});
+ api.apply({status:'ok',plans:mixed,changes:diffs});
+ const partial=api.insightsFor258(sparse,p,now);
+ assert.equal(partial.focusLabel,'ギフト');
+ assert.equal(partial.recommendations[0].items[0].id,item.id);
+ assert.equal(partial.selected,1);
+ api.apply({status:'ok',plans,changes:diffs});
  assert.ok(online.articles.some(a=>a.points!==offline.articles.find(b=>a.id===b.id).points));
  assert.match(item.reason,/1\.15/);
  assert.ok(item.articleDetail.length);
