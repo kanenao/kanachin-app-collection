@@ -30,17 +30,17 @@ module.exports=async function testSummon(browser){
    const overlay=page.locator('#summon-overlay328'),check=page.locator('#summon-controls328 input');
    const refresh=async()=>{const prev=hits;await page.locator('#refresh').click();await page.waitForFunction(()=>!document.querySelector('#refresh').disabled);await page.waitForTimeout(150);assert.ok(hits>prev);};
    await page.locator('.summon-select334').selectOption('god');
-   await page.locator('.summon-preview332').click();await overlay.waitFor();assert.match(await overlay.innerText(),/テスト再生/);assert.equal(await overlay.getAttribute('data-summon-entry334'),'descend');
+   await page.locator('.summon-preview332').click();await overlay.waitFor();assert.match(await overlay.innerText(),/テスト再生/);assert.equal(await page.locator('#rows .summon-card-mark275').count(),0,'demo must not mark real cards');assert.equal(await overlay.getAttribute('data-summon-entry334'),'descend');
    assert.equal(await overlay.locator('svg').count(),1);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await overlay.getByRole('button',{name:'召喚獣演出を閉じる'}).click();
-   events=[receipt('召喚獣・改','e'.repeat(24),Date.now()-100)];await refresh();await overlay.waitFor();assert.match(await overlay.innerText(),/テスト配信者.*100 pt/s);assert.equal(await overlay.getAttribute('data-summon-entry334'),'dash');
-   await overlay.locator('button').click();await refresh();assert.equal(await overlay.count(),0);
+   events=[receipt('召喚獣・改','e'.repeat(24),Date.now()-100)];await refresh();await overlay.waitFor();const marker=page.locator('#rows .summon-card-mark275');await marker.waitFor();assert.match(await marker.innerText(),/召喚獣 改 受信/);assert.match(await overlay.innerText(),/テスト配信者.*100 pt/s);assert.equal(await overlay.getAttribute('data-summon-entry334'),'dash');
+   await overlay.locator('button').click();await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.count(),1,'marker persists after animation');
    await check.uncheck();events=[receipt('召喚獣','f'.repeat(24),Date.now()-100)];await refresh();assert.equal(await overlay.count(),0);assert.equal(await page.locator('.summon-preview332').isDisabled(),true);await check.check();
    // A receipt received while disabled remains seen, so re-enabling is not a replay.
    await refresh();assert.equal(await overlay.count(),0);
    status='stale';events=[receipt('召喚獣','1'.repeat(24),Date.now()-100)];await refresh();assert.equal(await overlay.count(),0);
    status='ok';events=[receipt('5色召喚獣','2'.repeat(24),Date.now()-100)];await refresh();await overlay.waitFor();assert.equal(await overlay.getAttribute('data-summon-entry334'),'spiral');
-   await page.locator('button[data-platform="kick"]').click();assert.equal(await overlay.count(),0);assert.equal(await page.locator('#summon-controls328').isVisible(),false);
+   await page.locator('button[data-platform="kick"]').click();assert.equal(await overlay.count(),0);assert.equal(await page.locator('#rows .summon-card-mark275:visible').count(),0);assert.equal(await page.locator('#summon-controls328').isVisible(),false);
    assert.deepEqual(errors,[]);
   }finally{await page.close();}
  }
