@@ -381,6 +381,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv123456',null,{timeout:40000});
 
    await page.locator('button[data-metric="momentum"]').click();
+   // New official fixture sample at the time of switching, rather than an expired 45s chat sample from the Nico test.
+   kick.fetchedAt=new Date().toISOString();kick.entries[0].webhookChatSampledAt=kick.fetchedAt;
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
    const kickCard=page.locator('#rows>li').filter({has:page.locator('a[href="https://kick.com/kicktest"]')}).first();
