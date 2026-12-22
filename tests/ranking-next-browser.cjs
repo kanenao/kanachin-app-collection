@@ -10,6 +10,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  let browser;try{browser=await chromium.launch({headless:true});
  // Exercise the production layout, start links, campaign image fallback, manual refresh and local analysis.
  await require('./v23-ui-check.cjs')(browser);
+ await require('./v23-summon.cjs')(browser);
  await require('./ranking-badges-192.cjs')(browser);const base='http://127.0.0.1:'+server.address().port,context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/rankings/next');
  await page.locator('#rows li').first().waitFor();
  for(const layout of ['vertical','vertical-compact','horizontal-compact','horizontal']){
