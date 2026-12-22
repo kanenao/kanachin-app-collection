@@ -24,6 +24,22 @@ module.exports=async function testV23(browser){
  assert.equal(proof({id:'36867326',checkedAt:current-86400000,premium:true},'36867326',current),null);
  assert.equal(identity({userId:'36867326',channelId:'123'}),'');
  assert.equal(identity({userId:'36867326',profileUrl:'https://www.nicovideo.jp/user/2000'}),'');
+ const activeStart=worker.indexOf('const officialActiveSeeds266='),activeEnd=worker.indexOf('// An individual campaign',activeStart);
+ const active=vm.runInNewContext(worker.slice(activeStart,activeEnd)+';({key:activeRankKey266,page:activeRankPage266})',{URL,Date,clean:(v,n)=>v.slice(0,n)});
+ const currentCard={source:'ニコニコ公式イベント一覧',period:'active',url:'https://blog.nicovideo.jp/niconews/16422'};
+ assert.equal(active.key(currentCard),'202612-giftevent-ccvtuber');assert.equal(active.key({...currentCard,period:'ended'}),null);
+ const newCard={...currentCard,url:'https://blog.nicovideo.jp/niconews/999999'};
+ assert.equal(active.key(newCard,'<script src="https://audition.nicovideo.jp/web-components/entries/ranking.js?key=202612-giftevent-future&amp;max_item_size=24"></script>'),'202612-giftevent-future');
+ const rank=active.page({meta:{status:200},data:{total_count:2,entry_items:[{item_type:'user',status:'enable',item_id:'123456',rank:1,total_score:25000,name:'実測',thumbnail_url:'https://img.nicoprofile.nimg.jp/usericon/12/123456.jpg?12345'},{item_type:'user',status:'enable',item_id:'123457',rank:2,total_score:0,name:'ゼロ'}]}});
+ assert.equal(rank.rows.length,2);assert.equal(rank.rows[0].points,25000);assert.equal(rank.rows[1].points,0);
+ const campaignStart=worker.indexOf('function campaignPeriod259('),campaignEnd=worker.indexOf('async function campaignDetails259(',campaignStart);
+ const campaign=vm.runInNewContext(worker.slice(campaignStart,campaignEnd)+';campaignPeriod259',{URL,Date,clean:(v,n)=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,n),eventImage257:()=>null});
+ const resultArticle='<title>【12/7(月)〜12/20(日)ギフトイベント】ネオ登竜門 結果発表｜ニコニコインフォ</title>';
+ assert.equal(campaign(resultArticle,'https://blog.nicovideo.jp/niconews/16537').period,'ended');
+ assert.equal(campaign('<title>【ギフトイベント】結果発表予定｜ニコニコインフォ</title>','https://blog.nicovideo.jp/niconews/16537').period,undefined);
+ const period=campaign('<p>ニコニコでは2026年12月7日（月）12:00～12月20日（日）23:59の期間に「イベント」を実施します。</p>','https://blog.nicovideo.jp/niconews/16537');
+ assert.equal(period.start,Date.parse('2026-12-07T12:00:00+09:00'));assert.equal(period.end,Date.parse('2026-12-21T00:00:00+09:00'));
+ const cross=campaign('<p>開催期間：2026年12月21日（月）12:00～1月4日（月）23:59</p>','https://blog.nicovideo.jp/niconews/17735');assert.equal(cross.end,Date.parse('2027-01-05T00:00:00+09:00'));
  const rows=parse(raw,current);assert.equal(rows.length,2);assert.equal(rows[0].bannerUrl,banner);assert.equal(rows[0].source,'ニコニコ公式イベント一覧');assert.equal(rows[1].bannerUrl,null);
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
@@ -42,7 +58,7 @@ module.exports=async function testV23(browser){
   events[1].metric='advertising';events[1].category='ad-campaign';
   events[2].period='upcoming';events[3].period='ended';events[4].period='unknown';
   const photo='https://secure-dcdn.cdn.nimg.jp/event/now.webp';
-  data['/api/nico-event-cards']={status:'ok',checkedAt:now,cards:events.slice(0,4).map((e,i)=>({source:'ニコニコ公式イベント一覧',period:'active',url:e.url,title:e.title,bannerUrl:i?'https://secure-dcdn.cdn.nimg.jp/event/'+i+'.webp':photo}))};
+  data['/api/nico-event-cards']={status:'ok',checkedAt:now,cards:events.filter(e=>['active','upcoming'].includes(e.period)).map((e,i)=>({source:'ニコニコ公式イベント一覧',period:e.period,url:e.url,title:e.title,bannerUrl:i?'https://secure-dcdn.cdn.nimg.jp/event/'+i+'.webp':photo}))};
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
@@ -77,13 +93,22 @@ module.exports=async function testV23(browser){
    assert.equal(await start.count(),3);
    assert.equal(await start.first().getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
    assert.equal(await start.first().getAttribute('target'),'_blank');
-   assert.equal(await page.locator('.side > section:visible').first().getAttribute('id'),'extraPanel');
+   assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,3).map(n=>n.id)),['officialBannerPanel','extraPanel','ledgerPanel']);
+   const locations=await page.evaluate(()=>['officialBannerPanel','extraPanel','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
+   assert.ok(locations[0]<locations[1]&&locations[1]<locations[2],'Banner, active events and cumulative support must remain in that order');
    assert.equal(await page.locator('#extraRows details[data-active-gift]').count(),2);
    assert.equal(await page.locator('#extraHeading').innerText(),'ニコニコ｜公式イベント・累計支援ランキング');
-   assert.equal(await page.locator('#extraRows details:visible').count(),events.length);
+   assert.equal(await page.locator('#extraRows .extra-section:visible').count(),2);
+   assert.equal(await page.locator('#extraRows .other-events266').getAttribute('open'),null);
+   assert.equal(await page.locator('#extraRows .other-events266 .extra-section').count(),events.length-2);
+   assert.match(await page.locator('#extraRows .active-gift-heading266').innerText(),/開催中の公式ギフトイベント/);
+   await page.locator('#extraRows .other-events266>summary').click();
+   assert.equal(await page.locator('#extraRows .extra-section:visible').count(),events.length);
+   await page.locator('#extraRows .other-events266>summary').click();
    await page.locator('#officialBannerRows img').waitFor();
    assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
    assert.match(await page.locator('#officialBannerRows').innerText(),/開催中/);
+   assert.equal(await page.locator('#officialBannerPage').innerText(),'1 / 3');
    const verifyAI=async()=>{
     await page.locator('button[data-metric="ai"]').click();
     await page.locator('.auto-reason258').first().waitFor();
@@ -150,9 +175,9 @@ module.exports=async function testV23(browser){
    data['/api/nico-event-cards'].cards=[];
    data['/api/nico-gift-news'].eventNews.history=[{at:now,scope:'event',key:events[0].key,metric:'gift',points:20,deltaPoints:5,period:'unknown'}];
    await page.reload();
-   await page.locator('#extraRows [data-recent-gift]').first().waitFor();
+   await page.locator('#extraRows [data-recent-gift]').first().waitFor({state:'attached'});
    assert.equal(await page.locator('#extraRows [data-active-gift]').count(),0);
-   assert.match(await page.locator('#extraNote').innerText(),/期間は未確認/);
+   assert.match(await page.locator('#extraNote').innerText(),/期間未確認/);
    assert.equal(await page.locator('#officialBannerRows img').count(),0,'never use a participant image as a banner');
    assert.equal(await page.locator('#officialBannerPanel').isVisible(),true);
    assert.match(await page.locator('#officialBannerStatus').innerText(),/取得待ち/);
@@ -167,6 +192,22 @@ module.exports=async function testV23(browser){
    assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
    assert.doesNotMatch(await page.locator('#officialBannerRows').innerText(),/参加者の配信画像/);
    console.log('Unknown periods, no participant fallback, official banner recovery passed',width);
+   const vtuber={key:'202612-giftevent-ccvtuber',title:'VTuber配信チャレンジ',category:'gift',metric:'gift',period:'active',source:'ニコニコ公式イベントランキング',url:'https://blog.nicovideo.jp/niconews/16422',articleUrl163:'https://blog.nicovideo.jp/niconews/16422',status:'ok',fetchedAt:Date.now(),totalCount:1,rows:[{rank:1,userId:'36867326',name:'配信者A',points:59030}]};
+   const ads={...vtuber,key:'202612-nicoadevent-newyear',title:'年またぎニコニ広告',category:'ad-campaign',metric:'advertising',url:'https://blog.nicovideo.jp/niconews/17735',articleUrl163:'https://blog.nicovideo.jp/niconews/17735',rows:[{...vtuber.rows[0],points:1353400}]};
+   data['/api/nico-active-event-rankings']={status:'ok',checkedAt:Date.now(),events:[vtuber,ads]};
+   data['/api/nico-event-cards']={status:'ok',checkedAt:Date.now(),cards:[{source:'ニコニコ公式イベント一覧',period:'active',title:vtuber.title,url:vtuber.url,bannerUrl:photo}]};
+   await page.reload();
+   const directGift=page.locator('#extraRows [data-group="nico|202612-giftevent-ccvtuber"]');
+   await directGift.waitFor();assert.match(await directGift.innerText(),/59,030 pt/);
+   assert.equal(await directGift.getAttribute('data-active-gift'),'true');
+   assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').count(),1);
+   assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').isVisible(),false);
+   await page.locator('#allEvents257').click();
+   await page.locator('#officialEventCenter').waitFor();
+   const newEvent=page.locator('#officialEventCenter .event-choices').getByRole('button',{name:/VTuber配信チャレンジ/});
+   await newEvent.click();
+   assert.match(await page.locator('#officialEventCenter .event-center-result').innerText(),/59,030 pt/);
+   console.log('Active event direct standings and central selection passed',width);
    assert.deepEqual(errors,[]);console.log('Production v23 passed at',width);
   }catch(e){console.log((await page.locator('body').innerText()).slice(0,650),errors.slice(0,2));throw e;}
   finally{await page.close();}

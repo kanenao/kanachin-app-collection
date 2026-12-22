@@ -2882,6 +2882,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/thumb-history"||url.pathname==="/api/thumb-history-image")return cfThumbHistory175(request);if(url.pathname==="/api/kick-events")return cfKickEvents143(request);
  if(url.pathname==="/api/nico-campaign-details")return campaignDetails259(request);
  if(url.pathname==="/api/nico-event-cards")return publicEventCards257(request);
+ if(url.pathname==="/api/nico-active-event-rankings")return activeEventRanks266(request);
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
@@ -3387,6 +3388,89 @@ async function publicEventCards257(request){
  try{await caches.default.put(key,result.clone());}catch{}return result;
 }
 
+
+// Discover rankings from CURRENT official event cards and their own ranking component.
+// These article/key pairs were verified against the official articles; they are
+// a fallback for an unavailable article, never a hardcoded active/ended schedule.
+const officialActiveSeeds266={
+ "https://blog.nicovideo.jp/niconews/16653":"202612-giftevent-demae32",
+ "https://blog.nicovideo.jp/niconews/16422":"202612-giftevent-ccvtuber",
+ "https://blog.nicovideo.jp/niconews/17735":"202612-nicoadevent-newyear"
+};
+function activeRankKey266(card,html=""){
+ if(card?.source!=="ニコニコ公式イベント一覧"||card.period!=="active")return null;
+ const pattern=/^20\d{4}-(?:giftevent|nicoadevent)-[a-z0-9_-]{1,90}$/;
+ const direct=/^https:\/\/koken\.nicovideo\.jp\/campaign\/event\/([^/?#]+)$/.exec(card.url||"")?.[1];
+ if(direct&&pattern.test(direct))return direct;
+ if(!/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(card.url||""))return null;
+ const keys=new Set();
+ for(const m of String(html).slice(0,2097152).replace(/&amp;/g,"&").matchAll(/https:\/\/audition\.nicovideo\.jp\/(?:web-components\/entries\/ranking\.js|embedded\/ranking)\?[^"'<>\\\s]+/gi)){
+  try{const u=new URL(m[0]),k=u.searchParams.get("key");if(u.searchParams.getAll("key").length===1&&u.searchParams.get("fixed_result")!=="true"&&pattern.test(k||""))keys.add(k);}catch{}
+ }
+ if(keys.size===1)return [...keys][0];
+ if(keys.size>1)return null;
+ return officialActiveSeeds266[card.url]||null;
+}
+function activeRankPage266(raw){
+ const rows=raw?.data?.entry_items,total=raw?.data?.total_count;
+ if(raw?.meta?.status!==200||!Array.isArray(rows)||rows.length>100||!Number.isSafeInteger(total)||total<rows.length||total>100000)return null;
+ const seen=new Set(),out=[];
+ for(const e of rows){
+  if(e?.item_type!=="user"||e.status!=="enable"||!Number.isSafeInteger(e.rank)||e.rank<1||!Number.isSafeInteger(e.total_score)||e.total_score<0)continue;
+  const id=String(e.item_id??"");if(!/^[1-9]\d{0,14}$/.test(id)||seen.has(id)||typeof e.name!=="string"||!e.name.trim())continue;seen.add(id);
+  const avatar=typeof e.thumbnail_url==="string"&&e.thumbnail_url.length<400&&new RegExp("^https://img\\.nicoprofile\\.nimg\\.jp/usericon/\\d+/"+id+"\\.(?:jpg|png|webp)(?:\\?\\d+)?$","i").test(e.thumbnail_url)?e.thumbnail_url:undefined;
+  out.push({userId:id,rank:e.rank,points:e.total_score,name:clean(e.name,100),...(avatar?{avatar}:{})});
+ }
+ return {rows:out,total};
+}
+async function activeEventRanks266(request){
+ if(request.method!=="GET")return json({status:"error",events:[]},405);
+ const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks266b");
+ try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
+ try{
+  const list=await (await publicEventCards257(request)).json();
+  if(list?.status!=="ok")return json({status:"unavailable",events:[]},200,"no-store");
+  const cards=list.cards.filter(c=>c?.period==="active").slice(0,12);
+  const discovered=await Promise.all(cards.map(async card=>{
+   let direct=activeRankKey266(card);if(direct)return {card,key:direct};
+   if(!/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(card.url||""))return null;
+   const lookup=cache("active-event-key266/"+card.url.split("/").at(-1));
+   try{const hit=await caches.default.match(lookup);if(hit){const d=await hit.json();return d.key?{card,key:d.key}:null;}}catch{}
+   let k=null;try{k=activeRankKey266(card,await cfNicoPublicRead121(card.url,2097152));}catch{}
+   try{await caches.default.put(lookup,json({key:k},200,k?"public, max-age=1800":"public, max-age=300"));}catch{}
+   return k?{card,key:k}:null;
+  }));
+  const seen=new Set(),targets=discovered.filter(e=>e&&!seen.has(e.key)&&seen.add(e.key)).slice(0,6);
+  const events=await Promise.all(targets.map(async ({card,key:k})=>{
+   const metric=k.includes("-nicoadevent-")?"advertising":"gift",base={key:k,title:card.title,url:card.url,articleUrl163:card.url,officialArticleUrl266:card.url,period:"active",category:metric==="gift"?"gift":"ad-campaign",metric,scoreScope:"event",start:card.start,end:card.end,bannerUrl:card.bannerUrl,source:"ニコニコ公式イベントランキング"};
+   const saved=cache("active-event-rows266b/"+k);
+   const read=async page=>activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+k+"/rankings?limit=100&page="+page,2097152)));
+   try{
+    const first=await read(1);if(!first)throw Error("rankings");
+    const rows=[...first.rows],ids=new Set(rows.map(r=>r.userId)),ranks=new Map(rows.map(r=>[r.rank,r.points]));let total=first.total;
+    // Pages can change while the event is running. Keep consistent observed rows rather than discarding
+    // the entire second page when a user crosses the page boundary. Never invent a rank or a score.
+    const pages=Math.min(2,Math.max(0,Math.ceil(first.total/100)-1));
+    const more=await Promise.all(Array.from({length:pages},(_,i)=>read(i+2).catch(()=>null)));
+    const add=part=>{if(!part)return;total=Math.max(total,part.total);for(const r of part.rows){if(ids.has(r.userId)||ranks.has(r.rank)&&ranks.get(r.rank)!==r.points||rows.length>=300)continue;ids.add(r.userId);ranks.set(r.rank,r.points);rows.push(r);}};
+    for(const part of more)add(part);
+    // An alternative official representation can recover an incomplete page from a transient cache
+    // or upstream error. Bound the retry to one missing page and preserve the first observation.
+    if(rows.length<Math.min(total,300)&&pages){const page=more.findIndex(x=>!x||x.rows.every(r=>first.rows.some(f=>f.userId===r.userId)))+2, retryPage=page>=2?page:pages+1;try{add(activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+k+"/rankings?limit=100&page="+retryPage+"&related_items=owned_contents",2097152))));}catch{}}
+    const event={...base,status:"ok",fetchedAt:Date.now(),rows:rows.sort((a,b)=>a.rank-b.rank),totalCount:total,partial:rows.length<total};
+    try{await caches.default.put(saved,json(event,200,"public, max-age=600"));}catch{}
+    return event;
+   }catch{
+    try{const hit=await caches.default.match(saved);if(hit){const x=await hit.json();if(x.key===k&&Date.now()-x.fetchedAt<=600000)return {...x,...base,stale:true};}}catch{}
+    return {...base,status:"pending",rows:[]};
+   }
+  }));
+  const result=json({status:"ok",checkedAt:Date.now(),events},200,"public, max-age=50");
+  try{await caches.default.put(key,result.clone());}catch{}
+  return result;
+ }catch{return json({status:"unavailable",events:[]},200,"no-store");}
+}
+
 // An individual campaign or its announcement may supply dates even when the
 // aggregate data has none. Only accept a bounded, explicitly labelled period.
 function campaignPeriod259(html,url){
@@ -3401,8 +3485,13 @@ function campaignPeriod259(html,url){
  const text=clean(source.replace(/<(?:style|script)\b[^>]*>[\s\S]*?<\/(?:style|script)\s*>/gi,''),160000).normalize('NFKC');
  const match=/(?:開催期間|イベント期間|ランキング集計期間|実施期間)\s*[:：]?\s*(20\d\d)[年\/.\-](\d\d?)[月\/.\-](\d\d?)日?\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)\s*(?:~|〜|から|－|–|-)\s*(?:(20\d\d)[年\/.\-])?(\d\d?)[月\/.\-](\d\d?)日?\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)/g;
  const stamp=(y,m,d,h,n)=>{const t=Date.UTC(+y,+m-1,+d,+h,+n),dt=new Date(t);return dt.getUTCMonth()===+m-1&&dt.getUTCDate()===+d&&dt.getUTCHours()===+h&&dt.getUTCMinutes()===+n?t-32400000:NaN;};
- for(const m of text.matchAll(match))save(stamp(...m.slice(1,6)),stamp(m[6]||m[1],...m.slice(7,11))+60000);
+ const endYear=m=>m[6]||String(+m[1]+(+m[2]===12&&+m[7]===1?1:0));
+ for(const m of text.matchAll(match))save(stamp(...m.slice(1,6)),stamp(endYear(m),...m.slice(7,11))+60000);
+ const statement=/ニコニコでは\s*(20\d\d)年\s*(\d\d?)月\s*(\d\d?)日\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)\s*(?:~|〜|から|－|–|-)\s*(?:(20\d\d)年\s*)?(\d\d?)月\s*(\d\d?)日\s*(?:\([月火水木金土日祝・]+\))?\s*(\d\d?):(\d\d)\s*の期間に/g;
+ for(const m of text.matchAll(statement))save(stamp(...m.slice(1,6)),stamp(endYear(m),...m.slice(7,11))+60000);
  const times=dates.length&&dates.every(t=>t.start===dates[0].start&&t.end===dates[0].end)?dates[0]:{};
+ const title=clean(source.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1]||'',500).normalize('NFKC');
+ const resultAnnounced=/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d+$/.test(url)&&/(?:ギフトイベント|ニコニ広告イベント)/.test(title)&&/結果発表\s*[|｜]\s*ニコニコインフォ\s*$/.test(title);
  let bannerUrl=null;
  for(const m of source.matchAll(/<meta\b[^>]*>/gi)){
   const attrs=Object.fromEntries([...m[0].matchAll(/\s([\w:-]+)\s*=\s*(["'])(.*?)\2/g)].map(t=>[t[1].toLowerCase(),t[3]]));
@@ -3412,19 +3501,19 @@ function campaignPeriod259(html,url){
    if(candidate&&!/default|usericon|dummy|common\/ogp/i.test(candidate)){bannerUrl=candidate;break;}
   }catch{}
  }
- return {...times,bannerUrl};
+ return {...times,...(resultAnnounced?{period:'ended'}:{}),bannerUrl};
 }
 async function campaignDetails259(request){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
  const cache=name=>new Request(new URL('/__cache/'+name,request.url));
- const key=cache('campaign-details259');
+ const key=cache('campaign-details266b');
  try{
   const hit=await caches.default.match(key);if(hit)return hit;
   const doc=await caches.default.match(cache('nico-gift-news-last-good-ad338'));
   if(!doc)return json({status:'pending',items:[]},200,'no-store');
   const data=await doc.json(),feed=data.eventNews||{},now=Date.now(),seen=new Set(),items=[];
   if(data.status!=='ok'||now-data.checkedAt>300000)return json({status:'pending',items:[]},200,'no-store');
-  for(const row of feed.standings||[]){
+  for(const row of [...(feed.latestStandings||[]),...(feed.standings||[])]){
    const k=row.key;
    if(!/^20\d{4}-(?:giftevent|nicoadevent)-[a-z0-9_-]{1,90}$/.test(k)||seen.has(k)||feed.endedKeys?.includes(k)||now-row.at>600000)continue;
    const meta=feed.catalog162?.find(x=>x.key===k);
@@ -3432,13 +3521,14 @@ async function campaignDetails259(request){
    items.push({key:k,article:meta?.articleUrl163});seen.add(k);
   }
   const allowed=items.sort((a,b)=>Number(a.key.includes('nicoadevent'))-Number(b.key.includes('nicoadevent'))).slice(0,5);
+  const verifiedClosed266={'202612-giftevent-neo-gateway':'https://blog.nicovideo.jp/niconews/16537','202611-giftevent-banner_model':'https://blog.nicovideo.jp/niconews/14605','202612-nicoadevent-xmas':'https://blog.nicovideo.jp/niconews/16877','202611-nicoadevent-nabe':'https://blog.nicovideo.jp/niconews/15133'};
   const details=await Promise.all(allowed.map(async e=>{
    const page='https://koken.nicovideo.jp/campaign/event/'+e.key;
    const url=/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(e.article||'')?e.article:page;
-   try{return {key:e.key,...campaignPeriod259(await cfNicoPublicRead121(url,1048576),url)};}catch{return {key:e.key};}
+   const verified=verifiedClosed266[e.key]===url;try{return {key:e.key,...(verified?{period:'ended'}:{}),...campaignPeriod259(await cfNicoPublicRead121(url,1048576),url)};}catch{return {key:e.key,...(verified?{period:'ended'}:{})};}
   }));
   // Ignore a shared brand image returned on several unrelated campaign pages.
-  const filtered=details.filter(x=>x.start||x.bannerUrl).map(x=>x.bannerUrl&&details.some(y=>x!==y&&x.bannerUrl===y.bannerUrl)?{...x,bannerUrl:null}:x);
+  const filtered=details.filter(x=>x.start||x.period||x.bannerUrl).map(x=>x.bannerUrl&&details.some(y=>x!==y&&x.bannerUrl===y.bannerUrl)?{...x,bannerUrl:null}:x);
   const result=json({status:'ok',checkedAt:now,items:filtered},200,'public, max-age=300');
   try{await caches.default.put(key,result.clone());}catch{}
   return result;
