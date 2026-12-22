@@ -1,3 +1,5 @@
+import creatorHtml292 from "./rankings/creator.html";
+import {validCreator292,validCreatorCursor292,creatorObservation292,saveCreatorObservations292,readCreatorRecords292,nicoOfficialHistory292,kickOfficialHistory292} from "./rankings/creator-history.mjs";
 import {kickObservationInput,nextKickObservations,publicKickObservations,saveKickArchive288,migrateKickArchive288,readKickArchive288,validArchiveCursor288,departureRequests288,verifyDepartures288,saveGrowthArchive289,migrateGrowthArchive289,readGrowthArchive289,validGrowthCursor289,recentRaidEvidence290,saveRaidFollowups290} from "./rankings/kick-observations.mjs";
 import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
@@ -2231,6 +2233,7 @@ function enhancedHomeFrames(d,now=Date.now()){
   for(const r of d[kind].slice(0,counts[type])){
    if(!r||typeof r.id!=="string"||!(type==="nico"?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(r.id)||seen.has(r.id))continue;seen.add(r.id);
    const row={id:r.id,name:text(r.name,100),title:text(r.title),startedAt:text(r.startedAt,50),duration:text(r.duration,40),home:true,rank:entries.length+1,overallUsed:new Set(used).size,overallTotal:total,scoreModel:text(r.scoreModel,50),overallScore:typeof r.momentumScore==="number"&&Number.isFinite(r.momentumScore)&&r.momentumScore>=0?r.momentumScore:null,thumbnail:text(r.thumbnail,2048),thumbnailCandidates:[...(Array.isArray(r.thumbnailCandidates)?r.thumbnailCandidates:[]),...(Array.isArray(r.programThumbnails)?r.programThumbnails:[])].filter(x=>typeof x==="string"&&x.length<=2048).slice(0,8),profileUrl:text(r.profileUrl,300),providerKind:text(r.providerKind,20),channelId:typeof r.channelId==="number"&&Number.isSafeInteger(r.channelId)&&r.channelId>0?String(r.channelId):text(r.channelId,20),userId:typeof r.userId==="number"&&Number.isSafeInteger(r.userId)&&r.userId>0?String(r.userId):text(r.userId,20),previousRank:Number.isInteger(r.previousRank)&&r.previousRank>=1&&r.previousRank<=counts[type]?r.previousRank:null};
+   row.creatorRecordEligible292=!r.stale&&!r.held&&r.live!==false;
    if(type==='kick'&&!r.stale&&!r.held&&r.live!==false&&d.kickStale===false&&now-at<=180000){
     const matches=[...(Array.isArray(r.kickEventMatches155)?r.kickEventMatches155:[]),...(Array.isArray(r.kickLiveEvents)?r.kickLiveEvents:[])].slice(0,10);
     const event=matches.find(e=>typeof e?.title==='string'&&/^https:\/\/kick\.com\/events\/[a-z0-9_-]{1,180}$/i.test(e.url||'')&&Number.isFinite(e.expiresAt)&&e.expiresAt>now&&e.expiresAt<=now+180000);
@@ -2807,7 +2810,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
- const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287'.split(' ');
+ const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 creatorRecordEligible292'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,entries}}};
 }
@@ -2886,6 +2889,7 @@ async function enhancedHomeRanking(request,ctx,env){
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
   // Reuse the already-read official home snapshot. Scheduled newsroom refreshes also seed the shared history.
   if(ctx?.exports?.RankingLiveHub&&result.frames?.kick){const observations=kickObservationInput(result.frames.kick);if(observations.length)ctx.waitUntil(recordKickObservations288(ctx,env,observations).catch(()=>{}));}
+  if(ctx?.exports?.RankingLiveHub&&typeof recordCreatorFrames292==='function'&&result.status==='ok')ctx.waitUntil(recordCreatorFrames292(ctx,result.frames).catch(()=>{}));
 
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
@@ -2896,12 +2900,12 @@ function deskHub(ctx){
  const ns=ctx.exports.RankingLiveHub;
  return ns.get(ns.idFromName("live-ai-desk-v1"));
 }
-async function refreshLiveDesk(env,ctx){
+async function refreshLiveDesk(env,ctx,snapshot292=null){
  const ns=ctx.exports.RankingLiveHub;
  await updateDesk(deskHub(ctx),env.AI,async()=>{
   const source=new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data");
-  let primary;
-  try{primary=(await (await enhancedHomeRanking(source,ctx,env)).json()).frames;}catch{}
+  let primary=snapshot292?.frames;
+  if(!snapshot292)try{primary=(await (await enhancedHomeRanking(source,ctx,env)).json()).frames;}catch{}
   const data=sampleDesk(primary,null,Date.now());
   if(!data.kick||!data.nico){
    try{
@@ -2949,7 +2953,29 @@ async function liveDeskResponse(request,env,ctx){
  }catch{return json({status:"unavailable"},503,"no-store");}
 }
 
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push(refreshLiveDesk(env,ctx));if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+function creatorHub292(ctx,p){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('creator-records-292-'+p));}
+async function recordCreatorFrames292(ctx,frames){
+ await Promise.allSettled(['nico','kick'].map(async p=>{const rows=creatorObservation292(p,frames?.[p]);if(rows.length)await creatorHub292(ctx,p).fetch('https://internal/creator-records?platform='+p,{method:'POST',body:JSON.stringify(rows)});}));
+}
+async function creatorRecordsRoute292(request,ctx){
+ const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before');
+ if(request.method!=='GET')return json({status:'error'},405);
+ if(!validCreator292(p,id)||cursor!==null&&!validCreatorCursor292(p,id,cursor))return json({status:'error'},400);
+ const target=new URL('https://internal/creator-records');target.searchParams.set('platform',p);target.searchParams.set('id',id);if(cursor)target.searchParams.set('before',cursor);
+ try{const r=await creatorHub292(ctx,p).fetch(target);if(!r.ok)throw Error('archive');return json(await r.json(),200,'no-store');}catch{return json({status:'unavailable',rows:[]},503,'no-store');}
+}
+async function creatorOfficialRoute292(request){
+ const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),handle=u.searchParams.get('slug')||'',raw=u.searchParams.get('offset')||'0',offset=Number(raw);
+ if(request.method!=='GET')return json({status:'error'},405);
+ if(!validCreator292(p,id)||!/^\d{1,5}$/.test(raw)||offset>10000||offset%20||p==='nico'&&handle!==''||p==='kick'&&(!/^[a-z0-9_-]{1,40}$/.test(handle)||offset!==0))return json({status:'error'},400);
+ const cacheKey=new Request(new URL('/__cache/creator-official-292/'+p+'/'+id+'/'+handle+'/'+offset,u.origin));try{const c=await caches.default.match(cacheKey);if(c)return c;}catch{}
+ let data=null;try{
+  if(p==='nico'){const h='https://live.nicovideo.jp/front/api/v2/user-broadcast-history?providerType='+(id[0]==='c'?'channel':'user')+'&isIncludeNonPublic=false&offset='+offset+'&limit=20&withTotalCount=true&providerId='+id.slice(1);const raw=await fetchBounded(h,{headers:{accept:'application/json','X-Frontend-Id':'9'}},3500000);data=nicoOfficialHistory292(JSON.parse(raw),id);}
+  else{const raw=await fetchBounded('https://kick.com/'+handle+'/videos',{headers:{accept:'text/html','accept-language':'en'}},6000000);data=kickOfficialHistory292(raw,id,handle);}
+ }catch{}
+ const result=json(data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]},200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return result;
+}
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await recordCreatorFrames292(ctx,snapshot.frames);await refreshLiveDesk(env,ctx,snapshot);})());if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  if(url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
@@ -2959,6 +2985,10 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==='/api/creator-records')return creatorRecordsRoute292(request,ctx);
+ if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request);
+ if(url.pathname==='/rankings/creator'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:creatorHtml292,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
+
  if(["/api/kick-raid-archive","/api/kick-growth-archive"].includes(url.pathname)){if(request.method!=="GET")return json({status:"error"},405);const growth=url.pathname==="/api/kick-growth-archive",cursor=url.searchParams.get("before");if(cursor!==null&&!(growth?validGrowthCursor289(cursor):validArchiveCursor288(cursor)))return json({status:"error"},400);const key=new Request(new URL("/__cache/kick-"+(growth?"growth":"raid")+"-archive-289"+(cursor?"?before="+encodeURIComponent(cursor):""),url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub,u=new URL("https://internal/kick-"+(growth?"growth":"raid")+"-archive");if(cursor)u.searchParams.set("before",cursor);const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch(u.href)).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",rows:[],nextCursor:null},200,"no-store");}}
  if(url.pathname==="/api/kick-viewer-observations"){if(request.method!=="GET")return json({status:"error"},405);const key=new Request(new URL("/__cache/kick-viewer-observations-290",url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub;const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch("https://internal/kick-observations")).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",tracks:[],events:[]},200,"no-store");}}
  if(url.pathname==="/api/kick-followers")return kickFollowersResponse(request,{read:fetchBounded,cache:caches.default,json});
@@ -3275,6 +3305,13 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
+  if(internal.hostname==='internal'&&internal.pathname==='/creator-records'){
+   const p=internal.searchParams.get('platform'),id=internal.searchParams.get('id'),cursor=internal.searchParams.get('before');
+   if(!['nico','kick'].includes(p))return new Response(null,{status:400});
+   if(request.method==='POST'){const payload=await request.json();const saved=await this.ctx.storage.transaction(txn=>saveCreatorObservations292(txn,p,payload));return Response.json({saved});}
+   if(request.method==='GET'&&validCreator292(p,id)&&(cursor===null||validCreatorCursor292(p,id,cursor)))return Response.json(await readCreatorRecords292(this.ctx.storage,p,id,cursor));
+   return new Response(null,{status:400});
+  }
   if(internal.hostname==="internal"&&["/kick-raid-archive","/kick-growth-archive"].includes(internal.pathname)&&request.method==="GET"){const cursor=internal.searchParams.get("before"),growth=internal.pathname==="/kick-growth-archive";if(cursor!==null&&!(growth?validGrowthCursor289(cursor):validArchiveCursor288(cursor)))return new Response(null,{status:400});await this.ctx.storage.transaction(async txn=>{const state=await txn.get("kick-observations-287");await migrateKickArchive288(txn,state);await migrateGrowthArchive289(txn,state);});if(growth)return Response.json(await readGrowthArchive289(this.ctx.storage,cursor));const raid=await readKickArchive288(this.ctx.storage,cursor);if(!cursor)raid.growth=await readGrowthArchive289(this.ctx.storage,null);return Response.json(raid);}
   if(internal.hostname==="internal"&&internal.pathname==="/kick-observations"){const key="kick-observations-287";if(request.method==="GET"){const state=await this.ctx.storage.get(key),d=publicKickObservations(state);d.evidence=await recentRaidEvidence290(this.ctx.storage,state);return Response.json(d);}if(request.method!=="POST")return new Response(null,{status:405});const payload=await request.json();const checks=await this.ctx.storage.transaction(async txn=>{const old=await txn.get(key),next=nextKickObservations(old,payload);await migrateKickArchive288(txn,old);await migrateGrowthArchive289(txn,old);if(next.changed){await saveKickArchive288(txn,next.newEvents);await saveGrowthArchive289(txn,next.growthEvents);await saveRaidFollowups290(txn,next.followups);await txn.put(key,next.state);return departureRequests288(next.newEvents);}return [];});return Response.json({checks});}
   if(internal.hostname==="internal"&&internal.pathname==="/kick-raid-departures"&&request.method==="POST"){const payload=await request.json();const updated=await this.ctx.storage.transaction(txn=>verifyDepartures288(txn,payload));return Response.json({updated});}
@@ -3712,7 +3749,15 @@ async function cfKickGiftRelay146(request){
  const result=json(data,200,'public, max-age=5');try{await caches.default.put(key,result.clone());}catch{}return result;
 }
 
-function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({id:typeof e.id==='string'&&e.id.length<=350&&e.id?e.id:e.url+'|'+e.title,title:e.title,phase,url:e.url,japanDomestic:e.japanDomestic===true,japanLocation:e.japanDomestic===true?'domestic':e.japanLocation==='foreign'?'foreign':'unknown',host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,50):[],...(e.japaneseLanguage===true?{japaneseLanguage:true}:{}),...(typeof e.thumbnailUrl==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(e.thumbnailUrl)?{thumbnailUrl:e.thumbnailUrl}:{}),...(Number.isFinite(e.startAt)&&e.startAt>0?{startAt:e.startAt}:{}),...(Number.isFinite(e.endAt)&&e.endAt>0?{endAt:e.endAt}:{})}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows,...(x.source==='Kick公式イベントページ・公開データ'?{source:x.source}:{})};}return out;}
+function safeKickEvents143(d,now=Date.now()){function kickEventDetails293(e){
+ const text=(v,max)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max):'';
+ const description=text(e?.description,1200),category=text(e?.category,100),hostName=text(e?.hostName,80);
+ const count=v=>Number.isSafeInteger(v)&&v>=0;
+ return {...(description?{description}:{}),...(category?{category}:{}),...(hostName?{hostName}:{}),
+  ...(e?.phase==='live'&&count(e.officialViewCount)?{officialViewCount:e.officialViewCount}:{}),
+  ...(e?.phase==='live'&&count(e.officialLivestreamCount)?{officialLivestreamCount:e.officialLivestreamCount}:{})};
+}
+const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({id:typeof e.id==='string'&&e.id.length<=350&&e.id?e.id:e.url+'|'+e.title,title:e.title,phase,url:e.url,japanDomestic:e.japanDomestic===true,japanLocation:e.japanDomestic===true?'domestic':e.japanLocation==='foreign'?'foreign':'unknown',host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,50):[],...(e.japaneseLanguage===true?{japaneseLanguage:true}:{}),...(typeof e.thumbnailUrl==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(e.thumbnailUrl)?{thumbnailUrl:e.thumbnailUrl}:{}),...(Number.isFinite(e.startAt)&&e.startAt>0?{startAt:e.startAt}:{}),...(Number.isFinite(e.endAt)&&e.endAt>0&&(!Number.isFinite(e.startAt)||e.endAt>=e.startAt)?{endAt:e.endAt}:{}),...kickEventDetails293(e)}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows,...(x.source==='Kick公式イベントページ・公開データ'?{source:x.source}:{})};}return out;}
 function parseKickEvents143(html,phase){
  const source='https://kick.com/events/browse/'+phase;
  if(!['live','upcoming'].includes(phase)||typeof html!=='string'||html.length>6000000||!/<\/html\s*>\s*$/i.test(html))return null;
@@ -3725,8 +3770,10 @@ function parseKickEvents143(html,phase){
  const rows=[],seen=new Set();
  for(const m of clean.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article\s*>/gi)){
   const cls=attr(m[1],'class');if(m[2].length>200000||/<article\b/i.test(m[2]))continue;
+  // The upcoming page also embeds a 'live events' recommendation rail. Never mix these phases.
+  if(phase==='upcoming'&&/(?:^|\s)group\/live-event(?:\s|$)/.test(cls)||phase==='live'&&/(?:^|\s)group\/upcoming-event(?:\s|$)/.test(cls))continue;
   const knownClass=/(?:^|\s)(?:group\/(?:live|upcoming)-event|group\/event)(?:\s|$)/.test(cls);
-  const reminder=/<button\b[^>]*>[\s\S]{0,500}?(?:Remind me|リマインダー|通知する)[\s\S]{0,500}?<\/button>/i.test(m[2])||[...m[2].matchAll(/<button\b[^>]*>/gi)].some(x=>/remind|リマインダー|通知する/i.test(attr(x[0],'aria-label')+' '+attr(x[0],'data-testid')));
+  const reminder=/<button\b[^>]*>[\s\S]{0,500}?(?:Remind me|リマインダー|リマインドする|通知する)[\s\S]{0,500}?<\/button>/i.test(m[2])||[...m[2].matchAll(/<button\b[^>]*>/gi)].some(x=>/remind|リマインダー|リマインドする|通知する/i.test(attr(x[0],'aria-label')+' '+attr(x[0],'data-testid')));
   const eventImage=[...m[2].matchAll(/<img\b[^>]*>/gi)].some(x=>/^https:\/\/content\.kick\.com\/[^<>\s]{1,2048}$/i.test(attr(x[0],'src')));
   const participantLabel=/(?:Participating channels|参加チャンネル)/i.test(m[2].replace(/<[^>]*>/g,' '));
   const explicitEventCard=/^(?:upcoming-event(?:-card)?|event-card|live-event(?:-card)?)$/i.test(attr(m[1],'data-testid'));
@@ -3746,16 +3793,34 @@ function parseKickEvents143(html,phase){
   const locationTags=[m[1],...Array.from(m[2].matchAll(/<[^>]+>/g),x=>x[0])].filter(tag=>tag===m[1]||/data-(?:event-)?(?:venue|location|country|region)|itemprop=["'](?:location|addressCountry)["']/i.test(tag));
   const locations=locationTags.flatMap(tag=>['data-event-country','data-country','data-event-region','data-region','data-event-location','data-location','data-venue','data-event-venue','content'].map(key=>attr(tag,key))).filter(Boolean);
   const description=plain(Array.from(m[2].matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi),x=>x[1]).join(' '));
+  const thumbnailUrl=[...m[2].matchAll(/<img\b[^>]*>/gi)].map(x=>attr(x[0],'src').split('?')[0]).find(v=>/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(v));
+  const startAt=[...m[2].matchAll(/<time\b[^>]*>/gi)].map(x=>attr(x[0],'datetime')).filter(x=>/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(x)).map(x=>Date.parse(x)).find(x=>Number.isFinite(x)&&x>0);
+  const category=links.find(a=>/^\/category\/[a-z0-9_-]{1,80}$/i.test(a.href)&&a.text)?.text;
+
   const local=locations.some(v=>/^(?:JP|JPN|Japan|日本|日本国内)$/i.test(v)||/^(?:Tokyo|Osaka|Kyoto|Yokohama|Nagoya|Sapporo|Fukuoka|東京都|大阪府|京都府|神奈川県|愛知県|北海道|福岡県)(?:[,、\s]|$)/i.test(v));
-  const foreign=locations.some(v=>/^(?:TH|THA|Thailand|Singapore|US|USA|United States|Malta|Bahamas|Argentina|Los Angeles|Miami|Bangkok|Pattaya|タイ|シンガポール|米国|アメリカ)$/i.test(v))||/\b(?:in|from|to|takes over|live from)\s+(?:Thailand|Bangkok|Pattaya|Singapore|Malta|Miami|Los Angeles|Argentina|the Bahamas)\b/i.test(description)||/(?:タイ|バンコク|パタヤ|シンガポール|アメリカ|海外)(?:で開催|から配信|を出発|へ移動)/.test(description);
+  const foreign=locations.some(v=>/^(?:KR|KOR|Korea|South Korea|韓国|TH|THA|Thailand|Singapore|US|USA|United States|Malta|Bahamas|Argentina|Los Angeles|Miami|Bangkok|Pattaya|タイ|シンガポール|米国|アメリカ)$/i.test(v))||/\b(?:in|from|to|takes over|live from)\s+(?:Thailand|Bangkok|Pattaya|Singapore|Malta|Miami|Los Angeles|Argentina|the Bahamas)\b/i.test(description)||/(?:韓国|ソウル|タイ|バンコク|パタヤ|シンガポール|アメリカ|海外)(?:にいる|に行く|へ行く|で開催|から配信|を出発|へ移動)/.test(title+' '+description);
   const explicitJapan=/(?:\b(?:held|taking place|live from|takes place|hosted)\s+(?:in|from)\s+(?:Japan|Tokyo|Osaka|Kyoto|Yokohama|Nagoya|Sapporo|Fukuoka)\b|(?:日本国内|東京都|東京|大阪府|大阪|京都府|京都|横浜|名古屋|札幌|福岡)(?:で開催|から配信|にて開催))/i.test(description);
   const japanDomestic=!foreign&&(local||explicitJapan);
   const japanLocation=japanDomestic?'domestic':foreign?'foreign':'unknown';
-  const key=id||hosts[0]+':'+title;if(seen.has(key))continue;seen.add(key);
-  rows.push({id:key,title,phase,url:root?'https://kick.com'+root:'https://kick.com/'+hosts[0],host:hosts.length===1?hosts[0]:null,liveChannels:channels,japanDomestic,japanLocation});
+  const key=id||hosts[0]+':'+title;if(seen.has(key))continue;
+  // The featured carousel and upcoming list can show the same card. Prefer its canonical event URL,
+  // and deduplicate only when host, start time and exact official artwork match.
+  const duplicate=phase==='upcoming'&&hosts.length===1&&startAt&&thumbnailUrl?rows.findIndex(x=>x.host===hosts[0]&&x.startAt===startAt&&x.thumbnailUrl===thumbnailUrl):-1;
+  if(duplicate>=0){if(!root||rows[duplicate].url.includes('/events/'))continue;seen.delete(rows[duplicate].id);rows.splice(duplicate,1);}
+  seen.add(key);
+  rows.push({id:key,title,phase,url:root?'https://kick.com'+root:'https://kick.com/'+hosts[0],host:hosts.length===1?hosts[0]:null,liveChannels:channels,japanDomestic,japanLocation,...kickEventDetails293({description,category,phase}),...(thumbnailUrl?{thumbnailUrl}:{}),...(startAt?{startAt}:{} )});
   if(rows.length>=100)break;
  }
  return rows.length?rows:null;
+}
+// Additional metadata from the same official Kick event card/query, with unknowns left absent.
+function kickEventDetails293(e){
+ const text=(v,max)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max):'';
+ const description=text(e?.description,1200),category=text(e?.category,100),hostName=text(e?.hostName,80);
+ const count=v=>Number.isSafeInteger(v)&&v>=0;
+ return {...(description?{description}:{}),...(category?{category}:{}),...(hostName?{hostName}:{}),
+  ...(e?.phase==='live'&&count(e.officialViewCount)?{officialViewCount:e.officialViewCount}:{}),
+  ...(e?.phase==='live'&&count(e.officialLivestreamCount)?{officialLivestreamCount:e.officialLivestreamCount}:{})};
 }
 // Read the structured event list served in Kick's public Next.js page, not translated card text.
 // Accept only the matching canonical page and browse query; never evaluate script content.
@@ -3775,7 +3840,7 @@ function parseKickEventPage284(html,phase,now=Date.now()){
   const foreign=/^(?:KR|KOR|Korea|South Korea|TH|THA|Thailand|USA|US|Singapore|Malta|Bahamas|Argentina)$/i.test(location)||/(?:韓国|ソウル|タイ|バンコク|パタヤ|シンガポール|米国|アメリカ|海外)(?:にいる|に行く|へ行く|で開催|から配信|へ移動)/.test(title+' '+description)||/\b(?:held|taking place|live from|trip to|visit my dad in)\s+(?:Korea|Thailand|Bangkok|Singapore|Miami|Malta)\b/i.test(title+' '+description);
   const local=/^(?:JP|JPN|Japan|日本|日本国内)$/i.test(location)||/(?:日本国内|東京都|東京|大阪府|大阪|京都府|京都|横浜|名古屋|札幌|福岡)(?:で開催|から配信|にて開催)/.test(description)||/\b(?:held|taking place|live from)\s+(?:in\s+)?(?:Japan|Tokyo|Osaka|Kyoto|Yokohama|Nagoya|Sapporo|Fukuoka)\b/i.test(description);
   const japanDomestic=local&&!foreign,host=e.organiser?.channel?.slug,thumbnailUrl=[e.assets?.promo_banner,e.assets?.banner,e.assets?.promo_poster,e.assets?.thumbnail].find(v=>typeof v==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(v));
-  seen.add(slug);out.push({id:slug,title,phase,url:'https://kick.com/events/'+slug,host:typeof host==='string'&&/^[a-z0-9_-]{1,40}$/.test(host)?host:null,liveChannels:[],japanDomestic,japanLocation:foreign?'foreign':japanDomestic?'domestic':'unknown',...(language?{japaneseLanguage:true}:{}),...(thumbnailUrl?{thumbnailUrl}:{}),startAt:start,...(Number.isFinite(end)?{endAt:end}:{})});
+  seen.add(slug);out.push({id:slug,title,phase,url:'https://kick.com/events/'+slug,host:typeof host==='string'&&/^[a-z0-9_-]{1,40}$/.test(host)?host:null,liveChannels:[],japanDomestic,japanLocation:foreign?'foreign':japanDomestic?'domestic':'unknown',...(language?{japaneseLanguage:true}:{}),...(thumbnailUrl?{thumbnailUrl}:{}),startAt:start,...(Number.isFinite(end)?{endAt:end}:{}),...kickEventDetails293({phase,description:e.description,category:e.category?.name,hostName:e.organiser?.user?.username,officialViewCount:e.view_count,officialLivestreamCount:e.num_livestreams})});
  }
  // A nonempty malformed list is unavailable, not a confirmed empty list.
  return events.length&&!out.length?null:out;
@@ -3787,7 +3852,7 @@ async function kickEventsDirect308(phase,read=fetchBounded){
 }
 async function cfKickEvents143(request){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
- const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/kick-events284'),lastKey=new Request(origin+'/__cache/kick-events-last284');
+ const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/kick-events293'),lastKey=new Request(origin+'/__cache/kick-events-last284');
  try{const hit=await caches.default.match(key);if(hit)return json(safeKickEvents143(await hit.json()),200,'public, max-age=15');}catch{}
  if(kickEventsPending308)return json(await kickEventsPending308,200,'public, max-age=15');
  kickEventsPending308=(async()=>{
