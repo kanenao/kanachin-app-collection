@@ -2172,6 +2172,19 @@ function kickSummary290(history,events,engagement,now){
  const summarize=k=>{const values=rows.map(x=>x[k]).filter(Number.isFinite);return {average:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null,peak:values.length?Math.max(...values):null};};
  return {samples:rows.length,from:p[0]?.at??null,to:p.at(-1)?.at??null,raw:summarize('raw'),real:summarize('real'),power:summarize('power')};
 }
+// OHLC of actually acquired, same-stream official viewer observations. Empty buckets remain empty.
+function kickCandles291(points,minutes,now){
+ const step=[1,3,5].includes(minutes)?minutes*60000:60000,seen=new Map(),conflicts=new Set();
+ for(const p of points||[]){if(!Number.isSafeInteger(p?.at)||p.at>now||p.at<now-1800000||!Number.isSafeInteger(p.value)||p.value<0)continue;
+  if(seen.has(p.at)&&seen.get(p.at)!==p.value)conflicts.add(p.at);else seen.set(p.at,p.value);
+ }
+ const buckets=new Map();
+ for(const [at,value] of [...seen].sort((a,b)=>a[0]-b[0])){if(conflicts.has(at))continue;const t=Math.floor(at/step)*step,b=buckets.get(t);
+  if(b){b.high=Math.max(b.high,value);b.low=Math.min(b.low,value);b.close=value;b.lastAt=at;b.count++;}
+  else buckets.set(t,{at:t,open:value,high:value,low:value,close:value,firstAt:at,lastAt:at,count:1});
+ }
+ return [...buckets.values()];
+}
 const kickViewerHistory=(()=>{
  const tracks=new Map(),shared=new Map(),events=new Map(),raidEvidence=new Map();let sharedAt=null;
  const stamp=v=>typeof v==='number'?v:Date.parse(v);
@@ -2403,25 +2416,58 @@ const kickIntel=(function kickIntelligenceFactory(){
   document.head.append(node('style',`body[data-platform=kick] #rows .card-metrics,body[data-platform=kick] #aiRows .card-metrics,body[data-platform=kick] #rows .meta{display:none!important}.ki-symbol-strip{display:flex;flex-wrap:wrap;gap:5px 8px;width:100%;font-size:11px;color:#344e40}.ki-symbol-stat{display:inline-flex;gap:3px;align-items:center;flex-wrap:wrap}.ki-symbol-stat b{font-size:12px}.ki-symbol-stat small{color:#526477;font-size:10px}.ki-card-count small{font-weight:650}.ki-card-count.raw small{color:#22753e}.ki-card-count.real small{color:#926219}.ki-card-count.power small{color:#7854b4}.ki-card-count.real{background:#fff8e9;border-color:#e8d6b1}`));
 function raidRow(x){const row=node('div',null,'ki-raid');row.append(node('span',time(x.at),'ki-time'),who(x.from),node('span','→'),who(x.to),node('b','+'+fmt(x.n)+'人'));return row;}
   function viewerGuide(){const box=document.createElement('section');box.className='ki-viewer-guide';box.setAttribute('aria-label','視聴者数の違い');const title=document.createElement('strong');title.textContent='視聴者数の違い';box.append(title);for(const [name,desc,color] of [['同時視聴者','Kick公式の同時視聴者数（内訳は非公開）。','#22753e'],['実質視聴者（推定）','公式同時視聴数から、継続した上振れと同一配信のコメント・発言者観測が揃った場合のみ控えめに補正。BOT・実人数は確定できません。','#926219'],['実力視聴者（推定）','実質推定から、送信元の照合など根拠のあるレイド候補分だけを補正した参考値。3時間で減衰します。','#7854b4']]){const row=document.createElement('div');const label=document.createElement('b');label.style.color=color;label.textContent='● '+name+'：';row.append(label,document.createTextNode(desc));box.append(row);}const note=document.createElement('small');note.textContent='レイド候補補正は3時間で減少。発言しない視聴者をBOTとみなさず、根拠不足時は補正なし。推定は不正・実人数・実際のレイドを確定しません。';box.append(note);box.style.cssText='display:grid;gap:4px;margin:8px 0;padding:8px 10px;border:1px solid #dce4ee;border-radius:5px;background:#fff;color:#344458;font:12px/1.5 system-ui,sans-serif;overflow-wrap:anywhere';return box;}
+  let graph291=null;
+  const chartTime291=t=>new Date(t).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  function paintCandles291(force=false){
+   const st=graph291;if(!st||!dialog?.open&&!force)return;
+   const now=Date.now(),step=st.minutes*60000,points=kickViewerHistory.points(st.r),candles=kickCandles291(points,st.minutes,now),current=Math.floor(now/step)*step;
+   const width=Math.max(240,Math.min(820,Math.floor(Math.min(window.innerWidth*.94,940)-54))),key=JSON.stringify([candles,current,width,st.minutes]);
+   if(!force&&st.key===key)return;st.key=key;
+   const count=candles.reduce((sum,c)=>sum+c.count,0),first=candles[0],last=candles.at(-1);
+   const selected=st.selected===null?last:candles.find(c=>c.at===st.selected)||last;
+   st.area.replaceChildren();st.summary.textContent=count?chartTime291(first.firstAt)+' → '+chartTime291(last.lastAt)+' ／ '+(last.close-first.open>0?'+':'')+fmt(last.close-first.open)+'人・'+count+'観測（JST）':'実測値の取得待ち';
+   st.latest.textContent=last?'最新 '+fmt(last.close)+' 人':'最新 —';
+   st.readout.textContent='';if(!last){st.readout.textContent='観測値がまだありません。';return;}
+   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),h=224,left=10,right=width-65,top=15,bottom=192;
+   const from=Math.min(first.at,current-step*5),slots=Math.round((current-from)/step)+1,dx=(right-left)/slots;
+   const low=Math.min(...candles.map(c=>c.low)),high=Math.max(...candles.map(c=>c.high)),pad=Math.max(2,Math.ceil((high-low)*.12),Math.ceil(high*.005)),min=Math.max(0,low-pad),max=high+pad;
+   const yy=v=>bottom-(v-min)/(max-min)*(bottom-top),xx=t=>left+(Math.round((t-from)/step)+.5)*dx;
+   const make=(tag,attrs={},value)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(value!=null)e.textContent=value;return e;};
+   svg.setAttribute('viewBox','0 0 '+width+' '+h);svg.setAttribute('role','group');svg.setAttribute('aria-label','同時視聴者の'+st.minutes+'分足チャート、単位 人、日本時間');svg.dataset.candleChart291='1';
+   for(let i=0;i<=4;i++){const v=Math.round(min+(max-min)*i/4),y=yy(v);svg.append(make('line',{x1:left,x2:right,y1:y,y2:y,stroke:'#33443e','stroke-width':.65}),make('text',{x:right+5,y:y+3,fill:'#d0ddd5','font-size':10},fmt(v)));}
+   const labels=Math.max(1,Math.ceil(slots/(width<400?4:7)));
+   for(let i=0;i<slots;i+=labels){const t=from+i*step,x=xx(t);svg.append(make('line',{x1:x,x2:x,y1:top,y2:bottom,stroke:'#293a34','stroke-width':.6}),make('text',{x:Math.max(19,Math.min(right-15,x)),y:211,fill:'#c5d2ca','font-size':10,'text-anchor':'middle'},chartTime291(t)));}
+   const cursor=make('line',{x1:0,x2:0,y1:top,y2:bottom,stroke:'#cbd5e1','stroke-width':.8,'stroke-dasharray':'3 3','pointer-events':'none'});svg.append(cursor);
+   const select=(c,manual=true)=>{if(manual)st.selected=c.at;cursor.setAttribute('x1',xx(c.at));cursor.setAttribute('x2',xx(c.at));st.readout.textContent=chartTime291(c.at)+' ｜ 始 '+fmt(c.open)+'　高 '+fmt(c.high)+'　安 '+fmt(c.low)+'　終 '+fmt(c.close)+' 人 ｜ '+c.count+'観測'+(c.at===current?'・形成中':'')+(c.count===1?'・単一観測':'');};
+   for(const c of candles){const x=xx(c.at),w=Math.max(2,Math.min(18,dx*.66)),color=c.close>c.open?'#4ade80':c.close<c.open?'#fb7185':'#b5c4bd',lo=yy(Math.max(c.open,c.close)),hi=yy(Math.min(c.open,c.close)),g=make('g',{tabindex:0,role:'button','aria-label':chartTime291(c.at)+' 始 '+fmt(c.open)+' 高 '+fmt(c.high)+' 安 '+fmt(c.low)+' 終 '+fmt(c.close)+' '+c.count+'観測','data-candle291':c.at,'data-open':c.open,'data-high':c.high,'data-low':c.low,'data-close':c.close,'data-count':c.count});
+    g.append(make('title',{},g.getAttribute('aria-label')),make('rect',{x:x-dx/2,y:top,width:dx,height:bottom-top,fill:'transparent'}),make('line',{x1:x,x2:x,y1:yy(c.high),y2:yy(c.low),stroke:color,'stroke-width':1.5}),make('rect',{x:x-w/2,y:lo-(hi-lo<1?0.5:0),width:w,height:Math.max(1,hi-lo),fill:color,rx:.3}));
+    g.addEventListener('pointerenter',()=>select(c));g.addEventListener('click',()=>select(c));g.addEventListener('focus',()=>select(c));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(c);}});svg.append(g);
+   }
+   const y=yy(last.close);svg.append(make('line',{x1:left,x2:right,y1:y,y2:y,stroke:'#94a3b8','stroke-width':.7,'stroke-dasharray':'4 3','pointer-events':'none'}));
+   st.area.append(svg);select(selected,false);
+  }
+  function stockChart291(r){
+   const root=node('section',null,'ki-stock291'),bar=node('div',null,'ki-toolbar'),title=node('h3','同時視聴者の観測推移｜ローソク足'),latest=node('strong',null,'ki-stock-latest291'),controls=node('div',null,'ki-stock-controls291'),area=node('div',null,'ki-stock-area291'),readout=node('div',null,'ki-stock-readout291'),summary=node('p',null,'ki-note');
+   root.style.cssText='margin:12px 0;min-width:0';title.style.cssText='margin:0;font-size:15px';latest.style.cssText='font-size:15px;color:#22753e;font-variant-numeric:tabular-nums';controls.style.cssText='display:flex;gap:6px;flex-wrap:wrap';area.style.cssText='background:#17231e;border-radius:6px 6px 0 0;min-height:40px';readout.style.cssText='background:#17231e;color:#e1f1e8;font:12px/1.6 system-ui;padding:8px 10px;border-radius:0 0 6px 6px;overflow-wrap:anywhere;min-height:36px';area.classList.add('ki-chart');area.style.padding='0';area.style.borderRadius='6px 6px 0 0';
+   graph291={r,minutes:1,key:'',selected:null,area,readout,summary,latest};controls.setAttribute('role','group');controls.setAttribute('aria-label','ローソク足の時間間隔');
+   for(const m of [1,3,5]){const b=btn(m+'分足',()=>{graph291.minutes=m;graph291.selected=null;for(const x of controls.children)x.setAttribute('aria-pressed',String(Number(x.dataset.candleMinutes291)===m));paintCandles291(true);});b.dataset.candleMinutes291=m;b.setAttribute('aria-pressed',String(m===1));controls.append(b);}
+   bar.append(title,latest);root.append(bar,controls,node('p','🟢 上昇　🔴 下落　━ 横ばい　｜　始値・高値・安値・終値（人）','ki-note'),area,readout,summary,node('small','直近30分以内の同一配信の実測値のみ。未取得区間は空白、1回だけの観測は横線。足を選ぶと詳細表示。自動更新（JST）。','ki-note'));paintCandles291(true);return root;
+  }
   function openGraph(r){
-   if(!dialog){dialog=node('dialog',null,'ki-dialog');document.body.append(dialog);}
+   if(!dialog){dialog=node('dialog',null,'ki-dialog');dialog.addEventListener('close',()=>{graph291=null;});window.addEventListener('resize',()=>paintCandles291());document.body.append(dialog);}
    const head=node('div',null,'ki-toolbar');head.append(node('h2',r.name+'｜視聴者推移・AI分析'),btn('閉じる ×',()=>dialog.close()));
-   dialog.replaceChildren(head,node('p',r.raw===null?'同時視聴者数未取得':'同時視聴者 '+fmt(r.raw)+'人'),node('p',status(r),'ki-alert'),viewerGuide());
+   dialog.replaceChildren(head,node('p',r.raw===null?'同時視聴者数未取得':'同時視聴者 '+fmt(r.raw)+'人'),node('p',status(r),'ki-alert'),stockChart291(r),viewerGuide());
    const summary=kickSummary290(kickViewerHistory.points(r),supportedRaids290(r,Date.now()),kickViewerHistory.engagement(r),Date.now()),details=node('section',null,'ki-observed-summary290');details.style.cssText='display:grid;gap:5px;margin:10px 0';details.append(node('h3','現在の推定・観測平均・最大'),node('small','直近30分以内の取得済み'+summary.samples+'観測の平均と最大。配信全体の値ではありません。'),node('p',r.reason||'補正なし'),node('p','上振れ参考補正 '+fmt(r.anomaly||0)+'人 ／ レイド候補補正 '+fmt(r.surge||0)+'人・'+(r.raidCandidates||0)+'件 ／ コメント比較 '+(r.chatSamples||0)+'点'));
    for(const [k,label] of [['raw','公式同時視聴'],['real','実質（参考推定）'],['power','実力（参考推定）']]){const q=summary[k],line=node('div',null,'ki-summary-row290');line.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1fr));gap:4px;overflow-wrap:anywhere;font-size:12px;border-bottom:1px solid #dce5df;padding:6px 0';line.append(node('b',label),node('span','現在 '+(r[k]==null?'—':fmt(r[k]))),node('span','観測平均 '+(q.average==null?'—':fmt(q.average))),node('span','観測最大 '+(q.peak==null?'—':fmt(q.peak))));details.append(line);}dialog.append(details);
    const chat=kickChat286(r,Date.now()),active=kickActive286(r,Date.now()),participation=node('p','直近チャット '+(chat?fmt(chat.value)+'件／'+chat.sec+'秒':'取得待ち')+'・発言者 '+(active?fmt(active.value)+'人／10分':'取得待ち')+'（受信分。発言しない視聴者をBOTとは扱いません）','ki-note');dialog.append(participation);
    const raidHistory=node('section',null,'ki-channel-raids290');raidHistory.append(node('h3','この配信のレイド受送信候補・保存履歴'),node('small','公式レイド通知は未提供。候補と参考資料を区別します。'));
    const session=typeof r.startedAt==='number'?r.startedAt:Date.parse(r.startedAt),rs=raidArchiveRows288(Date.now()).filter(e=>e.id===r.id&&e.start===session||e.senderCandidate?.id===r.id&&e.senderCandidate.start===session||e.endedCandidate?.id===r.id&&e.endedCandidate.start===session);
    if(!rs.length)raidHistory.append(node('p','該当する保存記録なし'));else for(const e of rs.slice(0,15))raidHistory.append(candidateRow(e));dialog.append(raidHistory);
-   const points=kickViewerHistory.points(r),history=node('section');history.append(node('h3','同時視聴者の観測推移'),node('p','自宅サーバーからの共有観測と画面の同一配信の実測値。最大30分、未取得時刻は補間しません。','muted'));
-   if(points.length<2)history.append(node('p','比較には2回以上の取得が必要です。'));
-   else{const chart=node('div');chart.style.cssText='display:grid;gap:5px';const max=Math.max(1,...points.map(x=>x.value));for(const x of points.slice(-20)){const line=node('div');line.style.cssText='display:grid;grid-template-columns:65px minmax(0,1fr) 64px;gap:6px;align-items:center';const bar=node('span');bar.style.cssText='height:10px;background:#258141;border-radius:3px;width:'+Math.max(0,x.value/max*100)+'%';line.append(node('time',time(x.at)),bar,node('strong',fmt(x.value)+'人'));chart.append(line);}history.append(chart);const first=points[0],last=points.at(-1),delta=last.value-first.value;history.append(node('p',time(first.at)+' → '+time(last.at)+' ／ '+(delta>0?'+':'')+fmt(delta)+'人・'+points.length+'観測'));}
-   dialog.append(history);
    dialog.showModal();
   }
   function reset(){mode='';document.body.classList.remove('ki-mode');if(host)host.hidden=true;for(const b of nav?.querySelectorAll('button')||[])b.setAttribute('aria-pressed','false');}
   function select(m){mode=m;signature='';render(latestRows,current,true);}
-  function render(rows,p,force=false){current=p;latestRows=rows||[];const isKick=p==='kick';const main=document.querySelector('.wrap>main'),right=document.querySelector('.wrap>.side'),menu=document.querySelector('.wrap .nav')||document.querySelector('.wrap>aside:first-child');if(!main||!right||!menu)return;
+  function render(rows,p,force=false){current=p;latestRows=rows||[];const isKick=p==='kick';if(isKick&&dialog?.open)paintCandles291();const main=document.querySelector('.wrap>main'),right=document.querySelector('.wrap>.side'),menu=document.querySelector('.wrap .nav')||document.querySelector('.wrap>aside:first-child');if(!main||!right||!menu)return;
     if(!nav){nav=node('section',null,'ki-menu');nav.id='kiNav';nav.append(node('small','Kick｜視聴者3指標ランキング','ki-subhead'));for(const [k,t] of Object.entries(titles)){if(k==='raid')nav.append(node('small','Kick AI視聴分析・レイド','ki-subhead'));const b=btn(viewerModes.includes(k)?t+'ランキング':t,()=>select(k));b.dataset.kiMetric=k;nav.append(b);}menu.append(nav);document.addEventListener('click',e=>{if(e.target.closest('[data-ki-metric]'))return;if(e.target.closest('[data-metric],button[data-platform], [data-platform-tab], .platform-switch button'))reset();},true);}
     if(!host){host=node('section');host.id='kiCenter';host.hidden=true;const anchor=main.querySelector('#rows');if(anchor)anchor.before(host);else main.append(host);}
     if(!side){side=node('section',null,'ki-box');side.id='kiSide';right.prepend(side);}nav.hidden=side.hidden=!isKick;if(!isKick){reset();return;}
