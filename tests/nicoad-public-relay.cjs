@@ -40,3 +40,13 @@ console.log('Nico ad relay allowlist, metric isolation, ended/stale rejection an
  a.equal(data.eventNews.catalog162.length,2);a.equal(data.eventNews.catalog162[0].period,'active');a.equal(data.eventNews.catalog162[1].period,'ended');
  console.log('Active thumbnail selection and event catalog relay passed');
 }
+{
+ const meta=vm.runInNewContext(src.slice(start,end)+'\ncampaignPeriod259',{URL,clean:x=>x});
+ const article='<meta property="og:image" content="https://secure-dcdn.cdn.nimg.jp/news/live.png">開催期間 2026年12月10日(木) 12:00 ～ 12月24日(木) 23:59';
+ const page='https://blog.nicovideo.jp/niconews/123';
+ a.equal(meta(article,page).end,Date.parse('2026-12-25T00:00:00+09:00'));
+ a.equal(meta(article,page).bannerUrl,'https://secure-dcdn.cdn.nimg.jp/news/live.png');
+ a.equal(meta(article+article.replace('24日','23日'),page).end,undefined);
+ a.equal(meta(article.replace('開催期間','申込期間'),page).start,undefined);
+ console.log('Unambiguous campaign dates, explicit event periods and images passed');
+}
