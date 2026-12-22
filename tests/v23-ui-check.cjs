@@ -37,10 +37,20 @@ module.exports=async function testV23(browser){
    return route.fulfill({json:data[path]||{status:'unavailable',rows:[]}});
   });
   try{
+   await page.addInitScript(()=>{const now=Date.now();localStorage.setItem('kanachin-observed-programs-v1',JSON.stringify([{p:'nico',id:'lv987654',channel:'5000',name:'過去配信者',title:'観測した番組',start:now-240000,seen:now-120000}]));});
    await page.goto('https://fixture.local/rankings/next');
    await page.locator('#rows .account-identity a').first().waitFor();
    assert.equal(await page.locator('#rows>li').count(),width===1480?20:10);
    assert.ok(await page.locator('#rows .nico-legend-achievement').count());
+   assert.equal(await page.locator('iframe').count(),0,'no embedded requests before click');
+   const player=page.locator('#officialLivePlayer');
+   await page.locator('#rows .official-player-controls button').first().click();
+   await player.waitFor();
+   assert.equal(await player.locator('iframe').getAttribute('src'),'https://ext.live2.nicovideo.jp/watch/lv123456');
+   assert.match(await player.getByRole('link',{name:'プレイヤー別窓 ↗'}).getAttribute('href'),/lv123456\?popup=on/);
+   await player.getByRole('button',{name:'閉じる ×'}).click();
+   await page.waitForFunction(()=>!document.querySelector('#officialLivePlayer iframe'));
+
    await page.locator('#rows .public-event-badge342').first().waitFor();
    assert.equal(await page.locator('#cardLayoutControls button[data-card-layout]').count(),4);
    const geometry=async()=>page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,...['.nav','main','.side'].map(c=>Math.round(document.querySelector(c).getBoundingClientRect().x))]);
@@ -85,9 +95,36 @@ module.exports=async function testV23(browser){
    console.log('7200 event standings, matching profile and independent pagination passed',width);
    await page.locator('button[data-metric="programGuide"]').click();
    await page.locator('#programGuideCenter').waitFor();
+   assert.match(await page.locator('#programGuideCenter').innerText(),/最大7日・400件/);
+   assert.ok(await page.locator('#programGuideCenter .epg-live').count());
+   // Previously observed stream remains visible without claiming it ended.
+   await page.getByRole('button',{name:'過去の観測',exact:true}).click();
+   assert.ok(await page.locator('#programGuideCenter .epg-observed').count());
+   assert.match(await page.locator('#programGuideCenter').innerText(),/終了確定ではなく/);
+   assert.equal(await page.locator('#programGuideCenter .epg-tv-program.epg-ended').count(),0);
+   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('kanachin-observed-programs-v1')));
+   assert.ok(saved.some(x=>x.id==='lv987654'));assert.ok(saved.some(x=>x.id==='lv123456'));
+
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
+   await page.locator('#rows .official-player-controls button').first().click();
+   await player.waitFor();
+   assert.equal(await player.locator('iframe').getAttribute('src'),'https://player.kick.com/kicktest?autoplay=true&muted=true');
+   await player.getByRole('button',{name:'閉じる ×'}).click();
+   await page.waitForFunction(()=>!document.querySelector('#officialLivePlayer iframe'));
+   await page.waitForTimeout(8200);
+   kick.fetchedAt=new Date().toISOString();kick.entries[0].viewers=103;
+   await page.locator('#refresh').click();
+   await page.waitForFunction(()=>document.querySelector('#rows').innerText.includes('103'));
+   // The graph renders actual distinct observations; unobserved estimates stay unknown.
+   await page.locator('[data-ki-metric="raw"]').click();
+   await page.locator('#kiCenter').getByRole('button',{name:'視聴者推移・AI分析'}).first().click();
+   assert.match(await page.locator('.ki-dialog').innerText(),/同時視聴者の観測推移/);
+   assert.match(await page.locator('.ki-dialog').innerText(),/人・[2-9][0-9]*観測/);
+   await page.locator('.ki-dialog').getByRole('button',{name:'閉じる ×'}).click();
+   await page.locator('button[data-metric="momentum"]').click();
+
    await page.locator('#kickRankMovementPanels').waitFor();
    const k=await geometry();console.log('Kick bounds',k);assert.ok(k[0]<=k[1]+1,'Kick overflow');
    assert.doesNotMatch(await page.locator('body').innerText(),/KANACHIN TV|確認用サンプル|テレビ中継モード|架空の|見本/);
