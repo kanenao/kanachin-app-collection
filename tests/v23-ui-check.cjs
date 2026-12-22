@@ -43,7 +43,7 @@ module.exports=async function testV23(browser){
    assert.equal(await start.count(),3);
    assert.equal(await start.first().getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
    assert.equal(await start.first().getAttribute('target'),'_blank');
-   assert.equal(await page.locator('.side > section:first-child').getAttribute('id'),'extraPanel');
+   assert.equal(await page.locator('.side > section:visible').first().getAttribute('id'),'extraPanel');
    assert.equal(await page.locator('#extraRows details[data-active-gift]').count(),2);
    assert.equal(await page.locator('#extraRows details:visible').count(),2);
    await page.locator('#officialBannerRows img').waitFor();

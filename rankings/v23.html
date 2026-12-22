@@ -911,17 +911,17 @@ function insightsFor258(frame,p,now){
   const diff=prior&&prior.v!=null&&x.fields[0].v!=null?x.fields[0].v-prior.v:0;
   const change=diff&&(p==='kick'||diff>0)?'前回の観測（'+new Date(prior.at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'})+'）から'+x.fields[0].label+'が'+Math.abs(diff).toLocaleString('ja-JP')+x.fields[0].unit+(diff>0?'増えました。':'減りました。'):'';
   const summary=trained?fmt(top)+'。この指標は比較できる'+top.n+'枠のうち'+top.rank+'位です。':facts;
-  const reason=trained?'比較に使った指標と重みは、'+observed+'。':'比較対象が少ないため、取得した数値だけを掲載します。';
+  const reason=trained?'評価に使った指標と重み　'+observed:'比較対象が少ないため、取得した数値だけを掲載します。';
   const a={id,name,title,auto:true,model:trained?model258:'配信データ集計',scope:'metadata-only',axes:['signals'],summary,reason,at,points:x.score,max:100,context,historyKey:key,
    url:p==='nico'?'https://live.nicovideo.jp/watch/'+id:'https://kick.com/'+id,thumbnail:thumbnailUrl(p,{...r,home:frame.home===true}),references:[],evidence:[{label:'配信ランキングの取得値',from:at,to:at}],newsReason:reason};
   if(trained){autoValue258.set(r,a);result.scored++;}
   result.articles.push(a);
   if(i>=10)continue;
-  const category=change?'視聴動向':top.label.includes('コメント')?'コメント':/ギフト|広告/.test(top.label)?'支援':'注目配信';
+  const category=change?'順位・勢い':top.label.includes('コメント')?'視聴者の反応':/ギフト|広告/.test(top.label)?'ギフト・広告':'順位・勢い';
   const headline=name+'　'+(change?x.fields[0].label+' '+(diff>0?'+':'')+diff.toLocaleString('ja-JP')+x.fields[0].unit:fmt(top));
   result.news.push({...a,category,headline,body:change+summary+(fields.length>1?'　'+fields.slice(1,3).map(fmt).join('、')+'。':'')});
-  const lead=trained?name+'さんの配信は、'+(p==='nico'?'ニコニコ':'Kick')+'の比較対象'+samples.length+'枠でAI総合'+(i+1)+'位。'+summary:summary;
-  const next=fields.slice(1,4).map(c=>fmt(c)+'（'+c.rank+'位）').join('、');
+  const lead=trained?name+'の配信は、'+(p==='nico'?'ニコニコ':'Kick')+'の比較対象'+samples.length+'枠でAI総合'+(i+1)+'位。'+summary:summary;
+  const next=fields.slice(1,4).map(c=>fmt(c)+(c.rank?'（'+c.rank+'位）':'')).join('、');
   result.papers.push({...a,headline:name+'　'+(trained?top.label+'に注目':'配信データ'),body:lead+'\n'+change+(trained&&next?'ほかの指標では、'+next+'。':'')+'\n'+(trained?'集計時点の評価は100点中'+x.score+'点。項目ごとに取得できた配信を比較しています。':'')});
  }
  while(insightHistory258.size>500)insightHistory258.delete(insightHistory258.keys().next().value);
