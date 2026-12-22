@@ -8,6 +8,16 @@ module.exports=async function testV23(browser){
  assert.doesNotMatch(html,/KANACHIN TV|テレビ中継モード|window\.fetch\s*=|window\.previewRankingWatch|sample_streamer_|id="broadcast|id="independentTvPreviewCard/);
  for(const token of ['ranking-masthead','large-thumb-patch','v9-kick-appearance','NICO_HEADER_MARKS','officialEventCenterFactory','supportRankingCenterFactory','programGuideFactory','featuredLiveFactory','kickIntelligenceFactory','platformLegendFactory','nicoEventCarouselFactory','liveBulletins','savedLedgerPanel','discoveryQuery'])assert.ok(html.includes(token),token);
  const vm=require('node:vm');
+ const newsRelay275=vm.runInNewContext(worker.slice(worker.indexOf('function safeGiftNews180('),worker.indexOf('async function cfGiftNews180('))+';safeGiftNews180',{validGiftImage184:()=>null});
+ const now275=Date.now(),adReceipt={id:'lv123456',key:'ad-fixture',at:now275-1000,points:500,delta:100,name:'広告配信者',userId:'123',source:'公式一覧'};
+ const relayed275=newsRelay275({status:'ok',checkedAt:now275,rows:[],events:[],adNews:{status:'ok',events:[adReceipt,{...adReceipt,key:'unknown',source:'not-verified'}],history:[adReceipt]}},now275);
+ assert.equal(relayed275.adNews.events[0].source,'公式一覧');assert.equal(relayed275.adNews.events[1].source,null);assert.equal(relayed275.adNews.history[0].source,'公式一覧');
+ const compare275=vm.runInNewContext(worker.slice(worker.indexOf('function activeEventChanges275('),worker.indexOf('async function activeEventRanks266('))+';activeEventChanges275');
+ const prev275={key:'202612-nicoadevent-fixture',title:'広告イベント',metric:'advertising',status:'ok',period:'active',fetchedAt:now275-60000,rows:[{userId:'123',name:'広告配信者',rank:2,points:400},{userId:'456',name:'変化なし',rank:1,points:600}]};
+ const cur275={...prev275,fetchedAt:now275,rows:[{userId:'123',name:'広告配信者',rank:1,points:700},{userId:'456',name:'変化なし',rank:2,points:600},{userId:'789',name:'初取得',rank:3,points:100}]};
+ const changes275=compare275(prev275,cur275,now275);assert.equal(changes275.length,2);assert.equal(changes275[0].previousRank,2);assert.equal(changes275[0].deltaPoints,300);assert.equal(changes275[1].deltaPoints,0);assert.equal(compare275(null,cur275,now275).length,0);assert.equal(compare275({...prev275,key:'other'},cur275,now275).length,0);
+ const retained275=compare275({...cur275,changes:changes275},{...cur275,fetchedAt:now275+60000},now275+60000);assert.equal(retained275.length,2);
+
  const clockCode=html.slice(html.indexOf('function durationText272('),html.indexOf('function detailMetricData('));
  const clock272=vm.runInNewContext(clockCode+';durationClock272',{Date,Number,Math,String});
  const testNow=Date.now(),started=testNow-3605000,observed=testNow-5000,stream={startedAt:started};
@@ -88,6 +98,8 @@ module.exports=async function testV23(browser){
   const plan=id=>({at:now,home:true,edited:now,model:'Granite 4.0 H Micro',picks:[{id,start:Date.parse(startedAt),axis:'V'}]});
   data['/api/live-ai-desk']={status:'ok',plans:{nico:plan(row.id),kick:plan('kicktest')},changes:{}};
   events[1].metric='advertising';events[1].category='ad-campaign';
+  data['/api/nico-gift-news'].adNews={status:'ok',events:[{id:'lv123456',key:'ad-real',at:now-1000,delta:100,points:500,source:'公式一覧',name:'配信者A',userId:'36867326'}]};
+
   events[2].period='upcoming';events[3].period='ended';events[4].period='unknown';
   const photo='https://secure-dcdn.cdn.nimg.jp/event/now.webp';
   data['/api/nico-event-cards']={status:'ok',checkedAt:now,cards:events.filter(e=>['active','upcoming'].includes(e.period)).map((e,i)=>({source:'ニコニコ公式イベント一覧',period:e.period,url:e.url,title:e.title,bannerUrl:i?'https://secure-dcdn.cdn.nimg.jp/event/'+i+'.webp':photo}))};
@@ -159,6 +171,8 @@ module.exports=async function testV23(browser){
    const locations=await page.evaluate(()=>['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
    assert.ok(locations[0]<locations[1]&&locations[1]<locations[2]&&locations[2]<locations[3],'Banner, live bulletins, active events and cumulative support must remain in that order');
    assert.equal(await page.locator('#extraRows details[data-active-gift]').count(),2);
+   const adLive=page.locator('#bulletinLanes [data-bulletin-type="nicoAd"] .bulletin-entry');await adLive.waitFor();assert.match(await adLive.innerText(),/500 pt/);assert.match(await adLive.innerText(),/100 pt/);
+
    assert.equal(await page.locator('#extraHeading').innerText(),'ニコニコ｜公式イベント・累計支援ランキング');
    assert.equal(await page.locator('#extraRows .extra-section:visible').count(),3);assert.equal(await page.locator('#extraRows details[data-active-ad][open]').count(),1);
    assert.equal(await page.locator('#extraRows .other-events266').getAttribute('open'),null);
@@ -276,6 +290,8 @@ module.exports=async function testV23(browser){
    console.log('Unknown periods, no participant fallback, official banner recovery passed',width);
    const vtuber={key:'202612-giftevent-ccvtuber',title:'VTuber配信チャレンジ',category:'gift',metric:'gift',period:'active',source:'ニコニコ公式イベントランキング',url:'https://blog.nicovideo.jp/niconews/16422',articleUrl163:'https://blog.nicovideo.jp/niconews/16422',status:'ok',fetchedAt:Date.now(),totalCount:1,rows:[{rank:1,userId:'36867326',name:'配信者A',points:59030}]};
    const ads={...vtuber,key:'202612-nicoadevent-newyear',title:'年またぎニコニ広告',category:'ad-campaign',metric:'advertising',url:'https://blog.nicovideo.jp/niconews/17735',articleUrl163:'https://blog.nicovideo.jp/niconews/17735',rows:[{...vtuber.rows[0],points:1353400}]};
+   ads.changes=[{key:ads.key,metric:'advertising',period:'active',source:'ニコニコ公式イベントランキング',userId:'36867326',name:'配信者A',rank:1,previousRank:2,points:1353400,priorPoints:1353000,deltaPoints:400,priorAt:Date.now()-60000,at:Date.now()-1000}];
+
    data['/api/nico-active-event-rankings']={status:'ok',checkedAt:Date.now(),events:[vtuber,ads]};
    data['/api/nico-event-cards']={status:'ok',checkedAt:Date.now(),cards:[{source:'ニコニコ公式イベント一覧',period:'active',title:vtuber.title,url:vtuber.url,bannerUrl:photo}]};
    await page.reload();
@@ -284,6 +300,8 @@ module.exports=async function testV23(browser){
    assert.equal(await directGift.getAttribute('data-active-gift'),'true');
    assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').count(),1);
    assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').isVisible(),true);assert.equal(await page.locator('#extraRows [data-group="nico|202612-nicoadevent-newyear"]').getAttribute('data-active-ad'),'true');
+   const adMove=page.locator('#bulletinLanes [data-bulletin-type="ad"] .bulletin-entry');await adMove.waitFor();assert.match(await adMove.innerText(),/2位 → 1位/);assert.match(await adMove.innerText(),/400 pt/);
+
    await page.locator('#allEvents257').click();
    await page.locator('#officialEventCenter').waitFor();
    const newEvent=page.locator('#officialEventCenter .event-choices').getByRole('button',{name:/VTuber配信チャレンジ/});

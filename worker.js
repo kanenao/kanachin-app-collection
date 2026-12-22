@@ -3398,7 +3398,7 @@ function safeGiftNews180(d,now=Date.now()){
  const adRankings=arr(d.adRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&positive(r.points)&&positive(r.programs)&&Number.isFinite(r.since)&&r.since>0&&r.since<=now&&Number.isFinite(r.checkedAt)&&r.checkedAt<=now&&r.checkedAt>=r.since-240000).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,programs:r.programs,since:r.since,checkedAt:r.checkedAt}));
  const revenueRankings=arr(d.revenueRankings,100).filter(r=>/^(user|ch):[1-9][0-9]{0,14}$/.test(r?.owner||'')&&positive(r.rank)&&num(r.points)!==null).map(r=>({owner:r.owner,name:txt(r.name,100),rank:r.rank,points:r.points,checkedAt:num(r.checkedAt)}));const revenueNews=arr(d.revenueNews,100).filter(e=>validId(e?.id)&&gift(e)).map(e=>({...gift(e),...common(e),program:txt(e.program),totalPoints:num(e.totalPoints),revenueRank:positive(e.revenueRank)}));
  const roster=d.liveRoster338,liveRoster338=roster?.status==='ok'&&Number.isFinite(roster.at)&&roster.at<=now&&now-roster.at<=180000&&Array.isArray(roster.ids)?{status:'ok',at:roster.at,ids:[...new Set(roster.ids.slice(0,2000).filter(id=>typeof id==='string'&&/^[1-9]\d{0,14}$/.test(id)))]}:undefined;
- const ad=d.adNews||{},adRows340=(rows,limit,age)=>arr(rows,limit).filter(e=>validId(e?.id)&&positive(e.delta)&&num(e.points)!==null&&e.points>=e.delta&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=age).map(e=>({id:e.id,key:txt(e.key,150),at:e.at,points:e.points,delta:e.delta,name:txt(e.name,100),userId:uid(e.userId)})),adNews={status:['ok','stale','waiting'].includes(ad.status)?ad.status:'waiting',events:adRows340(ad.events,100,600000),history:adRows340(ad.history,500,86400000),historyWindowSeconds:86400,historyLimit:500};
+ const ad=d.adNews||{},adRows340=(rows,limit,age)=>arr(rows,limit).filter(e=>validId(e?.id)&&positive(e.delta)&&num(e.points)!==null&&e.points>=e.delta&&Number.isFinite(e.at)&&e.at<=now&&now-e.at<=age).map(e=>({id:e.id,key:txt(e.key,150),at:e.at,points:e.points,delta:e.delta,name:txt(e.name,100),userId:uid(e.userId),source:['公式一覧','公式番組ページ','公式リアルタイム統計','Cloudflare verified'].includes(e.source)?e.source:null})),adNews={status:['ok','stale','waiting'].includes(ad.status)?ad.status:'waiting',events:adRows340(ad.events,100,600000),history:adRows340(ad.history,500,86400000),historyWindowSeconds:86400,historyLimit:500};
  return {status:'ok',checkedAt:d.checkedAt,liveRoster338,adNews,observed:num(d.observed)??0,complete:false,events,rows,rankings,types,eventNews,revenueRankings,revenueNews,adRankings,coverage:{programs:num(d.coverage?.programs),events:num(d.coverage?.events),unknownNames:num(d.coverage?.unknownNames),truncated:d.coverage?.truncated===true}};
 }
 // Event listings only. Never forward arbitrary links or upstream HTML.
@@ -3495,9 +3495,22 @@ function activeRankPage266(raw){
  }
  return {rows:out,total};
 }
+function activeEventChanges275(previous,current,now=Date.now()){
+ if(current?.status!=='ok'||current.period!=='active'||!Number.isSafeInteger(current.fetchedAt)||current.fetchedAt>now+30000)return [];
+ const at=current.fetchedAt,prior=previous?.fetchedAt,comparable=previous?.status==='ok'&&previous.key===current.key&&previous.period==='active'&&Number.isSafeInteger(prior)&&prior<at&&at-prior<=600000;
+ const out=[],seen=new Set(),add=e=>{const id=[e.key,e.userId,e.at,e.rank,e.points].join('|');if(seen.has(id))return;seen.add(id);out.push(e);};
+ if(comparable){
+  const old=new Map((previous.rows||[]).map(r=>[r.userId,r]));
+  for(const r of current.rows||[]){const p=old.get(r.userId);if(!p||!Number.isSafeInteger(p.rank)||!Number.isSafeInteger(p.points)||!Number.isSafeInteger(r.rank)||!Number.isSafeInteger(r.points)||r.points<0||p.points<0||p.rank<1||r.rank<1||r.rank===p.rank&&r.points<=p.points)continue;
+   add({id:current.key+':'+r.userId,key:current.key,title:current.title,metric:current.metric,scope:'event',period:'active',userId:r.userId,name:r.name,rank:r.rank,points:r.points,at,previousRank:p.rank,priorRank:p.rank,priorPoints:p.points,priorAt:prior,deltaPoints:r.points-p.points,stale:false,source:'ニコニコ公式イベントランキング'});
+  }
+ }
+ if(previous?.key===current.key)for(const e of Array.isArray(previous.changes)?previous.changes:[])if(e?.key===current.key&&e.period==='active'&&e.metric===current.metric&&Number.isSafeInteger(e.at)&&e.at<=now&&now-e.at<=86400000&&Number.isSafeInteger(e.priorAt)&&e.priorAt<e.at&&e.at-e.priorAt<=600000&&Number.isSafeInteger(e.previousRank)&&e.previousRank>0&&Number.isSafeInteger(e.rank)&&e.rank>0&&Number.isSafeInteger(e.points)&&e.points>=0&&/^[1-9]\d{0,14}$/.test(e.userId||''))add(e);
+ return out.sort((a,b)=>b.at-a.at||Number(a.rank===a.previousRank)-Number(b.rank===b.previousRank)||a.rank-b.rank).slice(0,100);
+}
 async function activeEventRanks266(request){
  if(request.method!=="GET")return json({status:"error",events:[]},405);
- const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks268");
+ const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks275");
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  try{
   const list=await (await publicEventCards257(request)).json();
@@ -3530,6 +3543,9 @@ async function activeEventRanks266(request){
     // or upstream error. Bound the retry to one missing page and preserve the first observation.
     if(rows.length<Math.min(total,300)&&pages){const page=more.findIndex(x=>!x||x.rows.every(r=>first.rows.some(f=>f.userId===r.userId)))+2, retryPage=page>=2?page:pages+1;try{add(activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+k+"/rankings?limit=100&page="+retryPage+"&related_items=owned_contents",2097152))));}catch{}}
     const event={...base,status:"ok",fetchedAt:Date.now(),rows:rows.sort((a,b)=>a.rank-b.rank),totalCount:total,partial:rows.length<total};
+    let previous=null;try{const hit=await caches.default.match(saved);if(hit)previous=await hit.json();}catch{}
+    event.changes=activeEventChanges275(previous,event);
+
     try{await caches.default.put(saved,json(event,200,"public, max-age=600"));}catch{}
     return event;
    }catch{
