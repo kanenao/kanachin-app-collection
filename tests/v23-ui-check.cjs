@@ -88,6 +88,22 @@ module.exports=async function testV23(browser){
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="nico"]').click();
    await page.locator('#rows .nico-legend-achievement').waitFor();
+   // Unconfirmed events must stay isolated, including when only point changes are known.
+   for(const e of events)e.period='unknown';
+   data['/api/nico-event-cards'].cards=[];
+   data['/api/nico-gift-news'].eventNews.history=[{at:now,scope:'event',key:events[0].key,metric:'gift',points:20,deltaPoints:5,period:'unknown'}];
+   await page.reload();
+   await page.locator('#extraRows [data-recent-gift]').first().waitFor();
+   assert.equal(await page.locator('#extraRows [data-active-gift]').count(),0);
+   assert.match(await page.locator('#extraNote').innerText(),/期間は未確認/);
+   await page.locator('#officialBannerRows img').waitFor();
+   assert.match(await page.locator('#officialBannerRows').innerText(),/参加者の配信画像/);
+   data['/api/nico-campaign-details']={status:'ok',checkedAt:now,items:[{key:events[0].key,start:now-50000,end:now+80000,bannerUrl:photo}]};
+   await page.locator('#refresh').click();
+   await page.locator('#extraRows [data-active-gift]').first().waitFor();
+   assert.equal(await page.locator('#extraRows [data-recent-gift]').count(),0);
+   assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
+   console.log('Unknown periods, verified participant fallback, campaign image recovery passed',width);
    assert.deepEqual(errors,[]);console.log('Production v23 passed at',width);
   }catch(e){console.log((await page.locator('body').innerText()).slice(0,650),errors.slice(0,2));throw e;}
   finally{await page.close();}
