@@ -21,7 +21,7 @@ module.exports=async function testV23(browser){
   events[1].metric='advertising';events[1].category='ad-campaign';
   events[2].period='upcoming';events[3].period='ended';events[4].period='unknown';
   const photo='https://secure-dcdn.cdn.nimg.jp/event/now.webp';
-  data['/api/nico-event-cards']={status:'ok',checkedAt:now,cards:events.slice(0,4).map((e,i)=>({period:'active',url:e.url,title:e.title,bannerUrl:i?'https://secure-dcdn.cdn.nimg.jp/event/'+i+'.webp':photo}))};
+  data['/api/nico-event-cards']={status:'ok',checkedAt:now,cards:events.slice(0,4).map((e,i)=>({key:e.key,metric:e.metric||'gift',period:e.period==='upcoming'?'upcoming':'active',url:e.url,title:e.title,bannerUrl:i?'https://secure-dcdn.cdn.nimg.jp/event/'+i+'.webp':photo}))};
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
@@ -44,8 +44,9 @@ module.exports=async function testV23(browser){
    assert.equal(await start.first().getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
    assert.equal(await start.first().getAttribute('target'),'_blank');
    assert.equal(await page.locator('.side > section:visible').first().getAttribute('id'),'extraPanel');
+   assert.equal(await page.locator('#extraHeading').innerText(),'ニコニコ｜公式イベント・累計支援ランキング');
    assert.equal(await page.locator('#extraRows details[data-active-gift]').count(),2);
-   assert.equal(await page.locator('#extraRows details:visible').count(),2);
+   assert.equal(await page.locator('#extraRows details:visible').count(),events.length);
    await page.locator('#officialBannerRows img').waitFor();
    assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
    assert.match(await page.locator('#officialBannerRows').innerText(),/開催中/);
@@ -96,14 +97,14 @@ module.exports=async function testV23(browser){
    await page.locator('#extraRows [data-recent-gift]').first().waitFor();
    assert.equal(await page.locator('#extraRows [data-active-gift]').count(),0);
    assert.match(await page.locator('#extraNote').innerText(),/期間は未確認/);
-   await page.locator('#officialBannerRows img').waitFor();
-   assert.match(await page.locator('#officialBannerRows').innerText(),/参加者の配信画像/);
+   assert.equal(await page.locator('#officialBannerPanel').isVisible(),false,'no participant thumbnail may be presented as an official-event banner');
+   assert.equal(await page.locator('#officialBannerRows img').count(),0);
    data['/api/nico-campaign-details']={status:'ok',checkedAt:now,items:[{key:events[0].key,start:now-50000,end:now+80000,bannerUrl:photo}]};
    await page.locator('#refresh').click();
    await page.locator('#extraRows [data-active-gift]').first().waitFor();
    assert.equal(await page.locator('#extraRows [data-recent-gift]').count(),0);
-   assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
-   console.log('Unknown periods, verified participant fallback, campaign image recovery passed',width);
+   assert.equal(await page.locator('#officialBannerPanel').isVisible(),false,'campaign metadata is not the official gift-event banner source');
+   console.log('Unknown periods and official-gift-only banner source passed',width);
    assert.deepEqual(errors,[]);console.log('Production v23 passed at',width);
   }catch(e){console.log((await page.locator('body').innerText()).slice(0,650),errors.slice(0,2));throw e;}
   finally{await page.close();}

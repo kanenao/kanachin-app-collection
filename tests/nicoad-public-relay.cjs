@@ -29,6 +29,28 @@ for(const file of ['index.html','rankings/index.html']){
 }
 console.log('Nico ad relay allowlist, metric isolation, ended/stale rejection and web board routing passed');
 
+// The public ad relay carries the server-verified source so the bulletin can validate provenance.
+a.ok(src.includes("name:txt(e.name,100),userId:uid(e.userId),source:e.source"),'verified ad source must survive the public relay');
+const v23=fs.readFileSync('rankings/v23.html','utf8');
+a.ok(v23.includes("e.source!=null&&!['公式一覧','公式番組ページ','公式リアルタイム統計','Cloudflare verified'].includes(e.source)"),'bulletin must accept only an absent relay source or a known verified source');
+a.ok(v23.includes("mark.textContent=r.kind+' ／ '+state"),'official event banner must not use participant thumbnail fallbacks');
+
+// Validate the real official event-banners JSON contract and ignore untrusted/closed entries.
+{
+ const cardStart=src.indexOf('function safeOfficialEventCards257('),cardEnd=src.indexOf('async function publicEventCards257(',cardStart);
+ a.ok(cardStart>=0&&cardEnd>cardStart);
+ const helper=src.slice(0,src.indexOf('async function cfGiftNews180('));
+ const cards=vm.runInNewContext(helper.slice(helper.indexOf('function eventImage257('),helper.indexOf('function eventCards257('))+helper.slice(cardStart,cardEnd-1)+'\nsafeOfficialEventCards257',{URL,clean:t=>t,eventImage257:v=>/^https:\/\/nicolive-img\.cdn\.nimg\.jp\//.test(v||'')?v:null});
+ const raw={meta:{status:200},data:{eventBanners:[
+  {displayName:'公式ギフト開催中',links:{url:'https://blog.nicovideo.jp/niconews/16422'},currentStatus:'ACTIVE',schedule:{activeTime:'2026-12-20T12:00:00+09:00',endTime:'2027-01-03T23:59:59+09:00'},images:[{imageType:'WIDE',url:'https://nicolive-img.cdn.nimg.jp/wide.png'}]},
+  {displayName:'終了イベント',links:{url:'https://blog.nicovideo.jp/niconews/14096'},currentStatus:'ENDED',schedule:{endTime:'2026-12-06T23:59:59+09:00'},images:[{imageType:'WIDE',url:'https://nicolive-img.cdn.nimg.jp/ended.png'}]},
+  {displayName:'不正URL',links:{url:'https://evil.invalid/x'},currentStatus:'ACTIVE',images:[{imageType:'WIDE',url:'https://nicolive-img.cdn.nimg.jp/evil.png'}]},
+ ]}};
+ const result=cards(raw,Date.parse('2026-12-22T00:00:00Z'));
+ a.equal(result.length,1);a.equal(result[0].period,'active');a.equal(result[0].bannerUrl,'https://nicolive-img.cdn.nimg.jp/wide.png');
+}
+console.log('Official gift banner source and provenance relay checks passed');
+
 // Keep event thumbnails and dates, but not unrelated URLs or closed events.
 {
  const parse=vm.runInNewContext(src.slice(start,end)+'\neventCards257',{URL,clean:t=>t,officialEventUrl120:s=>s.startsWith('https://blog.nicovideo.jp/niconews/')?s:''});
