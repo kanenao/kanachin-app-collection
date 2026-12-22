@@ -3683,7 +3683,7 @@ async function cfKickGiftRelay146(request){
  const result=json(data,200,'public, max-age=5');try{await caches.default.put(key,result.clone());}catch{}return result;
 }
 
-function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({id:typeof e.id==='string'&&e.id.length<=350&&e.id?e.id:e.url+'|'+e.title,title:e.title,phase,url:e.url,japanDomestic:e.japanDomestic===true,japanLocation:e.japanDomestic===true?'domestic':e.japanLocation==='foreign'?'foreign':'unknown',host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,1):[]}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows};}return out;}
+function safeKickEvents143(d,now=Date.now()){const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({id:typeof e.id==='string'&&e.id.length<=350&&e.id?e.id:e.url+'|'+e.title,title:e.title,phase,url:e.url,japanDomestic:e.japanDomestic===true,japanLocation:e.japanDomestic===true?'domestic':e.japanLocation==='foreign'?'foreign':'unknown',host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,50):[],...(e.japaneseLanguage===true?{japaneseLanguage:true}:{}),...(typeof e.thumbnailUrl==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(e.thumbnailUrl)?{thumbnailUrl:e.thumbnailUrl}:{}),...(Number.isFinite(e.startAt)&&e.startAt>0?{startAt:e.startAt}:{}),...(Number.isFinite(e.endAt)&&e.endAt>0?{endAt:e.endAt}:{})}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows,...(x.source==='Kick公式イベントページ・公開データ'?{source:x.source}:{})};}return out;}
 function parseKickEvents143(html,phase){
  const source='https://kick.com/events/browse/'+phase;
  if(!['live','upcoming'].includes(phase)||typeof html!=='string'||html.length>6000000||!/<\/html\s*>\s*$/i.test(html))return null;
@@ -3728,13 +3728,37 @@ function parseKickEvents143(html,phase){
  }
  return rows.length?rows:null;
 }
+// Read the structured event list served in Kick's public Next.js page, not translated card text.
+// Accept only the matching canonical page and browse query; never evaluate script content.
+function parseKickEventPage284(html,phase,now=Date.now()){
+ if(!['live','upcoming'].includes(phase)||typeof html!=='string'||html.length>6000000||!/<\/html\s*>\s*$/i.test(html))return null;
+ const canonical=[...html.matchAll(/<link\b[^>]*\brel=["']canonical["'][^>]*>/gi)].map(m=>m[0].match(/\bhref=["']([^"']+)["']/i)?.[1]);
+ if(canonical.length!==1||canonical[0]?.replace(/\/$/,'')!=='https://kick.com/events/browse/'+phase)return null;
+ let chunks='';for(const m of html.matchAll(/self\.__next_f\.push\((\[[\s\S]*?\])\)<\/script>/g)){try{const payload=JSON.parse(m[1]);if(payload[0]===1&&typeof payload[1]==='string')chunks+=payload[1];}catch{}if(chunks.length>3000000)return null;}
+ let events=null;
+ for(const line of chunks.split('\n')){if(!line.includes('"queryKey":["WebEvents","browse"'))continue;try{const data=JSON.parse(line.slice(line.indexOf(':')+1));const queries=data?.[3]?.state?.queries;if(!Array.isArray(queries))continue;const q=queries.find(x=>x?.queryKey?.[0]==='WebEvents'&&x.queryKey[1]==='browse'&&x.queryKey[2]?.status===phase&&x.queryKey[3]==='pages');const pages=q?.state?.data?.pages;if(!Array.isArray(pages)||!pages.length||pages.some(p=>!Array.isArray(p?.data?.events)))continue;events=pages.flatMap(p=>p.data.events);break;}catch{}}
+ if(!Array.isArray(events)||events.length>100)return null;
+ const out=[],seen=new Set();for(const e of events){
+  const slug=e?.slug,title=typeof e?.title==='string'?e.title.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,250):'',start=Date.parse(e?.start_time),end=Date.parse(e?.end_time);
+  if(typeof slug!=='string'||! /^[a-z0-9_-]{1,150}$/.test(slug)||seen.has(slug)||!title||e.is_draft!==false||e.phase!==(phase==='live'?'live':'pre')||!Number.isFinite(start)||start<=0||(Number.isFinite(end)&&end<start))continue;
+  const description=String(e.description||'').slice(0,2000),location=String(e.location?.country_code??e.location?.country??e.country_code??e.country??'');
+  const language=e.default_language==='ja'||Array.isArray(e.languages)&&e.languages.includes('ja');
+  const foreign=/^(?:KR|KOR|Korea|South Korea|TH|THA|Thailand|USA|US|Singapore|Malta|Bahamas|Argentina)$/i.test(location)||/(?:韓国|ソウル|タイ|バンコク|パタヤ|シンガポール|米国|アメリカ|海外)(?:にいる|に行く|へ行く|で開催|から配信|へ移動)/.test(title+' '+description)||/\b(?:held|taking place|live from|trip to|visit my dad in)\s+(?:Korea|Thailand|Bangkok|Singapore|Miami|Malta)\b/i.test(title+' '+description);
+  const local=/^(?:JP|JPN|Japan|日本|日本国内)$/i.test(location)||/(?:日本国内|東京都|東京|大阪府|大阪|京都府|京都|横浜|名古屋|札幌|福岡)(?:で開催|から配信|にて開催)/.test(description)||/\b(?:held|taking place|live from)\s+(?:in\s+)?(?:Japan|Tokyo|Osaka|Kyoto|Yokohama|Nagoya|Sapporo|Fukuoka)\b/i.test(description);
+  const japanDomestic=local&&!foreign,host=e.organiser?.channel?.slug,thumbnailUrl=[e.assets?.promo_banner,e.assets?.banner,e.assets?.promo_poster,e.assets?.thumbnail].find(v=>typeof v==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(v));
+  seen.add(slug);out.push({id:slug,title,phase,url:'https://kick.com/events/'+slug,host:typeof host==='string'&&/^[a-z0-9_-]{1,40}$/.test(host)?host:null,liveChannels:[],japanDomestic,japanLocation:foreign?'foreign':japanDomestic?'domestic':'unknown',...(language?{japaneseLanguage:true}:{}),...(thumbnailUrl?{thumbnailUrl}:{}),startAt:start,...(Number.isFinite(end)?{endAt:end}:{})});
+ }
+ // A nonempty malformed list is unavailable, not a confirmed empty list.
+ return events.length&&!out.length?null:out;
+}
+
 let kickEventsPending308=null;
 async function kickEventsDirect308(phase,read=fetchBounded){
- try{const rows=parseKickEvents143(await read('https://kick.com/events/browse/'+phase,{headers:{accept:'text/html'}},6000000),phase);return rows?{status:'ok',checkedAt:Date.now(),rows}:null;}catch{return null;}
+ try{const raw=await read('https://kick.com/events/browse/'+phase,{headers:{accept:'text/html'}},6000000),structured=parseKickEventPage284(raw,phase),rows=structured??parseKickEvents143(raw,phase);return rows?{status:'ok',checkedAt:Date.now(),rows,...(structured?{source:'Kick公式イベントページ・公開データ'}:{})}:null;}catch{return null;}
 }
 async function cfKickEvents143(request){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
- const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/kick-events318'),lastKey=new Request(origin+'/__cache/kick-events-last318');
+ const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/kick-events284'),lastKey=new Request(origin+'/__cache/kick-events-last284');
  try{const hit=await caches.default.match(key);if(hit)return json(safeKickEvents143(await hit.json()),200,'public, max-age=15');}catch{}
  if(kickEventsPending308)return json(await kickEventsPending308,200,'public, max-age=15');
  kickEventsPending308=(async()=>{
@@ -3746,7 +3770,7 @@ async function cfKickEvents143(request){
   const now=Date.now(),home=safeKickEvents143(remote,now),previous=safeKickEvents143(last,now),out={};
   for(const [i,k] of ['live','upcoming'].entries()){
    const candidates=[home[k],direct[i],{...previous[k],status:previous[k].status==='unavailable'?'unavailable':'stale'}].filter(x=>x&&x.status!=='unavailable'&&Number.isSafeInteger(x.checkedAt)&&x.checkedAt<=now&&now-x.checkedAt<=3600000);
-   candidates.sort((a,b)=>(a.status==='ok'?0:1)-(b.status==='ok'?0:1)||b.checkedAt-a.checkedAt);
+   candidates.sort((a,b)=>(a.status==='ok'?0:1)-(b.status==='ok'?0:1)||(a.source==='Kick公式イベントページ・公開データ'?0:1)-(b.source==='Kick公式イベントページ・公開データ'?0:1)||b.checkedAt-a.checkedAt);
    out[k]=candidates[0]||{status:'unavailable',checkedAt:null,rows:[]};if(out[k].status==='ok'){const confirmed=new Map(candidates.filter(x=>x.status==='ok').flatMap(x=>x.rows.filter(e=>e.japanDomestic===true).map(e=>[e.id,e])));out[k]={...out[k],rows:out[k].rows.map(e=>e.japanLocation==='unknown'&&confirmed.get(e.id)?.url===e.url?{...e,japanDomestic:true,japanLocation:'domestic'}:e)};}
   }
   const result=safeKickEvents143(out,now);
