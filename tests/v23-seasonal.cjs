@@ -1,0 +1,73 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+module.exports=async function testSeasonal292(browser){
+ const html=fs.readFileSync('rankings/v23.html','utf8');
+ const code=html.match(/<script id="ranking-seasonal-theme">([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(code,'seasonal theme script');
+ const select=vm.runInNewContext(code.slice(code.indexOf('const DAY292='),code.indexOf(' const banner='))+';seasonalTheme292');
+ const cases=[
+  ['2026-11-30T14:59:59Z',null],['2026-11-30T15:00:00Z','christmas'],
+  ['2026-12-24T15:00:00Z','christmas'],['2026-12-25T14:59:59Z','christmas'],['2026-12-25T15:00:00Z',null],
+  ['2026-12-30T14:59:59Z',null],['2026-12-30T15:00:00Z','year-end'],
+  ['2026-12-31T14:59:59Z','year-end'],['2026-12-31T15:00:00Z','new-year'],
+  ['2027-01-03T14:59:59Z','new-year'],['2027-01-03T15:00:00Z',null],
+  ['2027-07-06T14:59:59Z',null],['2027-07-06T15:00:00Z','tanabata'],['2027-07-07T15:00:00Z',null],
+  ['2027-10-24T14:59:59Z',null],['2027-10-24T15:00:00Z','halloween'],['2027-10-31T15:00:00Z',null],
+  ['2028-12-31T15:00:00Z','new-year']
+ ];
+ for(const [time,id] of cases)assert.equal(select(Date.parse(time))?.id??null,id,time);
+ assert.doesNotMatch(code,/\b(?:fetch|XMLHttpRequest|WebSocket|setInterval|localStorage)\b/);
+ const context=await browser.newContext({viewport:{width:1480,height:900},timezoneId:'America/Los_Angeles'});
+ const page=await context.newPage(),errors=[];
+ try{
+  page.on('pageerror',e=>errors.push(e.message));
+  // Full actual V23 HTML. Its usual data requests get a small, honest empty-state fixture;
+  // the seasonal presentation never requires a new data source.
+  await page.route('**/*',async route=>{
+   const u=new URL(route.request().url());
+   if(u.pathname==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
+   return route.fulfill({status:200,contentType:'application/json',body:'{"status":"unavailable","rows":[]}'});
+  });
+  await page.clock.install({time:new Date('2026-12-24T15:00:01Z')});
+  await page.goto('https://season292.test/rankings/next');
+  const band=page.locator('#season292Banner');
+  const check=async(theme,phrase)=>{
+   assert.equal(await page.locator('body').getAttribute('data-season292'),theme);
+   assert.equal(await band.isVisible(),!!theme);
+   if(theme){assert.match(await band.innerText(),phrase);assert.equal(await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue('--season292-first').trim().length>0),true);}
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow');
+  };
+  await check('christmas',/クリスマス/);
+  for(const w of [1480,390,320]){
+   await page.setViewportSize({width:w,height:850});
+   await check('christmas',/クリスマス/);
+   await page.getByRole('button',{name:'Kick',exact:true}).click();
+   assert.equal(await page.locator('body').getAttribute('data-platform'),'kick');
+   await check('christmas',/クリスマス/);
+   await page.getByRole('button',{name:'ニコニコ生放送',exact:true}).click();
+   assert.equal(await page.locator('body').getAttribute('data-platform'),'nico');
+  }
+  // Simulate returning to an open tab without reloading, including two JST boundaries.
+  for(const [stamp,theme,phrase] of [
+   ['2026-12-30T15:00:00Z','year-end',/大晦日/],
+   ['2026-12-31T15:00:00Z','new-year',/お正月/],
+   ['2027-01-03T15:00:00Z',null,null],
+   ['2027-07-06T15:00:00Z','tanabata',/七夕/],
+   ['2027-10-24T15:00:00Z','halloween',/ハロウィン/],
+   ['2027-10-31T15:00:00Z',null,null]
+  ]){
+   await page.clock.setFixedTime(new Date(stamp));
+   await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+   await check(theme,phrase);
+  }
+  // Set browser's actual simulated clock to 1 second before JST midnight, then let the
+  // one seasonal timer fire. This is independent of pageshow and browser timezone.
+  await page.clock.setSystemTime(new Date('2027-12-31T14:59:59Z'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  await check('year-end',/大晦日/);
+  await page.clock.fastForward(1300);
+  await check('new-year',/お正月/);
+  assert.deepEqual(errors,[]);
+  console.log('v23 seasonal: JST boundaries, annual recurrence, automatic midnight/return, both platforms and 320/390/1480px passed');
+ }finally{await context.close();}
+};

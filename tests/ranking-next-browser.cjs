@@ -86,6 +86,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  console.log('Next ranking browser: approved AI, fallback, separate cumulative and event tabs, mobile overflow, and no JS errors passed');
  // Run the longer independent suites after the time-limited lite-page fixtures.
  await require('./v23-ui-check.cjs')(browser);
+ await require('./v23-seasonal.cjs')(browser);
+ await require('./creator-page-292.cjs')(browser);
  await require('./v23-summon.cjs')(browser);
  await require('./ranking-badges-192.cjs')(browser);
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
