@@ -3,6 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 module.exports=async function testV23(browser){
  await import('./kick-observations-287.mjs');
  await import('./kick-raid-archive-288.mjs');
+ await import('./kick-growth-archive-289.mjs');
  await import('./kick-followers-286.mjs');
  await import('./ai-desk.test.mjs');
  await import('./live-reporter.test.mjs');
@@ -124,7 +125,11 @@ module.exports=async function testV23(browser){
   data['/api/kick-followers']={status:'ok',profiles:[{slug:'kicktest',count:4321,checkedAt:now,source:'Kick公式チャンネルページ'},{slug:'kicksecond',count:0,checkedAt:now,source:'Kick公式チャンネルページ'},{slug:'unrelated',count:42,checkedAt:now,source:'Kick公式チャンネルページ'}]};
   const raidAt=now-2*3600000,raidStart=raidAt-100000,raidKey='kick-raid-archive-288:'+raidAt+':archive-receiver:'+raidStart;
   const raidSaved={key:raidKey,id:'archive-receiver',name:'保存済み受信先',start:raidStart,at:raidAt,beforeAt:raidAt-20000,before:50,after:180,delta:130,kind:'viewer-surge',confirmed:false,sourceStatus:'correlated',senderCandidate:{id:'archive-sender',name:'保存済み送信元候補',start:raidStart,beforeAt:raidAt-20000,at:raidAt,before:200,after:70,drop:130}};
-  data['/api/kick-raid-archive']={status:'ok',retention:'no-expiry',rows:[raidSaved],nextCursor:raidKey};
+  raidSaved.reference={kind:'provided-public-reference',source:'提供資料',sender:'archive-sender',senderName:'保存済み送信元候補',reportedAt:'01:59 JST',reportedCount:140,confirmed:false,url:'https://shobon-ranking.com/jp/graph?tab=raidchain'};
+  const growthAt=now-3*86400000,growthKey='kick-growth-archive-289:'+String(Math.floor(growthAt/15000)*15000);
+  const growthRow={kind:'viewer-growth',confirmed:false,id:'growth-old',name:'3日前の増加記録',start:growthAt-60000,beforeAt:growthAt-15000,at:growthAt,before:10,after:15,delta:5};
+  data['/api/kick-raid-archive']={status:'ok',retention:'no-expiry',rows:[raidSaved],nextCursor:raidKey,growth:{status:'ok',retention:'no-expiry',rows:[growthRow],nextCursor:growthKey}};
+
   data['/api/kick-viewer-observations']={status:'ok',observedAt:now,tracks:[{id:'kicksecond',start:Date.parse(startedAt),points:[[now-120000,40],[now-60000,45],[now-1000,55]]}],events:[{id:'earlier-stream',name:'共有観測テスト',start:now-500000,at:now-10000,before:20,after:45,delta:25}]};
   data['/api/kick-team-rosters']={status:'ok',sources:[{kind:'kickers',source:TEAM_SOURCES.kickers.url,checkedAt:now,teams:{'キッカーズ':['kicktest'],'キッカーズ2':['kicksecond'],'キッカーズ3':['unrelated'],'キッカーズマネ':['unrelated2']}},{kind:'rhap',source:TEAM_SOURCES.rhap.url,checkedAt:now,teams:{'ラプッカーズ':['kicktest']}},{kind:'asukkers',source:'https://evil.invalid',checkedAt:now,teams:{'アスッカーズ':['kicktest']}}]};
   data['/api/kick-events']={live:{status:'ok',checkedAt:now,rows:[]},upcoming:{status:'ok',checkedAt:now,rows:[{id:'japan-event',title:'日本語公式イベント284',phase:'upcoming',url:'https://kick.com/events/japan-event',japaneseLanguage:true,japanLocation:'unknown',japanDomestic:false,thumbnailUrl:'https://content.kick.com/public/events/promo/banners/fixture.png',startAt:now+86400000},{id:'foreign-event',title:'海外開催イベント284',phase:'upcoming',url:'https://kick.com/events/foreign-event',japaneseLanguage:true,japanLocation:'foreign',japanDomestic:false}]}};
@@ -147,6 +152,7 @@ module.exports=async function testV23(browser){
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/api/thumb-history'){const before=Number(new URL(route.request().url()).searchParams.get('before'))||Infinity,eligible=savedFrames.filter(f=>f.at<before),frames=eligible.slice(-120);return route.fulfill({json:{schema:1,startedAt:Date.parse(startedAt),frames,total:savedFrames.length,olderBefore:eligible.length>120?frames[0].at:null,unlimited:true}});}
+   if(path==='/api/kick-growth-archive'){const at=growthAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{...growthRow,id:'growth-older',name:'4日前の増加記録',start:at-60000,beforeAt:at-15000,at}],nextCursor:null}});}
    if(path==='/api/kick-raid-archive'&&new URL(route.request().url()).searchParams.has('before')){const at=raidAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{key:'kick-raid-archive-288:'+at+':older-receiver:'+(at-100000),id:'older-receiver',name:'さらに古い保存記録',start:at-100000,at,before:30,after:70,delta:40,kind:'viewer-surge',confirmed:false,sourceStatus:'unknown'}],nextCursor:null}});}
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
    if(path==='/api/nico-public-profiles'){const ids=new URL(route.request().url()).searchParams.get('ids').split(',');return route.fulfill({json:{status:'ok',profiles:ids.includes('2000')?[{...verified,id:'2000',url:'https://www.nicovideo.jp/user/2000',profileCheckedAt:Date.now(),checkedAt:Date.now()}]:[]}});}
@@ -406,6 +412,8 @@ module.exports=async function testV23(browser){
    // Shared event is present without a previous page visit; the estimates are honest provisional or observation-based.
    assert.match(await page.locator('#kiSide').innerText(),/共有観測テスト/);
    const savedRaid288=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'保存済み受信先'}).first();await savedRaid288.waitFor();assert.match(await savedRaid288.innerText(),/保存済み送信元候補.*→.*保存済み受信先/s);assert.match(await savedRaid288.innerText(),/レイド未確認/);
+   assert.match(await savedRaid288.innerText(),/提供資料の参考値/);assert.equal(await page.locator('#kiSide a[href*="shobon-ranking.com"]').count(),0);
+   const savedGrowth=page.locator('#kiSide .ki-growth287').getByText('3日前の増加記録',{exact:true});await savedGrowth.waitFor();await page.locator('#kiSide [data-growth-older289]').click();await page.locator('#kiSide .ki-growth287').getByText('4日前の増加記録',{exact:true}).waitFor();assert.ok(await savedGrowth.count());
    await page.locator('#kiSide [data-raid-older288]').click();const older=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'さらに古い保存記録'});await older.waitFor();assert.match(await older.innerText(),/送信元不明/);assert.ok(await savedRaid288.count());
 
    for(const m of ['real','power']){await page.locator('[data-ki-metric="'+m+'"]').click();const line=page.locator('#kiCenter .ki-viewer-rank-row[data-id="kicktest"]');await line.waitFor();assert.notEqual(await line.getAttribute('data-rank'),'unknown');assert.ok(Number(await line.getAttribute('data-value'))>=0);}
