@@ -89,6 +89,7 @@ module.exports=async function testV23(browser){
   const row={home:true,userId:'36867326',id:'lv123456',overallScore:980,name:'配信者A',title:'テスト番組',visitors:950,comments:641,advertising:300,gift:300,startedAt,followers:998,followersAt:now,nicoProfile157:{id:'36867326',legend159:true,achievement:'累計来場者 20,000,000 達成'}};
   const frame={home:true,fetchedAt:stamp,stale:false,status:'ok',entries:[row,...Array.from({length:19},(_,i)=>({...row,id:'lv'+(200000+i),name:'配信者B'+i,userId:String(2000+i),overallScore:900-i,comments:500-i,visitors:600-i,nicoProfile157:null}))]};
   row.publicProfile={...verified,profileCheckedAt:now,checkedAt:now};frame.entries[1].publicProfile=undefined;frame.entries[1].nicoProfile157={id:'2000',legend159:false,achievement:'ニコニコ生放送 累計来場者数 90,000 達成'};frame.entries[2].publicProfile={...missing,id:'2001',profileCheckedAt:now,checkedAt:now};frame.entries[2].channelId='123';frame.entries[2].providerKind='channel';
+  for(const [i,r] of frame.entries.slice(3,11).entries())r.publicProfile={...verified,id:r.userId,followers:12345-i*123,profileCheckedAt:now,checkedAt:now,premium:false};
   const kick={...frame,entries:[{id:'kicktest',title:'生配信テスト',name:'Kick配信者',overallScore:880,viewers:99,kickVerified:true,home:true,startedAt,followers:999,followersAt:now}]};
   kick.entries.push({...kick.entries[0],name:'Kick配信者2',id:'kicksecond',viewers:55,kickVerified:false});
   const key='202612-giftevent-test',event={key,period:'active',metric:'gift',title:'確認イベント',url:'https://audition.nicovideo.jp/embedded/ranking?key='+key,rows:frame.entries.map((r,i)=>({name:r.name,userId:r.userId,rank:i+1,points:100-i})),status:'ok',fetchedAt:stamp};
@@ -120,6 +121,14 @@ module.exports=async function testV23(browser){
   });
   try{
    await page.addInitScript(()=>{const now=Date.now();localStorage.setItem('kanachin-observed-programs-v1',JSON.stringify([{p:'nico',id:'lv987654',channel:'5000',name:'過去配信者',title:'観測した番組',start:now-240000,seen:now-120000}]));});
+   await page.addInitScript(()=>{
+    const now=Date.now(),rows=[];
+    for(const [m,group,title,old] of [['revenue','revenue','保存累計ギフト',false],['adTotal','adTotal','保存累計ニコニ広告',false],['events','period-gift','公式ギフトの観測',true],['events','period-ad','公式広告の観測',true]]){
+     const at=now-(old?90:10)*60000,first=now-(old?120:30)*60000;
+     for(let i=0;i<8;i++)rows.push({p:'nico',m,group,title,id:'user:'+String(7000+i),name:'期間別配信者'+i,at,epoch:now-86400000,unit:'pt',points:[[first,1000],[at,2000-i*30]]});
+    }
+    localStorage.setItem('kanachin-support-period-v1',JSON.stringify({schema:1,rows}));localStorage.setItem('kanachin-support-period-choice-v1','24');
+   });
    await page.goto('https://fixture.local/rankings/next');
    await page.locator('#rows .account-identity a').first().waitFor();
    assert.equal(await page.locator('#rows>li').count(),width===1480?20:10);
@@ -198,6 +207,21 @@ module.exports=async function testV23(browser){
    await page.locator('button[data-metric="ai"]').click();
    assert.deepEqual(await ledgerBoards.evaluateAll(ns=>ns.map(n=>n.scrollTop)),ledgerScroll);
    await ledgerBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
+   const recentBoards=page.locator('#followerMovementRows[data-ledger-three281],#giftMovementRows[data-ledger-three281],#supportPeriodRows [data-ledger-three281]');
+   await page.waitForFunction(()=>document.querySelectorAll('#followerMovementRows[data-ledger-three281],#giftMovementRows[data-ledger-three281],#supportPeriodRows [data-ledger-three281]').length===6&&[...document.querySelectorAll('#followerMovementRows,#giftMovementRows,#supportPeriodRows [data-ledger-three281]')].every(n=>n.children.length>3));
+   const checkThree=async(board)=>{const dims=await board.evaluate(n=>{n.scrollTop=0;const row=n.children,top=row[0].offsetTop;return {height:n.clientHeight,three:row[2].offsetTop-top+row[2].offsetHeight,four:row[3].offsetTop-top,all:n.scrollHeight,overflow:getComputedStyle(n).overflowY};});assert.ok(Math.abs(dims.height-dims.three)<=2,JSON.stringify(dims));assert.ok(Math.abs(dims.height-dims.four)<=2,JSON.stringify(dims));assert.ok(dims.all>dims.height);assert.equal(dims.overflow,'auto');};
+   assert.equal(await recentBoards.count(),6);
+   for(const board of await recentBoards.all())await checkThree(board);
+   for(let i=0;i<6;i++){await recentBoards.nth(i).evaluate(n=>{n.scrollTop=100;});assert.ok(await recentBoards.nth(i).evaluate(n=>n.scrollTop>0));for(let j=i+1;j<6;j++)assert.equal(await recentBoards.nth(j).evaluate(n=>n.scrollTop),0);}
+   assert.equal(await page.locator('#giftMovementRows>li').count(),ledgerRows.length);
+   await page.locator('[data-support-period="1"]').click();
+   assert.equal(await page.locator('#supportPeriodRows [data-ledger-three281]').count(),2);
+   for(const board of await page.locator('#supportPeriodRows [data-ledger-three281]').all())await checkThree(board);
+   await page.locator('[data-support-period="24"]').click();
+   assert.equal(await page.locator('#supportPeriodRows [data-ledger-three281]').count(),4);
+   for(const board of await page.locator('#supportPeriodRows [data-ledger-three281]').all())await checkThree(board);
+   await recentBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
+
 
    assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,4).map(n=>n.id)),['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel']);
    const locations=await page.evaluate(()=>['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
@@ -295,6 +319,10 @@ module.exports=async function testV23(browser){
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
+   assert.equal(await page.locator('#followerMovementRows').getAttribute('data-ledger-three281'),null);
+   assert.equal(await page.locator('#giftMovementRows').getAttribute('data-ledger-three281'),null);
+   assert.equal(await page.locator('#supportPeriodRows [data-ledger-three281]').count(),0);
+
    await verifyClock();
    await page.waitForTimeout(8200);
    kick.fetchedAt=new Date().toISOString();kick.entries[0].viewers=103;
