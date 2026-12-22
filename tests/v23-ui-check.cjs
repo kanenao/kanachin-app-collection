@@ -8,6 +8,20 @@ module.exports=async function testV23(browser){
  assert.doesNotMatch(html,/KANACHIN TV|テレビ中継モード|window\.fetch\s*=|window\.previewRankingWatch|sample_streamer_|id="broadcast|id="independentTvPreviewCard/);
  for(const token of ['ranking-masthead','large-thumb-patch','v9-kick-appearance','NICO_HEADER_MARKS','officialEventCenterFactory','supportRankingCenterFactory','programGuideFactory','featuredLiveFactory','kickIntelligenceFactory','platformLegendFactory','nicoEventCarouselFactory','liveBulletins','savedLedgerPanel','discoveryQuery'])assert.ok(html.includes(token),token);
  const vm=require('node:vm');
+ const {TEAM_SOURCES,INITIAL_ROSTERS,parseTeamRoster,teamScriptPath,teamRosterResponse}=await import('../rankings/kick-team-roster.mjs');
+ assert.ok(INITIAL_ROSTERS.kickers.teams['キッカーズ'].includes('toro72'));assert.ok(INITIAL_ROSTERS.kickers.teams['キッカーズ2'].includes('orehareowakiga'));
+ assert.ok(!INITIAL_ROSTERS.kickers.teams['キッカーズ'].includes('orehareowakiga'));assert.ok(INITIAL_ROSTERS.yukickers.teams['ユキッカーズ'].includes('yami8311'));
+ const h285='<html><head><title>メンバー | キッカーズ公式サイト</title><script type="module" src="/assets/index-fixture.js"></script></head></html>';
+ const fixture285=(id,team)=>'{id:"'+id+'",name:"配信者",romanName:"NAME",role:"MEMBER",image:"/image/members/test.webp",socials:{kick:"https://kick.com/'+id+'"},description:"test",team:["'+team+'"]}';
+ const script285=Object.entries({'1st':5,'2nd':4,'3rd':4,'manager':2}).flatMap(([t,n])=>Array.from({length:n},(_,i)=>fixture285(t+'_'+i,t))).join(',');
+ assert.equal(parseTeamRoster('kickers',h285,script285)['キッカーズ'].length,5);assert.equal(parseTeamRoster('kickers',h285,script285.replace('kick.com/1st_0','kick.com/wrong')),null);
+ assert.equal(teamScriptPath('kickers',h285),'https://kickers.tokyo/assets/index-fixture.js');
+ const stamp285=Math.max(...Object.values(INITIAL_ROSTERS).map(x=>x.checkedAt))+1000,mem285=new Map();
+ const res285=await teamRosterResponse(new Request('https://fixture.local/api/kick-team-rosters'),{read:()=>{throw Error('weekly seed should not cause fetch')},cache:{match:async key=>mem285.get(key.url)?.clone(),put:async(key,val)=>mem285.set(key.url,val.clone())},json:(data,status=200,cc='no-store')=>new Response(JSON.stringify(data),{status,headers:{'cache-control':cc}}),now:stamp285});
+ assert.equal((await res285.json()).sources.length,5);
+ const avatar285=vm.runInNewContext(worker.slice(worker.indexOf('function kickAvatar285('),worker.indexOf('function homeThumbnailTarget('))+';kickAvatar285',{URL});
+ const photo285='https://files.kick.com/images/user/123/profile_image/conversion/actual-medium.webp';assert.equal(avatar285(photo285,'123'),photo285);assert.equal(avatar285(photo285,'456'),'');assert.equal(avatar285(photo285.replace('files.kick.com','evil.invalid'),'123'),'');
+
  const newsRelay275=vm.runInNewContext(worker.slice(worker.indexOf('function safeGiftNews180('),worker.indexOf('async function cfGiftNews180('))+';safeGiftNews180',{validGiftImage184:()=>null});
  const eventsParser284=vm.runInNewContext(worker.slice(worker.indexOf('function safeKickEvents143('),worker.indexOf('let kickEventsPending308'))+';({parseKickEventPage284,safeKickEvents143})');
  const event284={id:'fixture',slug:'japan-event',title:'日本語のイベント',description:'東京都で開催',phase:'pre',is_draft:false,default_language:'ja',languages:['ja'],start_time:new Date(Date.now()+86400000).toISOString(),assets:{promo_banner:'https://content.kick.com/public/events/promo/banners/fixture.png'},organiser:{channel:{slug:'host'}}};
@@ -98,12 +112,13 @@ module.exports=async function testV23(browser){
   const frame={home:true,fetchedAt:stamp,stale:false,status:'ok',entries:[row,...Array.from({length:19},(_,i)=>({...row,id:'lv'+(200000+i),name:'配信者B'+i,userId:String(2000+i),overallScore:900-i,comments:500-i,visitors:600-i,nicoProfile157:null}))]};
   row.publicProfile={...verified,profileCheckedAt:now,checkedAt:now};frame.entries[1].publicProfile=undefined;frame.entries[1].nicoProfile157={id:'2000',legend159:false,achievement:'ニコニコ生放送 累計来場者数 90,000 達成'};frame.entries[2].publicProfile={...missing,id:'2001',profileCheckedAt:now,checkedAt:now};frame.entries[2].channelId='123';frame.entries[2].providerKind='channel';
   for(const [i,r] of frame.entries.slice(3,11).entries())r.publicProfile={...verified,id:r.userId,followers:12345-i*123,profileCheckedAt:now,checkedAt:now,premium:false};
-  const kick={...frame,entries:[{id:'kicktest',title:'生配信テスト',name:'Kick配信者',overallScore:880,viewers:99,kickVerified:true,home:true,startedAt,followers:999,followersAt:now}]};
-  kick.entries.push({...kick.entries[0],name:'Kick配信者2',id:'kicksecond',viewers:55,kickVerified:false});
+  const kick={...frame,entries:[{id:'kicktest',title:'生配信テスト',name:'Kick配信者',overallScore:880,viewers:99,kickVerified:true,profilePicture:photo285,home:true,startedAt,followers:999,followersAt:now}]};
+  kick.entries.push({...kick.entries[0],name:'Kick配信者2',id:'kicksecond',profilePicture:'https://files.kick.com/images/user/456/profile_image/conversion/other-medium.webp',viewers:55,kickVerified:false});
   const key='202612-giftevent-test',event={key,period:'active',metric:'gift',title:'確認イベント',url:'https://audition.nicovideo.jp/embedded/ranking?key='+key,rows:frame.entries.map((r,i)=>({name:r.name,userId:r.userId,rank:i+1,points:100-i})),status:'ok',fetchedAt:stamp};
   const large=Array.from({length:1180},(_,i)=>({rank:21+i,points:0,userId:String(80000+i),name:'参加者 '+(21+i)}));
   const events=Array.from({length:6},(_,i)=>({...event,key:key+i,url:event.url+i,title:event.title+i,rows:event.rows.concat(large)}));
   const data={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/nico-gift-events':{status:'ok',events},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[],adRankings:[],events:[],rows:[],eventNews:{standings:[],changes:[]}}};
+  data['/api/kick-team-rosters']={status:'ok',sources:[{kind:'kickers',source:TEAM_SOURCES.kickers.url,checkedAt:now,teams:{'キッカーズ':['kicktest'],'キッカーズ2':['kicksecond'],'キッカーズ3':['unrelated'],'キッカーズマネ':['unrelated2']}},{kind:'rhap',source:TEAM_SOURCES.rhap.url,checkedAt:now,teams:{'ラプッカーズ':['kicktest']}},{kind:'asukkers',source:'https://evil.invalid',checkedAt:now,teams:{'アスッカーズ':['kicktest']}}]};
   data['/api/kick-events']={live:{status:'ok',checkedAt:now,rows:[]},upcoming:{status:'ok',checkedAt:now,rows:[{id:'japan-event',title:'日本語公式イベント284',phase:'upcoming',url:'https://kick.com/events/japan-event',japaneseLanguage:true,japanLocation:'unknown',japanDomestic:false,thumbnailUrl:'https://content.kick.com/public/events/promo/banners/fixture.png',startAt:now+86400000},{id:'foreign-event',title:'海外開催イベント284',phase:'upcoming',url:'https://kick.com/events/foreign-event',japaneseLanguage:true,japanLocation:'foreign',japanDomestic:false}]}};
 
   const ledgerRows=Array.from({length:8},(_,i)=>({owner:'user:'+String(2000+i),rank:i+1,name:i===1?'長い配信者名を含む累計ランキングのテスト配信者'+i:'累計配信者'+i,points:900000-i*8000,since:now-86400000}));
@@ -344,11 +359,15 @@ module.exports=async function testV23(browser){
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
+   const kickCard=page.locator('#rows>li').filter({has:page.locator('a[href="https://kick.com/kicktest"]')}).first();
+   await kickCard.locator('.kick-team-badge').first().waitFor();assert.match(await kickCard.locator('.kick-team-badges').innerText(),/キッカーズ/);assert.match(await kickCard.locator('.kick-team-badges').innerText(),/ラプッカーズ/);assert.doesNotMatch(await kickCard.locator('.kick-team-badges').innerText(),/アスッカーズ/);
+   assert.equal(await kickCard.locator('.account-avatar img').getAttribute('src'),photo285);
+   assert.equal(await kickCard.locator('.kick-team-badge').first().getAttribute('href'),TEAM_SOURCES.kickers.url);
    const kickStart=page.locator('#kickStartLeft .ns-row');
    await kickStart.first().waitFor();assert.equal(await kickStart.count(),2);
    assert.ok(await page.locator('#kickStartLeft').evaluate(n=>n.parentElement.firstElementChild===n&&n.nextElementSibling?.textContent==='ランキング'));
    assert.equal(await kickStart.first().getAttribute('href'),'https://kick.com/kicksecond');
-   assert.equal(await kickStart.first().locator('.ns-title').innerText(),'生配信テスト');
+   assert.equal(await kickStart.first().locator('.ns-title').innerText(),'生配信テスト');assert.ok(await kickStart.first().locator('.ns-avatar img').count());
    assert.match(await page.locator('#kickStartLeft .ns-status').innerText(),width===1480?/10秒ごと/:/15秒ごと/);
    const kickEvent=page.locator('#kickOfficialEventPreview');
    await kickEvent.getByText('開催予定：日本語公式イベント284').waitFor();

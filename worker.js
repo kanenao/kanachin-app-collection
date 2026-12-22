@@ -1,3 +1,4 @@
+import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter.html";
 import { reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
@@ -478,7 +479,7 @@ function kickJapaneseDisplay197(id,original){
 
  if(!Array.isArray(payload?.data))throw Error("Kick応答形式が不正");
  const entries=[];let excluded=0;
- for(const r of payload.data){const slug=typeof (r?.channel?.slug??r?.slug)==="string"?(r.channel?.slug??r.slug).toLowerCase():"";const viewers=r?.viewer_count;if(!/^[a-z0-9_-]{1,40}$/.test(slug)||!Number.isSafeInteger(viewers)||viewers<0){excluded++;continue;}const language=typeof (r.language_code??r.language)==="string"?(r.language_code??r.language):"";if(!language){excluded++;continue;}if(!/^ja(?:-|$)/i.test(language))continue;entries.push({id:slug,kickVerified:typeof r.broadcaster_user?.is_verified==="boolean"?r.broadcaster_user.is_verified:null,kickOfficialId:officialGiftCount(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id),name:kickJapaneseDisplay197(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id,String(r.broadcaster_user?.username||slug)),kickOriginalName:String(r.broadcaster_user?.username||slug).slice(0,100),title:String(r.title||r.stream_title||"タイトルなし").slice(0,250),viewers,thumbnail:kickFrameCandidates(r).map(kickExplicitImage).find(Boolean)||"",thumbnailCandidates:kickFrameCandidates(r).map(kickExplicitImage).filter(Boolean),thumbnailVerified:true,startedAt:time(r.started_at??r.start_time??r.stream?.start_time),url:"https://kick.com/"+slug});}
+ for(const r of payload.data){const slug=typeof (r?.channel?.slug??r?.slug)==="string"?(r.channel?.slug??r.slug).toLowerCase():"";const viewers=r?.viewer_count;if(!/^[a-z0-9_-]{1,40}$/.test(slug)||!Number.isSafeInteger(viewers)||viewers<0){excluded++;continue;}const language=typeof (r.language_code??r.language)==="string"?(r.language_code??r.language):"";if(!language){excluded++;continue;}if(!/^ja(?:-|$)/i.test(language))continue;entries.push({id:slug,kickVerified:typeof r.broadcaster_user?.is_verified==="boolean"?r.broadcaster_user.is_verified:null,kickOfficialId:officialGiftCount(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id),...(kickAvatar285(r.broadcaster_user?.profile_picture??r.profile_picture,r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id)?{profilePicture:kickAvatar285(r.broadcaster_user?.profile_picture??r.profile_picture,r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id)}:{}),name:kickJapaneseDisplay197(r.broadcaster_user_id??r.broadcaster_user?.id??r.channel?.broadcaster_user_id,String(r.broadcaster_user?.username||slug)),kickOriginalName:String(r.broadcaster_user?.username||slug).slice(0,100),title:String(r.title||r.stream_title||"タイトルなし").slice(0,250),viewers,thumbnail:kickFrameCandidates(r).map(kickExplicitImage).find(Boolean)||"",thumbnailCandidates:kickFrameCandidates(r).map(kickExplicitImage).filter(Boolean),thumbnailVerified:true,startedAt:time(r.started_at??r.start_time??r.stream?.start_time),url:"https://kick.com/"+slug});}
  const cursor=payload.pagination?.next_cursor; if(cursor!=null&&(typeof cursor!=="string"||cursor.length>2048))throw Error("Kickページ情報が不正");
  return {entries,cursor:cursor||null,complete:cursor===null||cursor==="",excluded};
 }
@@ -2233,13 +2234,11 @@ function enhancedHomeFrames(d,now=Date.now()){
     const event=matches.find(e=>typeof e?.title==='string'&&/^https:\/\/kick\.com\/events\/[a-z0-9_-]{1,180}$/i.test(e.url||'')&&Number.isFinite(e.expiresAt)&&e.expiresAt>now&&e.expiresAt<=now+180000);
     if(event){
      row.kickEvent192={title:text(event.title,120),expiresAt:Math.min(at+180000,event.expiresAt)};
-     const id=String(r.kickBroadcasterId||r.kickOfficialId||'');
-     if(/^[1-9]\d{0,14}$/.test(id)&&typeof r.profilePicture==='string'&&r.profilePicture.startsWith('https://files.kick.com/images/user/'+id+'/profile_image/')&&/^https:\/\/files\.kick\.com\/images\/user\/\d+\/profile_image\/[a-z0-9_-]{1,160}\.(?:webp|png|jpe?g)$/i.test(r.profilePicture))row.kickEvent192.photo=r.profilePicture;
+     const id=String(r.kickBroadcasterId||r.kickOfficialId||'');const photo=kickAvatar285(r.profilePicture,id);if(photo)row.kickEvent192.photo=photo;
     }
    }
    if(type==='kick'){
-    const id=String(r.kickBroadcasterId||r.kickOfficialId||'');
-     if(/^[1-9]\d{0,14}$/.test(id)&&typeof r.profilePicture==='string'&&r.profilePicture.startsWith('https://files.kick.com/images/user/'+id+'/profile_image/')&&/^https:\/\/files\.kick\.com\/images\/user\/\d+\/profile_image\/[a-z0-9_-]{1,160}\.(?:webp|png|jpe?g)$/i.test(r.profilePicture))row.profilePicture=r.profilePicture;
+    const id=String(r.kickBroadcasterId||r.kickOfficialId||'');const photo=kickAvatar285(r.profilePicture,id);if(photo)row.profilePicture=photo;
    }
    const profile=type==='nico'?r.nicoProfile157:r.kickFollowers161;
    const followerCount=type==='nico'?profile?.followers:profile?.value;
@@ -2346,6 +2345,10 @@ async function nicoPublicProfiles265(request){
  return json({status:"ok",profiles:profiles.filter(Boolean)},200,"no-store");
 }
 
+function kickAvatar285(raw,id){
+ const uid=String(id??'');if(!/^[1-9]\d{0,14}$/.test(uid)||typeof raw!=='string'||raw.length>512)return '';
+ try{const u=new URL(raw);if(u.origin!=='https://files.kick.com'||u.username||u.password||u.port||u.search||u.hash)return '';const m=u.pathname.match(/^\/images\/user\/([1-9]\d{0,14})\/profile_image\/(?:conversion\/)?[a-z0-9_-]{1,160}\.(?:webp|png|jpe?g)$/i);return m&&m[1]===uid?u.href:'';}catch{return '';}
+}
 function homeThumbnailTarget(service,id){
  if(typeof id!=="string"||!(service==="nico"?/^lv\d{5,15}$/.test(id):service==="kick"&&/^[a-z0-9_-]{1,40}$/.test(id)))return null;
  return "/api/thumbnail?platform="+(service==="nico"?"niconico":"kick")+"&id="+encodeURIComponent(id);
@@ -2937,6 +2940,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==="/api/kick-team-rosters")return teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==="/api/nico-public-profiles")return nicoPublicProfiles265(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
