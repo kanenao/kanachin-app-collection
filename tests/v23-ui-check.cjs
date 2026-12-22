@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 module.exports=async function testV23(browser){
+ await import('./ai-desk.test.mjs');
  const html=fs.readFileSync('rankings/v23.html','utf8'),worker=fs.readFileSync('worker.js','utf8');
  assert.ok(worker.includes('rankingAudienceHtml(rankingV23Html,await rankingAnalyticsEnv(env),"next")'));
  assert.doesNotMatch(html,/KANACHIN TV|テレビ中継モード|window\.fetch\s*=|window\.previewRankingWatch|sample_streamer_|id="broadcast|id="independentTvPreviewCard/);
@@ -71,6 +72,8 @@ module.exports=async function testV23(browser){
   const large=Array.from({length:1180},(_,i)=>({rank:21+i,points:0,userId:String(80000+i),name:'参加者 '+(21+i)}));
   const events=Array.from({length:6},(_,i)=>({...event,key:key+i,url:event.url+i,title:event.title+i,rows:event.rows.concat(large)}));
   const data={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/nico-gift-events':{status:'ok',events},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[],adRankings:[],events:[],rows:[],eventNews:{standings:[],changes:[]}}};
+  const plan=id=>({at:now,home:true,edited:now,model:'Granite 4.0 H Micro',picks:[{id,start:Date.parse(startedAt),axis:'V'}]});
+  data['/api/live-ai-desk']={status:'ok',plans:{nico:plan(row.id),kick:plan('kicktest')},changes:{}};
   events[1].metric='advertising';events[1].category='ad-campaign';
   events[2].period='upcoming';events[3].period='ended';events[4].period='unknown';
   const photo='https://secure-dcdn.cdn.nimg.jp/event/now.webp';
@@ -155,6 +158,11 @@ module.exports=async function testV23(browser){
     await page.locator('button[data-metric="ai"]').click();
     await page.locator('.auto-reason258').first().waitFor();
     assert.match(await page.locator('#featuredLiveTop').innerText(),/第1位/);
+    await page.locator('#deskStatus[data-active="true"]').waitFor({state:'attached'});
+    assert.match(await page.locator('#deskStatus').innerText(),/Granite/);
+    await page.locator('button[data-metric="aiArticle"]').click();
+    await page.locator('#editorialRows .desk-article').first().waitFor();
+    assert.match(await page.locator('#editorialRows').innerText(),/AI選出/);
     await page.locator('button[data-metric="recommend"]').click();
     await page.locator('#editorialRows .editorial-card').first().waitFor();
     await page.locator('button[data-metric="aiNews"]').click();

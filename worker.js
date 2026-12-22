@@ -1,3 +1,4 @@
+import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
 import rankingV23Html from "./rankings/v23.html";
@@ -2866,7 +2867,46 @@ async function enhancedHomeRanking(request,ctx,env){
  return deliver(result);
 }
 
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+function deskHub(ctx){
+ const ns=ctx.exports.RankingLiveHub;
+ return ns.get(ns.idFromName("live-ai-desk-v1"));
+}
+async function refreshLiveDesk(env,ctx){
+ const ns=ctx.exports.RankingLiveHub;
+ await updateDesk(deskHub(ctx),env.AI,async()=>{
+  const source=new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data");
+  let primary;
+  try{primary=(await (await enhancedHomeRanking(source,ctx,env)).json()).frames;}catch{}
+  const data=sampleDesk(primary,null,Date.now());
+  if(!data.kick||!data.nico){
+   try{
+    const res=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot");
+    const backup=sampleDesk(null,rankedBackup(await res.json()),Date.now());
+    return {...backup,...data};
+   }catch{}
+  }
+  return data;
+ });
+}
+async function liveDeskResponse(request,env,ctx){
+ if(request.method!=="GET")return new Response(null,{status:405,headers:{allow:"GET"}});
+ try{
+  const url=new URL(request.url);
+  const key=new Request(new URL("/__cache/live-ai-desk-v1",url.origin));
+  const cached=await caches.default.match(key);
+  if(cached)return cached;
+  const d=await (await deskHub(ctx).fetch("https://internal/desk-read")).json();
+  // A visit can wake a cold production desk. The same global lease covers cron.
+  if(url.hostname==="kanachin-app-collection.kanenao0224.workers.dev" && (!d.at || Date.now()-d.at>240000)){
+   ctx.waitUntil(refreshLiveDesk(env,ctx).catch(()=>{}));
+  }
+  const response=json(d,200,"public, max-age=15");
+  ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));
+  return response;
+ }catch{return json({status:"unavailable"},503,"no-store");}
+}
+
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push(refreshLiveDesk(env,ctx));if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
@@ -2886,6 +2926,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
  if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
+ if(url.pathname==="/api/live-ai-desk")return liveDeskResponse(request,env,ctx);
  if(url.pathname==="/api/live-ai-reviewed")return reviewedAiRoute(request,env,{readFrames:async()=>{const source=new Request(new URL("/api/home-ranking-data",request.url));const result=await enhancedHomeRanking(source,ctx,env);const data=await result.json();return data.status==="ok"?data.frames:null;}});
  if(url.pathname==="/api/ranking-audience")return rankingHeartbeatRoute(request,await rankingAnalyticsEnv(env));
  if(url.pathname==="/api/ranking-admin")return rankingAdminRoute(request,await rankingAnalyticsEnv(env),{authorize:()=>kickAdminAuthorized(request,env),readSource:async()=>{const result=await enhancedHomeRanking(new Request(new URL("/api/home-ranking-data",request.url)),ctx,env);return result.json();}});
@@ -3186,6 +3227,12 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
+  if(internal.hostname==="internal"&&internal.pathname.startsWith("/desk-")){
+   const action=internal.pathname.slice(6);
+   const payload=request.method==="POST"?await request.json():null;
+   if(action!=="read"&&!payload)return new Response(null,{status:405});
+   return Response.json(await dispatchDesk(this.ctx.storage,action,payload));
+  }
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-data"&&request.method==="GET")return json(await hybridGiftState122(this),200,"no-store");
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-warm"&&request.method==="POST"){await hybridGiftState122(this,{warm:true});return new Response(null,{status:204});}
   if(internal.hostname==="internal"&&internal.pathname==="/home-gift-sync"&&request.method==="POST"){await syncHomeGiftSubscriptions(this);return new Response(null,{status:204});}
