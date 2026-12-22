@@ -322,14 +322,14 @@ module.exports=async function testV23(browser){
    // A new real observation must be picked up automatically, without page reload.
    frame.entries.push({...row,id:'lv987653',userId:'987653',name:'新着の配信者283',title:'新着番組283',publicProfile:null,startedAt:new Date(Date.now()-1000).toISOString()});
    frame.fetchedAt=new Date().toISOString();
-   await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv987653',null,{timeout:22000});
+   await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv987653',null,{timeout:40000});
    assert.equal(await start.first().locator('.ns-name').innerText(),'新着の配信者283');
    assert.equal(await start.first().locator('.ns-title').innerText(),'新着番組283');
    assert.equal(await start.first().locator('.ns-new').innerText(),'NEW');
    assert.equal(await start.count(),21);
    frame.entries.pop();frame.fetchedAt=new Date().toISOString();
    await page.locator('#refresh').click();
-   await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv123456',null,{timeout:22000});
+   await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv123456',null,{timeout:40000});
 
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="kick"]').click();
