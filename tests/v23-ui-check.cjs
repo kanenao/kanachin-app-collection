@@ -9,6 +9,22 @@ module.exports=async function testV23(browser){
  const start=worker.indexOf('function safeOfficialEventCards257('),end=worker.indexOf('async function publicEventCards257(',start);
  const imageStart=worker.indexOf('function eventImage257('),imageEnd=worker.indexOf('function eventCards257(',imageStart);
  const parse=vm.runInNewContext(worker.slice(imageStart,imageEnd)+worker.slice(start,end)+';safeOfficialEventCards257',{URL,clean:(v,n)=>v.slice(0,n)});
+ // Production used to reject all 120-frame pages and discard olderBefore.
+ const now267=Date.now(),start267=now267-24*3600000;
+ const history267=Array.from({length:247},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),at:start267+1000+i*60000,elapsed:1+i*60}));
+ const historyPath='/api/thumb-history?platform=niconico&id=lv123456';
+ const calls267=[];
+ const proxy267=vm.runInNewContext(worker.slice(worker.indexOf('async function cfThumbHistory175('))+';cfThumbHistory175',{URL,Request,Response,Date,HOME_RANKING_ORIGIN:'https://home.example',json:(x,status)=>new Response(JSON.stringify(x),{status}),fetchBounded:async url=>{calls267.push(url);const before=Number(new URL(url).searchParams.get('before'))||Infinity;const eligible=history267.filter(f=>f.at<before),frames=eligible.slice(-120);return JSON.stringify({schema:1,startedAt:start267,frames,total:history267.length,olderBefore:eligible.length>120?frames[0].at:null,unlimited:true,storageError:null});}});
+ let cursor267=null;const all267=[];
+ for(let i=0;i<3;i++){const res=await proxy267(new Request('https://fixture.local'+historyPath+(cursor267?'&before='+cursor267:'')));assert.equal(res.status,200);const d=await res.json();assert.equal(d.total,247);assert.equal(d.unlimited,true);assert.equal(d.frames.length,i===2?7:120);all267.push(...d.frames.map(f=>f.id));cursor267=d.olderBefore;}
+ assert.equal(cursor267,null);assert.equal(new Set(all267).size,247);assert.ok(calls267[1].includes('&before='));
+ assert.equal((await proxy267(new Request('https://fixture.local'+historyPath+'&before=bad'))).status,400);
+ const image267=Uint8Array.from([255,216,255,224,0,16,74,70,73,70,0,1,255,217]);
+ const imgStart=worker.indexOf('function homeImageType('),imgEnd=worker.indexOf('const AUTO_GIFT_KINDS',imgStart);
+ const imageProxy267=vm.runInNewContext(worker.slice(imgStart,imgEnd)+worker.slice(worker.indexOf('async function cfThumbHistory175('))+';cfThumbHistory175',{URL,Request,Response,Uint8Array,AbortSignal,HOME_RANKING_ORIGIN:'https://home.example',fetch:async(url,options)=>{assert.equal(options.redirect,'manual');assert.equal(options.method,'GET');assert.ok(url.startsWith('https://home.example/api/thumb-history-image?'));return new Response(image267,{headers:{'Content-Type':'image/jpeg'}});}});
+ const img=await imageProxy267(new Request('https://fixture.local'+historyPath.replace('history?','history-image?')+'&frame='+history267[0].id));
+ assert.equal(img.status,200);assert.equal(img.headers.get('Content-Type'),'image/jpeg');assert.equal((await img.arrayBuffer()).byteLength,image267.length);
+
  const current=Date.now(),banner='https://nicolive-img.cdn.nimg.jp/s/nicolive/program-pictures/prod-signpost_banner_wide_picture-883/event-banner-wide_1796692163667.png/r1280x720l.png?key=abc';
  const card=(id,state,url,image)=>({id,displayName:'公式イベント '+id,currentStatus:state,links:{url},schedule:{endTime:new Date(current+60000).toISOString()},images:[{imageType:'WIDE',url:image}]});
  const raw={meta:{status:200},data:{eventBanners:[card(1,'ACTIVE','https://blog.nicovideo.jp/niconews/17825',banner),card(2,'ENDED','https://blog.nicovideo.jp/niconews/16422',banner),card(3,'ACTIVE','https://bad.example/x',banner),card(4,'ACTIVE','https://blog.nicovideo.jp/niconews/18369','https://bad.example/x.png')]}};
@@ -59,8 +75,10 @@ module.exports=async function testV23(browser){
   events[2].period='upcoming';events[3].period='ended';events[4].period='unknown';
   const photo='https://secure-dcdn.cdn.nimg.jp/event/now.webp';
   data['/api/nico-event-cards']={status:'ok',checkedAt:now,cards:events.filter(e=>['active','upcoming'].includes(e.period)).map((e,i)=>({source:'ニコニコ公式イベント一覧',period:e.period,url:e.url,title:e.title,bannerUrl:i?'https://secure-dcdn.cdn.nimg.jp/event/'+i+'.webp':photo}))};
+  const savedFrames=Array.from({length:127},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),at:Date.parse(startedAt)+1000+i*4000,elapsed:1+i*4}));
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
+   if(path==='/api/thumb-history'){const before=Number(new URL(route.request().url()).searchParams.get('before'))||Infinity,eligible=savedFrames.filter(f=>f.at<before),frames=eligible.slice(-120);return route.fulfill({json:{schema:1,startedAt:Date.parse(startedAt),frames,total:savedFrames.length,olderBefore:eligible.length>120?frames[0].at:null,unlimited:true}});}
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
    if(path==='/api/nico-public-profiles'){const ids=new URL(route.request().url()).searchParams.get('ids').split(',');return route.fulfill({json:{status:'ok',profiles:ids.includes('2000')?[{...verified,id:'2000',url:'https://www.nicovideo.jp/user/2000',profileCheckedAt:Date.now(),checkedAt:Date.now()}]:[]}});}
    if(route.request().resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="68"><rect width="120" height="68" fill="teal"/></svg>'});
@@ -76,6 +94,20 @@ module.exports=async function testV23(browser){
    assert.equal(await page.locator('.official-player-controls').count(),0);
    const profileA=page.locator('#rows>li').filter({hasText:'配信者A'}).first();
    await profileA.locator('.nico-premium-badge').waitFor();
+   assert.equal(await profileA.locator('.card-program-title').innerText(),'テスト番組');
+   assert.equal(await profileA.locator('.card-program-title + div .account-identity a').innerText(),'配信者A');
+   const achievement=profileA.locator('.nico-legend-achievement');assert.ok(await achievement.evaluate(n=>n.getBoundingClientRect().width>=n.parentElement.getBoundingClientRect().width-2));
+   await profileA.locator('.event-kind-gift').first().waitFor();await profileA.locator('.event-kind-ad').first().waitFor();
+   const historyButton=profileA.locator('.thumb-button');if(width===1480)await historyButton.click();else await historyButton.dispatchEvent('pointerdown',{pointerType:'touch'}).then(()=>historyButton.click());
+   await page.locator('#thumbDialog[open]').waitFor();
+   await page.getByText('120 / 127枚表示', {exact:false}).waitFor();
+   await page.getByRole('button',{name:'さらに古い画像を表示'}).click();
+   await page.getByText('127 / 127枚表示',{exact:false}).waitFor();
+   assert.equal(await page.locator('#thumbGrid button[aria-pressed]').count(),127);
+   await page.locator('#thumbGrid button[aria-pressed]').first().click();
+   assert.ok(await page.locator('#thumbLarge').getAttribute('src'));
+   await page.locator('#thumbClose').click();
+
    assert.equal(await profileA.locator('[data-social-kind="twitter"]').getAttribute('href'),'https://x.com/fixture_user');
    assert.equal(await profileA.locator('[data-social-kind="youtube"]').getAttribute('href'),'https://www.youtube.com/@fixture_user');
    assert.equal(await profileA.locator('[data-social-kind="instagram"]').getAttribute('href'),'https://www.instagram.com/fixture_user');
