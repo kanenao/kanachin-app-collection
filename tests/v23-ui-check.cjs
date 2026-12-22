@@ -14,7 +14,9 @@ module.exports=async function testV23(browser){
   const frame={home:true,fetchedAt:stamp,stale:false,status:'ok',entries:[row,...Array.from({length:19},(_,i)=>({...row,id:'lv'+(200000+i),name:'配信者B'+i,userId:String(2000+i),overallScore:900-i,nicoProfile157:null}))]};
   const kick={...frame,entries:[{id:'kicktest',title:'生配信テスト',name:'Kick配信者',overallScore:880,viewers:99,kickVerified:true,home:true,startedAt,followers:999,followersAt:now}]};
   const key='202612-giftevent-test',event={key,period:'active',metric:'gift',title:'確認イベント',url:'https://audition.nicovideo.jp/embedded/ranking?key='+key,rows:frame.entries.map((r,i)=>({name:r.name,userId:r.userId,rank:i+1,points:100-i})),status:'ok',fetchedAt:stamp};
-  const data={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/nico-gift-events':{status:'ok',events:[event]},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[],adRankings:[],events:[],rows:[],eventNews:{standings:[],changes:[]}}};
+  const large=Array.from({length:1180},(_,i)=>({rank:21+i,points:0,userId:String(80000+i),name:'参加者 '+(21+i)}));
+  const events=Array.from({length:6},(_,i)=>({...event,key:key+i,url:event.url+i,title:event.title+i,rows:event.rows.concat(large)}));
+  const data={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/nico-gift-events':{status:'ok',events},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[],adRankings:[],events:[],rows:[],eventNews:{standings:[],changes:[]}}};
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
@@ -34,6 +36,15 @@ module.exports=async function testV23(browser){
    assert.ok(bounds[0]<=bounds[1]+1,'Nico overflow');
    await page.locator('button[data-metric="events"]').click();
    await page.locator('#officialEventCenter ul li').first().waitFor();
+   const batch=width===1480?20:10;
+   const list=page.locator('#officialEventCenter ul');
+   assert.equal(await list.locator('li').count(),batch);
+   assert.equal(await page.locator('#extraRows ul li').count(),6*batch);
+   await page.locator('#officialEventCenter').getByRole('button',{name:'さらに'+batch+'件表示',exact:true}).click();
+   assert.equal(await list.locator('li').count(),2*batch);
+   assert.equal(await page.locator('#extraRows ul li').count(),7*batch);
+   assert.equal(await page.locator('[data-signature], [data-lane-sig]').count(),0);
+   console.log('7200 event standings, matching profile and independent pagination passed',width);
    await page.locator('button[data-metric="programGuide"]').click();
    await page.locator('#programGuideCenter').waitFor();
    await page.locator('button[data-metric="momentum"]').click();
