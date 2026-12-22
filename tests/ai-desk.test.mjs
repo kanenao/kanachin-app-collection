@@ -38,17 +38,21 @@ const ai={run:async(name,input)=>{
  if(name.includes("bge-m3"))return {data:input.text.map((_,i)=>Array.from({length:12},(_,j)=>Number(i===j)))};
  calls++;
  assert.match(name,/granite/);
+ const lines=input.messages[1].content.split('\n').slice(1);
+ assert.ok(lines.every(x=>x.startsWith(lines[0][0])));
  assert.ok(input.max_tokens<=112);
  return {response:'N1:C K1:A'};
 }};
 await updateDesk(hub,ai,async()=>data);
 await updateDesk(hub,ai,async()=>data);
-assert.equal(calls,1);
+assert.equal(calls,2);
 const read=await dispatchDesk(storage,'read',null,now+1000);
 assert.equal(read.state,'ready');
 assert.equal(read.plans.kick.picks[0].axis,'A');
+assert.equal(read.plans.nico.picks[0].axis,'C');
+assert.deepEqual(read.states,{nico:'ready',kick:'ready'});
 assert.equal((await dispatchDesk(storage,'read',null,now+13*minute)).status,'waiting');
-assert.equal(storage.get('budget').count,1);
+assert.equal(storage.get('budget').count,2);
 const {lease}=await dispatchDesk(storage,'reserve',null,now+3*minute);
 assert.ok(lease);
 assert.deepEqual(await dispatchDesk(storage,'observe',{lease,enabled:true,data},lease),{});
@@ -88,7 +92,7 @@ for(const p of ['nico','kick']){
  const restarted=structuredClone(f);
  restarted.entries.find(r=>r.id===item.id).startedAt=new Date(now-minute).toISOString();
  assert.equal(api.insightsFor258(restarted,p,now).edited,null);
- assert.equal(api.insightsFor258({...f,fetchedAt:new Date(now+13*minute).toISOString()},p,now+13*minute).edited,null);
+ assert.equal(api.insightsFor258({...f,fetchedAt:new Date(now+17*minute).toISOString()},p,now+17*minute).edited,null);
  api.apply(null);
  assert.ok(!api.insightsFor258(f,p,now).edited);
 }
@@ -151,3 +155,14 @@ for(const p of ['nico','kick']){
  assert.equal(extra.articles.at(-1).points,undefined);
 }
 console.log('Every live program included: 100 Nico, 50 Kick, all five AI views, missing data and changed titles');
+
+// Model failures are isolated; selection retry never spends more than the daily cap.
+const failureStore=new Map();
+failureStore.put=async(k,v)=>{for(const [key,value] of Object.entries(typeof k==='string'?{[k]:v}:k))failureStore.set(key,structuredClone(value));};
+const failureHub={fetch:async(url,init)=>Response.json(await dispatchDesk(failureStore,url.split('desk-')[1],JSON.parse(init.body),now))};
+await updateDesk(failureHub,{run:async(name,q)=>{if(!name.includes('granite'))return fullAI.run(name,q);if(q.messages[1].content.split('\n')[1].startsWith('K'))throw Error('Kick failure');return {response:'N100:G'};}},async()=>structuredClone(all));
+const partial=await dispatchDesk(failureStore,'read',{},now+1000);
+assert.equal(partial.states.kick,'unavailable');assert.equal(partial.states.nico,'ready');
+assert.equal(partial.plans.nico.picks[0].id,tailPlan.nico.picks[0].id);
+assert.equal(partial.plans.kick,undefined);assert.equal(partial.topics.length,150);
+assert.equal(failureStore.get('budget').count,2);

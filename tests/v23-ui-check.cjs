@@ -97,6 +97,9 @@ module.exports=async function testV23(browser){
   const data={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/nico-gift-events':{status:'ok',events},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[],adRankings:[],events:[],rows:[],eventNews:{standings:[],changes:[]}}};
   const plan=id=>({at:now,home:true,edited:now,model:'Granite 4.0 H Micro',picks:[{id,start:Date.parse(startedAt),axis:'V'}]});
   data['/api/live-ai-desk']={status:'ok',plans:{nico:plan(row.id),kick:plan('kicktest')},changes:{}};
+  const reviewedTail=frame.entries.at(-1);
+  data['/api/live-ai-reviewed']={schema:1,status:'ok',publication:'human-reviewed',generatedAt:now,expiresAt:now+90000,rows:[{platform:'nico',id:reviewedTail.id,key:'nico|'+reviewedTail.id+'|'+Date.parse(startedAt),startedAt:Date.parse(startedAt),observedAt:now,generatedAt:now,approvedAt:now,expiresAt:now+300000,model:'verified-fixture',scope:'metadata-only',title:reviewedTail.title,summary:'確認済みの個別分析',reason:'コメント観測',scores:{content:null,comments:12,interaction:null,viewers:null,change:null,support:null},coverage:['comments'],points:12,maxPoints:20}]};
+
   events[1].metric='advertising';events[1].category='ad-campaign';
   data['/api/nico-gift-news'].adNews={status:'ok',events:[{id:'lv123456',key:'ad-real',at:now-1000,delta:100,points:500,source:'公式一覧',name:'配信者A',userId:'36867326'}]};
 
@@ -191,6 +194,18 @@ module.exports=async function testV23(browser){
     assert.match(await page.locator('#featuredLiveTop').innerText(),/第1位/);
     await page.locator('#deskStatus[data-active="true"]').waitFor({state:'attached'});
     assert.match(await page.locator('#deskStatus').innerText(),/Granite/);
+    if(await page.locator('button[data-platform="nico"]').getAttribute('aria-pressed')==='true'){
+     await page.locator('#aiReviewedToggle').waitFor();
+     assert.equal(await page.locator('#known').innerText(),String(frame.entries.length));
+     assert.ok(await page.locator('#rows').isVisible());
+     await page.locator('#aiReviewedToggle').click();
+     await page.locator('#aiRows').getByText('確認済みの個別分析',{exact:true}).waitFor();
+     assert.ok(!(await page.locator('#rows').isVisible()));
+     await page.locator('#aiReviewedToggle').click();
+     assert.equal(await page.locator('#known').innerText(),String(frame.entries.length));
+     assert.ok(await page.locator('#rows').isVisible());
+    }
+
     await page.locator('button[data-metric="aiArticle"]').click();
     await page.locator('#editorialRows .desk-article').first().waitFor();
     assert.match(await page.locator('#editorialRows').innerText(),/AI選出/);
