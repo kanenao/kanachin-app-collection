@@ -7,7 +7,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  const html=fs.readFileSync('rankings/next.html','utf8'),hits=[];let allowAI=true;
  const server=http.createServer((req,res)=>{hits.push(req.url);res.setHeader('cache-control','no-store');if(req.url==='/rankings/next'){res.setHeader('content-type','text/html; charset=utf-8');return res.end(html);}const routes={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/live-ai-reviewed':allowAI?ai:{status:'unavailable',rows:[]},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[{owner:'user:123',rank:1,name:'保存累計テスト',points:1000}],adRankings:[{owner:'user:123',rank:1,name:'広告テスト',points:400,since:started}]},'/api/kick-events':{live:{status:'ok',checkedAt:now,rows:[{phase:'live',japanDomestic:true,title:'国内テストイベント',url:'https://kick.com/events/test'}]}}};if(!Object.hasOwn(routes,req.url)){res.statusCode=404;return res.end();}res.setHeader('content-type','application/json');res.end(JSON.stringify(routes[req.url]));});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- let browser;try{browser=await chromium.launch({headless:true});await require('./v23-ui-check.cjs')(browser);await require('./ranking-badges-192.cjs')(browser);const base='http://127.0.0.1:'+server.address().port,context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/rankings/next');
+ let browser;try{browser=await chromium.launch({headless:true});
+ await require('./v23-ui-check.cjs')(browser);
+ await require('./ranking-badges-192.cjs')(browser);const base='http://127.0.0.1:'+server.address().port,context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/rankings/next');
  await page.locator('#rows li').first().waitFor();
  for(const layout of ['vertical','vertical-compact','horizontal-compact','horizontal']){
   await page.locator('#layout').selectOption(layout);
