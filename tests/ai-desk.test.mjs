@@ -35,6 +35,7 @@ storage.put=async(k,v)=>{for(const [key,value] of Object.entries(typeof k==='str
 const hub={fetch:async(url,init)=>Response.json(await dispatchDesk(storage,url.split('desk-')[1],JSON.parse(init.body)))};
 let calls=0;
 const ai={run:async(name,input)=>{
+ if(name.includes("bge-m3"))return {data:input.text.map((_,i)=>Array.from({length:12},(_,j)=>Number(i===j)))};
  calls++;
  assert.match(name,/granite/);
  assert.ok(input.max_tokens<=112);
@@ -92,3 +93,61 @@ for(const p of ['nico','kick']){
  assert.ok(!api.insightsFor258(f,p,now).edited);
 }
 console.log('Live AI desk passed for both services');
+
+// AI articles, news, recommendations, scores and papers cover the full live frame.
+const many={};
+for(const p of ['nico','kick']){
+ many[p]={...frame(p),entries:Array.from({length:p==='nico'?100:50},(_,i)=>({
+  id:p==='nico'?'lv55500'+String(i).padStart(3,'0'):'longtail-'+i,title:'対戦ゲーム '+i,name:'選手'+i,startedAt:new Date(start).toISOString(),
+  visitors:3000-i,comments:600-i,viewers:1500-i,gift:i,kicksGift:i
+ }))};
+}
+const all=sampleDesk(many,null,now);
+const longlist=candidatesDesk(all,{});
+assert.equal(longlist.size,150);
+assert.equal(new Set([...longlist.values()].map(x=>x.id)).size,150);
+assert.match(promptDesk(longlist)[1].content,/N100 /);
+assert.match(promptDesk(longlist)[1].content,/K50 /);
+assert.doesNotMatch(JSON.stringify(promptDesk(longlist)),/選手|対戦ゲーム|longtail/);
+const tailPlan=decodeDesk('N100:G K50:G',longlist,all,now);
+assert.ok(tailPlan.nico&&tailPlan.kick);
+const fullStore=new Map();
+fullStore.put=async(k,v)=>{for(const [key,value] of Object.entries(typeof k==='string'?{[k]:v}:k))fullStore.set(key,structuredClone(value));};
+let embedCount=0;
+const fullAI={run:async(name,q)=>{
+ if(name.includes('granite'))return {response:'N100:G K50:G'};
+ assert.match(name,/bge-m3/);
+ const labels=q.text[0].includes('雑談と日常');
+ if(!labels)embedCount+=q.text.length;
+ return {data:q.text.map((_,i)=>Array.from({length:12},(_,j)=>Number((labels?i:1)===j)))};
+}};
+let tick=now;
+const fullHub={fetch:async(url,init)=>Response.json(await dispatchDesk(fullStore,url.split('desk-')[1],JSON.parse(init.body),tick))};
+await updateDesk(fullHub,fullAI,async()=>structuredClone(all));
+assert.equal(embedCount,100); // 50 identical titles are shared across services.
+const desk=await dispatchDesk(fullStore,'read',{},now+1000);
+assert.equal(desk.topics.length,150);
+assert.doesNotMatch(JSON.stringify([...fullStore.values()]),/対戦ゲーム|選手/);
+tick+=180000;
+await updateDesk(fullHub,fullAI,async()=>structuredClone(all));
+assert.equal(embedCount,100);
+api.apply(desk);
+for(const p of ['nico','kick']){
+ const f=many[p], v=api.insightsFor258(f,p,now+1000),n=f.entries.length;
+ for(const list of [v.news,v.papers,v.articles,v.recommendations[0].items]){
+  assert.equal(list.length,n);
+  assert.equal(new Set(list.map(x=>x.id)).size,n);
+  assert.equal(list.at(-1).genre,'ゲーム');
+ }
+ assert.equal(v.scored,n);
+ assert.equal(v.titleCount,n);
+ const renamed=structuredClone(f);
+ renamed.entries[0].title='別タイトル';
+ assert.equal(api.insightsFor258(renamed,p,now+1000).titleCount,n-1);
+ const sparse=structuredClone(f);
+ sparse.entries.push({id:p==='nico'?'lv9999999':'empty',startedAt:start,title:'未取得',live:true});
+ const extra=api.insightsFor258(sparse,p,now+1000);
+ assert.equal(extra.total,n+1);assert.equal(extra.scored,n);
+ assert.equal(extra.articles.at(-1).points,undefined);
+}
+console.log('Every live program included: 100 Nico, 50 Kick, all five AI views, missing data and changed titles');

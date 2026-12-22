@@ -198,6 +198,13 @@ module.exports=async function testV23(browser){
     await page.locator('#editorialRows .editorial-card').first().waitFor();
     await page.locator('button[data-metric="aiNews"]').click();
     await page.locator('#editorialRows .news-report').first().waitFor();
+    if(await page.locator('button[data-platform="nico"]').getAttribute('aria-pressed')==='true'){
+     if(width<=850)await page.locator('#editorialRows .ai-more button').first().click();
+     assert.equal(await page.locator('#editorialRows .news-report').count(),frame.entries.length);
+     await page.locator('#discoveryQuery').fill('lv200018');
+     assert.equal(await page.locator('#editorialRows .news-report').count(),1);
+     await page.locator('#discoveryQuery').fill('');
+    }
     await page.locator('button[data-metric="aiPaper"]').click();
     await page.locator('#editorialRows .paper-article').first().waitFor();
     assert.doesNotMatch(await page.locator('#editorialRows').innerText(),/管理者確認済み|1970年/);
