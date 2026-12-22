@@ -15,8 +15,8 @@ assert.equal(nextKickObservations(s,[{...row,at:later+20000,start:later+19000,va
 assert.equal(publicKickObservations(s,later+10800001).status,'waiting');
 const html=fs.readFileSync('rankings/v23.html','utf8'),a=html.indexOf('function isKickSurge287('),b=html.indexOf('const kickViewerHistory=',a),estimate=vm.runInNewContext(html.slice(a,b)+';estimateKick287');
 assert.equal(estimate(100,[],[],now).real,100);assert.equal(estimate(100,[],[],now).power,100);assert.equal(estimate(null,[],[],now).real,null);assert.equal(estimate(0,[],[],now).power,0);
-const e=estimate(180,[{at:now-40000,value:95},{at:now-20000,value:100},{at:now,value:180}],[{at:now,before:100,delta:80}],now);
+const e=estimate(180,[{at:now-40000,value:95},{at:now-20000,value:100},{at:now,value:180}],[{at:now,before:100,delta:80,sourceStatus:'correlated',senderCandidate:{drop:80}}],now);
 assert.ok(e.real<=180&&e.real>=e.power&&e.power>=0);assert.ok(e.power<e.real);assert.equal(e.samples,3);
-assert.equal(estimate(180,[],[{at:now-10800001,before:100,delta:80}],now).power,180);
-assert.equal(estimate(95,[],[{at:now,before:100,delta:900}],now).power,95);
+assert.equal(estimate(180,[],[{at:now-10800001,before:100,delta:80,sourceStatus:'correlated',senderCandidate:{drop:80}}],now).power,180);
+assert.equal(estimate(95,[],[{at:now,before:100,delta:900,sourceStatus:'correlated',senderCandidate:{drop:900}}],now).power,95);
 console.log('Kick official viewer observations: freshness, continuity, unique samples, surge and provisional estimates passed');
