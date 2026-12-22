@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 module.exports=async function testV23(browser){
+ await import('./kick-observations-287.mjs');
  await import('./kick-followers-286.mjs');
  await import('./ai-desk.test.mjs');
  await import('./live-reporter.test.mjs');
@@ -120,6 +121,7 @@ module.exports=async function testV23(browser){
   const events=Array.from({length:6},(_,i)=>({...event,key:key+i,url:event.url+i,title:event.title+i,rows:event.rows.concat(large)}));
   const data={'/api/home-ranking-data':{status:'ok',frames:{nico:frame,kick}},'/api/nico-gift-events':{status:'ok',events},'/api/nico-gift-news':{status:'ok',checkedAt:now,revenueRankings:[],adRankings:[],events:[],rows:[],eventNews:{standings:[],changes:[]}}};
   data['/api/kick-followers']={status:'ok',profiles:[{slug:'kicktest',count:4321,checkedAt:now,source:'Kick公式チャンネルページ'},{slug:'kicksecond',count:0,checkedAt:now,source:'Kick公式チャンネルページ'},{slug:'unrelated',count:42,checkedAt:now,source:'Kick公式チャンネルページ'}]};
+  data['/api/kick-viewer-observations']={status:'ok',observedAt:now,tracks:[{id:'kicksecond',start:Date.parse(startedAt),points:[[now-120000,40],[now-60000,45],[now-1000,55]]}],events:[{id:'earlier-stream',name:'共有観測テスト',start:now-500000,at:now-10000,before:20,after:45,delta:25}]};
   data['/api/kick-team-rosters']={status:'ok',sources:[{kind:'kickers',source:TEAM_SOURCES.kickers.url,checkedAt:now,teams:{'キッカーズ':['kicktest'],'キッカーズ2':['kicksecond'],'キッカーズ3':['unrelated'],'キッカーズマネ':['unrelated2']}},{kind:'rhap',source:TEAM_SOURCES.rhap.url,checkedAt:now,teams:{'ラプッカーズ':['kicktest']}},{kind:'asukkers',source:'https://evil.invalid',checkedAt:now,teams:{'アスッカーズ':['kicktest']}}]};
   data['/api/kick-events']={live:{status:'ok',checkedAt:now,rows:[]},upcoming:{status:'ok',checkedAt:now,rows:[{id:'japan-event',title:'日本語公式イベント284',phase:'upcoming',url:'https://kick.com/events/japan-event',japaneseLanguage:true,japanLocation:'unknown',japanDomestic:false,thumbnailUrl:'https://content.kick.com/public/events/promo/banners/fixture.png',startAt:now+86400000},{id:'foreign-event',title:'海外開催イベント284',phase:'upcoming',url:'https://kick.com/events/foreign-event',japaneseLanguage:true,japanLocation:'foreign',japanDomestic:false}]}};
 
@@ -239,7 +241,7 @@ module.exports=async function testV23(browser){
    await ledgerBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
    const recentBoards=page.locator('#followerMovementRows[data-ledger-three281],#giftMovementRows[data-ledger-three281],#supportPeriodRows [data-ledger-three281]');
    await page.waitForFunction(()=>document.querySelectorAll('#followerMovementRows[data-ledger-three281],#giftMovementRows[data-ledger-three281],#supportPeriodRows [data-ledger-three281]').length===6&&[...document.querySelectorAll('#followerMovementRows,#giftMovementRows,#supportPeriodRows [data-ledger-three281]')].every(n=>n.children.length>3));
-   const checkThree=async(board)=>{const dims=await board.evaluate(n=>{n.scrollTop=0;const row=n.children,top=row[0].offsetTop;return {height:n.clientHeight,three:row[2].offsetTop-top+row[2].offsetHeight,four:row[3].offsetTop-top,all:n.scrollHeight,overflow:getComputedStyle(n).overflowY};});assert.ok(Math.abs(dims.height-dims.three)<=2,JSON.stringify(dims));assert.ok(Math.abs(dims.height-dims.four)<=2,JSON.stringify(dims));assert.ok(dims.all>dims.height);assert.equal(dims.overflow,'auto');};
+   const checkThree=async(board)=>{const dims=await board.evaluate(async n=>{n.scrollTop=0;const measure=()=>{const row=n.children,top=row[0].offsetTop;return {height:n.clientHeight,three:row[2].offsetTop-top+row[2].offsetHeight,four:row[3].offsetTop-top,all:n.scrollHeight,overflow:getComputedStyle(n).overflowY};};let d;for(let i=0;i<30;i++){d=measure();if(Math.abs(d.height-d.three)<=2&&Math.abs(d.height-d.four)<=2&&d.all>d.height&&d.overflow==='auto')break;await new Promise(resolve=>requestAnimationFrame(resolve));}return d;});assert.ok(Math.abs(dims.height-dims.three)<=2,JSON.stringify(dims));assert.ok(Math.abs(dims.height-dims.four)<=2,JSON.stringify(dims));assert.ok(dims.all>dims.height);assert.equal(dims.overflow,'auto');};
    assert.equal(await recentBoards.count(),6);
    for(const board of await recentBoards.all())await checkThree(board);
    for(let i=0;i<6;i++){await recentBoards.nth(i).evaluate(n=>{n.scrollTop=100;});assert.ok(await recentBoards.nth(i).evaluate(n=>n.scrollTop>0));for(let j=i+1;j<6;j++)assert.equal(await recentBoards.nth(j).evaluate(n=>n.scrollTop),0);}
@@ -395,8 +397,12 @@ module.exports=async function testV23(browser){
    kick.fetchedAt=new Date().toISOString();kick.entries[0].viewers=303;kick.entries[1].startedAt=new Date(Date.now()-1000).toISOString();
    await page.locator('#refresh').click();
    await page.waitForFunction(()=>document.querySelector('#rows').innerText.includes('303'));
-   await page.locator('#kiSide .ki-raid-candidate284').first().waitFor();assert.match(await page.locator('#kiSide .ki-raid-candidate284').first().innerText(),/レイド未確認/);assert.match(await page.locator('#kiSide .ki-raid-candidate284').first().innerText(),/204人/);assert.equal(await kickStart.first().getAttribute('href'),'https://kick.com/kicksecond');assert.equal(await kickStart.first().locator('.ns-new').innerText(),'NEW');
-   // The graph renders actual distinct observations; unobserved estimates stay unknown.
+   const liveCandidate=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'204人'}).first();await liveCandidate.waitFor();assert.match(await liveCandidate.innerText(),/レイド未確認/);assert.equal(await kickStart.first().getAttribute('href'),'https://kick.com/kicksecond');assert.equal(await kickStart.first().locator('.ns-new').innerText(),'NEW');
+   // Shared event is present without a previous page visit; the estimates are honest provisional or observation-based.
+   assert.match(await page.locator('#kiSide').innerText(),/共有観測テスト/);
+   for(const m of ['real','power']){await page.locator('[data-ki-metric="'+m+'"]').click();const line=page.locator('#kiCenter .ki-viewer-rank-row[data-id="kicktest"]');await line.waitFor();assert.notEqual(await line.getAttribute('data-rank'),'unknown');assert.ok(Number(await line.getAttribute('data-value'))>=0);}
+   // The graph renders actual distinct observations.
+
    await page.locator('[data-ki-metric="raw"]').click();
    await page.locator('#kiCenter').getByRole('button',{name:'視聴者推移・AI分析'}).first().click();
    assert.match(await page.locator('.ki-dialog').innerText(),/同時視聴者の観測推移/);
