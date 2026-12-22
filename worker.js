@@ -2259,7 +2259,8 @@ function enhancedHomeFrames(d,now=Date.now()){
    if(type==="nico"&&d.niconicoStale===false){
     const fresh=t=>Number.isFinite(t)&&t<=now+30000&&now-t<=180000;
     if(row.active10m===null&&num(r.activeEstimate)!==null&&fresh(r.activeEstimateAt)){row.activeEstimate=r.activeEstimate;row.activeEstimateAt=r.activeEstimateAt;row.activeEstimateMethod=text(r.activeEstimateMethod,160);row.activeEstimateSeconds=num(r.activeEstimateSeconds);row.activeEstimateConfidence=r.activeEstimateConfidence==="medium"?"medium":"low";}
-    const cv=r.nicoConcurrentEstimate;if(cv?.model==="arrival-stay-3-5-10-v1"&&fresh(cv.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high)row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:cv.model};
+    // Home updates rename the model. Check the value as the home dashboard does, not the name.
+    const cv=r.nicoConcurrentEstimate;if(fresh(cv?.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high)row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:text(cv.model,100)};
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
    if(type==="kick"){

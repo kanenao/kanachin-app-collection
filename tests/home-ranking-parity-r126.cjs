@@ -21,3 +21,6 @@ console.log("r126 home snapshot parity, order, null/zero, scores, timestamps, st
 
 assert.ok(!h.includes("独自勢いpt"));assert.ok(h.includes('element("dt","","独自総合勢い")'));assert.ok(!h.includes("metric(metrics,data.home?"));
 console.log("Unified momentum display checks passed");
+
+// Also run on Worker changes, not only on home releases: the audience estimate crosses both.
+require("./nico-audience-regression-162.cjs");
