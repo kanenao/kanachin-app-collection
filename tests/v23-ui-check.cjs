@@ -12,6 +12,18 @@ module.exports=async function testV23(browser){
  const current=Date.now(),banner='https://nicolive-img.cdn.nimg.jp/s/nicolive/program-pictures/prod-signpost_banner_wide_picture-883/event-banner-wide_1796692163667.png/r1280x720l.png?key=abc';
  const card=(id,state,url,image)=>({id,displayName:'公式イベント '+id,currentStatus:state,links:{url},schedule:{endTime:new Date(current+60000).toISOString()},images:[{imageType:'WIDE',url:image}]});
  const raw={meta:{status:200},data:{eventBanners:[card(1,'ACTIVE','https://blog.nicovideo.jp/niconews/17825',banner),card(2,'ENDED','https://blog.nicovideo.jp/niconews/16422',banner),card(3,'ACTIVE','https://bad.example/x',banner),card(4,'ACTIVE','https://blog.nicovideo.jp/niconews/18369','https://bad.example/x.png')]}};
+ const begin=worker.indexOf('function nicoPublicSns265('),finish=worker.indexOf('function homeThumbnailTarget(',begin);
+ const {proof,profileParse,identity}=vm.runInNewContext(worker.slice(begin,finish)+';({proof:nicoPublicProof265,profileParse:parseNicoPublic265,identity:nicoPublicIdentity265})',{URL,Date});
+ const profilePage=(user,id='36867326')=>'<div id="js-initial-userpage-data" data-initial-data="'+JSON.stringify({state:{userDetails:{userDetails:{type:'user',user:{id,...user}}}}}).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></div>';
+ const user={isPremium:true,followerCount:1234,sns:[{type:'twitter',url:'https://twitter.com/fixture_user'},{type:'youtube',url:'https://youtube.com/@fixture_user'},{type:'instagram',url:'https://instagram.com/fixture_user'}],userChannel:{id:'ch123',url:'https://ch.nicovideo.jp/ch123'}};
+ const verified=profileParse(profilePage(user),'36867326',current);
+ assert.equal(verified.premium,true);assert.equal(verified.socials.twitter,'https://x.com/fixture_user');assert.equal(verified.socials.youtube,'https://www.youtube.com/@fixture_user');assert.equal(verified.socials.instagram,'https://www.instagram.com/fixture_user');assert.equal(verified.channel.url,'https://ch.nicovideo.jp/ch123');
+ assert.equal(profileParse(profilePage(user),'999999',current),null);
+ const missing=profileParse(profilePage({isPremium:false,sns:[{type:'twitter',url:'https://evil.example/user'},{type:'youtube',url:'https://youtube.com/watch?v=bad'}],userChannel:null}),'36867326',current);
+ assert.equal(missing.premium,false);assert.equal(Object.keys(missing.socials).length,0);assert.equal(missing.channel,null);
+ assert.equal(proof({id:'36867326',checkedAt:current-86400000,premium:true},'36867326',current),null);
+ assert.equal(identity({userId:'36867326',channelId:'123'}),'');
+ assert.equal(identity({userId:'36867326',profileUrl:'https://www.nicovideo.jp/user/2000'}),'');
  const rows=parse(raw,current);assert.equal(rows.length,2);assert.equal(rows[0].bannerUrl,banner);assert.equal(rows[0].source,'ニコニコ公式イベント一覧');assert.equal(rows[1].bannerUrl,null);
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
@@ -20,6 +32,7 @@ module.exports=async function testV23(browser){
   const now=Date.now(),stamp=new Date(now).toISOString(),startedAt=new Date(now-600000).toISOString();
   const row={home:true,userId:'36867326',id:'lv123456',overallScore:980,name:'配信者A',title:'テスト番組',visitors:950,comments:641,advertising:300,gift:300,startedAt,followers:998,followersAt:now,nicoProfile157:{id:'36867326',legend159:true,achievement:'累計来場者 20,000,000 達成'}};
   const frame={home:true,fetchedAt:stamp,stale:false,status:'ok',entries:[row,...Array.from({length:19},(_,i)=>({...row,id:'lv'+(200000+i),name:'配信者B'+i,userId:String(2000+i),overallScore:900-i,comments:500-i,visitors:600-i,nicoProfile157:null}))]};
+  row.publicProfile={...verified,profileCheckedAt:now,checkedAt:now};frame.entries[1].publicProfile=undefined;frame.entries[2].publicProfile={...missing,id:'2001',profileCheckedAt:now,checkedAt:now};frame.entries[2].channelId='123';frame.entries[2].providerKind='channel';
   const kick={...frame,entries:[{id:'kicktest',title:'生配信テスト',name:'Kick配信者',overallScore:880,viewers:99,kickVerified:true,home:true,startedAt,followers:999,followersAt:now}]};
   kick.entries.push({...kick.entries[0],name:'Kick配信者2',id:'kicksecond',viewers:55,kickVerified:false});
   const key='202612-giftevent-test',event={key,period:'active',metric:'gift',title:'確認イベント',url:'https://audition.nicovideo.jp/embedded/ranking?key='+key,rows:frame.entries.map((r,i)=>({name:r.name,userId:r.userId,rank:i+1,points:100-i})),status:'ok',fetchedAt:stamp};
@@ -33,6 +46,7 @@ module.exports=async function testV23(browser){
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
+   if(path==='/api/nico-public-profiles'){const ids=new URL(route.request().url()).searchParams.get('ids').split(',');return route.fulfill({json:{status:'ok',profiles:ids.includes('2000')?[{...verified,id:'2000',url:'https://www.nicovideo.jp/user/2000',profileCheckedAt:Date.now(),checkedAt:Date.now()}]:[]}});}
    if(route.request().resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="68"><rect width="120" height="68" fill="teal"/></svg>'});
    return route.fulfill({json:data[path]||{status:'unavailable',rows:[]}});
   });
@@ -42,14 +56,16 @@ module.exports=async function testV23(browser){
    await page.locator('#rows .account-identity a').first().waitFor();
    assert.equal(await page.locator('#rows>li').count(),width===1480?20:10);
    assert.ok(await page.locator('#rows .nico-legend-achievement').count());
-   assert.equal(await page.locator('iframe').count(),0,'no embedded requests before click');
-   const player=page.locator('#officialLivePlayer');
-   await page.locator('#rows .official-player-controls button').first().click();
-   await player.waitFor();
-   assert.equal(await player.locator('iframe').getAttribute('src'),'https://ext.live2.nicovideo.jp/watch/lv123456');
-   assert.match(await player.getByRole('link',{name:'プレイヤー別窓 ↗'}).getAttribute('href'),/lv123456\?popup=on/);
-   await player.getByRole('button',{name:'閉じる ×'}).click();
-   await page.waitForFunction(()=>!document.querySelector('#officialLivePlayer iframe'));
+   assert.equal(await page.locator('iframe').count(),0,'official player deferred');
+   assert.equal(await page.locator('.official-player-controls').count(),0);
+   const profileA=page.locator('#rows>li').filter({hasText:'配信者A'}).first();
+   await profileA.locator('.nico-premium-badge').waitFor();
+   assert.equal(await profileA.locator('[data-social-kind="twitter"]').getAttribute('href'),'https://x.com/fixture_user');
+   assert.equal(await profileA.locator('[data-social-kind="youtube"]').getAttribute('href'),'https://www.youtube.com/@fixture_user');
+   assert.equal(await profileA.locator('[data-social-kind="instagram"]').getAttribute('href'),'https://www.instagram.com/fixture_user');
+   assert.equal(await profileA.locator('[data-social-kind="channel"]').getAttribute('href'),'https://ch.nicovideo.jp/ch123');
+   await page.locator('#rows>li').filter({hasText:'配信者B0'}).locator('.nico-premium-badge').waitFor();
+   assert.equal(await page.locator('#rows>li').filter({hasText:'配信者B1'}).first().locator('.nico-premium-badge').count(),0);
 
    await page.locator('#rows .public-event-badge342').first().waitFor();
    assert.equal(await page.locator('#cardLayoutControls button[data-card-layout]').count(),4);
@@ -108,11 +124,6 @@ module.exports=async function testV23(browser){
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
-   await page.locator('#rows .official-player-controls button').first().click();
-   await player.waitFor();
-   assert.equal(await player.locator('iframe').getAttribute('src'),'https://player.kick.com/kicktest?autoplay=true&muted=true');
-   await player.getByRole('button',{name:'閉じる ×'}).click();
-   await page.waitForFunction(()=>!document.querySelector('#officialLivePlayer iframe'));
    await page.waitForTimeout(8200);
    kick.fetchedAt=new Date().toISOString();kick.entries[0].viewers=103;
    await page.locator('#refresh').click();
