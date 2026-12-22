@@ -179,7 +179,10 @@ module.exports=async function testV23(browser){
    if(width===1480)assert.ok(bounds[2]<bounds[3]&&bounds[3]<bounds[4]);
    assert.ok(bounds[0]<=bounds[1]+1,'Nico overflow');
    const start=page.locator('#nicoStartLeft .ns-row');
-   assert.equal(await start.count(),3);
+   assert.equal(await start.count(),20);
+   assert.ok(await page.locator('#nicoStartLeft').evaluate(n=>n.parentElement.firstElementChild===n&&n.nextElementSibling?.textContent==='ランキング'));
+   assert.ok(await page.locator('#nicoStartLeft .ns-feed').evaluate(n=>n.scrollHeight>n.clientHeight&&getComputedStyle(n).overflowY==='auto'));
+   assert.match(await page.locator('#nicoStartLeft .ns-status').innerText(),width===1480?/10秒ごと/:/15秒ごと/);
    assert.equal(await start.first().getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
    assert.equal(await start.first().getAttribute('target'),'_blank');
    assert.equal(await start.first().locator('.ns-name').innerText(),'配信者A');
@@ -315,6 +318,18 @@ module.exports=async function testV23(browser){
    assert.equal(await page.locator('#programGuideCenter .epg-tv-program.epg-ended').count(),0);
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('kanachin-observed-programs-v1')));
    assert.ok(saved.some(x=>x.id==='lv987654'));assert.ok(saved.some(x=>x.id==='lv123456'));
+
+   // A new real observation must be picked up automatically, without page reload.
+   frame.entries.push({...row,id:'lv987653',userId:'987653',name:'新着の配信者283',title:'新着番組283',publicProfile:null,startedAt:new Date(Date.now()-1000).toISOString()});
+   frame.fetchedAt=new Date().toISOString();
+   await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv987653',null,{timeout:22000});
+   assert.equal(await start.first().locator('.ns-name').innerText(),'新着の配信者283');
+   assert.equal(await start.first().locator('.ns-title').innerText(),'新着番組283');
+   assert.equal(await start.first().locator('.ns-new').innerText(),'NEW');
+   assert.equal(await start.count(),21);
+   frame.entries.pop();frame.fetchedAt=new Date().toISOString();
+   await page.locator('#refresh').click();
+   await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv123456',null,{timeout:22000});
 
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-platform="kick"]').click();
