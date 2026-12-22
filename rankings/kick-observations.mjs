@@ -19,12 +19,13 @@ export function nextKickObservations(old,input,now=Date.now()){
  if(now-(prev.lastWrite||0)<15000||!Array.isArray(input)||!input.length)return {state:prev,changed:false};
  const tracks=new Map((prev.tracks||[]).filter(r=>validId(r.id)).map(r=>[r.id,r])),events=new Map((prev.events||[]).filter(e=>now-e.at<=3*H&&e.at<=now).map(e=>[e.id+'|'+e.start+'|'+e.at,e]));
  // Preserve recently inactive programs for the current event log, but only current rows in tracks.
- const rows=[],seen=new Set(),surges=[],drops=[];let changed=false;
+ const rows=[],seen=new Set(),surges=[],drops=[],growth=[];let changed=false;
  for(const r of input.slice(0,MAX)){if(!validSample(r,now)||seen.has(r.id))continue;seen.add(r.id);
   const p=tracks.get(r.id),points=p?.start===r.start?p.points.filter(x=>x[0]>=now-TTL&&x[0]<=now):[];
   const last=points.at(-1);if(!last||r.at>last[0]){
    if(last){const e={id:r.id,start:r.start,name:String(r.name||r.id).slice(0,100),beforeAt:last[0],at:r.at,before:last[1],after:r.value};
     if(isSurge287({at:last[0],value:last[1]},r))surges.push({...e,delta:r.value-last[1]});
+    if(r.value>last[1]&&r.at-last[0]>=5000&&r.at-last[0]<=240000)growth.push({...e,delta:r.value-last[1]});
     if(last[1]-r.value>=20&&r.at-last[0]>=5000&&r.at-last[0]<=90000)drops.push({...e,drop:last[1]-r.value});
    }
    points.push([r.at,r.value]);changed=true;
@@ -41,7 +42,7 @@ export function nextKickObservations(old,input,now=Date.now()){
  const state={schema:1,lastWrite:now,tracks:rows,events:[...events.values()].sort((a,b)=>b.at-a.at).slice(0,100)};
  // A single bounded persisted record; avoid per-channel writes and extra upstream traffic.
  if(JSON.stringify(state).length>115000)for(const r of state.tracks)r.points=r.points.slice(-30);
- return {state,changed:true,newEvents};
+ return {state,changed:true,newEvents,growthEvents:growth.sort((a,b)=>b.delta-a.delta||a.id.localeCompare(b.id)).slice(0,5)};
 }
 export function publicKickObservations(state,now=Date.now()){
  const ok=state?.schema===1&&time(state.lastWrite)&&state.lastWrite<=now&&now-state.lastWrite<=3*H;
@@ -107,4 +108,38 @@ export async function verifyDepartures288(storage,checks,now=Date.now()){
   const e=await storage.get(c.key),d=e?.departureCheck;if(!e||e.sourceStatus!=='unknown'||!departureMatches288(e,d)||c.id!==d.id||c.lastAt!==d.lastAt||c.checkedAt<e.at||c.checkedAt-e.at>90000||(d.broadcaster&&d.broadcaster!==c.broadcaster))continue;
   const {departureCheck,...rest}=e;await storage.put(c.key,{...rest,sourceStatus:'ended-candidate',endedCandidate:{id:d.id,name:d.name,start:d.start,lastAt:d.lastAt,lastViewers:d.lastViewers,checkedAt:c.checkedAt}});updated++;
  }return updated;
+}
+
+// Normal growth is the right-column top five positive changes per observation batch.
+// Keep compact time buckets permanently, independently of the 30-minute rolling estimator.
+const GROWTH289='kick-growth-archive-289:',BUCKET289=15000,PAGE289=8;
+export const validGrowthCursor289=v=>typeof v==='string'&&/^kick-growth-archive-289:\d{13}$/.test(v);
+function growthRecord289(e){
+ if(!validId(e?.id)||!time(e.start)||!time(e.beforeAt)||!time(e.at)||e.start>e.beforeAt||e.at-e.beforeAt<5000||e.at-e.beforeAt>240000||![e.before,e.after,e.delta].every(count)||e.delta<=0||e.after-e.before!==e.delta)return null;
+ return {id:e.id,start:e.start,name:String(e.name||e.id).slice(0,100),beforeAt:e.beforeAt,at:e.at,before:e.before,after:e.after,delta:e.delta,kind:'viewer-growth',confirmed:false};
+}
+const growthKey289=e=>e.id+'|'+e.start+'|'+e.at;
+function growthBuckets289(events){
+ const groups=new Map();
+ for(const raw of Array.isArray(events)?events:[]){const e=growthRecord289(raw);if(!e)continue;const k=GROWTH289+String(Math.floor(e.at/BUCKET289)*BUCKET289).padStart(13,'0');if(!groups.has(k))groups.set(k,new Map());groups.get(k).set(growthKey289(e),e);}
+ return [...groups].map(([k,v])=>[k,[...v.values()].sort((a,b)=>b.delta-a.delta||a.id.localeCompare(b.id)||a.at-b.at).slice(0,5)]);
+}
+export async function saveGrowthArchive289(storage,events){
+ const groups=growthBuckets289(events);
+ for(let i=0;i<groups.length;i+=60){
+  const batch=groups.slice(i,i+60),old=await storage.get(batch.map(x=>x[0])),write={};
+  for(const [k,rs] of batch){const before=old.get(k)||[],map=new Map(before.map(e=>[growthKey289(e),e]));for(const e of rs)if(!map.has(growthKey289(e)))map.set(growthKey289(e),e);if(map.size!==before.length)write[k]=[...map.values()].sort((a,b)=>b.at-a.at||b.delta-a.delta);}
+  if(Object.keys(write).length)await storage.put(write);
+ }
+}
+export async function migrateGrowthArchive289(storage,state){
+ const key='kick-growth-archive-289-migrated';if(await storage.get(key))return;
+ const events=[];for(const tr of state?.tracks||[]){for(let i=1;i<tr.points.length;i++){const a=tr.points[i-1],b=tr.points[i];if(b[1]>a[1])events.push({id:tr.id,start:tr.start,name:tr.name||tr.id,beforeAt:a[0],at:b[0],before:a[1],after:b[1],delta:b[1]-a[1]});}}
+ await saveGrowthArchive289(storage,events);await storage.put(key,true);
+}
+export async function readGrowthArchive289(storage,cursor,now=Date.now()){
+ if(cursor!==null&&!validGrowthCursor289(cursor))return {status:'error',rows:[],nextCursor:null};
+ const data=await storage.list({prefix:GROWTH289,reverse:true,limit:PAGE289+1,...(cursor?{end:cursor}:{})});
+ const entries=[...data.entries()],page=entries.slice(0,PAGE289),rows=page.flatMap(([,rs])=>rs).filter(e=>growthRecord289(e)).sort((a,b)=>b.at-a.at||b.delta-a.delta||a.id.localeCompare(b.id));
+ return {status:'ok',retention:'no-expiry',checkedAt:now,rows,nextCursor:entries.length>PAGE289?page.at(-1)[0]:null};
 }
