@@ -2138,7 +2138,7 @@ function estimateKick287(raw,history,events,now){
  const real=short.length>=3?Math.min(raw,Math.round(raw*.7+median(short.map(x=>x.value))*.3)):raw;
  const baseline=n>=3?Math.min(real,median(recent.map(x=>x.value))):real;
  // The positive step is only a transient-growth candidate; never identify a raid or its sender.
- const surge=events.reduce((m,e)=>e.at<=now&&now-e.at<=10800000?Math.max(m,Math.round(e.delta*(1-(now-e.at)/10800000))):m,0);
+ const surge=events.reduce((m,e)=>e.at<=now&&now-e.at<=10800000?Math.max(m,Math.min(Math.max(0,real-e.before),Math.round(e.delta*(1-(now-e.at)/10800000)))):m,0);
  const power=Math.max(0,Math.min(real,baseline,Math.max(0,real-surge)));
  return {real,power,samples:n,quality:n<3?'暫定・観測'+n+'回':'観測ベース・'+n+'回',surge};
 }
