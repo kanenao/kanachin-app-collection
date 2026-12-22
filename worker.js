@@ -1,3 +1,6 @@
+import reportHtml from "./rankings/live-reporter.html";
+import { reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
+import { reportComments } from "./rankings/report-comments.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
@@ -2113,7 +2116,7 @@ async function kickAdminRoute(request,env,path,ctx){
  if(isBudget){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/admin-budget");}catch{return json({status:"error",message:"共有取得枠を確認できません。"},503,"no-store");}}
  if(isList)return kickRegisteredChannelsResponse(env);
  if(isStatus)return kickConnectionStatus(request,env);
- let page=KICK_ADMIN_PAGE.replace("</main>",'<section class="kick-api-settings"><h2>ランキング運営統計</h2><p><a href="/rankings/admin">ランキング管理・アクセス統計を開く</a></p></section></main>').replace("共有端末では利用後にブラウザーを閉じてください。ブラウザーのHTTP認証情報が保持される場合があります。","セッションの有効期限は1時間です。利用後はログアウトしてください。").replace("</main>","<section class=\"kick-api-settings\"><h2>対象配信者の公式イベント購読</h2><p>KickのDeveloper設定でWebhookを有効にしてから登録してください。1配信者ずつ登録します。チャットは通信量・D1無料枠の消費が増えるため必要な配信者だけ選択してください。受信したコメント本文や名前は保存しません。</p><form method=\"post\" action=\"/admin/subscribe\"><label>Kickユーザー名 <input name=\"slug\" required pattern=\"[A-Za-z0-9_-]{1,40}\" maxlength=\"40\" placeholder=\"配信者のユーザー名\"></label> <label><input type=\"checkbox\" name=\"chat\" value=\"yes\"> チャット受信も登録する</label> <button class=\"kick-check\" type=\"submit\">公式購読を登録・確認</button></form><p class=\"hint\">既存購読は再登録しません。登録結果画面からブラウザーの戻るボタンで戻れます。チャットの記録はランキング取得時に10分を過ぎた分を削除します。</p><div class=\"kick-registered\"><div class=\"heading\"><h3>登録済み配信者一覧</h3><button type=\"button\" class=\"kick-check\" id=\"kick-registered-refresh\">一覧更新</button></div><p id=\"kick-registered-status\" role=\"status\" aria-live=\"polite\" class=\"hint\">公式購読一覧を確認中…</p><div class=\"kick-registered-scroll\"><table><thead><tr><th scope=\"col\">配信者</th><th scope=\"col\">チャット</th><th scope=\"col\">KICKs</th><th scope=\"col\">ギフトサブ</th><th scope=\"col\">操作</th></tr></thead><tbody id=\"kick-registered-rows\"></tbody></table></div><p id=\"kick-removal-status\" class=\"hint\" role=\"status\" aria-live=\"polite\"></p><p class=\"hint\">解除はKick公式アプリ共通の購読を解除します。自宅サーバーにも影響し、ランクイン中は自動で再登録される場合があります。過去の受信履歴は削除しません。</p><p class=\"hint\">登録済みは公式APIで購読を確認した状態です。実際の受信成功とは異なります。制限対象は手動購読ID設定で受信対象外の購読です。</p></div></section>"+'<form method="post" action="/admin/logout"><button class="kick-check" type="submit">ログアウト</button></form></main>');
+ let page=KICK_ADMIN_PAGE.replace("</main>",'<section class="kick-api-settings"><h2>配信取材室</h2><p><a href="/admin/live-reporter">映像・音声・コメントからAIニュースとAI新聞を作る</a></p></section><section class="kick-api-settings"><h2>ランキング運営統計</h2><p><a href="/rankings/admin">ランキング管理・アクセス統計を開く</a></p></section></main>').replace("共有端末では利用後にブラウザーを閉じてください。ブラウザーのHTTP認証情報が保持される場合があります。","セッションの有効期限は1時間です。利用後はログアウトしてください。").replace("</main>","<section class=\"kick-api-settings\"><h2>対象配信者の公式イベント購読</h2><p>KickのDeveloper設定でWebhookを有効にしてから登録してください。1配信者ずつ登録します。チャットは通信量・D1無料枠の消費が増えるため必要な配信者だけ選択してください。受信したコメント本文や名前は保存しません。</p><form method=\"post\" action=\"/admin/subscribe\"><label>Kickユーザー名 <input name=\"slug\" required pattern=\"[A-Za-z0-9_-]{1,40}\" maxlength=\"40\" placeholder=\"配信者のユーザー名\"></label> <label><input type=\"checkbox\" name=\"chat\" value=\"yes\"> チャット受信も登録する</label> <button class=\"kick-check\" type=\"submit\">公式購読を登録・確認</button></form><p class=\"hint\">既存購読は再登録しません。登録結果画面からブラウザーの戻るボタンで戻れます。チャットの記録はランキング取得時に10分を過ぎた分を削除します。</p><div class=\"kick-registered\"><div class=\"heading\"><h3>登録済み配信者一覧</h3><button type=\"button\" class=\"kick-check\" id=\"kick-registered-refresh\">一覧更新</button></div><p id=\"kick-registered-status\" role=\"status\" aria-live=\"polite\" class=\"hint\">公式購読一覧を確認中…</p><div class=\"kick-registered-scroll\"><table><thead><tr><th scope=\"col\">配信者</th><th scope=\"col\">チャット</th><th scope=\"col\">KICKs</th><th scope=\"col\">ギフトサブ</th><th scope=\"col\">操作</th></tr></thead><tbody id=\"kick-registered-rows\"></tbody></table></div><p id=\"kick-removal-status\" class=\"hint\" role=\"status\" aria-live=\"polite\"></p><p class=\"hint\">解除はKick公式アプリ共通の購読を解除します。自宅サーバーにも影響し、ランクイン中は自動で再登録される場合があります。過去の受信履歴は削除しません。</p><p class=\"hint\">登録済みは公式APIで購読を確認した状態です。実際の受信成功とは異なります。制限対象は手動購読ID設定で受信対象外の購読です。</p></div></section>"+'<form method="post" action="/admin/logout"><button class="kick-check" type="submit">ログアウト</button></form></main>');
  if(!cloudflareOwnsKickWebhook(env)){
   page=page.replace(/<p>KickのDeveloper設定でWebhookを有効にしてから登録してください。[^]*?<div class="kick-registered">/,'<p><strong>自宅サーバー管理モード（無料枠節約）</strong></p><p>公式購読の登録・解除、Webhook受信、D1集計はCloudflare側で停止しています。自宅サーバーの購読は変更しません。</p><div class="kick-registered">').replace('id="kick-registered-rows"','id="kick-registered-rows" data-readonly="1"').replace('公式購読一覧を確認中…</p><div class="kick-registered-scroll">','一覧更新を押すと共通の公式購読を確認できます。</p><div class="kick-registered-scroll">').replace('解除はKick公式アプリ共通の購読を解除します。自宅サーバーにも影響し、ランクイン中は自動で再登録される場合があります。過去の受信履歴は削除しません。','Cloudflare側では閲覧専用です。共通の公式購読と既存の受信履歴を保持します。').replace('制限対象は手動購読ID設定で受信対象外の購読です。','実際の受信・自動購読の状況は自宅サーバーのhealthで確認してください。');
   page=page.replace(/<details><summary>接続設定方法（管理者用）<\/summary>[^]*?<\/details>/,'<details><summary>接続設定方法（管理者用）</summary><p>既存KickアプリのWebhook URLは自宅サーバーのURLのままにしてください。Cloudflare側の登録・解除や受信は停止しています。</p><p>自宅Webhook URL：<code>https://kane-nao.tail7d733c.ts.net/api/kick-webhook</code></p></details>');
@@ -2888,6 +2891,24 @@ async function refreshLiveDesk(env,ctx){
   return data;
  });
 }
+async function liveReporterRequest(request,env,ctx){
+ const io={
+  html:reportHtml,ai:env.AI,reply:adminResponse,authorized:()=>kickAdminAuthorized(request,env),
+  list:async()=>{
+   const source=new Request(new URL('/api/home-ranking-data',request.url));
+   const snapshot=await (await enhancedHomeRanking(source,ctx,env)).json();
+   return reportSessions(snapshot.frames,Date.now());
+  },
+  store:async(action,payload)=>{
+   const res=await deskHub(ctx).fetch('https://internal/desk-report-'+action,{method:'POST',body:JSON.stringify(payload)});
+   if(!res.ok)throw Error('report store unavailable');
+   return res.json();
+  },
+  comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,
+   publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl})
+ };
+ try{return await reportRoute(request,io);}catch{return adminResponse('{"error":"unavailable"}',503,{'content-type':'application/json'});}
+}
 async function liveDeskResponse(request,env,ctx){
  if(request.method!=="GET")return new Response(null,{status:405,headers:{allow:"GET"}});
  try{
@@ -2908,6 +2929,7 @@ async function liveDeskResponse(request,env,ctx){
 
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push(refreshLiveDesk(env,ctx));if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
+ if(url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
@@ -3231,7 +3253,10 @@ export class RankingLiveHub extends DurableObject{
    const action=internal.pathname.slice(6);
    const payload=request.method==="POST"?await request.json():null;
    if(action!=="read"&&!payload)return new Response(null,{status:405});
-   return Response.json(await dispatchDesk(this.ctx.storage,action,payload));
+   if(action.startsWith('report-'))return Response.json(await reportStore(this.ctx.storage,action.slice(7),payload));
+   const result=await dispatchDesk(this.ctx.storage,action,payload);
+   if(action==='read')result.reports=await reportStore(this.ctx.storage,'read');
+   return Response.json(result);
   }
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-data"&&request.method==="GET")return json(await hybridGiftState122(this),200,"no-store");
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-warm"&&request.method==="POST"){await hybridGiftState122(this,{warm:true});return new Response(null,{status:204});}

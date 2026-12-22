@@ -2,6 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 module.exports=async function testV23(browser){
  await import('./ai-desk.test.mjs');
+ await import('./live-reporter.test.mjs');
  const html=fs.readFileSync('rankings/v23.html','utf8'),worker=fs.readFileSync('worker.js','utf8');
  assert.ok(worker.includes('rankingAudienceHtml(rankingV23Html,await rankingAnalyticsEnv(env),"next")'));
  assert.doesNotMatch(html,/KANACHIN TV|テレビ中継モード|window\.fetch\s*=|window\.previewRankingWatch|sample_streamer_|id="broadcast|id="independentTvPreviewCard/);
@@ -304,4 +305,5 @@ module.exports=async function testV23(browser){
   }catch(e){console.log((await page.locator('body').innerText()).slice(0,650),errors.slice(0,2));throw e;}
   finally{await page.close();}
  }
+ await require('./live-reporter-browser.cjs')(browser);
 };
