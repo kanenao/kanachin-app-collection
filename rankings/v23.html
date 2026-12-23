@@ -2598,6 +2598,22 @@ function raidRow(x){const row=node('div',null,'ki-raid');row.append(node('span',
    if(!rs.length)raidHistory.append(node('p','該当する保存記録なし'));else for(const e of rs.slice(0,15))raidHistory.append(candidateRow(e));dialog.append(raidHistory);
    dialog.showModal();
   }
+  function openRankArchive297(){
+   const modal=node('dialog',null,'ki-dialog');modal.id='kick-rank-archive297';const head=node('div',null,'ki-toolbar'),pick=node('select'),status=node('p',null,'ki-note'),list=node('div'),controls=node('div',null,'ki-toolbar');let docs=[],cursor=null,busy=false;
+   pick.setAttribute('aria-label','保存したランキング時刻');pick.style.cssText='max-width:100%;font:inherit;padding:5px';list.style.cssText='max-height:60vh;overflow-y:auto;overscroll-behavior-y:contain';
+   const more=btn('さらに過去のランキング',()=>load(true)),latest=btn('最新の保存を取得',()=>load(false));head.append(node('h2','Kick｜視聴者3指標・保存履歴'),btn('閉じる ×',()=>modal.close()));controls.append(latest,more);
+   modal.append(head,node('p','観測時点の全比較対象を保存。公式同時視聴者、実質・実力推定と各順位。記録開始前や未取得は補完しません。','ki-note'),controls,pick,status,list);modal.addEventListener('close',()=>modal.remove());document.body.append(modal);modal.showModal();
+   function paint(){const d=docs[Number(pick.value)||0];list.replaceChildren();if(!d){status.textContent='保存した観測はまだありません。';return;}
+    status.textContent=new Date(d.recordedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST ／ '+d.rows.length+'件'+(d.kind==='raw'?'・過去の実測のみ（順位未保存）':'・保存時点の3指標');
+    const row=(vals,header=false)=>{const e=node('div');e.style.cssText='display:grid;grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr));gap:4px;padding:6px 3px;border-bottom:1px solid #dce5df;overflow-wrap:anywhere;font-size:12px';for(const v of vals)e.append(typeof v==='string'?node(header?'b':'span',v):v);list.append(e);};
+    row(['配信者','同時視聴者','実質（推定）','実力（推定）'],true);
+    for(const r of d.rows){const who=node('a',r.name||r.id);if(/^(?:u[1-9]\d{0,14}|s[a-z0-9_-]{1,40})$/.test(r.creator))who.href='/rankings/creator?platform=kick&id='+encodeURIComponent(r.creator)+'&slug='+encodeURIComponent(r.id);
+     row([who,...viewerModes.map(k=>{const n=node('span');n.append(node('b',Number.isSafeInteger(r[k])?fmt(r[k])+'人':'未取得'),node('br'),node('small',Number.isSafeInteger(r[k+'Rank'])?fmt(r[k+'Rank'])+'位':'順位未保存'));return n;})]);}
+   }
+   pick.onchange=paint;
+   async function load(older){if(busy)return;busy=true;more.disabled=latest.disabled=true;status.textContent='取得中…';try{const u=new URL('/api/kick-viewer-rank-archive',location.origin);if(older&&cursor)u.searchParams.set('before',cursor);const response=await fetch(u,{cache:'no-store'});if(!response.ok)throw Error('archive');const d=await response.json();if(d.status!=='ok'||!Array.isArray(d.rows))throw Error('archive');docs=d.rows;cursor=d.nextCursor;pick.replaceChildren();for(const [i,x] of docs.entries()){const o=node('option',new Date(x.recordedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+(x.kind==='raw'?'・実測のみ':''));o.value=String(i);pick.append(o);}more.hidden=!cursor;paint();}catch{status.textContent='保存ランキングを取得できません。再取得してください。';}finally{busy=false;more.disabled=latest.disabled=false;}}
+   void load(false);
+  }
   function reset(){mode='';document.body.classList.remove('ki-mode');if(host)host.hidden=true;for(const b of nav?.querySelectorAll('button')||[])b.setAttribute('aria-pressed','false');}
   function select(m){mode=m;signature='';render(latestRows,current,true);}
   function render(rows,p,force=false){current=p;latestRows=rows||[];const isKick=p==='kick';if(isKick&&dialog?.open)paintCandles291();const main=document.querySelector('.wrap>main'),right=document.querySelector('.wrap>.side'),menu=document.querySelector('.wrap .nav')||document.querySelector('.wrap>aside:first-child');if(!main||!right||!menu)return;
@@ -2610,7 +2626,7 @@ function raidRow(x){const row=node('div',null,'ki-raid');row.append(node('span',
     document.body.classList.toggle('ki-mode',!!mode);host.hidden=!mode;for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.kiMetric===mode));if(!mode)return;
     const title=main.querySelector('#title');if(title)title.textContent='Kick｜'+titles[mode]+(viewerModes.includes(mode)?'ランキング':'');if(!force&&host.dataset.sig===sig)return;host.dataset.sig=sig;host.replaceChildren();const box=node('div',null,'ki-box');box.append(node('h2',titles[mode]),node('p','実測がある項目は暫定値から表示し、観測が増えると推定を更新します。欠測・古い値は未判定です。'));if(viewerModes.includes(mode)){
       const tabs=node('div',null,'ki-viewer-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','視聴者ランキング指標');
-      for(const m of viewerModes){const b=btn(viewerNames[m],()=>select(m));b.dataset.viewerRankTab=m;b.setAttribute('aria-pressed',String(m===mode));tabs.append(b);}const refresh=btn('ランキング更新',()=>document.getElementById('refresh')?.click());refresh.dataset.viewerRankRefresh='1';box.append(tabs,refresh,viewerGuide());
+      for(const m of viewerModes){const b=btn(viewerNames[m],()=>select(m));b.dataset.viewerRankTab=m;b.setAttribute('aria-pressed',String(m===mode));tabs.append(b);}const refresh=btn('ランキング更新',()=>document.getElementById('refresh')?.click());refresh.dataset.viewerRankRefresh='1';const saved297=btn('3指標の保存履歴',openRankArchive297);saved297.dataset.viewerArchive297='1';box.append(tabs,refresh,saved297,viewerGuide());
       const rows=ranked[mode],known=rows.filter(x=>x.rank!==null).length;
       box.append(node('p','比較可能 '+known+'件 ／ 未判定 '+(rows.length-known)+'件 ・ 同数は同順位 ・ 未判定は順位対象外'));
       for(const {r,rank,previous} of rows){const line=node('div',null,'ki-viewer-rank-row');line.dataset.rank=rank===null?'unknown':String(rank);line.dataset.id=r.id;line.dataset.viewerMetric=mode;const v=value(r,mode);line.dataset.value=rank===null?'':String(v);

@@ -137,6 +137,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   const growthRow={kind:'viewer-growth',confirmed:false,id:'growth-old',name:'3日前の増加記録',start:growthAt-60000,beforeAt:growthAt-15000,at:growthAt,before:10,after:15,delta:5};
   data['/api/kick-raid-archive']={status:'ok',retention:'no-expiry',rows:[raidSaved],nextCursor:raidKey,growth:{status:'ok',retention:'no-expiry',rows:[growthRow],nextCursor:growthKey}};
 
+  data['/api/kick-viewer-rank-archive']={status:'ok',retention:'no-expiry',rows:[{recordedAt:now,kind:'rank',rows:[{id:'kicktest',creator:'skicktest',name:'Kick配信者',start:Date.parse(startedAt),at:now,raw:99,real:95,power:87,rawRank:1,realRank:2,powerRank:3}]}],nextCursor:null};
   data['/api/kick-viewer-observations']={status:'ok',observedAt:now,tracks:[{id:'kicksecond',start:Date.parse(startedAt),points:[[now-120000,40],[now-60000,45],[now-1000,55]]}],events:[{id:'earlier-stream',name:'共有観測テスト',start:now-500000,at:now-10000,before:20,after:45,delta:25}]};
   data['/api/kick-team-rosters']={status:'ok',sources:[{kind:'kickers',source:TEAM_SOURCES.kickers.url,checkedAt:now,teams:{'キッカーズ':['kicktest'],'キッカーズ2':['kicksecond'],'キッカーズ3':['unrelated'],'キッカーズマネ':['unrelated2']}},{kind:'rhap',source:TEAM_SOURCES.rhap.url,checkedAt:now,teams:{'ラプッカーズ':['kicktest']}},{kind:'asukkers',source:'https://evil.invalid',checkedAt:now,teams:{'アスッカーズ':['kicktest']}}]};
   data['/api/kick-events']={live:{status:'ok',checkedAt:now,rows:[]},upcoming:{status:'ok',checkedAt:now,rows:[{id:'japan-event',title:'日本語公式イベント284',phase:'upcoming',url:'https://kick.com/events/japan-event',japaneseLanguage:true,japanLocation:'unknown',japanDomestic:false,thumbnailUrl:'https://content.kick.com/public/events/promo/banners/fixture.png',startAt:now+86400000,endAt:now+2*86400000,host:'host',hostName:'公式主催者293',category:'Pachinko',description:'公式イベント説明293'},{id:'foreign-event',title:'海外開催イベント284',phase:'upcoming',url:'https://kick.com/events/foreign-event',japaneseLanguage:true,japanLocation:'foreign',japanDomestic:false}]}};
@@ -447,6 +448,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    // The graph renders actual distinct observations.
 
    await page.locator('[data-ki-metric="raw"]').click();
+   await page.locator('[data-viewer-archive297]').click();const saved297=page.locator('#kick-rank-archive297');await saved297.getByText('99人').waitFor();assert.match(await saved297.innerText(),/99人.*1位.*95人.*2位.*87人.*3位/s);assert.ok(await saved297.evaluate(n=>n.scrollWidth<=n.clientWidth+1));await saved297.getByRole('button',{name:'閉じる ×'}).click();await saved297.waitFor({state:'detached'});
    await page.locator('#kiCenter').getByRole('button',{name:'視聴者推移・AI分析'}).first().click();
    assert.match(await page.locator('.ki-dialog').innerText(),/同時視聴者の観測推移/);
    assert.match(await page.locator('.ki-dialog').innerText(),/現在の推定・観測平均・最大/);assert.match(await page.locator('.ki-dialog').innerText(),/レイド候補補正/);assert.match(await page.locator('.ki-dialog').innerText(),/この配信のレイド受送信候補・保存履歴/);
