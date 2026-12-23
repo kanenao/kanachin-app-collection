@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {rankingDay,validateRankingHeartbeat,rankingSourceSummary,rankingAudienceHtml,rankingHeartbeatRoute,rankingAdminRoute} from '../rankings/ranking-admin.mjs';
+import {rankingDay,validateRankingHeartbeat,rankingSourceSummary,rankingAudienceHtml,rankingHeartbeatRoute,rankingAdminRoute,rankingOperations313} from '../rankings/ranking-admin.mjs';
 const day=Date.parse('2026-12-14T23:59:59+09:00'),secret='A'.repeat(40),origin='https://example.test';
 assert.equal(rankingDay(day+1000),rankingDay(day)+1);
 const valid={session:'a'.repeat(32),surface:'next',view:'kick'};
@@ -24,10 +24,11 @@ await rankingHeartbeatRoute(ping(origin,{...valid,view:'nico'}),env,()=>day);
 assert.equal(writes[0][1],writes[1][1]);
 await rankingHeartbeatRoute(ping(),env,()=>day+1000);assert.notEqual(writes[0][1],writes[2][1]);
 const admin=auth=>new Request(origin+'/api/ranking-admin',{headers:auth?{authorization:'Bearer '+secret}:{}});
-let reads=0;const readSource=async()=>{reads++;return frames};
+let reads=0;const monitor={status:'ok',...frames,serverInfo:{version:'hybrid-v0.5.196',archiveReady:true,archiveMigrationComplete:false,monitor:{load:{at:day-1000,cpu:17,memory:64,host:'private'},history:[{platform:'nico',at:day-1000,fetchedAt:day-2000,count:100,status:'ok',version:'hybrid-v0.5.196',secret:'private'},{platform:'kick',at:day-1000,fetchedAt:day-2000,count:51,status:'ok',version:'hybrid-v0.5.196'}]}}};
+const readSource=async()=>{reads++;return monitor};
 assert.equal((await rankingAdminRoute(admin(false),env,{clock:()=>day,readSource})).status,401);assert.equal(reads,0);
 const result=await (await rankingAdminRoute(admin(true),env,{clock:()=>day,readSource})).json();
-assert.equal(result.metrics.visitors,2);assert.equal(result.metrics.active,1);assert.equal(result.metricsStatus,'ok');assert.equal(result.source[0].entries,1);
+assert.equal(result.metrics.visitors,2);assert.equal(result.metrics.active,1);assert.equal(result.metricsStatus,'ok');assert.equal(result.source[0].entries,1);assert.equal(reads,1);assert.equal(result.operations.version,'0.5.196');assert.equal(result.operations.load.cpu,17);assert.equal(result.operations.load.host,undefined);assert.equal(result.operations.history.length,1);assert.equal(result.operations.history[0].secret,undefined);assert.equal(rankingOperations313(monitor,day+90001).load,null);assert.equal(rankingOperations313(null,day),null);
 assert.equal((await (await rankingAdminRoute(admin(true),{...env,RANKING_AUDIENCE_ENABLED:'0'},{clock:()=>day})).json()).metrics,null);
 console.log('Ranking admin auth, privacy, JST rollover, deduplication and opt-in telemetry passed');
 
@@ -39,6 +40,7 @@ assert.ok(worker.includes('rankingAudienceHtml(rankingNextHtml,await rankingAnal
 assert.ok(worker.includes('url.pathname==="/api/ranking-admin"'));
 assert.ok(worker.includes('url.pathname==="/rankings/admin"'));
 const adminHtml=readFileSync(new URL('../rankings/ranking-admin.html',import.meta.url),'utf8');
+assert.ok(readFileSync(new URL('../rankings/v23.html',import.meta.url),'utf8').includes('href="/rankings/admin" id="rankingAdmin313"'));assert.ok(adminHtml.includes('直近30日'));assert.ok(adminHtml.includes('operations313'));
 new Function(adminHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);
 console.log('Stable worker wiring and administrator page script validated');
 
