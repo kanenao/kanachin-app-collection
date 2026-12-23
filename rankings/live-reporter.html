@@ -41,7 +41,7 @@ small,.note,details{font-size:13px;color:#48617b}.note{line-height:1.75}details 
 <div style="padding:12px;background:#edf5ff;border:1px solid #b8d1eb;border-radius:8px"><h3>運用方法：まずこれだけ確認</h3><p><b>1　番組名と公開数値のAI分析</b>：設定不要。ランキングの全取得番組を自動で記事・速報・新聞・おすすめ・AI総合に反映します。</p><p><b>2　映像・音声・コメントも全自動</b>：自宅PCで初回だけ取材プログラムを準備し、下の接続キーを発行します。設定手順に従い、許可された番組を対象に「--targets all --authorized」で連続巡回を開始します。PCでプログラムを開いたままにしてください。接続キーだけでは稼働しません。全番組の同時録画ではありません。</p><p><b>3　1番組の手動取材</b>：下の共有操作は手動用です。全自動巡回中は不要です。</p></div>
 <div style="padding:12px;background:#fff5dd;border:1px solid #c08230;border-radius:8px" role="note"><b>自宅サーバー停止中の簡易運用</b><p>取得可能な公式公開データだけで公開ランキング・簡易ニュース・新聞を継続します。映像・音声・コメント本文は未分析です。公式データも取得できない場合は取得待ちと表示し、記事や数字を作りません。復旧後は自動で通常表示へ戻ります。</p><a href="/rankings/next" target="_blank" rel="noopener noreferrer">公開ランキング・簡易版の確認 ↗</a></div>
 <p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noopener noreferrer">自動取材の設定手順 ↗</a></p>
-<p>接続キーは30日間有効で、公開コメントの抜粋取得と定型記事の掲載に使えます。発行すると前のキーは無効になります。秘密のまま自宅PCに入力し、不要になったら解除してください。</p>
+<p>接続キーと取材結果は自宅サーバーに保存します。旧方式のキーは再発行が必要です。接続キーは30日間有効で、公開コメントの抜粋取得と定型記事の掲載に使えます。発行すると前のキーは無効になります。秘密のまま自宅PCに入力し、不要になったら解除してください。</p>
 <div class="actions"><button id="issue">接続キーを発行</button><button class="stop" id="revoke">接続を解除</button></div>
 <input readonly id="deviceToken" type="password" autocomplete="off" hidden aria-label="自動取材の接続キー">
 <button hidden id="copyToken">キーをコピー</button><p id="deviceMsg" role="status"></p>
@@ -85,7 +85,7 @@ small,.note,details{font-size:13px;color:#48617b}.note{line-height:1.75}details 
 'use strict';
 const by=id=>document.getElementById(id);
 const fields=['headline','news','paper'];
-const errors={auth:'管理者のログイン期限が切れました。管理画面から入り直してください。',busy:'別の取材を処理中です。約1分後に再試行します。',limit:'本日のAI取材回数の上限です。',model:'AIの原稿作成に失敗しました。次の取材で再試行します。',ended:'配信終了、別の配信枠、または最新のランキングが取得できないため停止しました。',media:'映像または音声の区間を確認できません。再度共有してください。',expired:'観測期限が切れたか、新しい取材結果が届きました。',text:'見出しと本文の長さや個人情報、URLの混入を確認してください。',unavailable:'AIに接続できません。'};
+const errors={auth:'管理者のログイン期限が切れました。管理画面から入り直してください。',busy:'別の取材を処理中です。約1分後に再試行します。',limit:'本日のAI取材回数の上限です。',model:'AIの原稿作成に失敗しました。次の取材で再試行します。',ended:'配信終了、別の配信枠、または最新のランキングが取得できないため停止しました。',media:'映像または音声の区間を確認できません。再度共有してください。',expired:'観測期限が切れたか、新しい取材結果が届きました。',text:'見出しと本文の長さや個人情報、URLの混入を確認してください。',storage:'自宅サーバーの取材保存に接続できません。サーバーの更新・復旧後に再試行してください。',origin:'このページを開き直して再試行してください。',unavailable:'AIに接続できません。'};
 const say=(s,bad=false)=>{by('status').textContent=s;by('status').dataset.bad=String(bad);};
 const stamp=t=>new Date(t).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'});
 let sessions=[],current=null,capture=null,generation=0,editing=false,latest=null,loading=false;
@@ -106,7 +106,9 @@ function controls(){
 async function api(data,signal){
  const r=await fetch('/admin/live-reporter'+(data?'':'/list'),{method:data?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:signal||AbortSignal.timeout(45000),
  headers:data?{'Content-Type':'application/json','X-Live-Reporter':'1'}:{},body:data?JSON.stringify(data):undefined});
- const result=await r.json();
+ if(r.status===401)throw Error('auth');
+ if(r.status===403)throw Error('origin');
+ const result=await r.json().catch(()=>{throw Error(r.status>=500?'storage':'unavailable');});
  if(!r.ok||result.error)throw Error(result.error||'unavailable');return result;
 }
 function resetDraft(){
@@ -263,11 +265,13 @@ async function publish(remove){
 async function device(issue){
  if(!confirm(issue?'以前のキーを無効化して接続キーを発行しますか？':'自宅PCからの自動取材を解除しますか？'))return;
  const input=by('deviceToken');
+ by('issue').disabled=by('revoke').disabled=true;
  try{
   const data=await api({action:issue?'agent-issue':'agent-revoke'});
   input.value=data.token||'';input.hidden=by('copyToken').hidden=!input.value;
   by('deviceMsg').textContent=issue?'キーはこの画面で一度だけ取得できます。':'接続を解除しました。';
- }catch{by('deviceMsg').textContent='操作に失敗しました。再ログインしてください。';}
+ }catch(e){by('deviceMsg').textContent=errors[e.message]||'通信できませんでした。しばらくしてから再試行してください。';}
+ finally{by('issue').disabled=by('revoke').disabled=false;}
 }
 by('issue').onclick=()=>device(true);by('revoke').onclick=()=>device(false);
 by('copyToken').onclick=async()=>{

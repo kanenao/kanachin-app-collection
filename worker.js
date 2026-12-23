@@ -1,3 +1,4 @@
+import {relayReporter320} from "./rankings/reporter-home-320.mjs";
 import {ARCHIVE_SCOPES308,validLegacyCursor308,legacyArchivePage308,homeArchiveUrl308} from "./rankings/home-archive-relay.mjs";
 import {saveCreatorDirectory307,migrateCreatorDirectory307,searchCreatorDirectory307,validSearchCursor307,eventDirectoryRows307} from "./rankings/creator-search.mjs";
 import creatorSearchHtml307 from "./rankings/creator-search.html";
@@ -2961,16 +2962,12 @@ async function liveReporterRequest(request,env,ctx){
    }catch{}
    return reportSessions(frames,now);
   },
-  store:async(action,payload)=>{
-   const res=await deskHub(ctx).fetch('https://internal/desk-report-'+action,{method:'POST',body:JSON.stringify(payload)});
-   if(!res.ok)throw Error('report store unavailable');
-   return res.json();
-  },
+  store:(action,payload)=>relayReporter320(HOME_RANKING_ORIGIN,env.KICK_CLIENT_SECRET,action,payload),
   comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,
    publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl})
  };
  const handler=new URL(request.url).pathname==='/api/live-reporter-agent'?agentRoute:reportRoute;
- try{return await handler(request,io);}catch{return adminResponse('{"error":"unavailable"}',503,{'content-type':'application/json'});}
+ try{return await handler(request,io);}catch{return adminResponse('{"error":"storage"}',503,{'content-type':'application/json'});}
 }
 async function liveDeskResponse(request,env,ctx){
  if(request.method!=="GET")return new Response(null,{status:405,headers:{allow:"GET"}});
@@ -2979,9 +2976,14 @@ async function liveDeskResponse(request,env,ctx){
   const key=new Request(new URL("/__cache/live-ai-desk-v1",url.origin));
   const cached=await caches.default.match(key);
   if(cached)return cached;
-  const d=await (await deskHub(ctx).fetch("https://internal/desk-read")).json();
+  const [desk,reports]=await Promise.allSettled([
+   (async()=>{const r=await deskHub(ctx).fetch("https://internal/desk-read");if(!r.ok)throw Error('desk');return r.json();})(),
+   relayReporter320(HOME_RANKING_ORIGIN,env.KICK_CLIENT_SECRET,'read',{})
+  ]);
+  if(desk.status==='rejected'&&reports.status==='rejected')return json({status:'unavailable'},503,'no-store');
+  const d={...(desk.status==='fulfilled'?desk.value:{status:'waiting',plans:{},changes:{}}),reports:reports.status==='fulfilled'?reports.value:[],reportStorage:reports.status==='fulfilled'?'home':'unavailable'};
   // A visit can wake a cold production desk. The same global lease covers cron.
-  if(url.hostname==="kanachin-app-collection.kanenao0224.workers.dev" && (!d.at || Date.now()-d.at>240000)){
+  if(desk.status==='fulfilled'&&url.hostname==="kanachin-app-collection.kanenao0224.workers.dev" && (!d.at || Date.now()-d.at>240000)){
    ctx.waitUntil(refreshLiveDesk(env,ctx).catch(()=>{}));
   }
   const response=json(d,200,"public, max-age=15");
