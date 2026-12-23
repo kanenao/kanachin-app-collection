@@ -2960,7 +2960,7 @@ async function liveReporterRequest(request,env,ctx){
   html:reportHtml,ai:env.AI,reply:adminResponse,agentToken,authorized:()=>kickAdminAuthorized(request,env),
   list:async()=>{
    const source=new Request(new URL('/api/home-ranking-data',request.url));
-   const snapshot=await (await enhancedHomeRanking(source,ctx,env)).json();
+   const snapshot=await (await enhancedHomeRanking(source,null,env)).json(); // reporter reads existing home snapshot; do not enqueue redundant archive work
    const now=Date.now(),frames={...snapshot.frames};
    const missing=['nico','kick'].filter(p=>{
     const f=frames[p],age=now-Date.parse(f?.fetchedAt);

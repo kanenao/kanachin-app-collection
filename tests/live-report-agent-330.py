@@ -4,7 +4,7 @@ from email.message import Message
 ns={'__name__':'agent_test'}
 exec(compile(Path('tools/live-report-agent.py').read_text(),'agent','exec'),ns)
 now=ns['millis']();ns['capture']=lambda s:(b'fake-image',b'fake-audio',now)
-ns['labels']=lambda *a,**kw:{'scene':'talk','voice':'explain','chat':'cheer'}
+ns['labels336']=lambda *a,**kw:{'scene':'talk','voice':'explain','chat':'cheer','precision':'local-v2','frames':4,'claims':{'audio':'野菜を切る手順について説明'}} if a[2] else {'scene':'unknown','voice':'unknown','chat':'unknown'}
 session={'p':'nico','id':'lv123456','start':now-100000}
 for texts, expected in [([], 'unknown'),(['fixture'], 'cheer')]:
  calls=[]
@@ -17,7 +17,7 @@ for texts, expected in [([], 'unknown'),(['fixture'], 'cheer')]:
 calls=[]
 def api_empty(d):
  calls.append(d);return {'texts':[]}
-assert ns['report'](session,api_empty,lambda _: '', 'gemma3:4b')[0]=='audio-unavailable'
+assert ns['report'](session,api_empty,lambda _: '', 'gemma3:4b')[0]=='model-unavailable'
 assert len(calls)==1
 h=Message();h['Retry-After']='85';e=HTTPError(ns['API'],429,'test',h,None)
 assert ns['retry_delay'](e,1)==85 and ns['retry_delay'](e,3)==120

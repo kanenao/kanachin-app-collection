@@ -90,7 +90,7 @@ export async function inferReport(ai,d,comments){
 // Keep small, already-published observations by exact broadcast session on the home server.
 const chronologyDays335=7*86400000,chronologyMax335=360,chronologySamples335=6;
 function observation335(item){
- if(item?.precision!=='local-v1'||item.model!=='Whisper ＋ Ollama（自宅PC）'||!Number.isSafeInteger(item.at)||!Number.isSafeInteger(item.start)||item.at<item.start)return null;
+ if(!['local-v1','local-v2'].includes(item?.precision)||item.model!=='Whisper ＋ Ollama（自宅PC）'||!Number.isSafeInteger(item.at)||!Number.isSafeInteger(item.start)||item.at<item.start)return null;
  const sources=Array.isArray(item.precisionSources)?[...new Set(item.precisionSources.filter(k=>['video','audio'].includes(k)))]:[];
  if(!sources.length||typeof item.news!=='string'||item.news.length>400||typeof item.headline!=='string'||item.headline.length>80)return null;
  return {at:item.at,headline:item.headline,summary:item.news,sources,coverage:Array.isArray(item.coverage)?item.coverage.filter(k=>['video','audio','comments'].includes(k)):[]};
@@ -127,7 +127,7 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
  if(action==='local-article'){
   const item=payload.item;
   if(!valid(item)||item.at<=(state.cancelled||0))return {error:'expired'};
-  if(state.items.some(x=>key(x)===key(item)&&(x.approved||x.at>=item.at||x.precision==='local-v1'&&item.precision!=='local-v1')))return {published:false};
+  if(state.items.some(x=>key(x)===key(item)&&(x.approved||x.at>=item.at||['local-v1','local-v2'].includes(x.precision)&&!['local-v1','local-v2'].includes(item.precision))))return {published:false};
   replace(keepChronology335(state,item,now));await storage.put('reports-v1',state);return {published:true};
  }
  if(action==='save'){
@@ -210,6 +210,21 @@ export function precisionClaim332(value){if(typeof value!=='string')return '';co
 const commentPattern332={cheer:/頑張|がんば|応援|ファイト|いけー/i,laugh:/w{2,}|草|笑/i,question:/[?？]|どうやって|なぜ|なんで|ですか|ますか|教えて/i,surprise:/びっくり|驚|まじか|すごい|ええっ/i,hello:/こんにちは|こんばんは|おはよう|初見/i,advice:/したほうが|してみ|おすすめ|試して/i,congratulate:/おめでとう|祝/i,thanks:/ありがとう|感謝/i,agree:/そうだね|わかる|同意|確かに|その通り/i};
 export function commentHints332(rows){const counts={};for(const k of Object.keys(commentPattern332))counts[k]=0;for(const r of (Array.isArray(rows)?rows:[]).slice(0,20)){if(typeof r?.body!=='string')continue;const text=r.body.normalize('NFKC').slice(0,64);for(const [k,p] of Object.entries(commentPattern332))if(p.test(text))counts[k]++;}return counts;}
 function precisionDetails332(codes,pending){if(pending?.window!=='adjacent'||codes?.precision!=='local-v1'||codes.frames!==3||!codes.claims||typeof codes.claims!=='object'||Array.isArray(codes.claims))return {};const detail={};if(pick(scenes,codes.scene)){const text=precisionClaim332(codes.claims.video);if(text)detail.video=text;}if(pick(voices,codes.voice)){const text=precisionClaim332(codes.claims.audio);if(text)detail.audio=text;}return detail;}
+function precisionArticle336(session,raw,pending){
+ if(pending?.window!=='adjacent'||pending.sampleMs!==24000||raw?.precision!=='local-v2'||raw.frames!==4||!raw.claims||typeof raw.claims!=='object'||Array.isArray(raw.claims))return null;
+ const detail={};
+ for(const k of ['audio','video']){const text=precisionClaim332(raw.claims[k]);if(text&&(k==='audio'?pick(voices,raw.voice):pick(scenes,raw.scene)))detail[k]=text;}
+ if(!Object.keys(detail).length)return null;
+ const coverage=Object.keys(detail),intervals=Object.fromEntries(coverage.map(k=>[k,{from:session.to-24000,to:session.to}]));
+ const n=hintCount332(pending,raw.chat),chat=n?pick(reactions,raw.chat):null;
+ if(chat&&pending.times.length){coverage.push('comments');intervals.comments={from:pending.times[0],to:pending.times.at(-1)};}
+ const audio=detail.audio?'発言内容（AIによる聞き取り・間接要約）：'+detail.audio+'。':'発話の具体内容は未確認。';
+ const video=detail.video?'画面での観測（AIによる照合）：'+detail.video+'。':'映像の具体内容は未確認。';
+ const near=chat?'近接コメント'+pending.times.length+'件のうち、'+chat+'を示す表現'+n+'件（全体の反応・同時性は未確認）。':'コメントの具体的な反応は未確認。';
+ const headline=(detail.audio?'発話｜'+detail.audio:'映像｜'+detail.video);
+ const note='約24秒の取得サンプルで、音声と映像を別々に分析し、根拠を再照合できた内容のみ掲載。配信全体や発言の事実性は未確認です。';
+ return {p:session.p,id:session.id,start:session.start,at:session.to,expires:session.to+precisionTTL332,coverage,intervals,model:'Whisper ＋ Ollama（自宅PC）',precision:'local-v2',frames:4,sampleMs:24000,precisionSources:Object.keys(detail),commentWindow:'adjacent',localPartial:coverage.length<3,headline,news:audio+video+near,paper:audio+'\n'+video+'\n'+near+'\n'+note,approved:false};
+}
 function hintCount332(pending,chat){const n=Object.hasOwn(reactions,chat||'')?pending.commentHints?.[chat]:null;return Number.isSafeInteger(n)&&n>0&&n<=pending.times.length?n:0;}
 function precisionArticle332(auto,detail,made,codes,pending){
  const video=detail.video?'映像の具体観測（AI推定）：'+detail.video+'。':'映像の分類：'+made.labels.scene+'。';
@@ -227,6 +242,7 @@ function deviceTelemetry330(s,now){
   stage:['list','comments','report'].includes(s?.stage)?s.stage:null,notice:deviceNotices330.has(s?.notice)?s.notice:null,noticeAt:at(s?.noticeAt),
   attempts:n(s?.attempts),noComments:n(s?.noComments),commentSamples:n(s?.commentSamples),lastCommentAt:at(s?.lastCommentAt),lastCommentCount:n(s?.lastCommentCount),
   lastProgram:s?.lastProgram&&['nico','kick'].includes(s.lastProgram.p)&&validId(s.lastProgram.p,s.lastProgram.id)?s.lastProgram:null,
+  agentVersion:s?.agentVersion==='v5'?'v5':null,precisePublished:n(s?.precisePublished),lastPreciseAt:at(s?.lastPreciseAt),
   lastPublishedAt:at(s?.lastPublishedAt),published:n(s?.published),lastResult:['published','retained','expired','input','no-comments','comment-unavailable','comments','busy'].includes(s?.lastResult)?s.lastResult:null,lastResultAt:at(s?.lastResultAt)};
 }
 async function deviceStore(storage,action,payload,now){
@@ -243,6 +259,7 @@ async function deviceStore(storage,action,payload,now){
  if(action==='device-check'){
   const stage=['list','comments','report'].includes(payload.stage)?payload.stage:null,notice=deviceNotices330.has(payload.notice)?payload.notice:null;
   let dirty=false;
+  if(payload.agentVersion==='v5'&&state.agentVersion!=='v5'){state.agentVersion='v5';dirty=true;}
   if(!state.lastSeen||now-state.lastSeen>=20000||stage&&stage!==state.stage){state.lastSeen=now;if(stage)state.stage=stage;dirty=true;}
   if(notice&&notice!==state.notice){state.notice=notice;state.noticeAt=now;dirty=true;}
   if(payload.reserve){
@@ -254,7 +271,7 @@ async function deviceStore(storage,action,payload,now){
  }
  if(action==='device-pending'){
   const meta=payload.meta,parts=String(meta?.key||'').split('|');
-  if(parts.length!==3||!['nico','kick'].includes(parts[0])||!validId(parts[0],parts[1])||!Array.isArray(meta.times)||meta.times.length>20||!Number.isSafeInteger(Number(parts[2]))||Number(parts[2])<=0||!Number.isSafeInteger(meta.to)||Number(parts[2])>meta.to||meta.times.some(t=>!Number.isSafeInteger(t)||t<Math.max(Number(parts[2]),meta.to-(meta.window==='adjacent'?45000:12000))||t>meta.to))return {error:'input'};
+  if(parts.length!==3||!['nico','kick'].includes(parts[0])||!validId(parts[0],parts[1])||!Array.isArray(meta.times)||meta.times.length>20||!Number.isSafeInteger(Number(parts[2]))||Number(parts[2])<=0||!Number.isSafeInteger(meta.to)||Number(parts[2])>meta.to||(meta.sampleMs===24000&&(meta.window!=='adjacent'||meta.to-24000<Number(parts[2])))||meta.times.some(t=>!Number.isSafeInteger(t)||t<Math.max(Number(parts[2]),meta.to-(meta.window==='adjacent'?45000:12000))||t>meta.to))return {error:'input'};
   state.lastCommentAt=now;state.lastCommentCount=meta.times.length;state.lastProgram={p:parts[0],id:parts[1]};
   if(meta.times.length){state.pending=meta;bump('commentSamples');mark('comments');}else{state.pending=meta.window==='adjacent'?meta:null;bump('noComments');mark(meta.commentUnavailable===true?'comment-unavailable':'no-comments');}
   await storage.put(id,state);
@@ -262,8 +279,9 @@ async function deviceStore(storage,action,payload,now){
  }
  if(action==='device-publish'){
   const pending=state.pending;
+  if(state.lastCompleted336?.key===key(payload)&&state.lastCompleted336.to===payload.to&&okTime(payload.to,now,180000))return {published:state.lastCompleted336.published,replayed:true};
   if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000)){mark('expired');await storage.put(id,state);return {error:'expired'};}
-  const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-12000,to:pending.to};
+  const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-(pending.sampleMs===24000?24000:12000),to:pending.to};
   const comments=pending.times.map(at=>({at}));
   const raw=payload.codes||{},detail=precisionDetails332(raw,pending),precise=Object.keys(detail).length>0,codes=precise?{...raw,chat:hintCount332(pending,raw.chat)?raw.chat:'unknown'}:raw,made=composeReport({...session,comments,speech:true},codes);
   let auto=made.auto;
@@ -275,10 +293,12 @@ async function deviceStore(storage,action,payload,now){
   }
   if(auto&&!precise&&raw.frames===3&&pending.window==='adjacent')auto={...auto,frames:3,paper:auto.paper.replace('映像を2回取り出し、同じ区間の音声と照らし合わせました。','映像を3コマ構成で取り出し、同じ取得サンプルの音声と照らし合わせました。').replace('この時間帯に取得した','取得時刻付近で取得した')};
   if(auto&&precise)auto=precisionArticle332(auto,detail,made,codes,pending);
+  if(raw.precision==='local-v2'||pending.sampleMs===24000)auto=precisionArticle336(session,raw,pending);
   if(!auto){mark('input');await storage.put(id,state);return {error:'input'};}
   state.pending=null;
   const result=await reportStore(storage,'local-article',{item:{...auto,model:'Whisper ＋ Ollama（自宅PC）'}},now);
-  if(result.published){state.lastPublishedAt=now;bump('published');mark('published');}else mark(result.error==='expired'?'expired':'retained');
+  state.lastCompleted336={key:key(payload),to:payload.to,published:result.published===true};
+  if(result.published){state.lastPublishedAt=now;bump('published');if(['local-v1','local-v2'].includes(auto.precision)){state.lastPreciseAt=now;bump('precisePublished');}mark('published');}else mark(result.error==='expired'?'expired':'retained');
   await storage.put(id,state);return result;
  }
  return {error:'action'};
@@ -290,16 +310,17 @@ export async function agentRoute(request,io){
  const hash=await deviceId(token);
  const d=await readReportBody(request);
  if(!['list','comments','report'].includes(d?.action))return json({error:'input'},400);
- const check=await io.store('device-check',{hash,reserve:d.action==='comments',stage:d.action,notice:d.notice});
+ const check=await io.store('device-check',{hash,reserve:d.action==='comments',stage:d.action,notice:d.notice,agentVersion:d.agentVersion});
  if(check.error)return json(check,check.error==='auth'?401:429);
  const sessions=await io.list();
  if(d.action==='list')return json({sessions:sessions.map(({id,p,start})=>({id,p,start}))});
  const session=sessions.find(x=>x.p===d.p&&x.id===d.id&&x.start===d.start);
- if(!session||d.to-12000<session.start||!okTime(d.to,Date.now(),d.action==='report'?180000:45000))return json({error:'ended'},409);
+ const sampleMs=d.sampleMs===24000?24000:12000;
+ if(!session||d.to-(d.action==='comments'?sampleMs:12000)<session.start||!okTime(d.to,Date.now(),d.action==='report'?180000:45000))return json({error:'ended'},409);
  if(d.action==='comments'){
   const adjacent=d.window==='adjacent',from=Math.max(session.start,d.to-(adjacent?45000:12000));
   let rows,commentUnavailable=false;try{rows=await io.comments({...session,from,to:d.to});}catch(e){if(e?.message==='rate-limited')return json({error:'busy'},429);if(!adjacent)return json({error:'unavailable'},502);rows=[];commentUnavailable=true;}
-  const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at),...(adjacent?{window:'adjacent',commentUnavailable,commentHints:commentHints332(rows)}:{})}});
+  const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at),...(adjacent&&sampleMs===24000?{sampleMs}:{}),...(adjacent?{window:'adjacent',commentUnavailable,commentHints:commentHints332(rows)}:{})}});
   if(!saved.ok)return json({error:'auth'},401);
   return json({texts:rows.map(x=>x.body),...(commentUnavailable?{commentUnavailable:true}:{})});
  }
