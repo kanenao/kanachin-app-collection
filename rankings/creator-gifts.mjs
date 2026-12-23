@@ -3,6 +3,7 @@ const EVENT='creator-gift-event-302:',META='creator-gift-meta-302:',SUPPORT='cre
 const uid=x=>/^[1-9]\d{0,14}$/.test(String(x??''))?String(x):'';
 const creator=x=>typeof x==='string'&&/^[uc][1-9]\d{0,14}$/.test(x);
 const keyOK=x=>typeof x==='string'&&/^20\d{4}-(?:giftevent|nicoadevent|event)-[a-z0-9_-]{1,100}$/i.test(x)&&!x.includes('-kohaku-');
+const kohakuHistory318=k=>typeof k==='string'&&/^20\d{2}(?:0[1-9]|1[0-2])-kohaku-(?:aka|shiro)$/.test(k);
 const metricOK=x=>x==='gift'||x==='advertising';
 const rankOK=x=>Number.isSafeInteger(x)&&x>0&&x<=1000000;
 const pointsOK=x=>Number.isSafeInteger(x)&&x>=0;
@@ -10,7 +11,7 @@ const stamp=x=>typeof x==='number'?x:Date.parse(x);
 const atOK=(x,now)=>Number.isSafeInteger(x)&&x>0&&x<=now+30000;
 const text=(x,n=200)=>typeof x==='string'?x.trim().slice(0,n):'';
 function url(x){try{const u=new URL(x);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&['blog.nicovideo.jp','audition.nicovideo.jp','koken.nicovideo.jp','nicolive-img.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp','ir.cdn.nimg.jp'].includes(u.hostname)?u.href:null;}catch{return null;}}
-const cursorOK=(id,c)=>typeof c==='string'&&c.startsWith(EVENT+id+':')&&keyOK(c.slice((EVENT+id+':').length));
+const cursorOK=(id,c)=>typeof c==='string'&&c.startsWith(EVENT+id+':')&&(keyOK(c.slice((EVENT+id+':').length))||kohakuHistory318(c.slice((EVENT+id+':').length)));
 export const validGiftCursor302=cursorOK;
 function mergeMeta(a,b){if(!a)return b;
  const prefer=b.priority>=a.priority&&b.phaseAt>=a.phaseAt||b.phaseAt>a.phaseAt+1800000;
@@ -46,8 +47,8 @@ function mergeEvent(prev,x){
 }
 export async function saveCreatorGifts302(storage,batch){
  const entries=[];
- for(const x of (batch?.meta||[]).slice(0,120))if(keyOK(x.key)&&metricOK(x.metric))entries.push([META+x.key,x,'meta']);
- for(const x of (batch?.observations||[]).slice(0,60000))if(creator(x.creator)&&keyOK(x.key)&&rankOK(x.rank)&&pointsOK(x.points))entries.push([EVENT+x.creator+':'+x.key,x,'event']);
+ for(const x of (batch?.meta||[]).slice(0,120))if((keyOK(x.key)||batch.historyOnly318===true&&kohakuHistory318(x.key)&&x.period==='ended'&&x.metric==='gift')&&metricOK(x.metric))entries.push([META+x.key,x,'meta']);
+ for(const x of (batch?.observations||[]).slice(0,60000))if(creator(x.creator)&&(keyOK(x.key)||batch.historyOnly318===true&&kohakuHistory318(x.key)&&x.officialEnded318===true&&x.metric==='gift')&&rankOK(x.rank)&&pointsOK(x.points))entries.push([EVENT+x.creator+':'+x.key,x,'event']);
  for(const x of (batch?.support||[]).slice(0,24000))if(creator(x.creator))entries.push([SUPPORT+x.creator,x,'support']);
  for(let i=0;i<entries.length;i+=80){const e=entries.slice(i,i+80),old=await storage.get(e.map(x=>x[0])),write={};for(const [k,x,kind] of e){const p=old.get(k);let n;
   if(kind==='meta')n=mergeMeta(p,x);else if(kind==='event')n=mergeEvent(p,x);else{n={...p,creator:x.creator};for(const field of ['gift','advertising'])if(x[field]&&(!p?.[field]||x[field].at>=p[field].at))n[field]=x[field];}

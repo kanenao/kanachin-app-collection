@@ -264,7 +264,7 @@ function giftEventCard302(r){
  const box=node('article',null,'gift-event302');box.dataset.metric=r.metric;box.dataset.key=r.key;box.dataset.phase=r.period||'unknown';const head=node('div',null,'gift-head302'),copy=node('div'),image=giftImage302(r.banner);if(image)head.append(image);
  const title=node('b',r.title||r.key),href=giftUrl302(r.url);if(href){const a=node('a',title.textContent);a.href=href;a.target='_blank';a.rel='noopener noreferrer';title.replaceChildren(a);}
  const phase=r.period==='active'?'開催中・参加記録あり':r.period==='ended'?'終了':r.period==='upcoming'?'開催予定':'開催状況未確認';copy.append(node('span',r.metric==='advertising'?'ニコニ広告':'ギフト','badge'),node('span',phase,'badge'+(r.period==='active'?' live':'')),node('br'),title);head.append(copy);box.append(head);
- const grid=node('div',null,'metrics');grid.append(metric(r.latestCurrent?'現在の観測順位':'最終観測順位',fmt(r.rank),'位',date(r.at)),metric('観測ポイント',fmt(r.points),'pt'),metric('最高観測順位',fmt(r.bestRank),'位'),metric('観測最大ポイント',fmt(r.peakPoints),'pt'));if(Number.isSafeInteger(r.finalRank))grid.append(metric('公式確定順位',fmt(r.finalRank),'位',fmt(r.finalPoints)+' pt'));box.append(grid,node('p','観測 '+date(r.firstAt)+' ～ '+date(r.at)+(r.end?' ｜ 開催終了 '+date(r.end):''),'chart-source'));if(r.period==='active'&&!r.latestCurrent)box.append(node('p','最新順位は未確認。最後に保存した参加記録を表示しています。','muted'));return box;
+ const grid=node('div',null,'metrics');grid.append(metric(r.latestCurrent?'現在の観測順位':'最終観測順位',fmt(r.rank),'位',date(r.at)),metric('観測ポイント',fmt(r.points),'pt'),metric('最高観測順位',fmt(r.bestRank),'位'),metric('観測最大ポイント',fmt(r.peakPoints),'pt'));if(Number.isSafeInteger(r.finalRank))grid.append(metric('公式確定順位',fmt(r.finalRank),'位',fmt(r.finalPoints)+' pt'));box.append(grid,node('p','観測 '+date(r.firstAt)+' ～ '+date(r.at)+(r.end?' ｜ 開催終了 '+date(r.end):''),'chart-source'));if(r.period==='ended'&&!Number.isSafeInteger(r.finalRank))box.append(node('p','終了済み・公式の最終確定順位は未確認。取得できた観測順位を表示しています。','muted'));if(r.period==='active'&&!r.latestCurrent)box.append(node('p','最新順位は未確認。最後に保存した参加記録を表示しています。','muted'));return box;
 }
 function renderGift302(){
  if(p!=='nico')return;const d=giftData302||{},support=$('giftSupport302'),events=$('giftEvents305'),recent=$('giftRecent302');
@@ -276,7 +276,9 @@ function renderGift302(){
  const unique=new Map((d.rows||[]).map(r=>[r.key,r]));for(const r of d.current||[])unique.set(r.key,r);
  const list=[...unique.values()].sort((a,b)=>Number(b.period==='active')-Number(a.period==='active')||(a.period==='active'&&b.period==='active'?a.rank-b.rank:(b.end||b.at||0)-(a.end||a.at||0))||String(a.key).localeCompare(String(b.key)));
  const active=list.filter(r=>r.period==='active').length;
- $('giftParticipationCount305').textContent='表示中 '+fmt(list.length)+'件（開催中の参加記録 '+fmt(active)+'件 ／ 過去・その他 '+fmt(list.length-active)+'件）'+(giftCursor302?' ｜ さらに過去の保存記録あり':'');
+ const er=d.endedRecovery,erMessage=er&&Number.isSafeInteger(er.pending)&&Number.isSafeInteger(er.stored)?' ｜ 公式終了イベント回収 '+(er.pending?'処理中（残 '+fmt(er.pending)+'件）':'取得済み範囲')+' ／ 保存順位 延べ'+fmt(er.stored)+'件（全配信者合計）'+(er.unavailable||er.partial?' ｜ 未取得分あり':''):'';
+
+ $('giftParticipationCount305').textContent='表示中 '+fmt(list.length)+'件（開催中の参加記録 '+fmt(active)+'件 ／ 過去・その他 '+fmt(list.length-active)+'件）'+(giftCursor302?' ｜ さらに過去の保存記録あり':'')+erMessage;
  for(const r of list)events.append(giftEventCard302(r));
  if(!list.length)events.append(node('p','取得済みの参加イベントはまだありません。開催中・過去の順位が取得でき次第表示します。','empty'));
  for(const r of d.recent||[]){const line=node('div',null,'gift-item302'),image=giftImage302(r.thumbnail),body=node('div');if(image)line.append(image);body.append(node('b',r.name+'　'+fmt(r.points)+' pt'),node('br'),node('small',date(r.at)+(r.program?' ｜ '+r.program:''),'muted'));line.append(body);recent.append(line);}
