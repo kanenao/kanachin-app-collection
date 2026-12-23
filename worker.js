@@ -1,3 +1,4 @@
+import {extraPrograms,savePrograms,restorePrograms} from "./rankings/ai-backup.mjs";
 import {migrateViewerArchive297,saveViewerArchive297,readViewerArchive297,validViewerQuery297} from "./rankings/kick-viewer-archive.mjs";
 import {readCreatorInsights294} from "./rankings/creator-insights.mjs";
 import {dailyRanks293,saveDailyRanks293,readDailyRanks293,validDailyCursor293,jstDay293} from "./rankings/creator-daily.mjs";
@@ -490,7 +491,7 @@ function kickJapaneseDisplay197(id,original){
  const cursor=payload.pagination?.next_cursor; if(cursor!=null&&(typeof cursor!=="string"||cursor.length>2048))throw Error("Kickページ情報が不正");
  return {entries,cursor:cursor||null,complete:cursor===null||cursor==="",excluded};
 }
-function rankKick(rows){const unique=new Map();for(const row of rows){if(!unique.has(row.id)||row.viewers>unique.get(row.id).viewers)unique.set(row.id,row);}return [...unique.values()].sort((a,b)=>b.viewers-a.viewers||a.id.localeCompare(b.id)).slice(0,10);}
+function rankKick(rows,limit=10){const unique=new Map();for(const row of rows){if(!unique.has(row.id)||row.viewers>unique.get(row.id).viewers)unique.set(row.id,row);}return [...unique.values()].sort((a,b)=>b.viewers-a.viewers||a.id.localeCompare(b.id)).slice(0,limit);}
 let token=null;
 async function fetchBounded(url,options={},max=MAX_BYTES){
  const signal=AbortSignal.timeout(9000);
@@ -570,14 +571,14 @@ function parseKickPublic(html){
  });
 }
 function diagnostic(error){const msg=String(error?.message||"");return /^HTTP \d{3}$/.test(msg)?msg:error?.name==="TimeoutError"||error?.name==="AbortError"?"タイムアウト":msg==="取得上限超過"?"応答サイズ上限":"通信・形式エラー";}
-async function publicKickRanking(reason){
+async function publicKickRanking(reason,limit=10){
  const primaryUrl="https://ikioi-ranking.com/v/kick",detailUrl="https://www.chikuwachan.com/live/KCK/";
  const [primary,detail]=await Promise.all([
   fetchBounded(primaryUrl,{headers:{accept:"text/html"}}).then(html=>parseArchiveRanking(html,"kick")).catch(()=>[]),
   fetchBounded(detailUrl,{headers:{accept:"text/html"}}).then(parseKickPublic).catch(()=>[])
  ]);
- if(primary.length)return {source:"勢いランキング・Kick",sourceUrl:primaryUrl,complete:false,metric:"公開データ・参考同時視聴者数順",fetchedAt:new Date().toISOString(),entries:mergeKickDurations(rankKick(primary),detail),notice:reason};
- if(detail.length)return {source:"ちくわちゃん・Kick",sourceUrl:detailUrl,complete:false,metric:"参考掲載順・日本語判定未確認",fetchedAt:new Date().toISOString(),entries:detail.slice(0,10),notice:reason};
+ if(primary.length)return {source:"勢いランキング・Kick",sourceUrl:primaryUrl,complete:false,metric:"公開データ・参考同時視聴者数順",fetchedAt:new Date().toISOString(),entries:mergeKickDurations(rankKick(primary,limit),detail),notice:reason};
+ if(detail.length)return {source:"ちくわちゃん・Kick",sourceUrl:detailUrl,complete:false,metric:"参考掲載順・日本語判定未確認",fetchedAt:new Date().toISOString(),entries:detail.slice(0,limit),notice:reason};
  return {status:"unconfigured",message:reason+"／公開ランキングからも取得できません。",entries:[]};
 }
 
@@ -1122,21 +1123,21 @@ function directNicoList(raw){
  return [...known.values()].filter(r=>!rejected.has(r.id));
 }
 function directNicoWatch(raw,id){for(const payload of directNicoPayloads(raw)){const p=directNicoWrappedProgram(payload?.data?.program?payload.data:payload);const r=directNicoProgram(p);if(r?.id===id&&r.confirmed)return r;}return null;}
-async function collectDirectNico(read,limit=10,watchLimit=3,offset=0){
+async function collectDirectNico(read,limit=10,watchLimit=3,offset=0,keep=limit){
  const urls=[["公式ランキング","https://live.nicovideo.jp/ranking"],["公式おすすめ一覧","https://live.nicovideo.jp/front/api/v1/recommend-contents?recipe=live_top_guest&v=2&site=nicolive&content_meta=true&frontend_id=9"],["公式RSS","https://live.nicovideo.jp/recent/rss?tab=live"]];
  const rows=new Map(),pending=new Map(),diagnostics=[];let pause=0;
  function add(r){if(r.confirmed){const old=rows.get(r.id);if(!old)rows.set(r.id,r);else for(const k of ["name","startedAt","profileUrl","userId","channelId","providerKind","visitors","comments","advertising","gift","thumbnail"])if((old[k]==null||old[k]==="")&&r[k]!=null&&r[k]!=="")old[k]=r[k];pending.delete(r.id);}else if(!rows.has(r.id)&&!pending.has(r.id))pending.set(r.id,r);}
  for(const [name,url] of urls){if(rows.size>=limit||pause)break;try{const raw=await read(url);const parsed=directNicoList(raw);for(const r of parsed)add(r);diagnostics.push({source:name,count:parsed.filter(r=>r.confirmed).length,candidates:parsed.length,reason:parsed.length?"取得済み":"番組データなし"});}catch(e){const reason=/^HTTP \d{3}$/.test(e?.message||"")?e.message:"通信・形式エラー";diagnostics.push({source:name,count:0,reason});if(/^HTTP (403|429)$/.test(reason))pause=300000;}}
  if(!pause&&rows.size<limit&&pending.size){const list=[...pending.values()],start=Math.max(0,offset)%list.length,n=Math.min(watchLimit,list.length,limit-rows.size);for(let i=0;i<n;i++){const candidate=list[(start+i)%list.length];try{const verified=directNicoWatch(await read("https://live.nicovideo.jp/watch/"+candidate.id),candidate.id);if(verified)add(verified);}catch(e){if(/^HTTP (403|429)$/.test(e?.message||"")){pause=300000;break;}}}}
- const output=[...rows.values()].slice(0,limit).map(({confirmed,...r})=>r);
+ const output=[...rows.values()].slice(0,keep).map(({confirmed,...r})=>r);
  return {rows:output,diagnostics,pause,source:"ニコニコ生放送・公式直接取得",partial:output.length<limit};
 }
 let directNicoPauseUntil=0;
-async function nicoRanking(origin){
+async function nicoRanking(origin,keep=10){
  const pauseKey=new Request(origin+"/__cache/nico-direct-pause-r118");
  try{const cached=await caches.default.match(pauseKey);if(cached){const value=await cached.json();if(Number.isFinite(value.until))directNicoPauseUntil=Math.max(directNicoPauseUntil,value.until);}}catch{}
  if(Date.now()<directNicoPauseUntil)return {status:"error",message:"ニコ生公式取得制限・再試行待ち",entries:[]};
- const result=await collectDirectNico(url=>fetchBounded(url,{headers:{accept:"text/html,application/json,application/rss+xml"}},2*1024*1024),10,3,Math.floor(Date.now()/60000)*3);
+ const result=await collectDirectNico(url=>fetchBounded(url,{headers:{accept:"text/html,application/json,application/rss+xml"}},2*1024*1024),10,3,Math.floor(Date.now()/60000)*3,keep);
  if(result.pause){directNicoPauseUntil=Date.now()+result.pause;try{await caches.default.put(pauseKey,json({until:directNicoPauseUntil},200,"public, max-age="+Math.ceil(result.pause/1000)));}catch{}}
  if(!result.rows.length)return {status:"error",message:"ニコ生公式直接取得失敗（"+result.diagnostics.map(x=>x.source+": "+x.reason).join("／")+"）",entries:[],sourceDiagnostics:result.diagnostics};
  const rows=result.rows.map(r=>({...r,liveId:r.id,thumbnailUrl:r.thumbnail}));
@@ -1144,12 +1145,12 @@ async function nicoRanking(origin){
  const entries=rows.map(r=>({...r,thumbnail:r.providerKind==="channel"?(r.programThumbnails?.[0]||""):r.thumbnailUrl||r.thumbnail||"",momentum:null}));
  return {source:result.source,sourceUrl:"https://live.nicovideo.jp/ranking",directNico:true,complete:false,fallback:result.partial,metric:"公式公開データ・独自総合勢い（取得済み候補）",sourceDiagnostics:result.diagnostics,fetchedAt:new Date().toISOString(),entries};
 }
-async function kickRanking(env){
- if(!env.KICK_CLIENT_ID||!env.KICK_CLIENT_SECRET)return publicKickRanking("Kick公式API認証未設定");
+async function kickRanking(env,limit=10){
+ if(!env.KICK_CLIENT_ID||!env.KICK_CLIENT_SECRET)return publicKickRanking("Kick公式API認証未設定",limit);
  const access=await kickToken(env);let cursor=null,complete=false,excluded=0;const seen=new Set(),rows=[];
  for(let page=0;page<3;page++){const url=new URL("https://api.kick.com/public/v2/livestreams");url.searchParams.set("limit","1000");url.searchParams.set("language_code","ja");if(cursor)url.searchParams.set("cursor",cursor);
  const result=kickPage(JSON.parse(await fetchBounded(url,{headers:{authorization:"Bearer "+access,accept:"application/json"}})));rows.push(...result.entries);excluded+=result.excluded;cursor=result.cursor;if(!cursor){complete=result.complete;break;}if(seen.has(cursor))break;seen.add(cursor);}
- return {source:"Kick公式API",sourceUrl:"https://kick.com/",complete:complete&&excluded===0,metric:"日本語配信・同時視聴者数順",fetchedAt:new Date().toISOString(),entries:rankKick(rows)};
+ return {source:"Kick公式API",sourceUrl:"https://kick.com/",complete:complete&&excluded===0,metric:"日本語配信・同時視聴者数順",fetchedAt:new Date().toISOString(),entries:rankKick(rows,limit)};
 }
 function kickChatTime(value){
  if(typeof value!=="string")return NaN;
@@ -2912,7 +2913,7 @@ async function refreshLiveDesk(env,ctx,snapshot292=null){
   const data=sampleDesk(primary,null,Date.now());
   if(!data.kick||!data.nico){
    try{
-    const res=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot");
+    const res=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot?all=1");
     const backup=sampleDesk(null,rankedBackup(await res.json()),Date.now());
     return {...backup,...data};
    }catch{}
@@ -2926,7 +2927,18 @@ async function liveReporterRequest(request,env,ctx){
   list:async()=>{
    const source=new Request(new URL('/api/home-ranking-data',request.url));
    const snapshot=await (await enhancedHomeRanking(source,ctx,env)).json();
-   return reportSessions(snapshot.frames,Date.now());
+   const now=Date.now(),frames={...snapshot.frames};
+   const missing=['nico','kick'].filter(p=>{
+    const f=frames[p],age=now-Date.parse(f?.fetchedAt);
+    return f?.status!=='ok'||f.stale||!Number.isFinite(age)||age>180000;
+   });
+   if(missing.length)try{
+    const ns=ctx.exports.RankingLiveHub;
+    const res=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot?all=1");
+    const fallback=rankedBackup(await res.json());
+    for(const p of missing)frames[p]=fallback[p];
+   }catch{}
+   return reportSessions(frames,now);
   },
   store:async(action,payload)=>{
    const res=await deskHub(ctx).fetch('https://internal/desk-report-'+action,{method:'POST',body:JSON.stringify(payload)});
@@ -3071,7 +3083,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/ranking-fallback"&&request.method==="GET"){
   try{
    const ns=ctx.exports.RankingLiveHub;
-   const result=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot");
+   const result=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot?all=1");
    return json(rankedBackup(await result.json(),url.searchParams.get("service")));
   }catch{return json({status:"pending"});}
  }
@@ -3088,13 +3100,17 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(type==="kick"&&url.searchParams.get("stream")==="1")return kickRankingStream(request,env);
  return rankingResponse(request,env,type);
 }};
-async function rankingResponse(request,env,type,emit=null){
- const url=new URL(request.url),[key,backup]=rankingCacheKeys(url.origin,type);
+async function rankingResponse(request,env,type,emit=null,wide=false){
+ const url=new URL(request.url),[key,backup]=rankingCacheKeys(url.origin,type).map(req=>wide?new Request(req.url+"&ai-roster=1"):req);
  async function previousRanking(){for(const candidate of [backup])try{const saved=await caches.default.match(candidate);if(saved){const data=await saved.json();const age=Date.now()-Date.parse(data.fetchedAt);if(data.entries?.length&&age>=0&&age<=900000)return json({...data,stale:true},200);}}catch{}return null;}
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  try{
-  let data=type==="nico"?await nicoRanking(url.origin):await kickRanking(env).catch(e=>publicKickRanking("Kick公式API: "+diagnostic(e)));
+  const count=wide?(type==="nico"?100:50):10;
+  let data=type==="nico"?await nicoRanking(url.origin,count):await kickRanking(env,count).catch(e=>publicKickRanking("Kick公式API: "+diagnostic(e),count));
+  const extra=wide?extraPrograms(data,type):[];
+  if(wide&&Array.isArray(data.entries))data.entries=data.entries.slice(0,10);
   if(type==="kick"&&(!data.status||data.status==="ok")){if(emit)emit({status:"ok",...data});data=await enrichKickPublicMetrics(data,url.origin,env,emit);}
+  if(extra.length)data.extraPrograms=extra;
   const ok=!data.status||data.status==="ok";
   if(!ok){const previous=await previousRanking();if(previous)return previous;}
   const response=json(ok?{status:"ok",...data}:data,data.status==="error"?502:200,ok?"public, max-age=10":"no-store");
@@ -3102,13 +3118,13 @@ async function rankingResponse(request,env,type,emit=null){
   return response;
  }catch(e){const previous=await previousRanking();if(previous)return previous;return json({status:"error",message:(type==="nico"?"ニコ生":"Kick")+"取得失敗: "+diagnostic(e),entries:[]},502);}
 }
-function kickRankingStream(request,env){
+function kickRankingStream(request,env,wide=false){
  const encoder=new TextEncoder();let closed=false;
  const body=new ReadableStream({
   start(controller){
    const emit=value=>{if(!closed)controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));};
    // Do not return the pending collection promise from start: allow early frames to be read.
-   (async()=>{try{const result=await rankingResponse(request,env,"kick",emit);emit({...await result.json(),done:true});}
+   (async()=>{try{const result=await rankingResponse(request,env,"kick",emit,wide);emit({...await result.json(),done:true});}
     catch{try{emit({status:"error",message:"Kickランキング通信失敗",done:true});}catch{}}
     finally{if(!closed){closed=true;controller.close();}}})();
   },
@@ -3136,8 +3152,8 @@ export class RankingFeed extends WorkerEntrypoint{
  async fetch(request){
   const path=new URL(request.url).pathname;
   const target=new Request(RANKING_ORIGIN+path);
-  if(path==="/kick")return kickRankingStream(new Request(RANKING_ORIGIN+"/api/rankings/kick?stream=1"),this.env);
-  if(path==="/nico")return rankingResponse(new Request(RANKING_ORIGIN+"/api/rankings/nico"),this.env,"nico");
+  if(path==="/kick")return kickRankingStream(new Request(RANKING_ORIGIN+"/api/rankings/kick?stream=1"),this.env,true);
+  if(path==="/nico")return rankingResponse(new Request(RANKING_ORIGIN+"/api/rankings/nico"),this.env,"nico",null,true);
   if(path==="/nico-stats"){const input=request.method==="POST"?await request.json():null;return nicoStatisticsStream(new Request(RANKING_ORIGIN+"/api/nico-statistics?stream=1"),input);}
   return json({status:"error"},404);
  }
@@ -3401,7 +3417,11 @@ export class RankingLiveHub extends DurableObject{
   if(internal.hostname==="internal"&&internal.pathname==="/ranking-error-log"){const key="ranking-error-log-v1";if(request.method==="GET")return json({retentionDays:7,entries:nextErrorLog191(await this.ctx.storage.get(key),null).rows},200,"no-store");if(request.method!=="POST")return new Response(null,{status:405});let entry;try{entry=await request.json();}catch{return new Response(null,{status:400});}await this.ctx.storage.transaction(async txn=>{const next=nextErrorLog191(await txn.get(key),entry);if(next.changed)await txn.put(key,next.rows);});return new Response(null,{status:204});}
   if(internal.hostname==="internal"&&internal.pathname==="/admin-budget"&&request.method==="GET")return json(rankingBudgetView(await this.ctx.storage.get("budget"),Date.now(),!this.clients().length,this.running),200,"no-store");
   if(internal.hostname==="internal"&&["/rankings-warm","/nico-warm"].includes(internal.pathname)&&request.method==="POST"){const now=Date.now(),b=liveBudget(await this.ctx.storage.get("budget"),now),last=await this.ctx.storage.get("lastStart")||0;if(!this.running){await this.updateBudgetNotice(b,!this.clients().length);if(this.clients().length&&b.allowed)await this.schedule(nextLiveStart(last,now));else if(idleBudgetAllowed(b))await this.schedule(idleNextStart(last,now));}return new Response(null,{status:204});}
-  if(internal.hostname==="internal"&&["/nico-snapshot","/rankings-snapshot"].includes(internal.pathname)&&request.method==="GET"){const saved=await this.ctx.storage.get("snapshot"),stats=this.stats.size?[...this.stats.values()]:saved?.stats||[],now=Date.now();const nico=rankingSnapshot(this.latest.get("nico")||saved?.nico,"nico",stats,now),kick=rankingSnapshot(this.latest.get("kick")||saved?.kick,"kick",[],now);for(const [kind,frame] of [["nico",nico],["kick",kick]])if(frame)frame.sharedTrend=this.trends.get(kind)||saved?.trends?.[kind]||null;return json(internal.pathname==="/nico-snapshot"?(nico||{status:"pending",entries:[]}):{status:nico||kick?"ok":"pending",nico,kick,checkedAt:now},200,"no-store");}
+  if(internal.hostname==="internal"&&["/nico-snapshot","/rankings-snapshot"].includes(internal.pathname)&&request.method==="GET"){const saved=await this.ctx.storage.get("snapshot"),stats=this.stats.size?[...this.stats.values()]:saved?.stats||[],now=Date.now();const nico=rankingSnapshot(this.latest.get("nico")||saved?.nico,"nico",stats,now),kick=rankingSnapshot(this.latest.get("kick")||saved?.kick,"kick",[],now);
+   if(internal.pathname==="/rankings-snapshot"&&internal.searchParams.get("all")==="1"){
+    await Promise.allSettled([restorePrograms(this.ctx.storage,"nico",nico),restorePrograms(this.ctx.storage,"kick",kick)]);
+   }
+   for(const [kind,frame] of [["nico",nico],["kick",kick]])if(frame)frame.sharedTrend=this.trends.get(kind)||saved?.trends?.[kind]||null;return json(internal.pathname==="/nico-snapshot"?(nico||{status:"pending",entries:[]}):{status:nico||kick?"ok":"pending",nico,kick,checkedAt:now},200,"no-store");}
   if(internal.hostname==="internal"&&internal.pathname==="/ranking-notices"&&request.method==="GET"){const b=liveBudget(await this.ctx.storage.get("budget"),Date.now());if(!this.running)await this.updateBudgetNotice(b,!this.clients().length);return json({status:"ok",notices:await this.notices()},200,"no-store");}
   if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return new Response("WebSocket required",{status:426});
   if(this.noticeClients().length>=200)return new Response("接続上限",{status:503});
@@ -3463,6 +3483,7 @@ export class RankingLiveHub extends DurableObject{
     const info=rankingFrameNotice(kind,frame);if(info||kind==="nico"||frame.done===true)await this.setNotice(kind,info);
     if(frame.status==="ok"&&Array.isArray(frame.entries)&&Number.isFinite(Date.parse(frame.fetchedAt))){
      const old=this.latest.get(kind);if(old&&Date.parse(old.fetchedAt)>Date.parse(frame.fetchedAt))return;
+     if(frame.extraPrograms)await savePrograms(this.ctx.storage,kind,frame).catch(()=>{});
      this.latest.set(kind,frame);this.broadcast(kind,{...frame,sharedTrend:this.trends.get(kind)||null});
     }else this.broadcast("rank-error",{platform:kind,message:frame.message||(kind==="nico"?"ニコ生":"Kick")+"取得再試行待ち"});
    };
