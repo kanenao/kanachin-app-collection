@@ -35,9 +35,11 @@ small,.note,details{font-size:13px;color:#48617b}.note{line-height:1.75}details 
 <main>
 <section class="full" role="status"><span id="phase">待機中</span><span id="status">配信一覧を取得しています。</span></section>
 <section style="grid-column:1/-1">
-<details>
+<details open>
 <summary style="font-size:16px;font-weight:bold;cursor:pointer;color:var(--accent)">全番組の自動取材を設定（自宅PC）</summary>
 <p>番組名と数値のAI分析は設定不要です。映像・音声・コメントも順番に分析する場合は、許可された配信を対象に自宅PCで取材プログラムを起動してください。タブの共有は不要です。</p>
+<div style="padding:12px;background:#edf5ff;border:1px solid #b8d1eb;border-radius:8px"><h3>運用方法：まずこれだけ確認</h3><p><b>1　番組名と公開数値のAI分析</b>：設定不要。ランキングの全取得番組を自動で記事・速報・新聞・おすすめ・AI総合に反映します。</p><p><b>2　映像・音声・コメントも全自動</b>：自宅PCで初回だけ取材プログラムを準備し、下の接続キーを発行します。設定手順に従い、許可された番組を対象に「--targets all --authorized」で連続巡回を開始します。PCでプログラムを開いたままにしてください。接続キーだけでは稼働しません。全番組の同時録画ではありません。</p><p><b>3　1番組の手動取材</b>：下の共有操作は手動用です。全自動巡回中は不要です。</p></div>
+<div style="padding:12px;background:#fff5dd;border:1px solid #c08230;border-radius:8px" role="note"><b>自宅サーバー停止中の簡易運用</b><p>取得可能な公式公開データだけで公開ランキング・簡易ニュース・新聞を継続します。映像・音声・コメント本文は未分析です。公式データも取得できない場合は取得待ちと表示し、記事や数字を作りません。復旧後は自動で通常表示へ戻ります。</p><a href="/rankings/next" target="_blank" rel="noopener noreferrer">公開ランキング・簡易版の確認 ↗</a></div>
 <p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noopener noreferrer">自動取材の設定手順 ↗</a></p>
 <p>接続キーは30日間有効で、公開コメントの抜粋取得と定型記事の掲載に使えます。発行すると前のキーは無効になります。秘密のまま自宅PCに入力し、不要になったら解除してください。</p>
 <div class="actions"><button id="issue">接続キーを発行</button><button class="stop" id="revoke">接続を解除</button></div>
@@ -127,8 +129,8 @@ function filter(){
 }
 async function refresh(){
  loading=true;controls();
- try{sessions=(await api()).sessions;filter();say('番組を選び、配信を別タブで開いてください。');}
- catch(e){say(errors[e.message]||'一覧の取得に失敗しました。',true);}
+ try{sessions=(await api()).sessions;filter();say(sessions.length?'一覧取得済み。全自動の場合は上の設定手順へ。手動の場合は番組を選んでください。':'最新の配信一覧を取得できません。公開ランキングでは取得できたデータのみ簡易表示します。',!sessions.length);}
+ catch(e){sessions=[];filter();say(errors[e.message]||'最新一覧を取得できません。公開ランキングの簡易版で取得状況を確認できます。',true);}
  finally{loading=false;controls();}
 }
 function stop(reason,bad=false){
