@@ -4,7 +4,7 @@ module.exports=async function testSeasonal292(browser){
  const html=fs.readFileSync('rankings/v23.html','utf8');
  const code=html.match(/<script id="ranking-seasonal-theme">([\s\S]*?)<\/script>/)?.[1];
  assert.ok(code,'seasonal theme script');
- const select=vm.runInNewContext(code.slice(code.indexOf('const DAY292='),code.indexOf(' const banner='))+';seasonalTheme292');
+ const select=vm.runInNewContext(code.slice(code.indexOf('const DAY292='),code.indexOf(' const clock309='))+';({seasonalTheme292,christmasSnowDate309})');
  const cases=[
   ['2026-11-30T14:59:59Z',null],['2026-11-30T15:00:00Z','christmas'],
   ['2026-12-24T15:00:00Z','christmas'],['2026-12-25T14:59:59Z','christmas'],['2026-12-25T15:00:00Z',null],
@@ -15,8 +15,8 @@ module.exports=async function testSeasonal292(browser){
   ['2027-10-24T14:59:59Z',null],['2027-10-24T15:00:00Z','halloween'],['2027-10-31T15:00:00Z',null],
   ['2028-12-31T15:00:00Z','new-year']
  ];
- for(const [time,id] of cases)assert.equal(select(Date.parse(time))?.id??null,id,time);
- assert.doesNotMatch(code,/\b(?:fetch|XMLHttpRequest|WebSocket|setInterval|localStorage)\b/);
+ for(const [time,id] of cases)assert.equal(select.seasonalTheme292(Date.parse(time))?.id??null,id,time);
+ assert.doesNotMatch(code,/\b(?:fetch|XMLHttpRequest|WebSocket|localStorage)\b/);assert.equal((code.match(/setInterval\(/g)||[]).length,1); for(const [t,expected] of [['2026-12-23T14:59:59Z',false],['2026-12-23T15:00:00Z',true],['2026-12-25T14:59:59Z',true],['2026-12-25T15:00:00Z',false]])assert.equal(select.christmasSnowDate309(Date.parse(t)),expected);
  const context=await browser.newContext({viewport:{width:1480,height:900},timezoneId:'America/Los_Angeles'});
  const page=await context.newPage(),errors=[];
  try{
@@ -38,6 +38,8 @@ module.exports=async function testSeasonal292(browser){
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow');
   };
   await check('christmas',/クリスマス/);
+  assert.equal(await page.locator('#christmasSnow309').isVisible(),true);assert.equal(await page.locator('#christmasSnow309 i').count(),14);assert.match(await page.locator('#clock309').innerText(),/2026\/12\/25/);assert.doesNotMatch(await page.locator('.brand-subtitle').first().innerText(),/試験版/);
+  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#christmasSnow309').isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});
   for(const w of [1480,390,320]){
    await page.setViewportSize({width:w,height:850});
    await check('christmas',/クリスマス/);
@@ -58,7 +60,7 @@ module.exports=async function testSeasonal292(browser){
   ]){
    await page.clock.setFixedTime(new Date(stamp));
    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-   await check(theme,phrase);
+   await check(theme,phrase);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);
   }
   // Set browser's actual simulated clock to 1 second before JST midnight, then let the
   // one seasonal timer fire. This is independent of pageshow and browser timezone.
