@@ -12,6 +12,6 @@ if not exist "live-report-agent.py" (
   exit /b 1
 )
 echo KANACHIN LIVE Reporter
-powershell.exe -NoLogo -NoProfile -Command "$confirm=Read-Host 'If all target streams permit reporting and publication, type YES'; if($confirm -cne 'YES'){Write-Host 'Stopped'; exit 1}; $null=Read-Host 'Copy the connection key on the Reporter web page, then return here and press Enter'; $token=([string](Get-Clipboard -Raw)).Trim(); if($token -notmatch '^(?:[a-f0-9]{64}|v2\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{192})$'){Write-Host 'Invalid key format. Copy the connection key, not the home link key or command.'; exit 2}; $env:LIVE_REPORT_AGENT_TOKEN=$token; try { & './.reporter/Scripts/python.exe' './live-report-agent.py' --targets all --authorized } finally { Remove-Item Env:LIVE_REPORT_AGENT_TOKEN -ErrorAction SilentlyContinue }"
+powershell.exe -NoLogo -NoProfile -Command "$confirm=Read-Host 'If all target streams permit reporting and publication, type YES'; if($confirm.Trim() -ne 'YES'){Write-Host 'Stopped'; exit 1}; $null=Read-Host 'Copy the connection key on the Reporter web page, then return here and press Enter'; $token=([string](Get-Clipboard -Raw)).Trim(); if($token -notmatch '^(?:[a-f0-9]{64}|v2\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{192})$'){Write-Host 'Invalid key format. Copy the connection key, not the home link key or command.'; exit 2}; $env:LIVE_REPORT_AGENT_TOKEN=$token; try { & './.reporter/Scripts/python.exe' './live-report-agent.py' --targets all --authorized } finally { Remove-Item Env:LIVE_REPORT_AGENT_TOKEN -ErrorAction SilentlyContinue }"
 pause
 endlocal

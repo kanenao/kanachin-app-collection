@@ -1,0 +1,65 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>配信取材室｜AIニュース・AI新聞 自動運用</title>
+<style>
+:root{font:15px/1.6 system-ui,sans-serif;color:#163047;background:#f1f5fa;--blue:#075ca9;--line:#d7e2ee;--muted:#53708a}
+*{box-sizing:border-box}html,body{margin:0}header{background:linear-gradient(118deg,#122a43,#144b69);color:white}header>div,main{max-width:1120px;margin:auto;padding:20px}header h1{margin:3px 0;font-size:clamp(19px,4vw,29px)}header p{margin:2px 0;color:#d4edff}header a{color:#c8e8ff}a{color:var(--blue);text-underline-offset:3px}
+main{display:grid;gap:16px}section{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0;overflow-wrap:anywhere}h2,h3,p{margin:0}h2{font-size:17px}h3{font-size:15px}.row,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row{justify-content:space-between}.actions{justify-content:flex-start;margin:12px 0}.chip{background:#e4ebf3;color:#25415b;padding:6px 12px;border-radius:20px;font-weight:750}.chip[data-state=connected]{background:#d9f8e8;color:#136d46}.chip[data-state=stale],.chip[data-state=error]{background:#ffe5d9;color:#97391d}.chip[data-state=waiting]{background:#fff1cd;color:#85540a}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin:14px 0}.metric{padding:13px;border:1px solid var(--line);border-radius:9px;background:#f8fbff;min-width:0}.metric span{font-size:12px;color:var(--muted)}.metric strong{display:block;font-size:clamp(17px,3vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:3px 0}.note{font-size:13px;color:var(--muted)}.notice{padding:10px;border:1px solid #eadbb0;background:#fff9e8;border-radius:7px;color:#735715;margin-top:12px}.list{display:grid;gap:7px;margin-top:10px}.field{display:flex;flex-wrap:wrap;justify-content:space-between;gap:9px;border-bottom:1px solid #e6edf4;padding:8px 0}.field b{text-align:right}.field span{color:var(--muted)}
+button,input{font:inherit;border:1px solid #b8c9da;border-radius:8px;padding:9px 12px;background:white;color:inherit;max-width:100%;min-width:0}button{cursor:pointer;font-weight:650}button:disabled{opacity:.5;cursor:default}.primary{background:var(--blue);color:white;border-color:var(--blue)}.stop{color:#a42d40}.key{width:100%;font-family:ui-monospace,monospace;margin:7px 0}summary{cursor:pointer;font-weight:650;color:var(--blue)}details>p{margin:7px 0}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px}.step{margin:6px 0;padding-left:20px}.muted{color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:700px){header>div,main{padding:12px}.two{grid-template-columns:1fr}section{padding:13px}button,input{font-size:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:9px}}
+</style></head><body>
+<header><div><span class="chip" data-state="connected">自動運用専用</span><h1>配信取材室　AIニュース・AI新聞</h1><p>自宅PCのAI巡回・取得結果・掲載状況を確認</p><div class="row"><a href="/admin">管理ページへ</a><a href="/rankings/next" target="_blank" rel="noopener noreferrer">公開ランキング ↗</a></div></div></header>
+<main>
+<section aria-label="自動取材稼働状況"><div class="row"><h2>自動取材の稼働状況</h2><span class="chip" id="connection" data-state="waiting">確認中</span><button id="refreshStatus" type="button">更新</button></div>
+<p id="statusText" role="status" class="note">自宅取材プログラムからの接続を確認しています。</p>
+<div class="grid"><div class="metric"><span>最終通信（JST）</span><strong id="seen">—</strong></div><div class="metric"><span>処理状態</span><strong id="stage">—</strong></div><div class="metric"><span>最終記事掲載（JST）</span><strong id="publishedAt">—</strong></div><div class="metric"><span>掲載件数・発行後</span><strong id="published">—</strong></div></div>
+<div class="grid"><div class="metric"><span>コメント取得試行</span><strong id="attempts">—</strong></div><div class="metric"><span>コメント取得成功</span><strong id="commentSamples">—</strong></div><div class="metric"><span>コメント未取得</span><strong id="noComments">—</strong></div><div class="metric"><span>直近コメント件数</span><strong id="commentCount">—</strong></div></div>
+<div class="list"><div class="field"><span>直近の対象番組</span><b id="lastProgram">—</b></div><div class="field"><span>サーバーで確認した結果</span><b id="lastResult">—</b></div><div class="field"><span>取材プログラムからの報告（自己申告）</span><b id="notice">—</b></div><div class="field"><span>キー有効期限</span><b id="expires">—</b></div></div>
+<p class="note" id="checked">この画面を開いている間、15秒ごとに確認します。通信が確認できても記事が完成・掲載されたとは限りません。</p>
+<div id="statusWarn" class="notice" hidden></div></section>
+<div class="two"><section><h2>自宅PCとの接続キー</h2><p class="note">キーを発行し、取材プログラムから読み込ませます。再発行すると以前のキーは無効になります。キーはチャットや公開ページに貼らないでください。</p>
+<details id="keyDetails"><summary>自宅接続キー（認証エラー時のみ）</summary><p class="note">ランキングサーバーフォルダーの <code>data/reporter-link-key.txt</code> の64文字を入力してください。ブラウザを閉じると入力内容は消えます。</p><input type="password" class="key" id="homeKey321" autocomplete="off" maxlength="64" aria-label="自宅接続キー"><button type="button" id="checkLink">接続状況を確認</button></details>
+<div class="actions"><button class="primary" type="button" id="issue">接続キーを発行</button><button class="stop" type="button" id="revoke">接続を解除</button></div>
+<input readonly id="deviceToken" class="key" type="password" autocomplete="off" hidden aria-label="自動取材の接続キー">
+<div class="actions"><button type="button" hidden id="copyToken">キーをコピー</button><button type="button" hidden id="showToken" aria-pressed="false">キーを表示・選択</button></div><p id="deviceMsg" role="status" class="note"></p></section>
+<section><h2>自動取材の使い方</h2><ol class="step"><li>取材・掲載を許可された番組を対象にしてください。</li><li>自宅PCで <code>start-reporter.cmd</code> を起動します。</li><li>接続キーをコピーし、黒い画面でEnter。PCのウィンドウは開いたままにします。</li><li>この画面で通信・取得・記事掲載を確認できます。</li></ol><p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noopener noreferrer">設定手順</a></p><p class="note">番組名・公開数値に基づく記事は常時自動更新。映像・音声・コメント取材は自宅PCが順番に巡回します。取材できた資料のみ記事に反映し、コメント未分析や取得失敗は区別します。</p></section></div>
+</main><script>
+'use strict';const by=id=>document.getElementById(id);let busy=false,generation=0;
+const errors={auth:'管理者のログイン期限が切れました。管理ページから入り直してください。',homekey:'自宅サーバーとの認証キーが一致しません。「自宅接続キー」を入力してください。',storage:'自宅サーバーの取材保存に接続できません。復旧後に再試行してください。',origin:'ページを開き直してください。',unavailable:'取材室に接続できません。'};
+const labels={list:'対象一覧確認',comments:'コメント取得',report:'記事生成・掲載確認'};
+const results={published:'記事を掲載',retained:'既存記事を維持',expired:'観測期限切れ',input:'分類内容未確定','no-comments':'同時刻付近のコメント未取得','comment-unavailable':'コメント取得先に接続できず',comments:'コメント取得成功',busy:'取得間隔の制限'};
+const notices={'no-comments':'コメント未取得','media-unavailable':'映像取得不可','audio-unavailable':'音声取得不可','model-unavailable':'AI分類不可','rate-limited':'取得制限・待機','network-error':'通信エラー',published:'記事を掲載',retained:'既存記事を維持',waiting:'待機', 'invalid-data':'取得データ未確定'};
+const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('ja-JP'):'—',stamp=n=>Number.isSafeInteger(n)&&n>0?new Date(n).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+function chip(state,text){by('connection').dataset.state=state;by('connection').textContent=text;}
+async function api(action){
+ const key=by('homeKey321').value.trim();
+ const r=await fetch('/admin/live-reporter',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000),headers:{'Content-Type':'application/json','X-Live-Reporter':'1',...(key?{'X-Home-Reporter-Key':key}:{})},body:JSON.stringify({action})});
+ if(r.status===401)throw Error('auth');if(r.status===403)throw Error('origin');const d=await r.json().catch(()=>{throw Error('storage');});if(!r.ok||d.error)throw Error(d.error||'storage');return d;
+}
+function paint(d){
+ const states={connected:'接続確認済み',stale:'通信が途切れています',waiting:'初回通信待ち',unregistered:'未接続・キー未発行'};chip(d.connection,states[d.connection]||'状況未取得');
+ by('statusText').textContent=d.connection==='connected'?'自宅取材プログラムと通信できています。掲載結果は下の件数で確認してください。':d.connection==='stale'?'2分以上通信がありません。取材処理中・停止・通信障害の可能性があります。':d.connection==='waiting'?'接続キー発行済み。自宅PCの取材プログラムを起動してください。':'接続キーを発行して自宅PCで起動してください。';
+ for(const [id,k] of [['attempts','attempts'],['commentSamples','commentSamples'],['noComments','noComments'],['commentCount','lastCommentCount'],['published','published']])by(id).textContent=fmt(d[k]);
+ by('seen').textContent=stamp(d.lastSeen);by('publishedAt').textContent=stamp(d.lastPublishedAt);by('expires').textContent=stamp(d.expiresAt);
+ by('stage').textContent=labels[d.stage]||'—';by('lastProgram').textContent=d.lastProgram&&['nico','kick'].includes(d.lastProgram.p)?(d.lastProgram.p==='nico'?'ニコニコ':'Kick')+' '+d.lastProgram.id:'—';
+ by('lastResult').textContent=(results[d.lastResult]||'—')+(d.lastResultAt?' ｜ '+stamp(d.lastResultAt):'');by('notice').textContent=(notices[d.notice]||'—')+(d.noticeAt?' ｜ '+stamp(d.noticeAt):'');
+ by('checked').textContent='最終確認 '+stamp(d.checkedAt)+' JST ／ 表示中は15秒ごとに更新';
+ by('statusWarn').hidden=!(['no-comments','comment-unavailable'].includes(d.lastResult)||d.notice==='rate-limited');by('statusWarn').textContent=d.notice==='rate-limited'?'取得制限を受けています。巡回を待機・再試行します。':'コメントを取得できませんでした。取得できた資料のみを区別して掲載します。';
+}
+async function refreshStatus(){
+ if(busy||document.hidden)return;busy=true;const current=generation;by('refreshStatus').disabled=true;
+ try{const d=await api('agent-status');if(current!==generation)return;if(d.status!=='ok')throw Error('storage');paint(d);}
+ catch(e){if(current!==generation)return;chip('error','状態未確認');by('statusText').textContent=errors[e.message]||'稼働状況を取得できません。';if(e.message==='homekey')by('keyDetails').open=true;by('checked').textContent='前回の取得値がある場合は保持しています。現在の稼働は未確認です。';}
+ finally{busy=false;by('refreshStatus').disabled=false;}
+}
+function resetKey(){const input=by('deviceToken');input.type='password';input.value='';input.hidden=by('copyToken').hidden=by('showToken').hidden=true;by('showToken').textContent='キーを表示・選択';by('showToken').setAttribute('aria-pressed','false');}
+async function device(issue){
+ if(!confirm(issue?'以前のキーを無効化して接続キーを発行しますか？':'自宅PCからの自動取材を解除しますか？'))return;generation++;by('issue').disabled=by('revoke').disabled=true;
+ try{const d=await api(issue?'agent-issue':'agent-revoke');resetKey();if(issue&&d.token){const input=by('deviceToken');input.value=d.token;input.hidden=by('copyToken').hidden=by('showToken').hidden=false;by('deviceMsg').textContent='発行しました。コピーまたは表示・選択を使ってください。';}else by('deviceMsg').textContent='接続を解除しました。';}
+ catch(e){by('deviceMsg').textContent=errors[e.message]||'操作できませんでした。';if(e.message==='homekey')by('keyDetails').open=true;}
+ finally{by('issue').disabled=by('revoke').disabled=false;void refreshStatus();}
+}
+function selectToken(){const i=by('deviceToken');i.focus();i.select();try{i.setSelectionRange(0,i.value.length);}catch{}}
+by('showToken').onclick=()=>{const i=by('deviceToken');if(!i.value)return;const show=i.type==='password';i.type=show?'text':'password';by('showToken').textContent=show?'キーを隠す':'キーを表示・選択';by('showToken').setAttribute('aria-pressed',String(show));if(show){selectToken();by('deviceMsg').textContent='選択されたキーをCtrl+Cでコピーしてください。';}};
+by('copyToken').onclick=async()=>{const i=by('deviceToken');if(!i.value)return;try{await navigator.clipboard.writeText(i.value);by('deviceMsg').textContent='コピーしました。';return;}catch{}try{selectToken();if(document.execCommand('copy')){by('deviceMsg').textContent='コピーしました。';return;}}catch{}by('deviceMsg').textContent='自動コピー不可。「キーを表示・選択」からCtrl+Cを押してください。';};
+by('refreshStatus').onclick=by('checkLink').onclick=refreshStatus;by('issue').onclick=()=>device(true);by('revoke').onclick=()=>device(false);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshStatus();});window.addEventListener('pagehide',resetKey);void refreshStatus();setInterval(refreshStatus,15000);
+</script></body></html>
