@@ -9,18 +9,23 @@ const names=['creator-history','creator-search','creator-daily','creator-gifts',
 for(const name of names){let code=fs.readFileSync(path.join(__dirname,name+'.mjs'),'utf8'),exports=[];code=code.replace(/^import\s+({[^}]+})\s+from\s+['"]\.\/([^'"]+)['"];?/gm,(_,binding,file)=>'const '+binding+'=require('+JSON.stringify(file)+');');code=code.replace(/^export\s+(async\s+)?(function|const|let|class)\s+(\w+)/gm,(_,a,b,c)=>{exports.push(c);return (a||'')+b+' '+c;});assert.ok(!/^export\s|^import\s/m.test(code));table[name+'.mjs']=code+'\nObject.assign(module.exports,{'+exports.join(',')+'});';}
 table['./ended-events-318.cjs']=fs.readFileSync(path.join(__dirname,'ended-events-318.cjs'),'utf8');
 table['./downtime-recovery.cjs']=fs.readFileSync(path.join(__dirname,'downtime-recovery.cjs'),'utf8');
+table['./kick-raid-commands-319.cjs']=fs.readFileSync(path.join(__dirname,'kick-raid-commands-319.cjs'),'utf8');
 table['home-archive.cjs']=fs.readFileSync(path.join(__dirname,'home-archive.cjs'),'utf8');
 const loader=`
 const homeArchiveModules308=${JSON.stringify(table)};
 const homeArchiveCache308=new Map();
 function homeArchiveRequire308(name){if(!Object.hasOwn(homeArchiveModules308,name))return require(name);if(homeArchiveCache308.has(name))return homeArchiveCache308.get(name).exports;const mod={exports:{}};homeArchiveCache308.set(name,mod);new Function('require','module','exports',homeArchiveModules308[name])(homeArchiveRequire308,mod,mod.exports);return mod.exports;}
-const homeArchiveApi308=Object.assign({},...${JSON.stringify(names.map(n=>n+'.mjs'))}.map(homeArchiveRequire308),homeArchiveRequire308('home-archive.cjs'));
+const homeArchiveApi308=Object.assign({},...${JSON.stringify(names.map(n=>n+'.mjs'))}.map(homeArchiveRequire308),homeArchiveRequire308('home-archive.cjs'),homeArchiveRequire308('./kick-raid-commands-319.cjs'));
 module.exports.homeArchiveApi308=homeArchiveApi308;
 const baseActiveGiftSource308=module.exports.activeGiftSource193;
 module.exports.activeGiftSource193=function(source){
  source=baseActiveGiftSource308(source);
- const insert="let homeArchiveInstance308=null,homeArchiveTimer308=null;function getHomeArchive308(){if(!homeArchiveInstance308){const la=require('./live-stats.cjs').homeArchiveApi308;homeArchiveInstance308=la.createHomeArchive308(process.env.RANKING_DATA_DIR||require('node:path').join(__rankingBase,'data'),la);}return homeArchiveInstance308;}function homeArchiveTick308(){try{const a=getHomeArchive308(),la=require('./live-stats.cjs').homeArchiveApi308;void a.capture(snapshot,()=>giftNewsResponse180(),()=>nicoGiftEvents.summary(),()=>homeKick.giftRank143(kickFx162),(snap,now)=>la.fullGiftRows308(snap,require('./live-stats.cjs'),now));void a.migrate().catch(()=>{});}catch{}}\\n";
+ const insert="let homeArchiveInstance308=null,homeArchiveTimer308=null;function getHomeArchive308(){if(!homeArchiveInstance308){const la=require('./live-stats.cjs').homeArchiveApi308;homeArchiveInstance308=la.createHomeArchive308(process.env.RANKING_DATA_DIR||require('node:path').join(__rankingBase,'data'),la);}return homeArchiveInstance308;}function homeArchiveTick308(){try{const a=getHomeArchive308(),la=require('./live-stats.cjs').homeArchiveApi308;void a.capture(snapshot,()=>giftNewsResponse180(),()=>nicoGiftEvents.summary(),()=>homeKick.giftRank143(kickFx162),(snap,now)=>la.fullGiftRows308(snap,require('./live-stats.cjs'),now),()=>homeKick.pendingRaidCommands319(),ids=>homeKick.ackRaidCommands319(ids));void a.migrate().catch(()=>{});}catch{}}\\n";
  const patch=(from,to)=>{if(source.split(from).length!==2)throw Error('home archive anchor '+from);source=source.replace(from,()=>to);};
+ // Enrich the existing verified Webhook transaction, not arbitrary/public chat history.
+ patch("PRIMARY KEY(bid,kind,day));');", "PRIMARY KEY(bid,kind,day));');require('./live-stats.cjs').homeArchiveApi308.initKickCommands319(db);");
+ patch("if(Number(result.changes)){if(type!==chat){let before=", "if(Number(result.changes)){if(type===chat)require('./live-stats.cjs').homeArchiveApi308.recordKickCommand319(db,p,targets,at,secret,message);if(type!==chat){let before=");
+ patch("return {sync,handle,apply,health,processEvent,giftFor,", "return {sync,handle,apply,health,processEvent,giftFor,pendingRaidCommands319:()=>require('./live-stats.cjs').homeArchiveApi308.pendingKickCommands319(db),ackRaidCommands319:ids=>require('./live-stats.cjs').homeArchiveApi308.ackKickCommands319(db,ids),");
  patch('function refresh(){',insert+'function refresh(){');
  patch('snapshot={status:n.rows.length','snapshot={homeArchive308:homeArchiveInstance308?homeArchiveInstance308.health():{ready:false},status:n.rows.length');
  patch("if(p==='/api/nico-gift-news')","if(p.startsWith('/api/home-archive/')){try{getHomeArchive308().route(u).then(d=>send(req,res,d,d.status==='error'?400:200)).catch(()=>send(req,res,{status:'unavailable',rows:[]},503));}catch{return send(req,res,{status:'unavailable',rows:[]},503);}return;}if(p==='/api/nico-gift-news')");
