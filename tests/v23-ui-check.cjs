@@ -264,7 +264,19 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    const checkThree=async(board)=>{let dims=null;for(let i=0;i<60;i++){dims=await board.evaluate(n=>{n.scrollTop=0;const row=n.children;if(!n.isConnected||row.length<4)return null;const top=row[0].offsetTop;return {height:n.clientHeight,three:row[2].offsetTop-top+row[2].offsetHeight,four:row[3].offsetTop-top,all:n.scrollHeight,overflow:getComputedStyle(n).overflowY};}).catch(()=>null);if(dims&&dims.height>0&&Math.abs(dims.height-dims.three)<=2&&Math.abs(dims.height-dims.four)<=2&&dims.all>dims.height&&dims.overflow==='auto')break;await page.waitForTimeout(50);}assert.ok(dims&&dims.height>0,JSON.stringify(dims));assert.ok(Math.abs(dims.height-dims.three)<=2,JSON.stringify(dims));assert.ok(Math.abs(dims.height-dims.four)<=2,JSON.stringify(dims));assert.ok(dims.all>dims.height,JSON.stringify(dims));assert.equal(dims.overflow,'auto');};
    assert.equal(await recentBoards.count(),6);
    for(const board of await recentBoards.all())await checkThree(board);
-   for(let i=0;i<6;i++){await recentBoards.nth(i).evaluate(n=>{n.scrollTop=100;});assert.ok(await recentBoards.nth(i).evaluate(n=>n.scrollTop>0));for(let j=i+1;j<6;j++)assert.equal(await recentBoards.nth(j).evaluate(n=>n.scrollTop),0);}
+   // Check independent scrolling atomically so a scheduled paint cannot replace a node between two Playwright calls.
+   const movements=await recentBoards.evaluateAll(nodes=>nodes.map(n=>{
+    n.scrollTop=100;return nodes.map(x=>x.scrollTop);
+   }));
+   assert.equal(movements.length,6);
+   for(const [i,positions] of movements.entries()){
+    assert.ok(positions.slice(0,i+1).every(v=>v>0),JSON.stringify(movements));
+    assert.ok(positions.slice(i+1).every(v=>v===0),JSON.stringify(movements));
+   }
+   await page.locator('button[data-metric="momentum"]').click();
+   await page.locator('button[data-metric="ai"]').click();
+   await page.waitForFunction(()=>document.querySelectorAll('#supportPeriodRows [data-ledger-three281]').length===4);
+   assert.deepEqual(await recentBoards.evaluateAll(ns=>ns.map(n=>n.scrollTop)),movements.at(-1));
    assert.equal(await page.locator('#giftMovementRows>li').count(),ledgerRows.length);
    await page.locator('[data-support-period="1"]').click();
    assert.equal(await page.locator('#supportPeriodRows [data-ledger-three281]').count(),2);
@@ -377,6 +389,20 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await start.first().locator('.ns-title').innerText(),'新着番組283');
    assert.equal(await start.first().locator('.ns-new').innerText(),'NEW');
    assert.equal(await start.count(),21);
+   if(width===1480){
+    // Keep the user's explicit all-program choice when the roster grows.
+    await page.locator('button[data-metric="aiArticle"]').click();
+    await page.locator('#editorialRows .ai-more').getByText('全件表示',{exact:true}).click();
+    const articles=page.locator('#editorialRows .desk-article');
+    assert.equal(await articles.count(),21);
+    frame.entries.push({...row,id:'lv987652',userId:'987652',name:'追加番組の配信者',title:'自動更新時の追加番組',publicProfile:null,startedAt:new Date(Date.now()-1000).toISOString()});
+    frame.fetchedAt=new Date().toISOString();
+    await page.locator('#refresh').click();
+    await articles.nth(21).waitFor();
+    assert.equal(await articles.count(),22);
+    assert.equal(await page.locator('#editorialRows .ai-more').count(),0);
+    frame.entries.pop();
+   }
    frame.entries.pop();frame.fetchedAt=new Date().toISOString();
    await page.locator('#refresh').click();
    await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv123456',null,{timeout:40000});

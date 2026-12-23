@@ -1596,7 +1596,7 @@ function paintEditorial(f,now){
   bar.append(el('span',count+'件中 '+editorialCount+'件を表示中'),button);
   if(!small){
    const all=el('button','全件表示','refresh');
-   all.type='button';all.onclick=()=>{editorialCount=count;paint();};bar.append(all);
+   all.type='button';all.onclick=()=>{editorialCount=Number.MAX_SAFE_INTEGER;paint();};bar.append(all);
   }
   host.append(bar);
  }
