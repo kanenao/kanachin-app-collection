@@ -389,6 +389,20 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await start.first().locator('.ns-title').innerText(),'新着番組283');
    assert.equal(await start.first().locator('.ns-new').innerText(),'NEW');
    assert.equal(await start.count(),21);
+   if(width===1480){
+    // Keep the user's explicit all-program choice when the roster grows.
+    await page.locator('button[data-metric="aiArticle"]').click();
+    await page.locator('#editorialRows .ai-more').getByText('全件表示',{exact:true}).click();
+    const articles=page.locator('#editorialRows .desk-article');
+    assert.equal(await articles.count(),21);
+    frame.entries.push({...row,id:'lv987652',userId:'987652',name:'追加番組の配信者',title:'自動更新時の追加番組',publicProfile:null,startedAt:new Date(Date.now()-1000).toISOString()});
+    frame.fetchedAt=new Date().toISOString();
+    await page.locator('#refresh').click();
+    await articles.nth(21).waitFor();
+    assert.equal(await articles.count(),22);
+    assert.equal(await page.locator('#editorialRows .ai-more').count(),0);
+    frame.entries.pop();
+   }
    frame.entries.pop();frame.fetchedAt=new Date().toISOString();
    await page.locator('#refresh').click();
    await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv123456',null,{timeout:40000});
