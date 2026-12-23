@@ -2826,7 +2826,7 @@ function paintMonitor312(d){
  by('serverCpu312').textContent=pc(l?.cpu);by('serverMem312').textContent=pc(l?.memory);
  by('serverLoadAt312').textContent=fresh?'計測 '+time(l.at)+' JST':'実測値の取得待ち／古い値は表示しません';
  const box=by('serverHistory312'),rows=Array.isArray(m?.history)?m.history:[],signature=JSON.stringify(rows);
- if(box.dataset.signature===signature)return;box.dataset.signature=signature;box.replaceChildren();
+ if(box._monitorSignature312===signature)return;box._monitorSignature312=signature;box.replaceChildren();
  if(!rows.length){box.textContent='取得履歴の記録待ち';return;}
  for(const r of rows){const row=el('div',null,'record312');row.setAttribute('role','listitem');row.dataset.state=r.status;
   row.append(el('span',time(r.at)),el('strong',r.platform==='nico'?'ニコニコ':'Kick'),el('span',(r.status==='ok'?'取得成功':'更新待ち')+' ／ '+r.count+'番組'),el('small','取得時刻 '+time(r.fetchedAt)),el('small','v'+r.version.slice(8)));box.append(row);}
