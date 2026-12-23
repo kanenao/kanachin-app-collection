@@ -1,0 +1,32 @@
+'use strict';
+// Construct a whitelist-compatible updater bundle without modifying the
+// immutable v0.5.193 release. The server and details wrappers are at 512 KiB;
+// embed the trusted archive modules in the smaller live-stats wrapper.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),dir=process.argv[2]||path.join(root,'live-ranking-updates'),src=process.argv[3]||path.join(root,'live-ranking-updates','v0.5.193.json'),version='0.5.194',bundle=JSON.parse(fs.readFileSync(src,'utf8'));assert.equal(bundle.version,'0.5.193');bundle.version=version;
+for(const k of Object.keys(bundle.files))bundle.files[k]=bundle.files[k].replaceAll('0.5.193',version);
+const names=['creator-history','creator-search','creator-daily','creator-gifts','creator-gift-archive','creator-insights','kick-observations','kick-estimates-shared','kick-viewer-archive','home-archive-relay'],table={};
+for(const name of names){let code=fs.readFileSync(path.join(__dirname,name+'.mjs'),'utf8'),exports=[];code=code.replace(/^import\s+({[^}]+})\s+from\s+['"]\.\/([^'"]+)['"];?/gm,(_,binding,file)=>'const '+binding+'=require('+JSON.stringify(file)+');');code=code.replace(/^export\s+(async\s+)?(function|const|let|class)\s+(\w+)/gm,(_,a,b,c)=>{exports.push(c);return (a||'')+b+' '+c;});assert.ok(!/^export\s|^import\s/m.test(code));table[name+'.mjs']=code+'\nObject.assign(module.exports,{'+exports.join(',')+'});';}
+table['home-archive.cjs']=fs.readFileSync(path.join(__dirname,'home-archive.cjs'),'utf8');
+const loader=`
+const homeArchiveModules308=${JSON.stringify(table)};
+const homeArchiveCache308=new Map();
+function homeArchiveRequire308(name){if(!Object.hasOwn(homeArchiveModules308,name))return require(name);if(homeArchiveCache308.has(name))return homeArchiveCache308.get(name).exports;const mod={exports:{}};homeArchiveCache308.set(name,mod);new Function('require','module','exports',homeArchiveModules308[name])(homeArchiveRequire308,mod,mod.exports);return mod.exports;}
+const homeArchiveApi308=Object.assign({},...${JSON.stringify(names.map(n=>n+'.mjs'))}.map(homeArchiveRequire308),homeArchiveRequire308('home-archive.cjs'));
+module.exports.homeArchiveApi308=homeArchiveApi308;
+const baseActiveGiftSource308=module.exports.activeGiftSource193;
+module.exports.activeGiftSource193=function(source){
+ source=baseActiveGiftSource308(source);
+ const insert="let homeArchiveInstance308=null,homeArchiveTimer308=null;function getHomeArchive308(){if(!homeArchiveInstance308){const la=require('./live-stats.cjs').homeArchiveApi308;homeArchiveInstance308=la.createHomeArchive308(process.env.RANKING_DATA_DIR||require('node:path').join(__rankingBase,'data'),la);}return homeArchiveInstance308;}function homeArchiveTick308(){try{const a=getHomeArchive308(),la=require('./live-stats.cjs').homeArchiveApi308;void a.capture(snapshot,()=>giftNewsResponse180(),()=>nicoGiftEvents.summary(),()=>homeKick.giftRank143(kickFx162),(snap,now)=>la.fullGiftRows308(snap,require('./live-stats.cjs'),now));void a.migrate().catch(()=>{});}catch{}}\\n";
+ const patch=(from,to)=>{if(source.split(from).length!==2)throw Error('home archive anchor '+from);source=source.replace(from,()=>to);};
+ patch('function refresh(){',insert+'function refresh(){');
+ patch('snapshot={status:n.rows.length','snapshot={homeArchive308:homeArchiveInstance308?homeArchiveInstance308.health():{ready:false},status:n.rows.length');
+ patch("if(p==='/api/nico-gift-news')","if(p.startsWith('/api/home-archive/')){try{getHomeArchive308().route(u).then(d=>send(req,res,d,d.status==='error'?400:200)).catch(()=>send(req,res,{status:'unavailable',rows:[]},503));}catch{return send(req,res,{status:'unavailable',rows:[]},503);}return;}if(p==='/api/nico-gift-news')");
+ patch('refresh();setInterval(refresh,10000).unref();',"refresh();if(process.env.RANKING_OFFLINE_TEST!=='1'){homeArchiveTick308();homeArchiveTimer308=setInterval(homeArchiveTick308,15000);homeArchiveTimer308.unref();}setInterval(refresh,10000).unref();");
+ patch('async function bridgeUpdate(){',"async function bridgeUpdate(){const direct=publicRows.kick,age=Date.now()-Date.parse(direct?.at);if(direct?.source==='Kick公式API'&&!direct.stale&&direct.rows?.length&&age>=0&&age<=90000){delete errors.bridge_kick;delete errors.bridge;return 60000;}");
+ return source;
+};
+`;
+bundle.files['live-stats.cjs']+='\n'+loader;
+let total=0;for(const [k,v] of Object.entries(bundle.files)){const n=Buffer.byteLength(v);assert.ok(n<=512*1024,k+' '+n);total+=n;}assert.ok(total<=2*1024*1024);
+fs.mkdirSync(dir,{recursive:true});const data=Buffer.from(JSON.stringify(bundle)),file='v'+version+'.json';fs.writeFileSync(path.join(dir,file),data);const manifest={schema:1,channel:'stable',version,bundle:file,sha256:crypto.createHash('sha256').update(data).digest('hex')};fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');console.log(file,manifest.sha256,'bytes',data.length,'unpacked',total);

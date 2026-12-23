@@ -1,0 +1,119 @@
+'use strict';
+// Local persistent archive: the same validated ranking record schemas used by
+// the public UI, with no Cloudflare writes. One WAL SQLite DB under DATA.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
+const validNum=x=>Number.isSafeInteger(x)&&x>=0,stamp=x=>typeof x==='number'?x:Date.parse(x);
+function sqliteArchive308(dir){
+ fs.mkdirSync(dir,{recursive:true});const db=new DatabaseSync(path.join(dir,'ranking-public-archive-v1.sqlite'));
+ db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS archive_records(k TEXT PRIMARY KEY,v TEXT NOT NULL)');
+ const get=db.prepare('SELECT v FROM archive_records WHERE k=?'),put=db.prepare('INSERT INTO archive_records(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v WHERE v<>excluded.v');
+ const storage={async get(keys){if(Array.isArray(keys)){const m=new Map();for(const k of keys){const x=get.get(k);if(x)m.set(k,JSON.parse(x.v));}return m;}const x=get.get(keys);return x?JSON.parse(x.v):undefined;},
+ async put(a,b){const rows=typeof a==='string'?[[a,b]]:Object.entries(a);for(const [k,v] of rows)put.run(k,JSON.stringify(v));},
+ async list(o={}){const where=[],args=[];if(o.prefix){where.push('k>=? AND k<?');args.push(o.prefix,o.prefix+'\uffff');}if(o.start){where.push('k>=?');args.push(o.start);}if(o.startAfter){where.push('k>?');args.push(o.startAfter);}if(o.end){where.push('k<?');args.push(o.end);}args.push(Math.min(2000,o.limit||1000));const q=db.prepare('SELECT k,v FROM archive_records'+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY k '+(o.reverse?'DESC':'ASC')+' LIMIT ?');return new Map(q.all(...args).map(r=>[r.k,JSON.parse(r.v)]));}};
+ let tail=Promise.resolve();function tx(fn){const task=tail.then(async()=>{db.exec('BEGIN IMMEDIATE');try{const d=await fn(storage);db.exec('COMMIT');return d;}catch(e){db.exec('ROLLBACK');throw e;}});tail=task.catch(()=>{});return task;}
+ return {storage,tx,close:()=>db.close(),count:()=>db.prepare('SELECT COUNT(*) AS n FROM archive_records').get().n};
+}
+function homeFrames308(d,now=Date.now()){
+ const frames={};if(d?.server!=='LIVE Ranking Server'||!['OK','partial'].includes(d.status)||now-stamp(d.updatedAt)>45000)return frames;
+ for(const [p,k,limit] of [['nico','niconico',100],['kick','kick',50]]){const at=stamp(d[k+'FetchedAt']),source=d[k+'Source'];if(d[k+'Stale']!==false||!Number.isSafeInteger(at)||at>now||now-at>180000||!Array.isArray(d[k])||(p==='nico'&&source!=='ニコニコ生放送・公式直接取得')||(p==='kick'&&source!=='Kick公式API'))continue;
+ const entries=d[k].slice(0,limit).map(r=>{
+  const x={...r,home:true,overallScore:r.momentumScore,creatorRecordEligible292:!r.held&&!r.stale&&r.live!==false};
+  if(p==='nico'){const profile=r.nicoProfile157,id=String(r.userId||'');if(profile&&String(profile.id)===id&&validNum(profile.followers)&&validNum(profile.checkedAt)&&now-profile.checkedAt<86400000&&profile.checkedAt<=now)x.publicProfile={id,followers:profile.followers,checkedAt:profile.checkedAt,avatar:profile.avatar};}
+  else{const id=Number(r.kickBroadcasterId??r.kickOfficialId),viewAt=r.rankViewerObservedAt,begin=stamp(r.startedAt);x.viewerBroadcasterId288=Number.isSafeInteger(id)&&id>0?id:null;x.viewerObservedAt287=Number.isSafeInteger(viewAt)&&viewAt>=begin&&viewAt<=now&&now-viewAt<=90000&&!r.rankObservationHeld?.viewers?viewAt:null;x.viewerObservationVerified287=x.viewerObservedAt287!==null&&validNum(r.viewers)&&x.creatorRecordEligible292;
+   const obs=stamp(r.webhookChatSampledAt),wm=r.kickRealtime217?.metrics?.receivedComments,wa=r.kickRealtime217?.metrics?.activeUsers,valid=r.chatSubscriptionVerified&&obs>=begin&&obs<=now&&now-obs<=45000;
+   x.webhookChatWindowSeconds=valid&&wm?.receivedOnly===true&&wm.source==='公式Webhook受信分'&&wm.status==='fresh'&&wm.at===obs&&wm.seconds===30&&obs-begin>=30000&&wm.value===r.webhookChatReceived?30:null;
+   x.webhookActiveWindowSeconds=valid&&wa?.receivedOnly===true&&wa.source==='公式Webhook受信分'&&wa.status==='fresh'&&wa.at===obs&&wa.seconds===600&&obs-begin>=600000&&wa.value===r.webhookActiveReceived?600:null;
+  }return x;
+ });frames[p]={home:true,status:'ok',stale:false,fetchedAt:new Date(at).toISOString(),entries};
+ }return frames;
+}
+function mergeStat308(a,b){if(!a)return b;if(!b)return a;const newer=(b.lastAt||0)>=(a.lastAt||0)?b:a,best=(b.bestRank??Infinity)<(a.bestRank??Infinity)?b:a;return {...a,...newer,firstAt:Math.min(a.firstAt??Infinity,b.firstAt??Infinity),bestRank:best.bestRank??null,bestAt:best.bestAt??null,peakValue:validNum(a.peakValue)||validNum(b.peakValue)?Math.max(a.peakValue??0,b.peakValue??0):null};}
+function mergeDay308(a,b){if(!a)return b;const out={...a,lastSeen:Math.max(a.lastSeen||0,b.lastSeen||0),ranks:{...a.ranks},events:{...a.events}};for(const k of ['ranks','events'])for(const [key,v] of Object.entries(b[k]||{}))out[k][key]=mergeStat308(out[k][key],v);return out;}
+function mergeProgram308(a,b){if(!a)return b;const newest=b.lastSeen>a.lastSeen?b:a,oldest=a.firstSeen<b.firstSeen?a:b,disjoint=a.lastSeen<b.firstSeen||b.lastSeen<a.firstSeen,metrics={...a.metrics},rankings={...a.rankings};
+ for(const [k,v] of Object.entries(b.metrics||{})){const o=metrics[k];if(!o){metrics[k]=v;continue;}const r=v.at>o.at?v:o,ns=disjoint?(o.averageSamples||1)+(v.averageSamples||1):Math.max(o.averageSamples||1,v.averageSamples||1),sum=disjoint?(o.sum??o.last)+(v.sum??v.last):(r.sum??r.last);metrics[k]={...r,peak:Math.max(o.peak??o.last,v.peak??v.last),average:disjoint?Math.round(sum/ns*10)/10:r.average,averageSamples:disjoint?ns:r.averageSamples,sum};}
+ for(const [k,v] of Object.entries(b.rankings||{})){const o=rankings[k];if(!o){rankings[k]=v;continue;}const n=v.lastAt>o.lastAt?v:o,best=v.bestRank<o.bestRank?v:o;rankings[k]={...n,bestRank:best.bestRank,bestAt:best.bestAt};}
+ return {...newest,avatar:newest.avatar||oldest.avatar,firstSeen:Math.min(a.firstSeen,b.firstSeen),samples:disjoint?(a.samples||0)+(b.samples||0):Math.max(a.samples||0,b.samples||0),bestRank:Math.min(a.bestRank,b.bestRank),metrics,rankings};
+}
+function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
+ const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily=0,lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0;
+ function* localGiftFiles(){
+  for(const rootName of ['nico-gift-events-archive-v1','nico-official-gift-events-archive-v1']){const root=path.join(dir,rootName);if(!fs.existsSync(root))continue;
+   for(const event of fs.readdirSync(root,{withFileTypes:true}))if(event.isDirectory()&&/^[a-z0-9_-]{2,100}$/i.test(event.name))for(const program of fs.readdirSync(path.join(root,event.name),{withFileTypes:true}))if(program.isDirectory()&&/^lv\d{5,15}$/.test(program.name))for(const file of fs.readdirSync(path.join(root,event.name,program.name),{withFileTypes:true}))if(file.isFile()&&/^\d{4}-\d{2}-\d{2}\.json$/.test(file.name))yield {file:path.join(root,event.name,program.name,file.name),id:program.name};
+  }
+ }
+ async function backfillLocal(now){
+  if(now-lastLocalBackfill<60000)return;lastLocalBackfill=now;
+  const ledgerPath=path.join(dir,'nico-gift-lifetime-v1.sqlite');if(!fs.existsSync(ledgerPath))return;
+  if(!localBackfill)localBackfill=localGiftFiles();
+  let ledger;try{ledger=new DatabaseSync(ledgerPath,{readOnly:true});const query=ledger.prepare("SELECT owner FROM programs WHERE id=?");const batch=[];for(let i=0;i<10;i++){const n=localBackfill.next();if(n.done){localBackfill=null;break;}const {file,id}=n.value,owner=/^user:([1-9]\d{0,14})$/.exec(query.get(id)?.owner||'');if(!owner)continue;const st=fs.statSync(file);if(st.size>32*1024*1024)continue;const mark='home-local-gift-file-308:'+crypto.createHash('sha256').update(path.relative(dir,file)).digest('hex');if(await S.get(mark)===st.mtimeMs)continue;const raw=JSON.parse(fs.readFileSync(file,'utf8'));if(raw.schema!==1||!Array.isArray(raw.events))continue;const records=[];for(const e of raw.events){if(typeof e.id!=='string'||!e.id||!validNum(e.point)||!Number.isSafeInteger(e.at)||e.at<1000000000||e.at*1000>now+30000)continue;records.push({creator:'u'+owner[1],kind:'gift',key:id+':'+crypto.createHash('sha256').update(id+'\0'+e.id).digest('hex').slice(0,24),programId:id,program:id,name:typeof e.name==='string'&&e.name?e.name.slice(0,100):'名称未取得',points:e.point,at:e.at*1000,thumbnail:null,explicit:true});}batch.push({mark,mtime:st.mtimeMs,records});}if(batch.length)await db.tx(async s=>{for(const x of batch){await m.saveGiftDetails304(s,x.records);await s.put(x.mark,x.mtime);}});}catch{}finally{ledger?.close();}
+ }
+ async function capture(snapshot,readGift,readOfficial,readKickGift,readFullGift){
+  if(busy)return;busy=true;try{const now=clock(),frames=homeFrames308(snapshot,now);
+   if(now-lastGift>=15000){lastGift=now;try{latestNews=readGift();}catch{} }
+   await db.tx(async s=>{
+    for(const p of ['nico','kick']){const rows=m.creatorObservation292(p,frames[p],now);if(rows.length)await m.saveCreatorObservations292(s,p,rows,now);}
+    const input=m.kickObservationInput(frames.kick,now),old=await s.get('kick-observations-287'),next=m.nextKickObservations(old,input,now);
+    if(next.changed){await m.saveKickArchive288(s,next.newEvents);await m.saveGrowthArchive289(s,next.growthEvents);await m.saveRaidFollowups290(s,next.followups);await m.saveViewerArchive297(s,next.state,next.state.lastWrite);await s.put('kick-observations-287',next.state);}
+    if(latestNews?.status==='ok'&&latestNews.checkedAt!==(await s.get('home-archive-gift-at-308'))){
+     const raw={...latestNews};
+     // Locally acquired per-program receipts are not restricted to public
+     // ten-minute news or the 100-entry network payload.
+     try{const extra=readFullGift?.(snapshot,now)||[];raw.rows=[...(raw.rows||[]),...extra];}catch{}
+     const b=m.historicalGiftBatch304(raw,now);if(b){await m.saveCreatorGifts302(s,b);await m.saveGiftDetails304(s,b.records);await m.saveCreatorDirectory307(s,'nico',m.eventDirectoryRows307(raw,now),now);}
+     try{const official=readOfficial(),o=m.collectCreatorGifts302({official,now});await m.saveCreatorGifts302(s,o);await m.saveGiftDetails304(s,m.giftSummaryRecords304(o));}catch{}
+     await s.put('home-archive-gift-at-308',latestNews.checkedAt);
+    }
+    if(now-lastDaily>=900000){lastDaily=now;let official=null,kickGift=null;try{const d=readOfficial();official={status:'ok',checkedAt:stamp(d.checkedAt),events:d.events};}catch{}try{kickGift=readKickGift?.();}catch{}const obs=m.publicKickObservations(next.state||old,now);obs.evidence=await m.recentRaidEvidence290(s,next.state||old,now);for(const p of ['nico','kick']){const rows=m.dailyRanks293(p,frames[p],{now,news:latestNews,activeEvents:official,kickGift,obs});await m.saveDailyRanks293(s,p,rows,now);}}
+   });state.lastCapture=now;state.error=null;await backfillLocal(now);
+  }catch(e){state.error='archive-write-failed';}finally{busy=false;}
+ }
+ async function mergeLegacy(s,scope,rows){
+  const prefix=m.ARCHIVE_SCOPES308[scope][1],write={};
+  for(const pair of rows){if(!Array.isArray(pair)||pair.length!==2)continue;const [k,v]=pair;if(typeof k!=='string'||!k.startsWith(prefix)||k.length>300||!v||typeof v!=='object')continue;const old=await s.get(k);
+   if(scope.endsWith('-records')){write[k]=mergeProgram308(old,v);continue;}
+   if(scope.endsWith('-daily')){write[k]=mergeDay308(old,v);continue;}
+   if(scope==='event-results'){await m.saveCreatorGifts302(s,{observations:[v]});continue;}
+   if(scope==='event-meta'){await m.saveCreatorGifts302(s,{meta:[v]});continue;}
+   if(scope==='support'){await m.saveCreatorGifts302(s,{support:[v]});continue;}
+   if(scope.endsWith('-directory')){const p=scope.startsWith('nico')?'nico':'kick',rr=[];if(v.lastStream)rr.push({...v,creator:v.id,lastSeen:v.lastStream,source:'stream',title:v.streamTitle});if(v.lastEvent)rr.push({...v,creator:v.id,lastSeen:v.lastEvent,source:'event'});await m.saveCreatorDirectory307(s,p,rr,clock());const merged=await s.get(k);if(merged&&Array.isArray(v.aliases)){const aliases=[...new Set([...(merged.aliases||[]),...v.aliases.filter(x=>typeof x==='string'&&x.length<=100)])].filter(x=>x!==merged.name).slice(0,8);await s.put(k,{...merged,aliases});}continue;}
+   if(scope==='kick-growth'&&old&&Array.isArray(v)&&Array.isArray(old)){const map=new Map([...old,...v].map(r=>[r.id+':'+r.start+':'+r.at,r]));write[k]=[...map.values()].sort((a,b)=>b.at-a.at);continue;}
+   if(!old)write[k]=v;
+  }if(Object.keys(write).length)await s.put(write);
+ }
+ // One immutable export page per minute; failed Cloudflare reads back off
+ // for 10 minutes, preserving the cursor across process restarts.
+ async function migrate(force=false){
+  const now=clock();if(migrating||!force&&now-lastMigration<60000)return;lastMigration=now;migrating=true;
+  try{const progress=await S.get('home-archive-migration-308')||{scopeIndex:0,cursor:null,count:0};if(progress.scopeIndex>=scopes.length){state.migrationComplete=true;state.migrated=progress.count;return;}
+   if(!force&&progress.nextAt>now)return;const scope=scopes[progress.scopeIndex],url=new URL('/api/legacy-ranking-archive',legacyOrigin);url.searchParams.set('scope',scope);if(progress.cursor)url.searchParams.set('after',progress.cursor);
+   const res=await fetcher(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000),redirect:'manual'});if(!res.ok)throw Error('legacy unavailable');const d=await res.json(),max=m.ARCHIVE_SCOPES308[scope][2];if(d.status!=='ok'||d.scope!==scope||!Array.isArray(d.rows)||d.rows.length>max||!m.validLegacyCursor308(scope,d.nextCursor)||d.nextCursor===progress.cursor&&d.nextCursor!==null)throw Error('invalid export');
+   await db.tx(async s=>{await mergeLegacy(s,scope,d.rows);const next={scopeIndex:progress.scopeIndex+(d.nextCursor?0:1),cursor:d.nextCursor,count:progress.count+d.rows.length,nextAt:now+60000};await s.put('home-archive-migration-308',next);state.migrated=next.count;state.migrationComplete=next.scopeIndex>=scopes.length;});state.lastMigration=now;
+  }catch{await db.tx(async s=>{const p=await s.get('home-archive-migration-308')||{scopeIndex:0,cursor:null,count:0};await s.put('home-archive-migration-308',{...p,nextAt:now+600000});});}finally{migrating=false;}
+ }
+ async function route(u){
+  const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before'),kind=u.searchParams.get('recordKind')||'gift',path=u.pathname.split('/').pop(),valid=()=>m.validCreator292(p,id);
+  if(path==='creator-search'){const q=u.searchParams.get('q')||'',after=u.searchParams.get('after');if(!['nico','kick'].includes(p)||q.length>120||after!==null&&!m.validSearchCursor307(p,after))return {status:'error'};return {...await m.searchCreatorDirectory307(S,p,q,after),indexComplete:state.migrationComplete,storage:'home'};}
+  if(path==='creator-records'){if(!valid())return {status:'error'};return {...await m.readCreatorRecords292(S,p,id,cursor),storage:'home',migrationComplete:state.migrationComplete};}
+  if(path==='creator-daily'){if(!valid())return {status:'error'};return {...await m.readDailyRanks293(S,p,id,cursor),storage:'home'};}
+  if(path==='creator-gifts'){if(p!=='nico'||!valid()||!m.validGiftKind304(kind))return {status:'error'};const before=u.searchParams.get('recordsBefore'),data=await m.readCreatorGifts302(S,id,cursor),details=await m.readGiftDetails304(S,id,before,kind),recent=kind==='gift'?details.records.filter(r=>clock()-r.at<=600000).slice(0,30):[];return {...data,...details,recent:recent.map(r=>({name:r.name,points:r.points,at:r.at,program:r.program,thumbnail:r.thumbnail})),newsChecked:latestNews?.checkedAt||null,storage:'home',migrationComplete:state.migrationComplete};}
+  if(path==='creator-official-ranks'){if(!valid())return {status:'error'};const raw=u.searchParams.get('programs')||'[]';if(raw.length>20000)return {status:'error'};const rows=JSON.parse(raw);return {status:'ok',matches:await m.matchOfficialRanks299(S,p,id,u.searchParams.get('slug')||'',rows)};}
+  if(path==='creator-insights'){if(p!=='kick'||!valid())return {status:'error'};const d=await m.readCreatorRecords292(S,p,id,null),latest=d.rows.slice().sort((a,b)=>b.lastSeen-a.lastSeen)[0],handle=d.profile?.slug||(id.startsWith('s')?id.slice(1):'');if(!handle)return {status:'waiting',session:null,raids:[],nextCursor:null};return m.readCreatorInsights294(S,handle,latest?.slug===handle?latest.startedAt:null,cursor);}
+  if(path==='kick-raid-archive')return m.readKickArchive288(S,cursor);
+  if(path==='kick-growth-archive')return m.readGrowthArchive289(S,cursor);
+  if(path==='kick-viewer-observations'){const data=await S.get('kick-observations-287'),d=m.publicKickObservations(data);d.evidence=await m.recentRaidEvidence290(S,data);return d;}
+  if(path==='kick-viewer-rank-archive'){const n=k=>u.searchParams.has(k)?Number(u.searchParams.get(k)):null;return m.readViewerArchive297(S,{creator:u.searchParams.get('creator'),start:n('start'),through:n('through'),before:cursor});}
+  if(path==='health')return {status:'ok',...state,rows:db.count()};return {status:'error'};
+ }
+ return {capture,migrate,route,health:()=>({...state}),close:db.close,storage:S};
+}
+module.exports={sqliteArchive308,homeFrames308,mergeDay308,mergeProgram308,createHomeArchive308};
+
+function fullGiftRows308(snapshot,stats,now){
+ const out=[];if(snapshot?.niconicoStale!==false)return out;
+ for(const r of (snapshot.niconico||[]).slice(0,100)){const userId=String(r.userId||'');if(!/^lv\d{5,15}$/.test(r.id||'')||!/^[1-9]\d{0,14}$/.test(userId)||r.channelId||['channel','official'].includes(r.providerKind))continue;
+  const data=stats.preferredGiftDetails176(r.id,now,5000);if(!Array.isArray(data?.recent))continue;
+  const recent=[];for(const e of data.recent){if(typeof e.id!=='string'||!e.id||!validNum(e.point)||!Number.isSafeInteger(e.at)||e.at>now+30000)continue;recent.push({key:crypto.createHash('sha256').update(r.id+'\0'+e.id).digest('hex').slice(0,24),name:typeof e.name==='string'&&e.name?e.name:'名称未取得',point:e.point,at:e.at,thumbnail:e.thumbnail});}
+  out.push({id:r.id,userId,name:r.name,recent});
+ }return out;
+}
+module.exports.fullGiftRows308=fullGiftRows308;
