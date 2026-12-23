@@ -158,7 +158,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   data['/api/nico-event-cards']={status:'ok',checkedAt:now,cards:events.filter(e=>['active','upcoming'].includes(e.period)).map((e,i)=>({source:'ニコニコ公式イベント一覧',period:e.period,url:e.url,title:e.title,bannerUrl:i?'https://secure-dcdn.cdn.nimg.jp/event/'+i+'.webp':photo}))};
   const savedFrames=Array.from({length:127},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),at:Date.parse(startedAt)+1000+i*4000,elapsed:1+i*4}));
   await page.route('**/*',route=>{
-   const path=new URL(route.request().url()).pathname;
+   const u=new URL(route.request().url()),path=u.pathname;
+   if(['www.youtube.com','www.youtube-nocookie.com'].includes(u.hostname))return route.abort();
    if(path==='/api/thumb-history'){const q=new URL(route.request().url()).searchParams,before=Number(q.get('before'))||Infinity,after=Number(q.get('after'))||0,asc=q.get('order')==='asc'||after>0,eligible=savedFrames.filter(f=>f.at<before&&f.at>after),frames=asc?eligible.slice(0,120):eligible.slice(-120);return route.fulfill({json:{schema:1,startedAt:Date.parse(startedAt),frames,total:savedFrames.length,firstAt:savedFrames[0].at,lastAt:savedFrames.at(-1).at,olderBefore:frames[0]?.at>savedFrames[0].at?frames[0].at:null,newerAfter:frames.at(-1)?.at<savedFrames.at(-1).at?frames.at(-1).at:null,unlimited:true}});}
    if(path==='/api/kick-growth-archive'){const at=growthAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{...growthRow,id:'growth-older',name:'4日前の増加記録',start:at-60000,beforeAt:at-15000,at}],nextCursor:null}});}
    if(path==='/api/kick-raid-archive'&&new URL(route.request().url()).searchParams.has('before')){const at=raidAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{key:'kick-raid-archive-288:'+at+':older-receiver:'+(at-100000),id:'older-receiver',name:'さらに古い保存記録',start:at-100000,at,before:30,after:70,delta:40,kind:'viewer-surge',confirmed:false,sourceStatus:'unknown'}],nextCursor:null}});}
@@ -312,7 +313,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    const firstBanner=page.locator('#officialBannerPanel .official-banner-dot').first();if(await firstBanner.isVisible())await firstBanner.click();
    assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
    assert.match(await page.locator('#officialBannerRows').innerText(),/開催中/);
-   assert.equal(await page.locator('#officialBannerPage').innerText(),'1 / 3');
+   assert.equal(await page.locator('#officialBannerPage').innerText(),'1 / 4'); // three active and one upcoming card
    const verifyAI=async()=>{
     await page.locator('button[data-metric="ai"]').click();
     await page.locator('.auto-reason258').first().waitFor();
