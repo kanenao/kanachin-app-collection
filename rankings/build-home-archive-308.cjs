@@ -11,6 +11,7 @@ table['./reporter-home-320.cjs']=fs.readFileSync(path.join(__dirname,'reporter-h
 table['./ended-events-318.cjs']=fs.readFileSync(path.join(__dirname,'ended-events-318.cjs'),'utf8');
 table['./downtime-recovery.cjs']=fs.readFileSync(path.join(__dirname,'downtime-recovery.cjs'),'utf8');
 table['./kick-raid-commands-319.cjs']=fs.readFileSync(path.join(__dirname,'kick-raid-commands-319.cjs'),'utf8');
+table['./disk-compression-323.cjs']=fs.readFileSync(path.join(__dirname,'disk-compression-323.cjs'),'utf8');
 table['home-archive.cjs']=fs.readFileSync(path.join(__dirname,'home-archive.cjs'),'utf8');
 const loader=`
 const homeArchiveModules308=${JSON.stringify(table)};
