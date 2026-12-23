@@ -1,4 +1,4 @@
-import {relayReporter320} from "./rankings/reporter-home-320.mjs";
+import {relayReporter320,reporterPublic321,sealAgent321,openAgent321} from "./rankings/reporter-home-320.mjs";
 import {ARCHIVE_SCOPES308,validLegacyCursor308,legacyArchivePage308,homeArchiveUrl308} from "./rankings/home-archive-relay.mjs";
 import {saveCreatorDirectory307,migrateCreatorDirectory307,searchCreatorDirectory307,validSearchCursor307,eventDirectoryRows307} from "./rankings/creator-search.mjs";
 import creatorSearchHtml307 from "./rankings/creator-search.html";
@@ -2944,6 +2944,15 @@ async function refreshLiveDesk(env,ctx,snapshot292=null){
  });
 }
 async function liveReporterRequest(request,env,ctx){
+ const isAgent=new URL(request.url).pathname==='/api/live-reporter-agent';
+ let link='',authorizedRequest=request;
+ if(isAgent){
+  const bearer=request.headers.get('authorization')?.match(/^Bearer (v2\..+)$/)?.[1];
+  if(bearer){const opened=await openAgent321(bearer,env.KICK_ADMIN_PASSWORD);if(!opened)return adminResponse('{"error":"auth"}',401,{'content-type':'application/json'});link=opened.link;const headers=new Headers(request.headers);headers.set('authorization','Bearer '+opened.token);authorizedRequest=new Request(request,{headers});}
+ }else{
+  const supplied=request.headers.get('x-home-reporter-key')||'';
+  if(supplied){if(!/^[a-f0-9]{64}$/.test(supplied)||!await kickAdminAuthorized(request,env))return adminResponse('{"error":"auth"}',401,{'content-type':'application/json'});link=supplied;}
+ }
  const io={
   html:reportHtml,ai:env.AI,reply:adminResponse,authorized:()=>kickAdminAuthorized(request,env),
   list:async()=>{
@@ -2962,23 +2971,27 @@ async function liveReporterRequest(request,env,ctx){
    }catch{}
    return reportSessions(frames,now);
   },
-  store:(action,payload)=>relayReporter320(HOME_RANKING_ORIGIN,env.KICK_CLIENT_SECRET,action,payload),
+  store:(action,payload)=>relayReporter320(HOME_RANKING_ORIGIN,link||env.KICK_CLIENT_SECRET,action,payload),
   comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,
    publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl})
  };
- const handler=new URL(request.url).pathname==='/api/live-reporter-agent'?agentRoute:reportRoute;
- try{return await handler(request,io);}catch{return adminResponse('{"error":"storage"}',503,{'content-type':'application/json'});}
+ const handler=isAgent?agentRoute:reportRoute;
+ try{
+  const r=await handler(authorizedRequest,io);
+  if(!isAgent&&link&&request.method==='POST'&&r.ok){const d=await r.clone().json();if(d.token)return adminResponse(JSON.stringify({...d,token:await sealAgent321(d.token,link,env.KICK_ADMIN_PASSWORD)}),200,{'content-type':'application/json'});}
+  return r;
+ }catch(e){return adminResponse(JSON.stringify({error:e.message==='homekey'?'homekey':'storage'}),503,{'content-type':'application/json'});}
 }
 async function liveDeskResponse(request,env,ctx){
  if(request.method!=="GET")return new Response(null,{status:405,headers:{allow:"GET"}});
  try{
   const url=new URL(request.url);
-  const key=new Request(new URL("/__cache/live-ai-desk-v1",url.origin));
+  const key=new Request(new URL("/__cache/live-ai-desk-v321",url.origin));
   const cached=await caches.default.match(key);
   if(cached)return cached;
   const [desk,reports]=await Promise.allSettled([
    (async()=>{const r=await deskHub(ctx).fetch("https://internal/desk-read");if(!r.ok)throw Error('desk');return r.json();})(),
-   relayReporter320(HOME_RANKING_ORIGIN,env.KICK_CLIENT_SECRET,'read',{})
+   (async()=>{const r=await fetch(HOME_RANKING_ORIGIN+reporterPublic321,{redirect:'error',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('home reporter unavailable');const d=await r.json();if(!Array.isArray(d))throw Error('report format');return d;})()
   ]);
   if(desk.status==='rejected'&&reports.status==='rejected')return json({status:'unavailable'},503,'no-store');
   const d={...(desk.status==='fulfilled'?desk.value:{status:'waiting',plans:{},changes:{}}),reports:reports.status==='fulfilled'?reports.value:[],reportStorage:reports.status==='fulfilled'?'home':'unavailable'};

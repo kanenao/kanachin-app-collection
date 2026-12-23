@@ -1,5 +1,5 @@
 import {strict as assert} from 'node:assert';
-import {relayReporter320,reporterPath320,reporterSignature320} from '../rankings/reporter-home-320.mjs';
+import {relayReporter320,reporterPath320,reporterSignature320,sealAgent321,openAgent321,reporterPublic321} from '../rankings/reporter-home-320.mjs';
 import {reportRoute,agentRoute} from '../rankings/live-reporter.mjs';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -31,5 +31,17 @@ try{
  const next=await(await device({action:'agent-issue'})).json();assert.equal((await run(issued.token)).status,401);assert.equal((await run(next.token)).status,200);
  assert.equal((await device({action:'agent-revoke'})).status,200);assert.equal((await run(next.token)).status,401);
  assert.deepEqual(await store('read',{}),[]);
+ const link=fs.readFileSync(path.join(dir,'reporter-link-key.txt'),'utf8').trim();assert.match(link,/^[a-f0-9]{64}$/);
+ const paired=(action,payload)=>relayReporter320(origin,link,action,payload);
+ const third=await(await reportRoute(request({action:'agent-issue'}),{...io,store:paired})).json();
+ const sealed=await sealAgent321(third.token,link,'synthetic-admin-secret');
+ assert.ok(!sealed.includes(link)&&!sealed.includes(third.token));
+ assert.equal(await openAgent321(sealed,'wrong-admin-password'),null);
+ assert.equal(await openAgent321(sealed.slice(0,-2)+'xx','synthetic-admin-secret'),null);
+ const opened=await openAgent321(sealed,'synthetic-admin-secret');assert.deepEqual(opened,{token:third.token,link});
+ assert.equal((await run(opened.token)).status,200);
+ assert.deepEqual(await(await fetch(origin+reporterPublic321)).json(),[]);
+ assert.equal((await fetch(origin+reporterPublic321,{method:'GET'})).status,200);
+ const keyBefore=link;await stop();await start();assert.equal(fs.readFileSync(path.join(dir,'reporter-link-key.txt'),'utf8').trim(),keyBefore);assert.equal((await run(opened.token)).status,200);
  console.log('Generated runtime: authenticated home relay, key issue/restart/rotation/revoke, unsigned/wrong-signature/replay rejection passed');
 }finally{await stop();fs.rmSync(dir,{recursive:true,force:true});}
