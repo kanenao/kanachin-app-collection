@@ -10,6 +10,7 @@ import {migrateViewerArchive297,saveViewerArchive297,readViewerArchive297,validV
 import {readCreatorInsights294} from "./rankings/creator-insights.mjs";
 import {dailyRanks293,saveDailyRanks293,readDailyRanks293,validDailyCursor293,jstDay293} from "./rankings/creator-daily.mjs";
 import creatorHtml292 from "./rankings/creator.html";
+import thumbHistoryPage324 from "./rankings/thumb-history-page-324.html";
 import {validCreator292,validCreatorCursor292,creatorObservation292,saveCreatorObservations292,readCreatorRecords292,matchOfficialRanks299,nicoOfficialHistory292,kickOfficialHistory292} from "./rankings/creator-history.mjs";
 import {kickObservationInput,nextKickObservations,publicKickObservations,saveKickArchive288,migrateKickArchive288,readKickArchive288,validArchiveCursor288,departureRequests288,verifyDepartures288,saveGrowthArchive289,migrateGrowthArchive289,readGrowthArchive289,validGrowthCursor289,recentRaidEvidence290,saveRaidFollowups290} from "./rankings/kick-observations.mjs";
 import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
@@ -3171,6 +3172,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/kick-raid-commands'){if(request.method!=='GET')return json({status:'error',rows:[]},405,'no-store');const slug=url.searchParams.get('slug'),cursor=url.searchParams.get('before');if(slug!==null&&!/^[a-z0-9_-]{1,40}$/.test(slug)||cursor!==null&&(!cursor.startsWith(slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':')||!/^\d{13}:[a-f0-9]{64}$/.test(cursor.slice((slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':').length))))return json({status:'error',rows:[]},400,'no-store');return await relayHomeArchive308(request,'kick-raid-commands')||json({status:'unavailable',rows:[]},503,'no-store');}
 
  if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request,ctx);
+ if(url.pathname==='/rankings/thumb-history'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:thumbHistoryPage324,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/rankings/creator'||url.pathname==='/rankings/creator-search'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:url.pathname==='/rankings/creator-search'?creatorSearchHtml307:creatorHtml292,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
 
  if(["/api/kick-raid-archive","/api/kick-growth-archive"].includes(url.pathname)){if(request.method!=="GET")return json({status:"error"},405);const growth=url.pathname==="/api/kick-growth-archive",cursor=url.searchParams.get("before");if(cursor!==null&&!(growth?validGrowthCursor289(cursor):validArchiveCursor288(cursor)))return json({status:"error"},400);const key=new Request(new URL("/__cache/kick-"+(growth?"growth":"raid")+"-archive-289"+(cursor?"?before="+encodeURIComponent(cursor):""),url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub,u=new URL("https://internal/kick-"+(growth?"growth":"raid")+"-archive");if(cursor)u.searchParams.set("before",cursor);const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch(u.href)).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",rows:[],nextCursor:null},200,"no-store");}}
@@ -4156,10 +4158,11 @@ async function cfKickEvents143(request){
 }
 
 async function cfThumbHistory175(request){
- const u=new URL(request.url),kind=u.searchParams.get('platform'),id=u.searchParams.get('id')||'',image=u.pathname==='/api/thumb-history-image',frame=u.searchParams.get('frame')||'',beforeRaw=u.searchParams.get('before'),before=beforeRaw===null?null:Number(beforeRaw);
+ const u=new URL(request.url),kind=u.searchParams.get('platform'),id=u.searchParams.get('id')||'',image=u.pathname==='/api/thumb-history-image',frame=u.searchParams.get('frame')||'',startRaw=u.searchParams.get('start'),beforeRaw=u.searchParams.get('before'),afterRaw=u.searchParams.get('after'),order=u.searchParams.get('order'),startRequested=startRaw===null?null:Number(startRaw),before=beforeRaw===null?null:Number(beforeRaw),after=afterRaw===null?null:Number(afterRaw);
+ const stamp=s=>/^\d{13}$/.test(s||'')&&Number.isSafeInteger(Number(s))&&Number(s)>0;
  if(request.method!=='GET')return new Response(null,{status:405});
- if(!(kind==='niconico'?/^lv\d{5,15}$/.test(id):kind==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id))||image&&!/^[a-f0-9]{32}$/.test(frame)||beforeRaw!==null&&(image||!/^\d{1,15}$/.test(beforeRaw)||!Number.isSafeInteger(before)||before<=0))return new Response(null,{status:400});
- const path=u.pathname+'?platform='+kind+'&id='+encodeURIComponent(id)+(image?'&frame='+frame:before!==null?'&before='+before:'');
+ if(!(kind==='niconico'?/^lv\d{5,15}$/.test(id):kind==='kick'&&/^[a-z0-9_-]{1,40}$/.test(id))||image&&!/^[a-f0-9]{32}$/.test(frame)||startRaw!==null&&(!stamp(startRaw)||startRequested>Date.now())||beforeRaw!==null&&(!stamp(beforeRaw)||image)||afterRaw!==null&&(!stamp(afterRaw)||image)||before!==null&&after!==null||order!==null&&(!['asc','desc'].includes(order)||image||before!==null||after!==null))return new Response(null,{status:400});
+ const path=u.pathname+'?platform='+kind+'&id='+encodeURIComponent(id)+(startRequested!==null?'&start='+startRequested:'')+(image?'&frame='+frame:before!==null?'&before='+before:after!==null?'&after='+after:order!==null?'&order='+order:'');
  try{
   if(image){
    // Use the same fixed-origin manual relay as current ranking thumbnails.
@@ -4171,12 +4174,17 @@ async function cfThumbHistory175(request){
   const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+path,{headers:{accept:'application/json'}},32768));
   if(d?.schema!==1||!Array.isArray(d.frames)||d.frames.length>120)throw Error('invalid history');
   const now=Date.now(),start=d.startedAt,seen=new Set();
-  if(!Number.isSafeInteger(start)||start<=0||start>now)throw Error('invalid start');
-  const frames=d.frames.map(f=>{if(!/^[a-f0-9]{32}$/.test(f?.id||'')||seen.has(f.id)||!Number.isSafeInteger(f.at)||f.at<start||f.at>now+30000||before!==null&&f.at>=before||f.elapsed!==Math.floor((f.at-start)/1000))throw Error('invalid frame');seen.add(f.id);return {id:f.id,at:f.at,elapsed:f.elapsed};}).sort((a,b)=>a.at-b.at);
+  if(!Number.isSafeInteger(start)||start<=0||start>now||startRequested!==null&&start!==startRequested)throw Error('invalid start');
+  const frames=d.frames.map(f=>{if(!/^[a-f0-9]{32}$/.test(f?.id||'')||seen.has(f.id)||!Number.isSafeInteger(f.at)||f.at<start||f.at>now+30000||before!==null&&f.at>=before||after!==null&&f.at<=after||f.elapsed!==Math.floor((f.at-start)/1000))throw Error('invalid frame');seen.add(f.id);return {id:f.id,at:f.at,elapsed:f.elapsed};}).sort((a,b)=>a.at-b.at);
+  if(frames.some((f,i)=>i&&f.at===frames[i-1].at))throw Error('duplicate timestamp');
   const total=Number.isSafeInteger(d.total)&&d.total>=frames.length?d.total:null;
   const olderBefore=Number.isSafeInteger(d.olderBefore)&&d.olderBefore>0&&frames.length&&d.olderBefore===frames[0].at&&(before===null||d.olderBefore<before)?d.olderBefore:null;
-  // The home API returns up to 120 frames per page, not 30. Preserve the verified
-  // cursor and total, and never drop older pictures from the same broadcast.
-  return json({schema:1,startedAt:start,frames,total,olderBefore,unlimited:d.unlimited===true,storageError:!!d.storageError},200,'no-store');
+  const newerAfter=Number.isSafeInteger(d.newerAfter)&&d.newerAfter>0&&frames.length&&d.newerAfter===frames[frames.length-1].at&&(after===null||d.newerAfter>after)?d.newerAfter:null;
+  const bound=t=>Number.isSafeInteger(t)&&t>=start&&t<=now+30000;
+  const bounds=bound(d.firstAt)&&bound(d.lastAt)&&d.firstAt<=d.lastAt&&frames.every(f=>f.at>=d.firstAt&&f.at<=d.lastAt);
+  // Legacy home deployments may not yet have chronological cursors. Return
+  // explicit unknown bounds rather than implying exact coverage.
+  if((order==='asc'||after!==null)&&(!Object.hasOwn(d,'newerAfter')||!Object.hasOwn(d,'firstAt')))throw Error('home update required');
+  return json({schema:1,startedAt:start,frames,total,olderBefore,newerAfter,firstAt:bounds?d.firstAt:null,lastAt:bounds?d.lastAt:null,unlimited:d.unlimited===true,storageError:!!d.storageError},200,'no-store');
  }catch{return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});}
 }

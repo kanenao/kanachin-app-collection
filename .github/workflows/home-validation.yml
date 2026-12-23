@@ -9,6 +9,7 @@ on:
       - 'tests/dashboard-design-222.cjs'
       - 'tests/populated-dashboard-100.cjs'
       - 'tests/compact-list-273.cjs'
+      - 'tests/thumb-history-324.cjs'
 permissions:
   contents: read
 jobs:
@@ -65,6 +66,10 @@ jobs:
         env:
           REPORTER320_STAGE: /tmp/live-ranking-server-v0.4.7/.updates/stage-ci
         run: node tests/live-reporter-home-320.mjs
+      - name: Validate chronological thumbnails for ended sessions
+        env:
+          THUMB324_STAGE: /tmp/live-ranking-server-v0.4.7/.updates/stage-ci
+        run: node tests/thumb-history-324.cjs
       - name: Check legacy automatic official-event regression
         if: ${{ hashFiles('tests/legacy-nico-event-catalog-20261214.cjs') != '' }}
         run: node tests/legacy-nico-event-catalog-20261214.cjs

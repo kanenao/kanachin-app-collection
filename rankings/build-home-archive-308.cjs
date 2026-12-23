@@ -5,6 +5,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),dir=process.argv[2]||path.join(root,'live-ranking-updates'),src=process.argv[3]||path.join(root,'live-ranking-updates','v0.5.193.json'),version=process.argv[4]||'0.5.194',bundle=JSON.parse(fs.readFileSync(src,'utf8'));assert.equal(bundle.version,'0.5.193');bundle.version=version;
 for(const k of Object.keys(bundle.files))bundle.files[k]=bundle.files[k].replaceAll('0.5.193',version);
+const thumb324=require('./thumb-history-324.cjs');bundle.files['details.cjs']=thumb324.patchThumbDetails324(bundle.files['details.cjs']);
 const names=['creator-history','creator-search','creator-daily','creator-gifts','creator-gift-archive','creator-insights','kick-observations','kick-estimates-shared','kick-viewer-archive','home-archive-relay','live-reporter','reporter-home-320','nico-achievements-321'],table={};
 for(const name of names){let code=fs.readFileSync(path.join(__dirname,name+'.mjs'),'utf8'),exports=[];code=code.replace(/^import\s+({[^}]+})\s+from\s+['"]\.\/([^'"]+)['"];?/gm,(_,binding,file)=>'const '+binding+'=require('+JSON.stringify(file)+');');code=code.replace(/^export\s+(async\s+)?(function|const|let|class)\s+(\w+)/gm,(_,a,b,c)=>{exports.push(c);return (a||'')+b+' '+c;});assert.ok(!/^export\s|^import\s/m.test(code));table[name+'.mjs']=code+'\nObject.assign(module.exports,{'+exports.join(',')+'});';}
 table['./reporter-home-320.cjs']=fs.readFileSync(path.join(__dirname,'reporter-home-320.cjs'),'utf8');
@@ -14,6 +15,7 @@ table['./kick-raid-commands-319.cjs']=fs.readFileSync(path.join(__dirname,'kick-
 table['./disk-compression-323.cjs']=fs.readFileSync(path.join(__dirname,'disk-compression-323.cjs'),'utf8');
 table['home-archive.cjs']=fs.readFileSync(path.join(__dirname,'home-archive.cjs'),'utf8');
 const loader=`
+const patchThumbHistory324=${thumb324.patchThumbHistory324.toString()};
 const homeArchiveModules308=${JSON.stringify(table)};
 const homeArchiveCache308=new Map();
 function homeArchiveRequire308(name){if(!Object.hasOwn(homeArchiveModules308,name))return require(name);if(homeArchiveCache308.has(name))return homeArchiveCache308.get(name).exports;const mod={exports:{}};homeArchiveCache308.set(name,mod);new Function('require','module','exports',homeArchiveModules308[name])(homeArchiveRequire308,mod,mod.exports);return mod.exports;}
@@ -29,6 +31,7 @@ module.exports.activeGiftSource193=function(source){
  patch("if(Number(result.changes)){if(type!==chat){let before=", "if(Number(result.changes)){if(type===chat)require('./live-stats.cjs').homeArchiveApi308.recordKickCommand319(db,p,targets,at,secret,message);if(type!==chat){let before=");
  patch("return {sync,handle,apply,health,processEvent,giftFor,", "return {sync,handle,apply,health,processEvent,giftFor,pendingRaidCommands319:()=>require('./live-stats.cjs').homeArchiveApi308.pendingKickCommands319(db),ackRaidCommands319:ids=>require('./live-stats.cjs').homeArchiveApi308.ackKickCommands319(db,ids),");
  patch('function refresh(){',insert+'function refresh(){');
+ patchThumbHistory324(source,patch);
  patch("if(p==='/api/kick-webhook')return void homeKick.handle(req,res);","if(p==='/api/internal/reporter-store-320'||p==='/api/reporter-public-321'){res.removeHeader('Access-Control-Allow-Origin');void getReporterHome320().handle(req,res);return;}if(p==='/api/kick-webhook')return void homeKick.handle(req,res);");
  patch('snapshot={status:n.rows.length','snapshot={homeArchive308:homeArchiveInstance308?homeArchiveInstance308.health():{ready:false},status:n.rows.length');
  patch("if(p==='/api/nico-gift-news')","if(p.startsWith('/api/home-archive/')){try{getHomeArchive308().route(u).then(d=>send(req,res,d,d.status==='error'?400:200)).catch(()=>send(req,res,{status:'unavailable',rows:[]},503));}catch{return send(req,res,{status:'unavailable',rows:[]},503);}return;}if(p==='/api/nico-gift-news')");
