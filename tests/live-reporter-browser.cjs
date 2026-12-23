@@ -8,7 +8,7 @@ module.exports=async function checkReporter(browser){
  const page=await browser.newPage({viewport:{width:1300,height:920}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const session={p:'nico',id:'lv123456',name:'検証チャンネル',title:'取材確認',start:Date.now()-180000};
- let sample=null;
+ let sample=null,deviceError=503;
  try{
   await page.addInitScript(()=>{
    Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{value:async()=>{
@@ -28,9 +28,15 @@ module.exports=async function checkReporter(browser){
    if(r.url()!==path)return route.abort();
    if(r.method()==='GET')return route.fulfill({headers:Object.fromEntries(response.headers),body:html});
    sample=r.postDataJSON();
+   if(sample.action==='agent-issue'){sample=null;return route.fulfill({status:deviceError,json:{error:deviceError===401?'auth':'storage'}});}
    return route.fulfill({json:{left:47,draft:{headline:'テスト見出し',news:'テスト速報',paper:'テスト記事'},labels:{scene:'ゲーム画面',voice:'説明',chat:'応援'},meta:{at:sample.to,coverage:['video','audio','comments']},published:true,commentCount:2,speech:'音声を確認'}});
   });
   await page.goto(path);
+  page.on('dialog',d=>d.accept());
+  await page.locator('#issue').click();
+  await page.waitForFunction(()=>document.querySelector('#deviceMsg').textContent.includes('取材保存に接続できません'));
+  deviceError=401;await page.locator('#issue').click();
+  await page.waitForFunction(()=>document.querySelector('#deviceMsg').textContent.includes('ログイン期限が切れました'));
   await page.locator('#share').click({timeout:5000});
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('照合してください'),null,{timeout:6000});
   assert.equal(sample,null);

@@ -57,6 +57,10 @@ jobs:
           KICK319_STAGE: /tmp/live-ranking-server-v0.4.7/.updates/stage-ci
           RANKING_OFFLINE_TEST: "1"
         run: node tests/kick-command-319.cjs
+      - name: Validate authenticated reporter storage on generated home release
+        env:
+          REPORTER320_STAGE: /tmp/live-ranking-server-v0.4.7/.updates/stage-ci
+        run: node tests/live-reporter-home-320.mjs
       - name: Check legacy automatic official-event regression
         if: ${{ hashFiles('tests/legacy-nico-event-catalog-20261214.cjs') != '' }}
         run: node tests/legacy-nico-event-catalog-20261214.cjs
