@@ -393,13 +393,18 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     // Keep the user's explicit all-program choice when the roster grows.
     await page.locator('button[data-metric="aiArticle"]').click();
     await page.locator('#editorialRows .ai-more').getByText('全件表示',{exact:true}).click();
-    const articles=page.locator('#editorialRows .desk-article');
+    // A reviewed article replaces its automatic counterpart in the same list.
+    const articles=page.locator('#editorialRows .editorial-list > article');
+    await articles.nth(20).waitFor();
     assert.equal(await articles.count(),21);
+    const ids=()=>articles.evaluateAll(nodes=>nodes.map(n=>n.querySelector('a[href*="/watch/lv"]')?.href.split('/').pop()).sort());
+    assert.deepEqual(await ids(),frame.entries.map(r=>r.id).sort());
     frame.entries.push({...row,id:'lv987652',userId:'987652',name:'追加番組の配信者',title:'自動更新時の追加番組',publicProfile:null,startedAt:new Date(Date.now()-1000).toISOString()});
     frame.fetchedAt=new Date().toISOString();
     await page.locator('#refresh').click();
     await articles.nth(21).waitFor();
     assert.equal(await articles.count(),22);
+    assert.deepEqual(await ids(),frame.entries.map(r=>r.id).sort());
     assert.equal(await page.locator('#editorialRows .ai-more').count(),0);
     frame.entries.pop();
    }
