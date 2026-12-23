@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('fs'),assert=require('assert/strict');
 module.exports=async function testCreatorTabs294(browser){
+ await require('./creator-search-307.cjs')(browser);
  await import('./creator-insights-294.mjs');await import('./kick-viewer-archive-297.mjs');await import('./creator-gifts-302.mjs');await import('./creator-gift-archive-304.mjs');
  const html=fs.readFileSync('rankings/creator.html','utf8'),now=Date.now(),start=now-360000;
  const day=at=>new Date(at+9*3600000).toISOString().slice(0,10);
