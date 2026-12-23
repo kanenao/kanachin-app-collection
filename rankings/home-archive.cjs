@@ -1,7 +1,7 @@
 'use strict';
 // Local persistent archive: the same validated ranking record schemas used by
 // the public UI, with no Cloudflare writes. One WAL SQLite DB under DATA.
-const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
+const os=require('node:os'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
 const validNum=x=>Number.isSafeInteger(x)&&x>=0,stamp=x=>typeof x==='number'?x:Date.parse(x);
 function sqliteArchive308(dir){
  fs.mkdirSync(dir,{recursive:true});const db=new DatabaseSync(path.join(dir,'ranking-public-archive-v1.sqlite'));
@@ -34,8 +34,24 @@ function mergeProgram308(a,b){if(!a)return b;const newest=b.lastSeen>a.lastSeen?
  for(const [k,v] of Object.entries(b.rankings||{})){const o=rankings[k];if(!o){rankings[k]=v;continue;}const n=v.lastAt>o.lastAt?v:o,best=v.bestRank<o.bestRank?v:o;rankings[k]={...n,bestRank:best.bestRank,bestAt:best.bestAt};}
  return {...newest,avatar:newest.avatar||oldest.avatar,firstSeen:Math.min(a.firstSeen,b.firstSeen),samples:disjoint?(a.samples||0)+(b.samples||0):Math.max(a.samples||0,b.samples||0),bestRank:Math.min(a.bestRank,b.bestRank),metrics,rankings};
 }
+// Public, coarse load only: never expose hardware, paths, IPs or process details.
+function cpuTotals312(cpus=os.cpus()){let idle=0,total=0;for(const c of cpus){idle+=c.times.idle;total+=Object.values(c.times).reduce((a,b)=>a+b,0);}return {idle,total};}
+function cpuPercent312(previous,current){if(!previous||!current)return null;const total=current.total-previous.total,idle=current.idle-previous.idle;return total>0&&idle>=0&&idle<=total?Math.round(100*(total-idle)/total):null;}
+function updateHistory312(old,snapshot,now){
+ const rows=Array.isArray(old)?old.slice():[];
+ if(snapshot?.server!=='LIVE Ranking Server'||!/^hybrid-v\d+\.\d+\.\d+$/.test(snapshot.mode||''))return rows;
+ for(const [p,k,limit] of [['nico','niconico',100],['kick','kick',50]]){
+  const fetched=stamp(snapshot[k+'FetchedAt']),count=Array.isArray(snapshot[k])?Math.min(limit,snapshot[k].length):null;
+  if(!Number.isSafeInteger(fetched)||fetched>now||fetched<=0||count===null||typeof snapshot[k+'Stale']!=='boolean')continue;
+  const status=snapshot[k+'Stale']?'stale':'ok',last=rows.find(r=>r.platform===p);
+  if(last&&last.fetchedAt===fetched&&last.status===status&&last.version===snapshot.mode)continue;
+  rows.unshift({platform:p,at:now,fetchedAt:fetched,count,status,version:snapshot.mode});
+ }
+ return rows.sort((a,b)=>b.at-a.at).slice(0,40);
+}
 function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
- const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0;
+ const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0,previousCpu=null,lastLoad=0,historyLoaded=false;
+ state.monitor312={load:null,history:[]};
  function* localGiftFiles(){
   for(const rootName of ['nico-gift-events-archive-v1','nico-official-gift-events-archive-v1']){const root=path.join(dir,rootName);if(!fs.existsSync(root))continue;
    for(const event of fs.readdirSync(root,{withFileTypes:true}))if(event.isDirectory()&&/^[a-z0-9_-]{2,100}$/i.test(event.name))for(const program of fs.readdirSync(path.join(root,event.name),{withFileTypes:true}))if(program.isDirectory()&&/^lv\d{5,15}$/.test(program.name))for(const file of fs.readdirSync(path.join(root,event.name,program.name),{withFileTypes:true}))if(file.isFile()&&/^\d{4}-\d{2}-\d{2}\.json$/.test(file.name))yield {file:path.join(root,event.name,program.name,file.name),id:program.name};
@@ -49,8 +65,12 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
  }
  async function capture(snapshot,readGift,readOfficial,readKickGift,readFullGift){
   if(busy)return;busy=true;try{const now=clock(),frames=homeFrames308(snapshot,now);
+   if(now-lastLoad>=15000){lastLoad=now;try{const current=cpuTotals312(),total=os.totalmem(),free=os.freemem();state.monitor312.load={at:now,cpu:cpuPercent312(previousCpu,current),memory:total>0&&free>=0&&free<=total?Math.round(100*(total-free)/total):null};previousCpu=current;}catch{}}
+   if(!historyLoaded){state.monitor312.history=(await S.get('home-monitor-history-312'))||[];historyLoaded=true;}
+   const history=updateHistory312(state.monitor312.history,snapshot,now),historyChanged=JSON.stringify(history)!==JSON.stringify(state.monitor312.history);
    if(now-lastGift>=15000){lastGift=now;try{latestNews=readGift();}catch{} }
    await db.tx(async s=>{
+    if(historyChanged)await s.put('home-monitor-history-312',history);
     for(const p of ['nico','kick']){const rows=m.creatorObservation292(p,frames[p],now);if(rows.length)await m.saveCreatorObservations292(s,p,rows,now);}
     const input=m.kickObservationInput(frames.kick,now),old=await s.get('kick-observations-287'),next=m.nextKickObservations(old,input,now);
     if(next.changed){await m.saveKickArchive288(s,next.newEvents);await m.saveGrowthArchive289(s,next.growthEvents);await m.saveRaidFollowups290(s,next.followups);await m.saveViewerArchive297(s,next.state,next.state.lastWrite);await s.put('kick-observations-287',next.state);}
@@ -64,7 +84,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
      await s.put('home-archive-gift-at-308',latestNews.checkedAt);
     }
     if(['nico','kick'].some(p=>frames[p]&&now-lastDaily[p]>=180000)){let official=null,kickGift=null;try{const d=readOfficial();official={status:'ok',checkedAt:stamp(d.checkedAt),events:d.events};}catch{}try{kickGift=readKickGift?.();}catch{}const obs=m.publicKickObservations(next.state||old,now);obs.evidence=await m.recentRaidEvidence290(s,next.state||old,now);for(const p of ['nico','kick'])if(frames[p]&&now-lastDaily[p]>=180000){const rows=m.dailyRanks293(p,frames[p],{now,news:latestNews,activeEvents:official,kickGift,obs});if(rows.length){await m.saveDailyRanks293(s,p,rows,now);lastDaily[p]=now;}}}
-   });state.lastCapture=now;state.error=null;await backfillLocal(now);
+   });if(historyChanged)state.monitor312.history=history;state.lastCapture=now;state.error=null;await backfillLocal(now);
   }catch(e){state.error='archive-write-failed';}finally{busy=false;}
  }
  async function mergeLegacy(s,scope,rows){
@@ -106,7 +126,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
  }
  return {capture,migrate,route,health:()=>({...state}),close:db.close,storage:S};
 }
-module.exports={sqliteArchive308,homeFrames308,mergeDay308,mergeProgram308,createHomeArchive308};
+module.exports={sqliteArchive308,homeFrames308,mergeDay308,mergeProgram308,createHomeArchive308,cpuPercent312,updateHistory312};
 
 function fullGiftRows308(snapshot,stats,now){
  const out=[];if(snapshot?.niconicoStale!==false)return out;

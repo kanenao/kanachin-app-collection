@@ -26,6 +26,7 @@ module.exports=async function testSeasonal292(browser){
   await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
    if(u.pathname==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
+   if(u.pathname==='/api/home-ranking-data'){const at=Date.parse('2026-12-24T15:00:00Z');return route.fulfill({contentType:'application/json',body:JSON.stringify({status:'ok',frames:{},serverInfo:{version:'hybrid-v0.5.196',nico:{count:100,stale:false},kick:{count:50,stale:false},monitor:{load:{at,cpu:22,memory:63},history:[{platform:'nico',at,fetchedAt:at,count:100,status:'ok',version:'hybrid-v0.5.196'},{platform:'kick',at,fetchedAt:at,count:50,status:'stale',version:'hybrid-v0.5.196'}]}}})});}
    return route.fulfill({status:200,contentType:'application/json',body:'{"status":"unavailable","rows":[]}'});
   });
   await page.clock.install({time:new Date('2026-12-24T15:00:01Z')});
@@ -38,6 +39,8 @@ module.exports=async function testSeasonal292(browser){
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow');
   };
   await check('christmas',/クリスマス/);
+  await page.locator('#serverCpu312').waitFor();await page.waitForFunction(()=>document.querySelector('#serverCpu312').textContent==='22%');
+  assert.equal(await page.locator('#serverMem312').innerText(),'63%');await page.locator('summary').filter({hasText:'ランキング取得・更新履歴'}).click();assert.equal(await page.locator('#serverHistory312 [role=listitem]').count(),2);assert.match(await page.locator('#serverHistory312').innerText(),/更新待ち/);
   assert.equal(await page.locator('#christmasSnow309').isVisible(),true);assert.equal(await page.locator('#christmasSnow309 i').count(),14);assert.match(await page.locator('#clock309').innerText(),/2026\/12\/25/);assert.doesNotMatch(await page.locator('.brand-subtitle').first().innerText(),/試験版/);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#christmasSnow309').isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});
   for(const w of [1480,390,320]){

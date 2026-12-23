@@ -2896,7 +2896,7 @@ async function enhancedHomeRanking(request,ctx,env){
   if(!response.ok||!response.body||!/^application\/json/i.test(response.headers.get("content-type")||"")){await response.body?.cancel();throw Error("home response");}
   const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,raw="";
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2097152){await reader.cancel();throw Error("home size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
-  const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok"){result.serverVersion=home.mode;result.serverInfo={version:home.mode,updatedAt:home.updatedAt,nico:{count:result.frames.nico.entries.length,stale:result.frames.nico.stale,fetchedAt:result.frames.nico.fetchedAt},kick:{count:result.frames.kick.entries.length,stale:result.frames.kick.stale,fetchedAt:result.frames.kick.fetchedAt},archiveReady:home.homeArchive308?.ready===true,archiveMigrationComplete:home.homeArchive308?.migrationComplete===true};}
+  const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok"){result.serverVersion=home.mode;result.serverInfo={version:home.mode,updatedAt:home.updatedAt,nico:{count:result.frames.nico.entries.length,stale:result.frames.nico.stale,fetchedAt:result.frames.nico.fetchedAt},kick:{count:result.frames.kick.entries.length,stale:result.frames.kick.stale,fetchedAt:result.frames.kick.fetchedAt},archiveReady:home.homeArchive308?.ready===true,archiveMigrationComplete:home.homeArchive308?.migrationComplete===true,monitor:publicMonitor312(home.homeArchive308?.monitor312)};}
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
   // Reuse the already-read official home snapshot. Scheduled newsroom refreshes also seed the shared history.
   if(ctx?.exports?.RankingLiveHub&&result.frames?.kick){const observations=kickObservationInput(result.frames.kick);if(observations.length)ctx.waitUntil(recordKickObservations288(ctx,env,observations).catch(()=>{}));}
@@ -2905,6 +2905,15 @@ async function enhancedHomeRanking(request,ctx,env){
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
  return deliver(result);
+}
+
+// Only bounded public telemetry, already carried by the shared home snapshot.
+function publicMonitor312(raw,now=Date.now()){
+ const goodTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now+5000;
+ const percent=n=>Number.isInteger(n)&&n>=0&&n<=100?n:null;
+ const l=raw?.load,load=goodTime(l?.at)?{at:l.at,cpu:percent(l.cpu),memory:percent(l.memory)}:null;
+ const history=(Array.isArray(raw?.history)?raw.history:[]).slice(0,40).filter(r=>goodTime(r?.at)&&goodTime(r.fetchedAt)&&['nico','kick'].includes(r.platform)&&['ok','stale'].includes(r.status)&&Number.isInteger(r.count)&&r.count>=0&&r.count<=(r.platform==='nico'?100:50)&&/^hybrid-v\d+\.\d+\.\d+$/.test(r.version||'')).map(r=>({platform:r.platform,at:r.at,fetchedAt:r.fetchedAt,count:r.count,status:r.status,version:r.version}));
+ return {load,history};
 }
 
 function deskHub(ctx){
