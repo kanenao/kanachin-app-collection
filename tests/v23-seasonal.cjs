@@ -6,7 +6,7 @@ module.exports=async function testSeasonal292(browser){
  assert.ok(code,'seasonal theme script');
  const select=vm.runInNewContext(code.slice(code.indexOf('const DAY292='),code.indexOf(' const clock309='))+';({seasonalTheme292,christmasSnowDate309})');
  const cases=[
-  ['2026-11-30T14:59:59Z',null],['2026-11-30T15:00:00Z','christmas'],
+  ['2026-11-30T14:59:59Z',null],['2026-11-30T15:00:00Z',null],['2026-12-23T14:59:59Z',null],['2026-12-23T15:00:00Z','christmas'],
   ['2026-12-24T15:00:00Z','christmas'],['2026-12-25T14:59:59Z','christmas'],['2026-12-25T15:00:00Z',null],
   ['2026-12-30T14:59:59Z',null],['2026-12-30T15:00:00Z','year-end'],
   ['2026-12-31T14:59:59Z','year-end'],['2026-12-31T15:00:00Z','new-year'],
@@ -38,7 +38,7 @@ module.exports=async function testSeasonal292(browser){
    if(theme){assert.match(await band.innerText(),phrase);assert.equal(await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue('--season292-first').trim().length>0),true);}
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow');
   };
-  await check('christmas',/クリスマス/);
+  await check('christmas',/クリスマス特別仕様/);assert.match(await band.innerText(),/12月24日・25日限定/);assert.ok(await page.locator('.christmas330-ornaments').isVisible());assert.ok(await band.evaluate(n=>n.getBoundingClientRect().height>=90));
   await page.locator('#serverCpu312').waitFor();await page.waitForFunction(()=>document.querySelector('#serverCpu312').textContent==='22%');
   assert.equal(await page.locator('#serverMem312').innerText(),'63%');await page.locator('summary').filter({hasText:'ランキング取得・更新履歴'}).click();assert.equal(await page.locator('#serverHistory312 [role=listitem]').count(),2);assert.match(await page.locator('#serverHistory312').innerText(),/更新待ち/);
   assert.equal(await page.locator('#christmasSnow309').isVisible(),true);assert.equal(await page.locator('#christmasSnow309 i').count(),14);assert.match(await page.locator('#clock309').innerText(),/2026\/12\/25/);assert.doesNotMatch(await page.locator('.brand-subtitle').first().innerText(),/試験版/);
@@ -54,7 +54,7 @@ module.exports=async function testSeasonal292(browser){
   }
   // Simulate returning to an open tab without reloading, including two JST boundaries.
   for(const [stamp,theme,phrase] of [
-   ['2026-12-30T15:00:00Z','year-end',/大晦日/],
+   ['2026-12-25T15:00:00Z',null,null],['2026-12-30T15:00:00Z','year-end',/大晦日/],
    ['2026-12-31T15:00:00Z','new-year',/お正月/],
    ['2027-01-03T15:00:00Z',null,null],
    ['2027-07-06T15:00:00Z','tanabata',/七夕/],
@@ -63,8 +63,11 @@ module.exports=async function testSeasonal292(browser){
   ]){
    await page.clock.setFixedTime(new Date(stamp));
    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-   await check(theme,phrase);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);
+   await check(theme,phrase);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);assert.equal(await page.locator('.christmas330-ornaments').isVisible(),false);
   }
+  // Automatic holiday start/end while the live page stays open, no reload.
+  await page.clock.setSystemTime(new Date('2027-12-23T14:59:59Z'));await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await check(null,null);await page.clock.fastForward(1300);await check('christmas',/クリスマス特別仕様/);
+  await page.clock.setSystemTime(new Date('2027-12-25T14:59:59Z'));await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await check('christmas',/クリスマス特別仕様/);await page.clock.fastForward(1300);await check(null,null);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);
   // Set browser's actual simulated clock to 1 second before JST midnight, then let the
   // one seasonal timer fire. This is independent of pageshow and browser timezone.
   await page.clock.setSystemTime(new Date('2027-12-31T14:59:59Z'));
