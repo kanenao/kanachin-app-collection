@@ -8,7 +8,7 @@ module.exports=async function checkReporter(browser){
  const page=await browser.newPage({viewport:{width:1300,height:920}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const session={p:'nico',id:'lv123456',name:'検証チャンネル',title:'取材確認',start:Date.now()-180000};
- let sample=null,deviceError=503;
+ let sample=null,deviceError=503,homeKeySent=null;
  try{
   await page.addInitScript(()=>{
    Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{value:async()=>{
@@ -28,7 +28,7 @@ module.exports=async function checkReporter(browser){
    if(r.url()!==path)return route.abort();
    if(r.method()==='GET')return route.fulfill({headers:Object.fromEntries(response.headers),body:html});
    sample=r.postDataJSON();
-   if(sample.action==='agent-issue'){sample=null;return route.fulfill({status:deviceError,json:{error:deviceError===401?'auth':'storage'}});}
+   if(sample.action==='agent-issue'){sample=null;homeKeySent=r.headers()['x-home-reporter-key'];return route.fulfill({status:deviceError,json:deviceError===200?{token:'v2.test'}:{error:deviceError===401?'auth':deviceError===502?'homekey':'storage'}});}
    return route.fulfill({json:{left:47,draft:{headline:'テスト見出し',news:'テスト速報',paper:'テスト記事'},labels:{scene:'ゲーム画面',voice:'説明',chat:'応援'},meta:{at:sample.to,coverage:['video','audio','comments']},published:true,commentCount:2,speech:'音声を確認'}});
   });
   await page.goto(path);
@@ -37,6 +37,11 @@ module.exports=async function checkReporter(browser){
   await page.waitForFunction(()=>document.querySelector('#deviceMsg').textContent.includes('取材保存に接続できません'));
   deviceError=401;await page.locator('#issue').click();
   await page.waitForFunction(()=>document.querySelector('#deviceMsg').textContent.includes('ログイン期限が切れました'));
+  deviceError=502;await page.locator('#issue').click();
+  await page.waitForFunction(()=>document.querySelector('#deviceMsg').textContent.includes('認証キーが一致しません'));
+  await page.locator('summary').filter({hasText:'自宅接続キー（認証エラー時のみ）'}).click();
+  await page.locator('#homeKey321').fill('a'.repeat(64));deviceError=200;await page.locator('#issue').click();
+  await page.waitForFunction(()=>document.querySelector('#deviceToken').value==='v2.test');assert.equal(homeKeySent,'a'.repeat(64));
   await page.locator('#share').click({timeout:5000});
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('照合してください'),null,{timeout:6000});
   assert.equal(sample,null);
