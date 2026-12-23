@@ -535,19 +535,15 @@ body[data-season292=christmas] .christmas-snow309 i{color:#fffdf8;text-shadow:0 
 }
 @media(prefers-reduced-motion:reduce){.christmas-snow309{display:none!important}}
 @media print{body[data-season292=christmas]{background:#fff!important;background-image:none!important}.christmas-snow309{display:none!important}}
-/* Christmas BGM 331: the official, visible video player is loaded only by a visitor. */
+/* Original Christmas music box 334: audio only, no external player or SDK. */
 #christmasMusic331[hidden]{display:none!important}
 #christmasMusic331{padding:10px 12px;background:linear-gradient(100deg,#064739,#7d192c);color:#fff;border-bottom:2px solid #e6c66a;text-align:center}
 #christmasMusic331 .music-controls331{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px}
 #christmasMusic331 button{padding:8px 14px;min-height:40px;border:1px solid #f6e1a9;border-radius:20px;background:#ffefba;color:#263c30;font-weight:800;cursor:pointer}
-#christmasMusic331 button:focus-visible,#christmasMusic331 a:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#christmasMusic331 a{color:#fff1bb;text-decoration:underline}
+#christmasMusic331 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#christmasMusic331 audio{width:min(100%,320px);height:40px;max-width:100%;vertical-align:middle}
 #christmasMusic331 p{font-size:12px;margin:6px 0 0;color:#fff}
 #christmasMusicStatus333{font-weight:800;color:#fff1bb!important}
-#christmasMusicPlayer331:not([hidden]){display:block;width:min(100%,480px);aspect-ratio:16/9;min-width:200px;min-height:200px;margin:10px auto 4px;background:#101510;border-radius:4px}
-#christmasMusicPlayer331[hidden]{display:none}
-#christmasMusicPlayer331 iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-width:200px;min-height:200px;border:0;background:#101510}
-@media(max-width:239px){#christmasMusicPlayer331{overflow-x:auto}}
 @media print{#christmasMusic331{display:none!important}}
 
 
@@ -563,7 +559,7 @@ body[data-season292=christmas] .christmas-snow309 i{color:#fffdf8;text-shadow:0 
 .server-info308{margin:8px auto;padding:8px 12px;max-width:calc(100% - 20px);display:flex;gap:6px 15px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #dce5ee;border-radius:9px;color:#20364b;font-size:12px;overflow-wrap:anywhere}.monitor312{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;width:100%;padding:6px 0;border-top:1px solid #e2e8f0}.monitor312 small{color:#526477}.serverHistory312{width:100%;min-width:0;border-top:1px solid #e2e8f0;padding:6px 0}.serverHistory312 summary{cursor:pointer;font-weight:700}.serverHistory312 [role=list]{max-height:220px;overflow:auto;overscroll-behavior:contain}.record312{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;padding:6px;border-bottom:1px solid #e2e8f0}.release312{margin:6px 0;padding-left:20px}.release312 li{margin:5px 0}.record312[data-state=stale]{color:#99600a}@media(max-width:600px){.record312{grid-template-columns:repeat(2,minmax(0,1fr));font-size:11px}}.server-info308 span{min-width:0}.server-badge308{display:inline-block;padding:2px 8px;border-radius:10px;background:#edf1f5;color:#526477;font-weight:750}.server-badge308[data-state=online]{color:#14673d;background:#e7f7eb}.server-badge308[data-state=partial]{color:#99600a;background:#fff1d6}.server-badge308[data-state=offline]{color:#a12640;background:#fff0f2}@media(max-width:600px){.server-info308{margin:6px 7px;max-width:calc(100% - 14px);padding:6px 8px;gap:4px 10px;font-size:11px}}
 .header-clock309{font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:flex-end;gap:0;color:#20364b;white-space:nowrap}.header-clock309 span{font-size:10px;color:#627488;font-weight:700}.header-clock309 time{font-size:15px;font-weight:850}.christmas-snow309{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:18;contain:strict}.christmas-snow309 i{position:absolute;top:-20px;left:var(--x);font-style:normal;color:#c8e5ff;text-shadow:0 0 3px #72a6d8,0 0 2px #fff;font-size:var(--size);opacity:.8;animation:snow309 var(--duration) linear infinite;animation-delay:var(--delay);will-change:transform}.christmas-snow309[hidden]{display:none!important}@keyframes snow309{0%{transform:translate3d(0,-5vh,0) rotate(0deg)}100%{transform:translate3d(var(--drift),110vh,0) rotate(180deg)}}@media(max-width:600px){.header-clock309{align-items:flex-start}.header-clock309 time{font-size:12px}.christmas-snow309 i:nth-child(n+8){display:none}}@media(prefers-reduced-motion:reduce){.christmas-snow309{display:none!important}.christmas-snow309 i{animation:none}}
 </style></head><body data-platform="nico"><header class="ranking-masthead"><div class="ranking-brand"><div class="brand-service brand-nico"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 9 7 9-7M14 40l-3 4m23-4 3 4"/><rect x="4" y="12" width="40" height="27" rx="6"/><path d="m13 22 6 3-6 3m22-6-6 3 6 3m-15 5h8"/></g></svg><span>ニコニコ<small>生放送</small></span></div><div class="brand-service brand-kick"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 5h10v11L26 5h10v10L25 21l11 9v5H24L15 25v10H5z"/></svg><span>KICK</span></div><div class="brand-wordmark"><span class="brand-kana">KANACHIN <span class="brand-live"><i aria-hidden="true"></i> LIVE</span></span><strong class="brand-title"><span>AI</span> RANKING</strong><small class="brand-subtitle">かなちん独自ランキング</small></div></div><div class="header-clock309"><span>日本時間</span><time id="clock309">—</time></div><div class="header-links"><a href="/" id="topPage308">🏠 トップページへ</a><a href="/rankings/creator-search" id="creatorSearch307">🔎 配信者検索</a><a href="/rankings/admin" id="rankingAdmin313">🔒 管理者専用ページ</a><a href="/api/ranking-page?view=classic">従来のランキングへ</a></div></header>
-<section id="christmasMusic331" aria-label="クリスマス限定BGM" hidden><div class="music-controls331"><strong>🎵 クリスマス限定BGM</strong><button id="christmasMusicStart331" type="button" aria-controls="christmasMusicPlayer331">🔊 音ありで再生</button><button id="christmasMusicStop331" type="button" hidden>停止・閉じる</button><a href="https://www.youtube.com/watch?v=YiESGPWBTzw" target="_blank" rel="noopener noreferrer">YouTubeで聴く ↗</a></div><p>おやすみクリスマス・オルゴールメドレー | Ken's BGM channel<br>自動再生・ループを試みます。音が出ない場合は「音ありで再生」またはプレーヤーの▶を押してください。</p><p id="christmasMusicStatus333" role="status" aria-live="polite">自動再生の準備中</p><div id="christmasMusicPlayer331" hidden></div></section>
+<section id="christmasMusic331" aria-label="クリスマス限定BGM" hidden><div class="music-controls331"><strong>🎵 クリスマス限定BGM</strong><button id="christmasMusicStart331" type="button" aria-controls="christmasMusicAudio334">🔊 BGMを再生</button><button id="christmasMusicStop331" type="button" hidden>停止</button><audio id="christmasMusicAudio334" controls loop preload="none" aria-label="オリジナルのクリスマスオルゴールBGM"></audio></div><p>Snow Lantern Waltz · オリジナル・クリスマスオルゴール（約55秒・ループ再生）</p><p id="christmasMusicStatus333" role="status" aria-live="polite">自動再生の準備中</p></section>
 <section class="server-info308" aria-label="ランキングサーバー情報" id="serverInfo308"><div><strong>サーバー情報</strong> <span id="serverState308" class="server-badge308" role="status">接続確認中</span></div><span id="serverVersion308">バージョン未取得</span><span id="serverNico308">ニコニコ　取得待ち</span><span id="serverKick308">Kick　取得待ち</span><span id="serverArchive308">保存先：確認中</span><span id="serverUpdated308">最終集計：未取得</span><span id="serverRecovery315">停止中履歴の回収：確認中</span>
 <div class="monitor312"><span><strong>CPU負荷</strong> <span id="serverCpu312">未取得</span></span><span><strong>メモリ使用率</strong> <span id="serverMem312">未取得</span></span><small id="serverLoadAt312">実測値の取得待ち</small></div>
 <details class="serverHistory312"><summary>ランキング取得・更新履歴</summary><p class="muted" style="margin:6px 0">自宅サーバーの取得履歴（直近40件・日本時間）。同一取得の重複は記録しません。</p><div id="serverHistory312" role="list" aria-label="ランキング取得履歴">取得履歴の記録待ち</div></details>
@@ -597,44 +593,41 @@ body[data-season292=christmas] .christmas-snow309 i{color:#fffdf8;text-shadow:0 
  updateClock309();setInterval(updateClock309,1000);
  document.addEventListener('visibilitychange',()=>{updateClock309();syncSnow309();});window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>syncSnow309());
  const banner=document.getElementById('season292Banner'),icon=document.getElementById('season292Icon'),title=document.getElementById('season292Title'),greeting=document.getElementById('season292Greeting');
- const music331=document.getElementById('christmasMusic331'),musicStart331=document.getElementById('christmasMusicStart331'),musicStop331=document.getElementById('christmasMusicStop331'),musicPlayer331=document.getElementById('christmasMusicPlayer331');
- let userStopped331=false,ytPlayer333=null,ytReady333=false,ytLoadStarted333=false,musicGeneration333=0,musicNoticeTimer333=null;
- const musicStatus333=document.getElementById('christmasMusicStatus333');
+ const music331=document.getElementById('christmasMusic331'),musicStart331=document.getElementById('christmasMusicStart331'),musicStop331=document.getElementById('christmasMusicStop331'),musicAudio334=document.getElementById('christmasMusicAudio334'),musicStatus333=document.getElementById('christmasMusicStatus333');
+ let musicAttempted334=false,musicStopped334=false,musicGeneration334=0;
  function setMusicStatus333(text){musicStatus333.textContent=text;}
- function musicWait333(){clearTimeout(musicNoticeTimer333);const generation=musicGeneration333;musicNoticeTimer333=setTimeout(()=>{if(generation===musicGeneration333&&christmasSnowDate309())setMusicStatus333('音が出ない場合は「音ありで再生」またはプレーヤーの▶を押してください。再生できない場合はYouTubeで聴くリンクをご利用ください。');},12000);}
- function stopMusic331(){++musicGeneration333;clearTimeout(musicNoticeTimer333);try{ytPlayer333?.destroy();}catch(_){}ytPlayer333=null;ytReady333=false;musicPlayer331.replaceChildren();musicPlayer331.hidden=true;musicStart331.hidden=false;musicStop331.hidden=true;setMusicStatus333('停止中');}
- function syncMusic331(now){const active=christmasSnowDate309(now);music331.hidden=!active;if(!active)stopMusic331();else if(!userStopped331){musicPlayer331.hidden=false;if(!musicPlayer331.childElementCount)setMusicStatus333('自動再生の準備中');}}
- function attachMusicApi333(){
-  const frame=musicPlayer331.querySelector('iframe');if(!frame||!christmasSnowDate309()||!window.YT?.Player||ytPlayer333)return;
-  const generation=musicGeneration333;const current=()=>generation===musicGeneration333&&christmasSnowDate309();
-  try{ytPlayer333=new YT.Player(frame,{events:{
-   onReady:e=>{if(!current())return;ytReady333=true;setMusicStatus333('自動再生を試みています。音が出ない場合は「音ありで再生」を押してください。');const rect=frame.getBoundingClientRect();if(!document.hidden&&Math.min(rect.bottom,innerHeight)-Math.max(rect.top,0)>=rect.height*.5){try{e.target.playVideo();}catch(_){}}},
-   onAutoplayBlocked:()=>{if(current()){clearTimeout(musicNoticeTimer333);setMusicStatus333('ブラウザーが音声付き自動再生を停止しました。「音ありで再生」を押してください。');}},
-   onStateChange:e=>{if(!current())return;if(e.data===1){clearTimeout(musicNoticeTimer333);setMusicStatus333('再生中 🎵');}else if(e.data===2){setMusicStatus333('一時停止中。「音ありで再生」で再開できます。');}else if(e.data===0){setMusicStatus333('ループ再生を待っています。');}},
-   onError:()=>{if(current()){clearTimeout(musicNoticeTimer333);setMusicStatus333('YouTubeプレーヤーで再生できません。YouTubeで聴くリンクをご利用ください。');}}
-  }});}catch(_){setMusicStatus333('プレーヤーの▶を押して再生してください。');}
- }
- function loadMusicApi333(){
-  if(window.YT?.Player){attachMusicApi333();return;}
-  if(ytLoadStarted333)return;ytLoadStarted333=true;
-  window.onYouTubeIframeAPIReady=()=>{attachMusicApi333();};
-  const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';script.async=true;script.onerror=()=>{ytLoadStarted333=false;script.remove();setMusicStatus333('プレーヤーの▶を押して再生してください。');};document.head.append(script);
+ function stopMusic331(expired=false){
+  ++musicGeneration334;musicAudio334.pause();musicStart331.hidden=false;musicStop331.hidden=true;
+  if(expired){musicAudio334.removeAttribute('src');musicAudio334.load();musicAttempted334=false;musicStopped334=false;}
+  else{try{musicAudio334.currentTime=0;}catch(_){}musicStopped334=true;}
+  setMusicStatus333('停止中');
  }
  function startMusic331(manual=false){
   if(!christmasSnowDate309())return;
-  if(manual)userStopped331=false;musicPlayer331.hidden=false;
-  if(musicPlayer331.childElementCount){if(manual){if(ytReady333&&ytPlayer333){try{setMusicStatus333('音声付き再生を開始しています…');musicWait333();ytPlayer333.unMute();ytPlayer333.playVideo();}catch(_){setMusicStatus333('プレーヤーの▶を押してください。');}}else{setMusicStatus333('プレーヤーの▶を押してください。');musicPlayer331.querySelector('iframe')?.focus();}}return;}
-  ++musicGeneration333;
-  const frame=document.createElement('iframe');frame.id='christmasMusicFrame333';frame.title='YouTube: おやすみクリスマス・オルゴールメドレー';frame.allow='autoplay; encrypted-media; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
-  frame.src='https://www.youtube-nocookie.com/embed/YiESGPWBTzw?autoplay=1&controls=1&playsinline=1&loop=1&playlist=YiESGPWBTzw&enablejsapi=1&origin='+encodeURIComponent(location.origin);
-  musicPlayer331.append(frame);musicStart331.hidden=false;musicStop331.hidden=false;setMusicStatus333('YouTubeプレーヤーを読み込んでいます…');musicWait333();loadMusicApi333();
+  if(!manual&&(musicAttempted334||musicStopped334||document.hidden))return;
+  if(manual)musicStopped334=false;musicAttempted334=true;
+  const generation=++musicGeneration334;
+  if(!musicAudio334.hasAttribute('src')){musicAudio334.src='/assets/christmas-music-334.mp3';musicAudio334.volume=.55;}
+  musicAudio334.loop=true;setMusicStatus333('再生を開始しています…');
+  Promise.resolve(musicAudio334.play()).then(()=>{
+   if(generation!==musicGeneration334||!christmasSnowDate309())return;
+   musicStart331.hidden=true;musicStop331.hidden=false;setMusicStatus333('再生中 🎵');
+  }).catch(error=>{
+   if(generation!==musicGeneration334||!christmasSnowDate309())return;
+   musicStart331.hidden=false;musicStop331.hidden=true;
+   setMusicStatus333(error?.name==='NotAllowedError'?'自動再生が制限されています。🔊 BGMを再生を押してください。':'音源を再生できません。🔊 BGMを再生で再試行してください。');
+  });
+ }
+ function syncMusic331(now){
+  const active=christmasSnowDate309(now);music331.hidden=!active;
+  if(!active){if(musicAudio334.hasAttribute('src'))stopMusic331(true);}
+  else if(!musicAttempted334&&!musicStopped334)startMusic331(false);
  }
  musicStart331.addEventListener('click',()=>startMusic331(true));
- musicStop331.addEventListener('click',()=>{userStopped331=true;stopMusic331();musicStart331.focus();});
- // Only initiate automatic playback while the actual player viewport is >= half visible.
- if('IntersectionObserver' in window)new IntersectionObserver(entries=>{
-  if(!document.hidden&&!userStopped331&&entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.5))startMusic331();
- },{threshold:[.5]}).observe(musicPlayer331);
+ musicStop331.addEventListener('click',()=>{stopMusic331();musicStart331.focus();});
+ musicAudio334.addEventListener('playing',()=>{if(!christmasSnowDate309()){stopMusic331(true);return;}musicStart331.hidden=true;musicStop331.hidden=false;setMusicStatus333('再生中 🎵');});
+ musicAudio334.addEventListener('pause',()=>{if(music331.hidden)return;musicStart331.hidden=false;musicStop331.hidden=true;if(!musicStopped334)setMusicStatus333('一時停止中。BGMを再生で再開できます。');});
+ musicAudio334.addEventListener('error',()=>{if(!music331.hidden&&musicAudio334.hasAttribute('src')){musicStart331.hidden=false;musicStop331.hidden=true;setMusicStatus333('音源を再生できません。🔊 BGMを再生で再試行してください。');}});
  let timer=null;
  function syncSeason292(){
   const now=Date.now(),theme=seasonalTheme292(now),current=document.body.dataset.season292;syncSnow309(now);updateClock309();syncMusic331(now);

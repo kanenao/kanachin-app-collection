@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {reportStore,precisionClaim332,commentHints332} from '../rankings/live-reporter.mjs';
+const now=Date.now(),start=now-100000,to=now-1000,hash='0'.repeat(64),storage=new Map();storage.put=(k,v)=>storage.set(k,structuredClone(v));const st=(act,p,clock=now)=>reportStore(storage,act,p,clock);
+assert(precisionClaim332('まな板で野菜を小さく刻む'));assert(!precisionClaim332('電話番号を伝える映像が流れた'));assert(!precisionClaim332('ゲーム内でAliceさんと話している'));assert(!precisionClaim332('ゲーム画面が映っている'));
+const hints=commentHints332([{body:'がんばれ'},{body:'ありがとう'},{body:'頑張って'}]);assert.equal(hints.cheer,2);
+const pending=(id,t,counts)=>({hash,meta:{key:'nico|'+id+'|'+start,to:t,times:[t-500,t-250,t],window:'adjacent',commentHints:counts}});
+const codes={scene:'food',voice:'explain',chat:'cheer',precision:'local-v1',frames:3,claims:{video:'まな板で野菜を小さく刻む',audio:'野菜を小さく切る理由を説明'}};
+await st('device-reset',{hash});await st('device-pending',pending('lv123456',to,hints));
+let r=await st('device-publish',{hash,p:'nico',id:'lv123456',start,to,codes});assert(r.published);let item=(await st('read',{}))[0];assert.equal(item.expires,to+1800000);assert.equal(item.precision,'local-v1');assert.deepEqual(item.precisionSources,['video','audio']);assert.match(item.news,/まな板で野菜/);assert.match(item.news,/3件中.*2件/);assert(!JSON.stringify(item).includes('がんばれ'));
+let later=now+15000;await st('device-pending',pending('lv123456',later-1000,hints),later);r=await st('device-publish',{hash,p:'nico',id:'lv123456',start,to:later-1000,codes:{...codes,claims:{video:'電話番号を伝える映像が流れた'}}},later);assert.equal(r.published,false);assert.equal((await st('read',{},later))[0].at,to);assert.equal((await st('read',{},now+600000)).length,1);assert.equal((await st('read',{},now+1800001)).length,0);
+await st('device-pending',pending('lv123457',to,{}));r=await st('device-publish',{hash,p:'nico',id:'lv123457',start,to,codes});assert(r.published);let partial=(await st('read',{})).find(x=>x.id==='lv123457');assert.deepEqual(partial.coverage,['video','audio']);assert.equal(partial.localPartial,true);assert.match(partial.news,/コメント本文は記事に反映していません/);
+console.log('Detailed server article: safe claims, actual comment expression counts, 30min TTL, precise preservation, unsupported comment classification falls back to partial, no raw content');

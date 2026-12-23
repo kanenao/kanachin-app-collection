@@ -103,12 +103,12 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
   return {left:48-state.count,lease:now};
  }
  const replace=item=>{
-  state.items=[item,...state.items.filter(x=>key(x)!==key(item))].slice(0,26);
+  state.items=[item,...state.items.filter(x=>key(x)!==key(item))].slice(0,150);
  };
  if(action==='local-article'){
   const item=payload.item;
   if(!valid(item)||item.at<=(state.cancelled||0))return {error:'expired'};
-  if(state.items.some(x=>key(x)===key(item)&&(x.approved||x.at>=item.at)))return {published:false};
+  if(state.items.some(x=>key(x)===key(item)&&(x.approved||x.at>=item.at||x.precision==='local-v1'&&item.precision!=='local-v1')))return {published:false};
   replace(item);await storage.put('reports-v1',state);return {published:true};
  }
  if(action==='save'){
@@ -183,6 +183,21 @@ export async function reportRoute(request,io){
 }
 // Local runner credential grants exactly the three operations here, never admin login.
 const deviceId=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),v=>v.toString(16).padStart(2,'0')).join('');
+const precisionTTL332=1800000;
+const claimDeny332=/[\x00-\x1f\x7f<>「」『』【】"'@#:/\\A-Za-z0-9]|氏名|本名|住所|電話|連絡先|個人情報|アカウント|ユーザー名|勤務先|病気|治療|診断|妊娠|死亡|自殺|犯罪|逮捕|容疑|被害|借金|口座|投資|性的|宗教|選挙|児童|未成年|パスワード|認証キー|暗証番号|さん|ちゃん|君|氏|様|配信者|視聴者|男性|女性|本人|家族|友人|同僚|子供|子ども|母親|父親|彼女|彼氏|してください|しろ/;
+const genericClaim332=/^(?:ゲーム画面|トーク画面|屋外の風景|演奏|料理|制作画面|資料|イベント会場|スポーツ|動物)(?:が|を)?(?:映る|映っている|見える|表示されている|している|を確認した)$/;
+export function precisionClaim332(value){if(typeof value!=='string')return '';const text=value.normalize('NFKC').trim().replace(/。+$/,'');return text.length>=8&&text.length<=60&&/[ぁ-んァ-ン一-龯]/.test(text)&&!claimDeny332.test(text)&&!genericClaim332.test(text)?text:'';}
+const commentPattern332={cheer:/頑張|がんば|応援|ファイト|いけー/i,laugh:/w{2,}|草|笑/i,question:/[?？]|どうやって|なぜ|なんで|ですか|ますか|教えて/i,surprise:/びっくり|驚|まじか|すごい|ええっ/i,hello:/こんにちは|こんばんは|おはよう|初見/i,advice:/したほうが|してみ|おすすめ|試して/i,congratulate:/おめでとう|祝/i,thanks:/ありがとう|感謝/i,agree:/そうだね|わかる|同意|確かに|その通り/i};
+export function commentHints332(rows){const counts={};for(const k of Object.keys(commentPattern332))counts[k]=0;for(const r of (Array.isArray(rows)?rows:[]).slice(0,20)){if(typeof r?.body!=='string')continue;const text=r.body.normalize('NFKC').slice(0,64);for(const [k,p] of Object.entries(commentPattern332))if(p.test(text))counts[k]++;}return counts;}
+function precisionDetails332(codes,pending){if(pending?.window!=='adjacent'||codes?.precision!=='local-v1'||codes.frames!==3||!codes.claims||typeof codes.claims!=='object'||Array.isArray(codes.claims))return {};const detail={};if(pick(scenes,codes.scene)){const text=precisionClaim332(codes.claims.video);if(text)detail.video=text;}if(pick(voices,codes.voice)){const text=precisionClaim332(codes.claims.audio);if(text)detail.audio=text;}return detail;}
+function hintCount332(pending,chat){const n=Object.hasOwn(reactions,chat||'')?pending.commentHints?.[chat]:null;return Number.isSafeInteger(n)&&n>0&&n<=pending.times.length?n:0;}
+function precisionArticle332(auto,detail,made,codes,pending){
+ const video=detail.video?'映像の具体観測（AI推定）：'+detail.video+'。':'映像の分類：'+made.labels.scene+'。';
+ const audio=detail.audio?'音声の具体観測（文字起こしからのAI言い換え）：'+detail.audio+'。':'音声の分類：'+made.labels.voice+'。';
+ const n=hintCount332(pending,codes.chat),near=n&&made.labels.chat?'近接公開コメントの取得分（同文除外）'+pending.times.length+'件中、'+made.labels.chat+'を示す表現が'+n+'件。配信全体の反応・映像との厳密な同時性は未確認です。':'コメント本文は記事に反映していません（未分析または反応の根拠未確認）。';
+ const note='約12秒相当・映像3コマ構成の取得サンプルを分類しました。具体的記述はローカルAIの2回の照合による推定で、第三者による事実確認ではありません。取得後30分以内の過去観測であり、現在の内容や配信全体を示しません。';
+ return {...auto,precision:'local-v1',frames:3,precisionSources:Object.keys(detail),expires:auto.at+precisionTTL332,headline:(detail.video?'映像｜'+detail.video:'発話｜'+detail.audio),news:video+audio+near,paper:video+'\n'+audio+'\n'+near+'\n'+note};
+}
 const deviceNotices330=new Set(['no-comments','media-unavailable','audio-unavailable','model-unavailable','rate-limited','network-error','published','retained','waiting','invalid-data']);
 function deviceTelemetry330(s,now){
  const n=v=>Number.isSafeInteger(v)&&v>=0?v:null, at=v=>Number.isSafeInteger(v)&&v>0&&v<=now+5000?v:null;
@@ -219,7 +234,7 @@ async function deviceStore(storage,action,payload,now){
  }
  if(action==='device-pending'){
   const meta=payload.meta,parts=String(meta?.key||'').split('|');
-  if(parts.length!==3||!['nico','kick'].includes(parts[0])||!validId(parts[0],parts[1])||!Array.isArray(meta.times)||meta.times.length>20)return {error:'input'};
+  if(parts.length!==3||!['nico','kick'].includes(parts[0])||!validId(parts[0],parts[1])||!Array.isArray(meta.times)||meta.times.length>20||!Number.isSafeInteger(Number(parts[2]))||Number(parts[2])<=0||!Number.isSafeInteger(meta.to)||Number(parts[2])>meta.to||meta.times.some(t=>!Number.isSafeInteger(t)||t<Math.max(Number(parts[2]),meta.to-(meta.window==='adjacent'?45000:12000))||t>meta.to))return {error:'input'};
   state.lastCommentAt=now;state.lastCommentCount=meta.times.length;state.lastProgram={p:parts[0],id:parts[1]};
   if(meta.times.length){state.pending=meta;bump('commentSamples');mark('comments');}else{state.pending=meta.window==='adjacent'?meta:null;bump('noComments');mark(meta.commentUnavailable===true?'comment-unavailable':'no-comments');}
   await storage.put(id,state);
@@ -230,7 +245,7 @@ async function deviceStore(storage,action,payload,now){
   if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000)){mark('expired');await storage.put(id,state);return {error:'expired'};}
   const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-12000,to:pending.to};
   const comments=pending.times.map(at=>({at}));
-  const codes=payload.codes||{},made=composeReport({...session,comments,speech:true},codes);
+  const raw=payload.codes||{},detail=precisionDetails332(raw,pending),precise=Object.keys(detail).length>0,codes=precise?{...raw,chat:hintCount332(pending,raw.chat)?raw.chat:'unknown'}:raw,made=composeReport({...session,comments,speech:true},codes);
   let auto=made.auto;
   if(pending.window==='adjacent'&&auto){
    auto={...auto,commentWindow:'adjacent',paper:auto.paper+'\nコメントは取得時刻付近の最大45秒から取得し、映像・音声との厳密な同時性は未確認です。'};
@@ -238,6 +253,8 @@ async function deviceStore(storage,action,payload,now){
    const {scene,voice}=made.labels;
    auto={...made.meta,localPartial:true,headline:scene+'を観測（映像・音声）',news:'映像には'+scene+'が映り、音声からは'+voice+'が聞き取れました。コメント本文は未分析です。',paper:'約12秒相当の映像・音声をAIが分類しました。映像では'+scene+'、音声では'+voice+'を確認しました。\nコメントを取得できないか分類を確定できなかったため、コメントの内容・視聴者の反応は未分析です。配信全体の内容を示すものではありません。',approved:false};
   }
+  if(auto&&!precise&&raw.frames===3&&pending.window==='adjacent')auto={...auto,frames:3,paper:auto.paper.replace('映像を2回取り出し、同じ区間の音声と照らし合わせました。','映像を3コマ構成で取り出し、同じ取得サンプルの音声と照らし合わせました。').replace('この時間帯に取得した','取得時刻付近で取得した')};
+  if(auto&&precise)auto=precisionArticle332(auto,detail,made,codes,pending);
   if(!auto){mark('input');await storage.put(id,state);return {error:'input'};}
   state.pending=null;
   const result=await reportStore(storage,'local-article',{item:{...auto,model:'Whisper ＋ Ollama（自宅PC）'}},now);
@@ -262,7 +279,7 @@ export async function agentRoute(request,io){
  if(d.action==='comments'){
   const adjacent=d.window==='adjacent',from=Math.max(session.start,d.to-(adjacent?45000:12000));
   let rows,commentUnavailable=false;try{rows=await io.comments({...session,from,to:d.to});}catch(e){if(e?.message==='rate-limited')return json({error:'busy'},429);if(!adjacent)return json({error:'unavailable'},502);rows=[];commentUnavailable=true;}
-  const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at),...(adjacent?{window:'adjacent',commentUnavailable}:{})}});
+  const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at),...(adjacent?{window:'adjacent',commentUnavailable,commentHints:commentHints332(rows)}:{})}});
   if(!saved.ok)return json({error:'auth'},401);
   return json({texts:rows.map(x=>x.body),...(commentUnavailable?{commentUnavailable:true}:{})});
  }

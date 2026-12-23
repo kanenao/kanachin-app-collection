@@ -159,7 +159,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   const savedFrames=Array.from({length:127},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),at:Date.parse(startedAt)+1000+i*4000,elapsed:1+i*4}));
   await page.route('**/*',route=>{
    const u=new URL(route.request().url()),path=u.pathname;
-   if(['www.youtube.com','www.youtube-nocookie.com'].includes(u.hostname))return route.abort();
+   if(path==='/assets/christmas-music-334.mp3')return route.fulfill({path:'.'+path,contentType:'audio/mpeg'});
    if(path==='/api/thumb-history'){const q=new URL(route.request().url()).searchParams,before=Number(q.get('before'))||Infinity,after=Number(q.get('after'))||0,asc=q.get('order')==='asc'||after>0,eligible=savedFrames.filter(f=>f.at<before&&f.at>after),frames=asc?eligible.slice(0,120):eligible.slice(-120);return route.fulfill({json:{schema:1,startedAt:Date.parse(startedAt),frames,total:savedFrames.length,firstAt:savedFrames[0].at,lastAt:savedFrames.at(-1).at,olderBefore:frames[0]?.at>savedFrames[0].at?frames[0].at:null,newerAfter:frames.at(-1)?.at<savedFrames.at(-1).at?frames.at(-1).at:null,unlimited:true}});}
    if(path==='/api/kick-growth-archive'){const at=growthAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{...growthRow,id:'growth-older',name:'4日前の増加記録',start:at-60000,beforeAt:at-15000,at}],nextCursor:null}});}
    if(path==='/api/kick-raid-archive'&&new URL(route.request().url()).searchParams.has('before')){const at=raidAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{key:'kick-raid-archive-288:'+at+':older-receiver:'+(at-100000),id:'older-receiver',name:'さらに古い保存記録',start:at-100000,at,before:30,after:70,delta:40,kind:'viewer-surge',confirmed:false,sourceStatus:'unknown'}],nextCursor:null}});}
@@ -169,9 +169,9 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    return route.fulfill({json:data[path]||{status:'unavailable',rows:[]}});
   });
   try{
-   await page.addInitScript(()=>{const now=Date.now();localStorage.setItem('kanachin-observed-programs-v1',JSON.stringify([{p:'nico',id:'lv987654',channel:'5000',name:'過去配信者',title:'観測した番組',start:now-240000,seen:now-120000}]));});
+   await page.addInitScript(()=>{if(self!==top)return;const now=Date.now();localStorage.setItem('kanachin-observed-programs-v1',JSON.stringify([{p:'nico',id:'lv987654',channel:'5000',name:'過去配信者',title:'観測した番組',start:now-240000,seen:now-120000}]));});
    await page.addInitScript(()=>{
-    const now=Date.now(),rows=[];
+    if(self!==top)return;const now=Date.now(),rows=[];
     for(const [m,group,title,old] of [['revenue','revenue','保存累計ギフト',false],['adTotal','adTotal','保存累計ニコニ広告',false],['events','period-gift','公式ギフトの観測',true],['events','period-ad','公式広告の観測',true]]){
      const at=now-(old?90:10)*60000,first=now-(old?120:30)*60000;
      for(let i=0;i<8;i++)rows.push({p:'nico',m,group,title,id:'user:'+String(7000+i),name:'期間別配信者'+i,at,epoch:now-86400000,unit:'pt',points:[[first,1000],[at,2000-i*30]]});
@@ -183,8 +183,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.match(await page.locator('#rows .account-identity a').first().getAttribute('href'),/rankings\/creator\?platform=nico&id=u/);
    assert.equal(await page.locator('#rows>li').count(),width===1480?20:10);
    assert.ok(await page.locator('#rows .nico-legend-achievement').count());
-   assert.equal(await page.locator('iframe:not(#christmasMusicFrame333)').count(),0,'official live player deferred');
-   for(const frame of await page.locator('#christmasMusicFrame333').all())assert.match(await frame.getAttribute('src'),/^https:\/\/www\.youtube-nocookie\.com\/embed\/YiESGPWBTzw\?/,'only authorized Christmas video');
+   assert.equal(await page.locator('iframe').count(),0,'official live player deferred and BGM audio-only');
    assert.equal(await page.locator('.official-player-controls').count(),0);
    const profileA=page.locator('#rows>li').filter({hasText:'配信者A'}).first();
    const tickLocator=p=>p.locator('#rows [data-metric-label="配信時間"][data-clock-start272]:visible').first();

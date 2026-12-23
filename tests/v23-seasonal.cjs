@@ -25,12 +25,13 @@ module.exports=async function testSeasonal292(browser){
   // the seasonal presentation never requires a new data source.
   await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
-   if(u.hostname==='www.youtube.com'&&u.pathname==='/iframe_api')return route.fulfill({contentType:'application/javascript',body:`window.YT={Player:class {constructor(frame,options){this.frame=frame;this.events=options.events;setTimeout(()=>{this.events.onReady({target:this});this.events.onAutoplayBlocked({target:this});},0);}unMute(){window.testMusicUnmuted=true;}playVideo(){this.events.onStateChange({data:1,target:this});}destroy(){this.frame.remove();}}};window.onYouTubeIframeAPIReady();`});
-   if(u.hostname==='www.youtube-nocookie.com'){musicRequests.push(u);return route.fulfill({contentType:'text/html',body:'<!doctype html><title>YouTube player test fixture</title>'});}
+   if(u.hostname.includes('youtube'))throw new Error('audio-only Christmas BGM must not contact YouTube');
+   if(u.pathname==='/assets/christmas-music-334.mp3'){musicRequests.push(u);return route.fulfill({contentType:'audio/mpeg',path:'assets/christmas-music-334.mp3'});}
    if(u.pathname==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
    if(u.pathname==='/api/home-ranking-data'){const at=Date.parse('2026-12-24T15:00:00Z');return route.fulfill({contentType:'application/json',body:JSON.stringify({status:'ok',frames:{},serverInfo:{version:'hybrid-v0.5.196',nico:{count:100,stale:false},kick:{count:50,stale:false},monitor:{load:{at,cpu:22,memory:63},history:[{platform:'nico',at,fetchedAt:at,count:100,status:'ok',version:'hybrid-v0.5.196'},{platform:'kick',at,fetchedAt:at,count:50,status:'stale',version:'hybrid-v0.5.196'}]}}})});}
    return route.fulfill({status:200,contentType:'application/json',body:'{"status":"unavailable","rows":[]}'});
   });
+  await page.addInitScript(()=>{const play=HTMLMediaElement.prototype.play;let first=true;HTMLMediaElement.prototype.play=function(){if(this.id==='christmasMusicAudio334'&&first){first=false;return Promise.reject(new DOMException('Autoplay blocked fixture','NotAllowedError'));}return play.apply(this,arguments);};});
   await page.clock.install({time:new Date('2026-12-24T15:00:01Z')});
   await page.goto('https://season292.test/rankings/next');
   const band=page.locator('#season292Banner');
@@ -54,19 +55,15 @@ module.exports=async function testSeasonal292(browser){
    await page.getByRole('button',{name:'ニコニコ生放送',exact:true}).click();
    assert.equal(await page.locator('body').getAttribute('data-platform'),'nico');
   }
-  await page.locator('#christmasMusicPlayer331').scrollIntoViewIfNeeded();
-  const player=page.locator('#christmasMusicPlayer331 iframe');
-  await player.waitFor();
-  await page.waitForFunction(()=>document.querySelector('#christmasMusicPlayer331 iframe')!==null);
-  for(const w of [1480,390,320]){
-   await page.setViewportSize({width:w,height:850});
-   const box=await player.boundingBox();assert.ok(box.width>=200&&box.height>=200);await check('christmas',/クリスマス/);
-  }
-  assert.equal(musicRequests.length,1);assert.equal(musicRequests[0].searchParams.get('autoplay'),'1');assert.equal(musicRequests[0].searchParams.get('loop'),'1');assert.equal(musicRequests[0].pathname,'/embed/YiESGPWBTzw');assert.equal(musicRequests[0].searchParams.get('playlist'),'YiESGPWBTzw');assert.equal(musicRequests[0].searchParams.get('controls'),'1');
-  await page.clock.fastForward(200);await page.waitForFunction(()=>document.querySelector('#christmasMusicStatus333').textContent.includes('音声付き自動再生を停止'));
-  await page.locator('#christmasMusicStart331').click();assert.equal(await page.evaluate(()=>window.testMusicUnmuted),true);assert.match(await page.locator('#christmasMusicStatus333').innerText(),/再生中|再生を開始/);
-  await page.locator('#christmasMusicStop331').click();assert.equal(await player.count(),0);await page.clock.fastForward(1500);assert.equal(await player.count(),0);
-  await page.locator('#christmasMusicStart331').click();await player.waitFor();
+  const player=page.locator('#christmasMusicAudio334');
+  assert.equal(await player.evaluate(n=>n.loop),true);assert.equal(await page.locator('#christmasMusic331 iframe').count(),0);
+  await page.waitForFunction(()=>document.querySelector('#christmasMusicStatus333').textContent.includes('自動再生が制限'));
+  await page.locator('#christmasMusicStart331').click();
+  await page.waitForFunction(()=>{const a=document.getElementById('christmasMusicAudio334');return !a.paused&&a.currentTime>0.2&&a.duration>50&&a.duration<60;});
+  assert.ok(musicRequests.length>=1);assert.match(await page.locator('#christmasMusicStatus333').innerText(),/再生中/);
+  for(const w of [1480,390,320]){await page.setViewportSize({width:w,height:850});await check('christmas',/クリスマス/);const box=await player.boundingBox();assert.ok(box.width<=w&&box.width>100);}
+  await page.locator('#christmasMusicStop331').click();assert.equal(await player.evaluate(n=>n.paused),true);await page.clock.fastForward(1500);assert.equal(await player.evaluate(n=>n.paused),true);
+  await page.locator('#christmasMusicStart331').click();await page.waitForFunction(()=>!document.getElementById('christmasMusicAudio334').paused);
   // Simulate returning to an open tab without reloading, including two JST boundaries.
   for(const [stamp,theme,phrase] of [
    ['2026-12-25T15:00:00Z',null,null],['2026-12-30T15:00:00Z','year-end',/大晦日/],
@@ -78,11 +75,11 @@ module.exports=async function testSeasonal292(browser){
   ]){
    await page.clock.setFixedTime(new Date(stamp));
    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-   await check(theme,phrase);assert.equal(await page.locator('#christmasMusic331').isVisible(),false);assert.equal(await player.count(),0);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);assert.equal(await page.locator('.christmas330-ornaments').isVisible(),false);
+   await check(theme,phrase);assert.equal(await page.locator('#christmasMusic331').isVisible(),false);assert.equal(await player.getAttribute('src'),null);assert.equal(await player.evaluate(n=>n.paused),true);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);assert.equal(await page.locator('.christmas330-ornaments').isVisible(),false);
   }
   // Automatic holiday start/end while the live page stays open, no reload.
-  await page.clock.setSystemTime(new Date('2027-12-23T14:59:59Z'));await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await check(null,null);await page.clock.fastForward(1300);await check('christmas',/クリスマス特別仕様/);await page.locator('#christmasMusicPlayer331').scrollIntoViewIfNeeded();await player.waitFor();
-  await page.clock.setSystemTime(new Date('2027-12-25T14:59:59Z'));await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await check('christmas',/クリスマス特別仕様/);await page.clock.fastForward(1300);await check(null,null);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);assert.equal(await player.count(),0);assert.equal(await page.locator('#christmasMusic331').isVisible(),false);
+  await page.clock.setSystemTime(new Date('2027-12-23T14:59:59Z'));await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await check(null,null);await page.clock.fastForward(1300);await check('christmas',/クリスマス特別仕様/);assert.equal(await player.getAttribute('src'),'/assets/christmas-music-334.mp3');
+  await page.clock.setSystemTime(new Date('2027-12-25T14:59:59Z'));await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await check('christmas',/クリスマス特別仕様/);await page.clock.fastForward(1300);await check(null,null);assert.equal(await page.locator('#christmasSnow309').isVisible(),false);assert.equal(await player.getAttribute('src'),null);assert.equal(await player.evaluate(n=>n.paused),true);assert.equal(await page.locator('#christmasMusic331').isVisible(),false);
   // Set browser's actual simulated clock to 1 second before JST midnight, then let the
   // one seasonal timer fire. This is independent of pageshow and browser timezone.
   await page.clock.setSystemTime(new Date('2027-12-31T14:59:59Z'));

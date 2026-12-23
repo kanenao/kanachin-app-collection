@@ -4,7 +4,7 @@ from email.message import Message
 ns={'__name__':'agent_test'}
 exec(compile(Path('tools/live-report-agent.py').read_text(),'agent','exec'),ns)
 now=ns['millis']();ns['capture']=lambda s:(b'fake-image',b'fake-audio',now)
-ns['labels']=lambda *a:{'scene':'talk','voice':'explain','chat':'cheer'}
+ns['labels']=lambda *a,**kw:{'scene':'talk','voice':'explain','chat':'cheer'}
 session={'p':'nico','id':'lv123456','start':now-100000}
 for texts, expected in [([], 'unknown'),(['fixture'], 'cheer')]:
  calls=[]
