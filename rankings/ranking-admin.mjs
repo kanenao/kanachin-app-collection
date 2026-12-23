@@ -38,12 +38,22 @@ export function rankingSourceSummary(payload,now){
  return ['nico','kick'].map(platform=>{const f=payload?.frames?.[platform];const at=Date.parse(f?.fetchedAt);const valid=Number.isFinite(at)&&at<=now+30000;
  return {platform,status:f?.status==='ok'?'ok':'unavailable',entries:Array.isArray(f?.entries)&&f.entries.length<=200?count(f.entries.length):null,ageSeconds:valid?Math.max(0,Math.floor((now-at)/1000)):null,stale:typeof f?.stale==='boolean'?f.stale:null,home:f?.home===true};});
 }
+// This summary reuses the existing shared ranking snapshot; no new external fetch.
+export function rankingOperations313(payload,now){
+ if(payload?.status!=='ok')return null;
+ const info=payload.serverInfo||{},m=info.monitor||{},l=m.load,validTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now+5000;
+ const percent=n=>Number.isInteger(n)&&n>=0&&n<=100?n:null;
+ const version=v=>typeof v==='string'&&/^hybrid-v\d+\.\d+\.\d+$/.test(v)?v.slice(8):null;
+ return {version:version(info.version||payload.serverVersion),archiveReady:info.archiveReady===true,archiveMigrationComplete:info.archiveMigrationComplete===true,
+ load:validTime(l?.at)&&now-l.at<=90000?{at:l.at,cpu:percent(l.cpu),memory:percent(l.memory)}:null,
+ history:(Array.isArray(m.history)?m.history:[]).slice(0,40).filter(r=>validTime(r?.at)&&validTime(r.fetchedAt)&&['nico','kick'].includes(r.platform)&&['ok','stale'].includes(r.status)&&Number.isInteger(r.count)&&r.count>=0&&r.count<=(r.platform==='nico'?100:50)&&version(r.version)).map(r=>({platform:r.platform,at:r.at,fetchedAt:r.fetchedAt,count:r.count,status:r.status,version:version(r.version)}))};
+}
 export async function rankingAdminRoute(req,env,{clock=Date.now,readSource=async()=>null,authorize=null}={}){
  if(req.method!=='GET')return json({status:'method-not-allowed'},405);
  if(!enabled(env))return json({status:'disabled'},404);
  if(!(authorize?await authorize(req):await auth(req,env.RANKING_ADMIN_TOKEN)))return json({status:'unauthorized'},401);
- const now=clock(),day=rankingDay(now);let source=null;
- try{source=rankingSourceSummary(await readSource(),now);}catch{}
+ const now=clock(),day=rankingDay(now);let source=null,operations=null;
+ try{const payload=await readSource();source=rankingSourceSummary(payload,now);operations=rankingOperations313(payload,now);}catch{}
  let metrics=null,metricsStatus=rankingAudienceEnabled(env)?'unavailable':'disabled';
  if(rankingAudienceEnabled(env))try{const db=env.KICK_GIFT_DB;await db.prepare(table).run();await db.prepare(index).run();
  await db.prepare('DELETE FROM ranking_audience_v1 WHERE day<?').bind(day-29).run();
@@ -53,10 +63,10 @@ export async function rankingAdminRoute(req,env,{clock=Date.now,readSource=async
  const groups=await db.prepare('SELECT surface,view,COUNT(DISTINCT actor) AS visitors,COUNT(DISTINCT CASE WHEN last_seen>=? THEN actor END) AS active FROM ranking_audience_v1 WHERE day=? GROUP BY surface,view').bind(now-120000,day).all();
  const byView=await db.prepare('SELECT view,COUNT(DISTINCT actor) AS visitors,COUNT(DISTINCT CASE WHEN last_seen>=? THEN actor END) AS active FROM ranking_audience_v1 WHERE day=? GROUP BY view').bind(now-120000,day).all();
  const bySurface=await db.prepare('SELECT surface,COUNT(DISTINCT actor) AS visitors,COUNT(DISTINCT CASE WHEN last_seen>=? THEN actor END) AS active FROM ranking_audience_v1 WHERE day=? GROUP BY surface').bind(now-120000,day).all();
- const history=await db.prepare('SELECT day,COUNT(DISTINCT actor) AS visitors FROM ranking_audience_v1 WHERE day>=? AND day<=? GROUP BY day ORDER BY day').bind(day-13,day).all();
+ const history=await db.prepare('SELECT day,COUNT(DISTINCT actor) AS visitors FROM ranking_audience_v1 WHERE day>=? AND day<=? GROUP BY day ORDER BY day').bind(day-29,day).all();
  metrics={day,visitors:total?.visitors??null,active:active?.active??null,groups:groups.results||[],views:byView.results||[],surfaces:bySurface.results||[],history:history.results||[]};metricsStatus='ok';
  }catch{}
- return json({status:'ok',serverNow:now,metricsStatus,metrics,source});
+ return json({status:'ok',serverNow:now,metricsStatus,metrics,source,operations});
 }
 // Insert only on opt-in ranking pages; parent shell is counted, embedded children are not.
 export function rankingAudienceHtml(html,env,surface){
