@@ -782,8 +782,8 @@ function officialBannerRows(doc,now){
   let image=null;try{const u=new URL(e.bannerUrl);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&/(^|\.)(nimg\.jp|simg\.jp|nicovideo\.jp)$/.test(u.hostname)&&/\.(?:png|jpe?g|webp|gif|avif)$/i.test(u.pathname))image=u.href;}catch{}
   const start=typeof e.start==='number'?e.start:Date.parse(e.start||e.startAt||''),end=typeof e.end==='number'?e.end:Date.parse(e.end||e.endAt||'');
   if(Number.isFinite(end)&&end<=now)continue;
-  const period=Number.isFinite(start)&&start>now?'upcoming':['active','upcoming','entry'].includes(e.period)?e.period:Number.isFinite(start)&&Number.isFinite(end)&&start<=now&&end>now?'active':'unknown';
-  const key=e.key||e.url;if(seen.has(key))continue;seen.add(key);rows.push({key,title:safeText(e.title,250),url:e.url,image,period,kind:e.category==='listing'?'公式':e.category==='ad-campaign'||/nicoadevent/.test(key)?'広告':'ギフト',stale:doc.status==='stale'});
+  const period=e.period==='entry'?'entry':e.period==='upcoming'?'upcoming':e.period==='active'?(Number.isFinite(start)&&start>now?'upcoming':'active'):'unknown';
+  const key=e.key||e.url;if(seen.has(key))continue;seen.add(key);rows.push({key,title:safeText(e.title,250),url:e.url,image,period,canEntry:period==='active'&&e.canEntry===true,kind:e.category==='listing'?'公式':e.category==='ad-campaign'||/nicoadevent/.test(key)?'広告':'ギフト',stale:doc.status==='stale'});
  }
  return rows.sort((a,b)=>({active:0,entry:1,upcoming:2,unknown:3}[a.period]-({active:0,entry:1,upcoming:2,unknown:3}[b.period]))||Number(!!b.image)-Number(!!a.image));
 }
@@ -1876,23 +1876,24 @@ function eventCovers259(groups,now){
  // Only the image returned by the official event-list feed is a banner.
  if(eventDeck?.status!=='ok'||!Number.isFinite(eventDeck.checkedAt)||eventDeck.checkedAt>now+30000||now-eventDeck.checkedAt>360000)return [];
  const cards=Array.isArray(eventDeck.cards)?eventDeck.cards:[];
- return officialBannerRows({status:'ok',events:cards.filter(c=>c?.source==='ニコニコ公式イベント一覧'&&c.period==='active').map(c=>{const matches=groups.filter(g=>[g.articleUrl,g.url].includes(c.url));return {...c,key:matches.length===1&&matches[0].key?matches[0].key:c.url,category:'listing'};})},now).filter(c=>c.image).slice(0,30);
+ return officialBannerRows({status:'ok',events:cards.filter(c=>c?.source==='ニコニコ公式イベント一覧'&&['active','entry','upcoming'].includes(c.period)).map(c=>{const matches=groups.filter(g=>[g.articleUrl,g.url].includes(c.url));return {...c,key:matches.length===1&&matches[0].key?matches[0].key:c.url,category:'listing'};})},now);
 }
 function eventBannerView259(host,r){
  const a=el('a',null,'official-banner-link');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';
  const mark=el('span',null,'official-banner-label'),img=el('img');
- const state=r.period==='active'?'開催中':r.period==='entry'?'事前エントリー':'開催予定';
+ const state=r.period==='active'?'開催中'+(r.canEntry?'・エントリー受付中':''):r.period==='entry'?'事前エントリー受付中':'開催予定';
  mark.textContent='公式イベント ／ '+state;
  img.alt=r.title;img.loading='lazy';img.referrerPolicy='no-referrer';
  img.onerror=()=>{img.remove();mark.textContent='公式イベント画像取得待ち ／ '+state;};
- img.src=r.image;a.append(img,mark,el('strong',r.title));host.append(a);
+ if(r.image){img.src=r.image;a.append(img);}else{a.append(el('p','公式イベント画像取得待ち','official-banner-fallback'));}a.append(mark,el('strong',r.title));host.append(a);
 }
 let officialBannerIndex=0,officialBannerSig='',officialBannerData=[];
 function paintOfficialBanners(now,groups){
  const panel=by('officialBannerPanel');panel.hidden=platform!=='nico';if(panel.hidden)return;
- const entry=extraCache.get('nico|events'),rows=eventCovers259(groups,now),sig=JSON.stringify(rows);
+ const rows=eventCovers259(groups,now),sig=JSON.stringify(rows);
  if(sig!==officialBannerSig){const key=officialBannerData[officialBannerIndex]?.key;officialBannerSig=sig;officialBannerData=rows;officialBannerIndex=Math.max(0,rows.findIndex(r=>r.key===key));renderOfficialBanner();}
- by('officialBannerStatus').textContent=(entry?.failed||entry?.doc?.status==='stale'?'前回取得分・更新待ち ／ ':'')+(rows.length?'開催中の公式イベント '+rows.length+'件（取得分）':'公式イベント画像・開催情報の取得待ち');
+ const counts=['active','entry','upcoming'].map(p=>rows.filter(x=>x.period===p).length);
+ by('officialBannerStatus').textContent=rows.length?'公式イベント一覧 '+rows.length+'件（開催中 '+counts[0]+'／事前受付 '+counts[1]+'／開催予定 '+counts[2]+'）':'公式イベント画像・開催情報の取得待ち';
 }
 function renderOfficialBanner(){
  const rows=officialBannerData,host=by('officialBannerRows');host.replaceChildren();const r=rows[officialBannerIndex];
