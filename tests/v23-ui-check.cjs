@@ -451,7 +451,12 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.match(await page.locator('.ki-dialog').innerText(),/同時視聴者の観測推移/);
    assert.match(await page.locator('.ki-dialog').innerText(),/現在の推定・観測平均・最大/);assert.match(await page.locator('.ki-dialog').innerText(),/レイド候補補正/);assert.match(await page.locator('.ki-dialog').innerText(),/この配信のレイド受送信候補・保存履歴/);
    assert.match(await page.locator('.ki-dialog').innerText(),/人・[2-9][0-9]*観測/);
-   const stock=page.locator('.ki-stock291');await stock.locator('[data-candle291]').first().waitFor();
+   const stock=page.locator('.ki-stock291');await stock.locator('[data-line-point296]').first().waitFor();
+   assert.equal(await stock.getAttribute('data-chart-mode296'),'line');
+   assert.match(await stock.locator('.ki-note').allTextContents().then(x=>x.join(' ')),/最高.*最低/);
+   await stock.locator('[data-line-point296]').first().focus();assert.match(await stock.locator('.ki-stock-readout291').innerText(),/\d{2}:\d{2}:\d{2}.*人/);
+   assert.ok(await stock.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'line chart overflow');
+   await stock.locator('button[data-chart-mode296="candle"]').click();await stock.locator('[data-candle291]').first().waitFor();
    assert.equal(await stock.locator('[data-candle-minutes291="1"]').getAttribute('aria-pressed'),'true');
    for(const m of [3,5,1]){await stock.locator('[data-candle-minutes291="'+m+'"]').click();assert.equal(await stock.locator('[data-candle-minutes291="'+m+'"]').getAttribute('aria-pressed'),'true');
     const candles=await stock.locator('[data-candle291]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.open,n.dataset.high,n.dataset.low,n.dataset.close,n.dataset.count].map(Number)));
@@ -459,6 +464,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    }
    await stock.locator('[data-candle291]').first().focus();assert.match(await stock.locator('.ki-stock-readout291').innerText(),/始 .*高 .*安 .*終 .*観測/);
    assert.ok(await stock.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'stock chart overflow');
+   await stock.locator('button[data-chart-mode296="line"]').click();await stock.locator('[data-line-point296]').first().waitFor();
 
    await page.locator('.ki-dialog').getByRole('button',{name:'閉じる ×'}).click();
    await page.locator('button[data-metric="momentum"]').click();
