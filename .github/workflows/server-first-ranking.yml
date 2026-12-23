@@ -37,3 +37,4 @@ jobs:
       - run: node tests/home-ranking-edge-cache-232.cjs
       - run: node tests/ranking-admin-health-234.cjs
       - run: node tests/emergency-316.cjs
+      - run: node tests/nico-event-banners-317.cjs

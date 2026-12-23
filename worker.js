@@ -3750,19 +3750,22 @@ function eventCards257(raw){
 function safeOfficialEventCards257(raw,now=Date.now()){
  const rows=raw?.data?.eventBanners;if(raw?.meta?.status!==200||!Array.isArray(rows)||rows.length>150)return [];
  const time=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
- const out=[],seen=new Set(),phase={ACTIVE:'active',PREPARING:'upcoming',OPEN:'active',ENTRY:'entry',ENDED:'ended'};
+ const out=[],seen=new Set(),phase={ACTIVE:'active',PREPARING:'entry',OPEN:'upcoming',WAITING:'upcoming',ENDED:'ended'};
  for(const e of rows){if(!e||typeof e.displayName!=='string')continue;const url=e.links?.url;if(typeof url!=='string'||!/^https:\/\/(?:blog\.nicovideo\.jp\/niconews\/\d{1,12}|koken\.nicovideo\.jp\/campaign\/event\/[a-z0-9_-]{2,101})$/.test(url))continue;
-  const schedule=e.schedule||{},end=time(schedule.endTime),start=time(schedule.activeTime)||time(schedule.prepareTime),current=phase[e.currentStatus];
-  let period=end!==null&&end<=now?'ended':start!==null&&start>now?'upcoming':current||'unknown';
-  const image=Array.isArray(e.images)?e.images.find(x=>x?.imageType==='WIDE')||e.images.find(x=>x?.imageType==='STANDARD'):null,bannerUrl=eventImage257(image?.url);
+  const schedule=e.schedule||{},end=time(schedule.endTime),start=time(schedule.activeTime),current=Object.hasOwn(phase,e.currentStatus)?phase[e.currentStatus]:'unknown';
+  // Match site.live.nicovideo.jp event.js. A future activeTime is normal during PREPARING (entry).
+  // Never advertise a completed event, including contradictory/stale status.
+  const period=current==='ended'||end!==null&&end<=now?'ended':current==='active'&&start!==null&&start>now?'upcoming':current;
+  const images=Array.isArray(e.images)?e.images.slice(0,20):[];
+  const bannerUrl=[...images.filter(x=>x?.imageType==='WIDE'),...images.filter(x=>x?.imageType==='STANDARD'),...images].map(x=>eventImage257(x?.url)).find(Boolean)||null;
   if(!['active','entry','upcoming'].includes(period)||seen.has(url))continue;seen.add(url);
-  out.push({id:e.id,title:clean(e.displayName,180),url,period,start,end,bannerUrl,source:'ニコニコ公式イベント一覧'});
+  out.push({id:e.id,title:clean(e.displayName,180),url,period,start,end,bannerUrl,canEntry:period==='active'&&e.canEntry===true,source:'ニコニコ公式イベント一覧'});
  }
  return out.sort((a,b)=>({active:0,entry:1,upcoming:2,unknown:3}[a.period]-({active:0,entry:1,upcoming:2,unknown:3}[b.period]))||a.title.localeCompare(b.title,'ja'));
 }
 async function publicEventCards257(request){
  if(request.method!=='GET')return json({status:'error',cards:[]},405,'no-store');
- const key=new Request(new URL('/__cache/event-cards-official268',request.url));
+ const key=new Request(new URL('/__cache/event-cards-official317',request.url));
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  let result;
  try{const r=await fetch('https://api.live2.nicovideo.jp/api/v1/search/event-banners/history?limit=100&pageType=PC_HISTORY',{redirect:'manual',signal:AbortSignal.timeout(5000),headers:{accept:'application/json'}});
