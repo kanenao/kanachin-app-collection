@@ -2896,7 +2896,7 @@ async function enhancedHomeRanking(request,ctx,env){
   if(!response.ok||!response.body||!/^application\/json/i.test(response.headers.get("content-type")||"")){await response.body?.cancel();throw Error("home response");}
   const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,raw="";
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2097152){await reader.cancel();throw Error("home size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
-  const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok"){result.serverVersion=home.mode;result.serverInfo={version:home.mode,updatedAt:home.updatedAt,nico:{count:result.frames.nico.entries.length,stale:result.frames.nico.stale,fetchedAt:result.frames.nico.fetchedAt},kick:{count:result.frames.kick.entries.length,stale:result.frames.kick.stale,fetchedAt:result.frames.kick.fetchedAt},archiveReady:home.homeArchive308?.ready===true,archiveMigrationComplete:home.homeArchive308?.migrationComplete===true,monitor:publicMonitor312(home.homeArchive308?.monitor312)};}
+  const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok"){result.serverVersion=home.mode;result.serverInfo={version:home.mode,updatedAt:home.updatedAt,nico:{count:result.frames.nico.entries.length,stale:result.frames.nico.stale,fetchedAt:result.frames.nico.fetchedAt},kick:{count:result.frames.kick.entries.length,stale:result.frames.kick.stale,fetchedAt:result.frames.kick.fetchedAt},archiveReady:home.homeArchive308?.ready===true,archiveMigrationComplete:home.homeArchive308?.migrationComplete===true,monitor:publicMonitor312(home.homeArchive308?.monitor312),recovery:publicRecoveryStatus315(home.homeArchive308?.recovery315)};}
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
   // Reuse the already-read official home snapshot. Scheduled newsroom refreshes also seed the shared history.
   if(ctx?.exports?.RankingLiveHub&&result.frames?.kick){const observations=kickObservationInput(result.frames.kick);if(observations.length)ctx.waitUntil(recordKickObservations288(ctx,env,observations).catch(()=>{}));}
@@ -2916,6 +2916,11 @@ function publicMonitor312(raw,now=Date.now()){
  return {load,history};
 }
 
+function publicRecoveryStatus315(raw){
+ if(!raw||!['recovering','checked'].includes(raw.status))return null;
+ const count=k=>Number.isSafeInteger(raw[k])&&raw[k]>=0?raw[k]:null;
+ return {status:raw.status,pending:count('pending'),checked:count('checked'),receipts:count('receipts'),totals:count('totals'),programs:count('programs'),partial:count('partial'),unavailable:count('unavailable')};
+}
 function deskHub(ctx){
  const ns=ctx.exports.RankingLiveHub;
  return ns.get(ns.idFromName("live-ai-desk-v1"));
@@ -3077,6 +3082,7 @@ async function creatorOfficialRoute292(request,ctx){
   if(p==='nico'){const h='https://live.nicovideo.jp/front/api/v2/user-broadcast-history?providerType='+(id[0]==='c'?'channel':'user')+'&isIncludeNonPublic=false&offset='+offset+'&limit=20&withTotalCount=true&providerId='+id.slice(1);const raw=await fetchBounded(h,{headers:{accept:'application/json','X-Frontend-Id':'9'}},3500000);data=nicoOfficialHistory292(JSON.parse(raw),id);}
   else{const raw=await fetchBounded('https://kick.com/'+handle+'/videos',{headers:{accept:'text/html','accept-language':'en'}},6000000);data=kickOfficialHistory292(raw,id,handle);}
  }catch{}
+ if(!data&&offset===0){const params=new URLSearchParams({platform:p,id});const saved=await relayHomeArchive308(request,'creator-official-recovery',params);if(saved){const recovered=await saved.json();if(recovered?.status==='ok'&&Array.isArray(recovered.rows)&&recovered.rows.length)return joinOfficialRanks299(recovered,ctx,p,id,handle);}}
  const base=data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]};const result=json(base,200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return joinOfficialRanks299(base,ctx,p,id,handle);
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){

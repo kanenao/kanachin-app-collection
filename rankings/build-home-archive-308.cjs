@@ -7,6 +7,7 @@ const root=path.resolve(__dirname,'..'),dir=process.argv[2]||path.join(root,'liv
 for(const k of Object.keys(bundle.files))bundle.files[k]=bundle.files[k].replaceAll('0.5.193',version);
 const names=['creator-history','creator-search','creator-daily','creator-gifts','creator-gift-archive','creator-insights','kick-observations','kick-estimates-shared','kick-viewer-archive','home-archive-relay'],table={};
 for(const name of names){let code=fs.readFileSync(path.join(__dirname,name+'.mjs'),'utf8'),exports=[];code=code.replace(/^import\s+({[^}]+})\s+from\s+['"]\.\/([^'"]+)['"];?/gm,(_,binding,file)=>'const '+binding+'=require('+JSON.stringify(file)+');');code=code.replace(/^export\s+(async\s+)?(function|const|let|class)\s+(\w+)/gm,(_,a,b,c)=>{exports.push(c);return (a||'')+b+' '+c;});assert.ok(!/^export\s|^import\s/m.test(code));table[name+'.mjs']=code+'\nObject.assign(module.exports,{'+exports.join(',')+'});';}
+table['./downtime-recovery.cjs']=fs.readFileSync(path.join(__dirname,'downtime-recovery.cjs'),'utf8');
 table['home-archive.cjs']=fs.readFileSync(path.join(__dirname,'home-archive.cjs'),'utf8');
 const loader=`
 const homeArchiveModules308=${JSON.stringify(table)};

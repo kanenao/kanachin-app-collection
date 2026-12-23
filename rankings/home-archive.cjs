@@ -2,6 +2,7 @@
 // Local persistent archive: the same validated ranking record schemas used by
 // the public UI, with no Cloudflare writes. One WAL SQLite DB under DATA.
 const os=require('node:os'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
+const {createRecovery315}=require('./downtime-recovery.cjs');
 const validNum=x=>Number.isSafeInteger(x)&&x>=0,stamp=x=>typeof x==='number'?x:Date.parse(x);
 function sqliteArchive308(dir){
  fs.mkdirSync(dir,{recursive:true});const db=new DatabaseSync(path.join(dir,'ranking-public-archive-v1.sqlite'));
@@ -11,7 +12,8 @@ function sqliteArchive308(dir){
  async put(a,b){const rows=typeof a==='string'?[[a,b]]:Object.entries(a);for(const [k,v] of rows)put.run(k,JSON.stringify(v));},
  async list(o={}){const where=[],args=[];if(o.prefix){where.push('k>=? AND k<?');args.push(o.prefix,o.prefix+'\uffff');}if(o.start){where.push('k>=?');args.push(o.start);}if(o.startAfter){where.push('k>?');args.push(o.startAfter);}if(o.end){where.push('k<?');args.push(o.end);}args.push(Math.min(2000,o.limit||1000));const q=db.prepare('SELECT k,v FROM archive_records'+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY k '+(o.reverse?'DESC':'ASC')+' LIMIT ?');return new Map(q.all(...args).map(r=>[r.k,JSON.parse(r.v)]));}};
  let tail=Promise.resolve();function tx(fn){const task=tail.then(async()=>{db.exec('BEGIN IMMEDIATE');try{const d=await fn(storage);db.exec('COMMIT');return d;}catch(e){db.exec('ROLLBACK');throw e;}});tail=task.catch(()=>{});return task;}
- return {storage,tx,close:()=>db.close(),count:()=>db.prepare('SELECT COUNT(*) AS n FROM archive_records').get().n};
+ const recent=db.prepare("SELECT v FROM archive_records WHERE k>=? AND k<? AND json_extract(v,'$.lastSeen')>=? AND json_extract(v,'$.startedAt')<=? ORDER BY json_extract(v,'$.lastSeen') DESC LIMIT ?");
+ return {storage,tx,recentPrograms:(p,from,to,limit)=>{const prefix='creator-record-292:'+p+':';return recent.all(prefix,prefix+'\uffff',from,to,Math.min(250,limit)).map(r=>JSON.parse(r.v));},close:()=>db.close(),count:()=>db.prepare('SELECT COUNT(*) AS n FROM archive_records').get().n};
 }
 function homeFrames308(d,now=Date.now()){
  const frames={};if(d?.server!=='LIVE Ranking Server'||!['OK','partial'].includes(d.status)||now-stamp(d.updatedAt)>45000)return frames;
@@ -49,9 +51,9 @@ function updateHistory312(old,snapshot,now){
  }
  return rows.sort((a,b)=>b.at-a.at).slice(0,40);
 }
-function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
+function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetcher=fetch,recoveryEnabled=true}={}){
  const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0,previousCpu=null,lastLoad=0,historyLoaded=false;
- state.monitor312={load:null,history:[]};
+ state.monitor312={load:null,history:[]};const recovery=recoveryEnabled?createRecovery315(db,m,{fetcher:recoveryFetcher,clock}):null;
  function* localGiftFiles(){
   for(const rootName of ['nico-gift-events-archive-v1','nico-official-gift-events-archive-v1']){const root=path.join(dir,rootName);if(!fs.existsSync(root))continue;
    for(const event of fs.readdirSync(root,{withFileTypes:true}))if(event.isDirectory()&&/^[a-z0-9_-]{2,100}$/i.test(event.name))for(const program of fs.readdirSync(path.join(root,event.name),{withFileTypes:true}))if(program.isDirectory()&&/^lv\d{5,15}$/.test(program.name))for(const file of fs.readdirSync(path.join(root,event.name,program.name),{withFileTypes:true}))if(file.isFile()&&/^\d{4}-\d{2}-\d{2}\.json$/.test(file.name))yield {file:path.join(root,event.name,program.name,file.name),id:program.name};
@@ -84,7 +86,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
      await s.put('home-archive-gift-at-308',latestNews.checkedAt);
     }
     if(['nico','kick'].some(p=>frames[p]&&now-lastDaily[p]>=180000)){let official=null,kickGift=null;try{const d=readOfficial();official={status:'ok',checkedAt:stamp(d.checkedAt),events:d.events};}catch{}try{kickGift=readKickGift?.();}catch{}const obs=m.publicKickObservations(next.state||old,now);obs.evidence=await m.recentRaidEvidence290(s,next.state||old,now);for(const p of ['nico','kick'])if(frames[p]&&now-lastDaily[p]>=180000){const rows=m.dailyRanks293(p,frames[p],{now,news:latestNews,activeEvents:official,kickGift,obs});if(rows.length){await m.saveDailyRanks293(s,p,rows,now);lastDaily[p]=now;}}}
-   });if(historyChanged)state.monitor312.history=history;state.lastCapture=now;state.error=null;await backfillLocal(now);
+   });if(historyChanged)state.monitor312.history=history;state.lastCapture=now;state.error=null;await backfillLocal(now);if(recovery){try{await recovery.observe(frames,now);await recovery.pump(now);}catch{}state.recovery315=recovery.health();}
   }catch(e){state.error='archive-write-failed';}finally{busy=false;}
  }
  async function mergeLegacy(s,scope,rows){
@@ -112,6 +114,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
  }
  async function route(u){
   const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before'),kind=u.searchParams.get('recordKind')||'gift',path=u.pathname.split('/').pop(),valid=()=>m.validCreator292(p,id);
+  if(path==='creator-official-recovery'){if(!valid())return {status:'error'};return recovery?recovery.read(p,id):{status:'waiting',rows:[]};}
   if(path==='creator-search'){const q=u.searchParams.get('q')||'',after=u.searchParams.get('after');if(!['nico','kick'].includes(p)||q.length>120||after!==null&&!m.validSearchCursor307(p,after))return {status:'error'};return {...await m.searchCreatorDirectory307(S,p,q,after),indexComplete:state.migrationComplete,storage:'home'};}
   if(path==='creator-records'){if(!valid())return {status:'error'};return {...await m.readCreatorRecords292(S,p,id,cursor),storage:'home',migrationComplete:state.migrationComplete};}
   if(path==='creator-daily'){if(!valid())return {status:'error'};return {...await m.readDailyRanks293(S,p,id,cursor),storage:'home'};}
