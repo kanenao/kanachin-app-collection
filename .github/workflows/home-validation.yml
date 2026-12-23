@@ -26,6 +26,8 @@ jobs:
         run: node tests/downtime-recovery-315.cjs
       - name: Validate official ended event recovery
         run: node tests/ended-events-318.cjs
+      - name: Validate Nico official creator achievements
+        run: node tests/nico-achievements-321.mjs
       - name: Validate Kick command observations
         run: node tests/kick-command-319.cjs
       - name: Decode verified original source

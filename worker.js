@@ -1,3 +1,4 @@
+import {fetchNicoAchievements321,validAchievementUser321,validAchievementPage321} from './rankings/nico-achievements-321.mjs';
 import {relayReporter320,reporterPublic321,sealAgent321,openAgent321} from "./rankings/reporter-home-320.mjs";
 import {ARCHIVE_SCOPES308,validLegacyCursor308,legacyArchivePage308,homeArchiveUrl308} from "./rankings/home-archive-relay.mjs";
 import {saveCreatorDirectory307,migrateCreatorDirectory307,searchCreatorDirectory307,validSearchCursor307,eventDirectoryRows307} from "./rankings/creator-search.mjs";
@@ -3154,6 +3155,17 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/creator-records')return creatorRecordsRoute292(request,ctx);
  if(url.pathname==='/api/creator-daily')return creatorDailyRoute293(request,ctx,env);
  if(url.pathname==='/api/creator-gifts')return creatorGiftsRoute302(request,ctx);
+ if(url.pathname==='/api/creator-achievements'){
+  const id=url.searchParams.get('id'),page=Number(url.searchParams.get('page')||'1');
+  if(request.method!=='GET')return json({status:'error',rows:[]},405,'no-store');
+  if(url.searchParams.get('platform')!=='nico'||!validAchievementUser321(id)||!validAchievementPage321(page))return json({status:'error',rows:[]},400,'no-store');
+  const home=await relayHomeArchive308(request,'creator-achievements');if(home)return home;
+  const key=new Request(new URL('/__cache/creator-achievements-321/'+id+'/'+page,url.origin));
+  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
+  let data=null;try{data=await fetchNicoAchievements321(id,page);}catch{}
+  const result=json(data?{...data,storage:'official-direct'}:{status:'unavailable',user:id,page,rows:[]},200,data?'public, max-age=300':'public, max-age=30');
+  try{await caches.default.put(key,result.clone());}catch{}return result;
+ }
  if(url.pathname==='/api/creator-insights')return creatorInsightsRoute294(request,ctx);
  if(url.pathname==='/api/kick-raid-commands'){if(request.method!=='GET')return json({status:'error',rows:[]},405,'no-store');const slug=url.searchParams.get('slug'),cursor=url.searchParams.get('before');if(slug!==null&&!/^[a-z0-9_-]{1,40}$/.test(slug)||cursor!==null&&(!cursor.startsWith(slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':')||!/^\d{13}:[a-f0-9]{64}$/.test(cursor.slice((slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':').length))))return json({status:'error',rows:[]},400,'no-store');return await relayHomeArchive308(request,'kick-raid-commands')||json({status:'unavailable',rows:[]},503,'no-store');}
 

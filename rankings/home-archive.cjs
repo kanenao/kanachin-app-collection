@@ -53,9 +53,9 @@ function updateHistory312(old,snapshot,now){
  }
  return rows.sort((a,b)=>b.at-a.at).slice(0,40);
 }
-function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetcher=fetch,recoveryEnabled=true,endedEventEnabled=recoveryEnabled}={}){
+function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetcher=fetch,recoveryEnabled=true,endedEventEnabled=recoveryEnabled,achievementFetcher=fetch}={}){
  const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0,previousCpu=null,lastLoad=0,historyLoaded=false;
- state.monitor312={load:null,history:[]};const endedEvents=endedEventEnabled?createEndedEvents318(db,m,{fetcher:recoveryFetcher,clock}):null;const recovery=recoveryEnabled?createRecovery315(db,m,{fetcher:recoveryFetcher,clock}):null;
+ state.monitor312={load:null,history:[]};const achievements=typeof m.createHomeAchievements321==='function'?m.createHomeAchievements321(db,{fetcher:achievementFetcher,clock}):null;const endedEvents=endedEventEnabled?createEndedEvents318(db,m,{fetcher:recoveryFetcher,clock}):null;const recovery=recoveryEnabled?createRecovery315(db,m,{fetcher:recoveryFetcher,clock}):null;
  function* localGiftFiles(){
   for(const rootName of ['nico-gift-events-archive-v1','nico-official-gift-events-archive-v1']){const root=path.join(dir,rootName);if(!fs.existsSync(root))continue;
    for(const event of fs.readdirSync(root,{withFileTypes:true}))if(event.isDirectory()&&/^[a-z0-9_-]{2,100}$/i.test(event.name))for(const program of fs.readdirSync(path.join(root,event.name),{withFileTypes:true}))if(program.isDirectory()&&/^lv\d{5,15}$/.test(program.name))for(const file of fs.readdirSync(path.join(root,event.name,program.name),{withFileTypes:true}))if(file.isFile()&&/^\d{4}-\d{2}-\d{2}\.json$/.test(file.name))yield {file:path.join(root,event.name,program.name,file.name),id:program.name};
@@ -116,6 +116,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
  }
  async function route(u){
   const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before'),kind=u.searchParams.get('recordKind')||'gift',path=u.pathname.split('/').pop(),valid=()=>m.validCreator292(p,id);
+  if(path==='creator-achievements'){if(p!=='nico'||!m.validAchievementUser321(id))return {status:'error',rows:[]};return achievements?achievements.read(id,Number(u.searchParams.get('page')||'1')):{status:'unavailable',rows:[]};}
   if(path==='creator-official-recovery'){if(!valid())return {status:'error'};return recovery?recovery.read(p,id):{status:'waiting',rows:[]};}
   if(path==='creator-search'){const q=u.searchParams.get('q')||'',after=u.searchParams.get('after');if(!['nico','kick'].includes(p)||q.length>120||after!==null&&!m.validSearchCursor307(p,after))return {status:'error'};return {...await m.searchCreatorDirectory307(S,p,q,after),indexComplete:state.migrationComplete,storage:'home'};}
   if(path==='creator-records'){if(!valid())return {status:'error'};return {...await m.readCreatorRecords292(S,p,id,cursor),storage:'home',migrationComplete:state.migrationComplete};}

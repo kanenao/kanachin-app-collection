@@ -94,6 +94,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await require('./admin-budget-browser-314.cjs')(browser);
  await require('./creator-page-292.cjs')(browser);
  await require('./creator-reference-294.cjs')(browser);
+ await require('./nico-achievements-browser-321.cjs')(browser);
  await require('./v23-summon.cjs')(browser);
  await require('./ranking-badges-192.cjs')(browser);
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
