@@ -5,10 +5,11 @@ const os=require('node:os'),fs=require('node:fs'),path=require('node:path'),cryp
 const {createRecovery315}=require('./downtime-recovery.cjs');
 const {saveKickCommands319,readKickCommands319}=require('./kick-raid-commands-319.cjs');
 const {createEndedEvents318}=require('./ended-events-318.cjs');
+const {createDiskCompression323,WAL_LIMIT}=require('./disk-compression-323.cjs');
 const validNum=x=>Number.isSafeInteger(x)&&x>=0,stamp=x=>typeof x==='number'?x:Date.parse(x);
 function sqliteArchive308(dir){
  fs.mkdirSync(dir,{recursive:true});const db=new DatabaseSync(path.join(dir,'ranking-public-archive-v1.sqlite'));
- db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS archive_records(k TEXT PRIMARY KEY,v TEXT NOT NULL)');
+ db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000; PRAGMA journal_size_limit='+WAL_LIMIT+'; CREATE TABLE IF NOT EXISTS archive_records(k TEXT PRIMARY KEY,v TEXT NOT NULL)');
  const get=db.prepare('SELECT v FROM archive_records WHERE k=?'),put=db.prepare('INSERT INTO archive_records(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v WHERE v<>excluded.v');
  const storage={async get(keys){if(Array.isArray(keys)){const m=new Map();for(const k of keys){const x=get.get(k);if(x)m.set(k,JSON.parse(x.v));}return m;}const x=get.get(keys);return x?JSON.parse(x.v):undefined;},
  async put(a,b){const rows=typeof a==='string'?[[a,b]]:Object.entries(a);for(const [k,v] of rows)put.run(k,JSON.stringify(v));},
@@ -55,7 +56,7 @@ function updateHistory312(old,snapshot,now){
 }
 function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetcher=fetch,recoveryEnabled=true,endedEventEnabled=recoveryEnabled,achievementFetcher=fetch}={}){
  const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0,previousCpu=null,lastLoad=0,historyLoaded=false;
- state.monitor312={load:null,history:[]};const achievements=typeof m.createHomeAchievements321==='function'?m.createHomeAchievements321(db,{fetcher:achievementFetcher,clock}):null;const endedEvents=endedEventEnabled?createEndedEvents318(db,m,{fetcher:recoveryFetcher,clock}):null;const recovery=recoveryEnabled?createRecovery315(db,m,{fetcher:recoveryFetcher,clock}):null;
+ state.monitor312={load:null,history:[]};const diskCompression=createDiskCompression323(dir,{clock});const achievements=typeof m.createHomeAchievements321==='function'?m.createHomeAchievements321(db,{fetcher:achievementFetcher,clock}):null;const endedEvents=endedEventEnabled?createEndedEvents318(db,m,{fetcher:recoveryFetcher,clock}):null;const recovery=recoveryEnabled?createRecovery315(db,m,{fetcher:recoveryFetcher,clock}):null;
  function* localGiftFiles(){
   for(const rootName of ['nico-gift-events-archive-v1','nico-official-gift-events-archive-v1']){const root=path.join(dir,rootName);if(!fs.existsSync(root))continue;
    for(const event of fs.readdirSync(root,{withFileTypes:true}))if(event.isDirectory()&&/^[a-z0-9_-]{2,100}$/i.test(event.name))for(const program of fs.readdirSync(path.join(root,event.name),{withFileTypes:true}))if(program.isDirectory()&&/^lv\d{5,15}$/.test(program.name))for(const file of fs.readdirSync(path.join(root,event.name,program.name),{withFileTypes:true}))if(file.isFile()&&/^\d{4}-\d{2}-\d{2}\.json$/.test(file.name))yield {file:path.join(root,event.name,program.name,file.name),id:program.name};
@@ -88,7 +89,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
      await s.put('home-archive-gift-at-308',latestNews.checkedAt);
     }
     if(['nico','kick'].some(p=>frames[p]&&now-lastDaily[p]>=180000)){let official=null,kickGift=null;try{const d=readOfficial();official={status:'ok',checkedAt:stamp(d.checkedAt),events:d.events};}catch{}try{kickGift=readKickGift?.();}catch{}const obs=m.publicKickObservations(next.state||old,now);obs.evidence=await m.recentRaidEvidence290(s,next.state||old,now);for(const p of ['nico','kick'])if(frames[p]&&now-lastDaily[p]>=180000){const rows=m.dailyRanks293(p,frames[p],{now,news:latestNews,activeEvents:official,kickGift,obs});if(rows.length){await m.saveDailyRanks293(s,p,rows,now);lastDaily[p]=now;}}}
-   });if(historyChanged)state.monitor312.history=history;if(readCommands&&ackCommands)try{const rows=readCommands();if(rows?.length){const ids=await db.tx(st=>saveKickCommands319(st,rows,now));ackCommands(ids);}}catch{}state.lastCapture=now;state.error=null;await backfillLocal(now);if(recovery)try{await recovery.observe(frames,now);}catch{}const liveReady=!!frames.nico?.entries?.length;let endedNetwork=false;if(endedEvents){try{if(liveReady)endedNetwork=await endedEvents.pump(now);state.endedEvents318={...await endedEvents.health(),pausedForLive:!liveReady};}catch{endedNetwork=true;}}if(recovery){if(liveReady&&!endedNetwork)try{await recovery.pump(now);}catch{}state.recovery315={...recovery.health(),pausedForLive:!liveReady};}
+   });if(historyChanged)state.monitor312.history=history;if(readCommands&&ackCommands)try{const rows=readCommands();if(rows?.length){const ids=await db.tx(st=>saveKickCommands319(st,rows,now));ackCommands(ids);}}catch{}state.lastCapture=now;state.error=null;void diskCompression.tick(state.monitor312.load,now).catch(()=>{});await backfillLocal(now);if(recovery)try{await recovery.observe(frames,now);}catch{}const liveReady=!!frames.nico?.entries?.length;let endedNetwork=false;if(endedEvents){try{if(liveReady)endedNetwork=await endedEvents.pump(now);state.endedEvents318={...await endedEvents.health(),pausedForLive:!liveReady};}catch{endedNetwork=true;}}if(recovery){if(liveReady&&!endedNetwork)try{await recovery.pump(now);}catch{}state.recovery315={...recovery.health(),pausedForLive:!liveReady};}
   }catch(e){state.error='archive-write-failed';}finally{busy=false;}
  }
  async function mergeLegacy(s,scope,rows){
@@ -129,9 +130,9 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
   if(path==='kick-growth-archive')return m.readGrowthArchive289(S,cursor);
   if(path==='kick-viewer-observations'){const data=await S.get('kick-observations-287'),d=m.publicKickObservations(data);d.evidence=await m.recentRaidEvidence290(S,data);return d;}
   if(path==='kick-viewer-rank-archive'){const n=k=>u.searchParams.has(k)?Number(u.searchParams.get(k)):null;return m.readViewerArchive297(S,{creator:u.searchParams.get('creator'),start:n('start'),through:n('through'),before:cursor});}
-  if(path==='health')return {status:'ok',...state,rows:db.count()};return {status:'error'};
+  if(path==='health')return {status:'ok',...state,compression323:diskCompression.health(),rows:db.count()};return {status:'error'};
  }
- return {capture,migrate,route,health:()=>({...state}),close:db.close,storage:S};
+ return {capture,migrate,route,health:()=>({...state,compression323:diskCompression.health()}),close:()=>{diskCompression.close();db.close();},storage:S};
 }
 module.exports={sqliteArchive308,homeFrames308,mergeDay308,mergeProgram308,createHomeArchive308,cpuPercent312,updateHistory312};
 

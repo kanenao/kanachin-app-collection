@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+      - name: Validate lossless Windows archive compression policy
+        run: node tests/disk-compression-323.cjs
       - name: Validate local ranking archive
         run: node tests/home-archive-309.cjs
       - name: Validate downtime recovery
