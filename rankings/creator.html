@@ -11,12 +11,15 @@
 @media(max-width:350px){#officialRows .official-nico-row298{grid-template-columns:minmax(0,94px) minmax(0,1fr);gap:7px}}
 .official-rank299{grid-column:1/-1;padding:8px 10px;margin-top:4px;border:1px solid #dce6ef;border-radius:7px;background:#f7fafc;min-width:0}.official-rank299 h3{font-size:13px;color:var(--accent);margin:0 0 6px}.official-rank299 .rank-summary299{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.official-rank299 .metric{background:#fff}.official-rank299 details{margin-top:6px;font-size:12px;color:var(--ink)}.official-rank299 summary{cursor:pointer;color:var(--accent);font-weight:750}.official-rank299 .muted{font-size:11px;overflow-wrap:anywhere}.official-rank299 .metrics{margin-top:6px}.official-rank299 .btn{margin-top:7px}
 @media(max-width:480px){.official-rank299{padding:8px}.official-rank299 .rank-summary299{grid-template-columns:repeat(3,minmax(0,1fr))}.official-rank299 .metric{padding:5px}.official-rank299 .metric b{font-size:15px}.official-rank299 .metric small{font-size:10px}}
+ .gift-event302{border:1px solid var(--line);border-left:4px solid #b84055;border-radius:8px;padding:10px;margin-bottom:8px;min-width:0;overflow-wrap:anywhere}.gift-event302[data-metric="advertising"]{border-left-color:#2865ae}.gift-head302{display:flex;align-items:center;gap:9px;min-width:0}.gift-head302 img{width:106px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;flex:none;background:#edf3f8}.gift-head302>div{min-width:0}.gift-head302 b{font-size:14px}.gift-event302 .metrics{margin-top:8px}.gift-event302 .badge{display:inline-block;margin-right:5px}.gift-event302 .badge.live{background:#ffeeee;color:#a11f3b}.gift-item302{display:flex;gap:8px;align-items:center;padding:6px;border-bottom:1px solid var(--line);min-width:0}.gift-item302 img{width:38px;height:38px;object-fit:contain;flex:none}.gift-item302 div{overflow-wrap:anywhere;min-width:0}
+@media(max-width:480px){.gift-head302 img{width:82px}.gift-event302{padding:8px}.gift-event302 .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><header><div class="mast"><a class="brand" href="/rankings/next">KANACHIN LIVE RANKING</a><a class="back" href="/rankings/next">← ランキングへ戻る</a></div></header>
 <main class="wrap"><section class="panel hero"><div class="avatar" id="avatar" aria-hidden="true">配</div><div class="identity"><span class="platform" id="service">配信者ページ</span><h1 id="name">記録を取得中…</h1><div id="identity" class="muted"></div></div><a class="official" id="official" hidden target="_blank" rel="noopener noreferrer">公式プロフィール ↗</a></section>
 <div class="summary" id="summary"></div>
 <div class="creator-tabs" role="tablist" aria-label="配信者の記録">
 <button type="button" role="tab" id="tab-current" aria-controls="pane-current" aria-selected="false" tabindex="-1" data-tab="current">現在の配信</button>
 <button type="button" role="tab" id="tab-history" aria-controls="pane-history" aria-selected="true" tabindex="0" data-tab="history">配信履歴</button>
+<button type="button" role="tab" id="tab-gift" aria-controls="pane-gift" aria-selected="false" tabindex="-1" data-tab="gift" hidden>🎁 ギフト・イベント</button>
 <button type="button" role="tab" id="tab-raid" aria-controls="pane-raid" aria-selected="false" tabindex="-1" data-tab="raid" hidden>レイド履歴</button>
 <button type="button" role="tab" id="tab-stats" aria-controls="pane-stats" aria-selected="false" tabindex="-1" data-tab="stats">チャンネル統計</button></div>
 <div id="pane-current" class="tab-pane" role="tabpanel" aria-labelledby="tab-current" hidden>
@@ -25,6 +28,12 @@
 </div>
 <div id="pane-history" class="tab-pane" role="tabpanel" aria-labelledby="tab-history"><section class="panel" id="viewerArchive297" hidden><div class="section-head"><h2>📈 視聴者3指標・保存推移</h2><span class="badge">無期限保存</span></div><div class="chart-pad"><p class="chart-source">取得したランキング観測の人数・順位を保存。実質・実力は保存時点の推定です。過去の未取得データや順位は補いません。</p><div class="chart-controls" style="flex-wrap:wrap"><label>配信 <select id="archiveSession297" aria-label="保存した配信" style="max-width:100%;font:inherit"></select></label><label>指標 <select id="archiveMetric297" aria-label="視聴者指標" style="font:inherit"><option value="raw">同時視聴者</option><option value="real">実質視聴者（推定）</option><option value="power">実力視聴者（推定）</option></select></label></div><div id="archiveChart297"><p class="empty">観測記録を取得中…</p></div><div id="archiveSummary297" class="ohlc-card"></div><p id="archiveStatus297" class="chart-source" role="status"></p><div id="archiveRows297" style="max-height:260px;overflow-y:auto;overscroll-behavior-y:contain"></div><div class="chart-controls"><button type="button" class="btn" id="archiveLatest297">最新ページ・再取得</button><button type="button" class="btn" id="archiveOlder297" hidden>さらに過去の観測</button></div></div></section><section class="panel" id="dailyPanel"><div class="section-head"><h2>📅 日別ランキング・イベント履歴</h2><span class="badge">日本時間・無期限保存</span></div><p class="info">15分ごとに取得できた順位を日別保存。最高観測順位と最後に保存した順位を表示します。同一数値・順位は重複保存しません。対象番組・取得可能な指標に限り、未取得や圏外を0位・最終順位として記録しません。Kickの実質・実力は推定、公式イベントの順位は公式データがある場合のみ。</p><div id="dailyRows" role="list"><p class="empty">日別記録取得中…</p></div><div class="foot"><button class="btn" id="dailyMore" hidden>さらに過去の日別履歴</button></div></section><section class="panel" id="recordPanel"><div class="section-head"><h2>📋 ランキング観測・配信記録</h2><span class="badge">無期限保存</span></div><p class="info">ランキングで観測できた番組を配信ごとに記録します。数値は取得時点の実測・推定で、配信終了時の確定値ではありません。過去未観測の順位・数値は作りません。</p><div id="records" role="list"><p class="empty">記録取得中…</p></div><div class="foot"><button class="btn" id="more" hidden>さらに過去の記録</button></div></section>
 <section class="panel" id="officialPanel"><div class="section-head"><h2>📺 公式の公開配信履歴</h2><span class="badge" id="officialBadge">公式データ</span></div><p class="info">公式に現在公開されている番組に、このランキングで保存した同一番組の順位・観測値を併記します。未取得分は記録なしと表示し、日別順位を別番組に流用しません。</p><div id="officialRows" class="officialList" role="list"><p class="empty">公式履歴取得中…</p></div><div class="foot"><button class="btn" id="officialMore" hidden>さらに公式履歴を表示</button></div></section>
+</div>
+<div id="pane-gift" class="tab-pane" role="tabpanel" aria-labelledby="tab-gift" hidden>
+<section class="panel"><div class="section-head"><h2>🎁 ギフト・ニコニ広告の保存累計</h2><button id="giftRefresh302" class="btn" type="button">再取得</button></div><div id="giftSupport302" class="chart-pad metrics"></div><p class="info" id="giftStatus302" role="status">取得中…</p></section>
+<section class="panel"><div class="section-head"><h2>🏆 参加中の公式ギフト・広告イベント</h2><span class="badge">開催中・観測分</span></div><p class="info">公式開催情報と本人の順位が取得できたイベントを表示。取得範囲外の参加や未取得の順位は確定しません。</p><div id="giftCurrent302" class="chart-pad"></div></section>
+<section class="panel"><div class="section-head"><h2>公式イベント｜参加履歴・成績</h2><span class="badge">無期限保存</span></div><p class="info">終了イベント・開催状況未確認の観測記録。最終観測順位と公式確定順位を区別します。</p><div id="giftHistory302" class="chart-pad"></div><div class="foot"><button id="giftMore302" class="btn" type="button" hidden>さらに過去のイベント</button></div></section>
+<section class="panel"><div class="section-head"><h2>最近取得したギフト</h2><span class="badge">公式取得分</span></div><div id="giftRecent302" class="chart-pad"></div></section>
 </div>
 <div id="pane-raid" class="tab-pane" role="tabpanel" aria-labelledby="tab-raid" hidden><section class="panel"><div class="section-head"><h2>レイド関連の観測履歴</h2><span class="badge">公式未確認</span></div><p class="info">公開の視聴者数の動きから検出した候補です。実際のレイド人数・到着率・離脱率は確認できません。発信元が確定していない記録も区別します。</p><div id="raidRows" role="list"><p class="empty">レイド観測を取得中…</p></div><div class="foot"><button class="btn" id="raidMore" hidden>さらに過去の履歴</button><button class="btn" id="raidRefresh" type="button">再取得</button></div></section></div>
 <div id="pane-stats" class="tab-pane" role="tabpanel" aria-labelledby="tab-stats" hidden>
@@ -91,11 +100,11 @@ function jstDay294(at){const d=jst294(at);return d?d.toISOString().slice(0,10):'
 let tab294='history',insight294=null,raidRows294=[],raidCursor294=null,insightBusy294=false,insightFailed294=false,insightAt294=0,raidOlderLoaded294=false,minutes294=1;
 function recent294(at){return Number.isSafeInteger(at)&&Date.now()-at>=0&&Date.now()-at<=360000}
 function selectTab294(key,{focus=false,load=true}={}){
- if(!['current','history','raid','stats'].includes(key)||key==='raid'&&p!=='kick')key='history';
+ if(!['current','history','raid','stats','gift'].includes(key)||key==='raid'&&p!=='kick'||key==='gift'&&p!=='nico')key='history';
  tab294=key;for(const b of document.querySelectorAll('.creator-tabs [role=tab]')){const selected=b.dataset.tab===key;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;$('pane-'+b.dataset.tab).hidden=!selected;if(selected&&focus)b.focus();}
  if(key==='current'){renderCurrent294();if(load&&p==='kick'&&(!insight294||Date.now()-insightAt294>30000))void loadInsights294();}
  if(key==='raid'){renderRaids294();if(load&&(!insight294||Date.now()-insightAt294>30000))void loadInsights294();}
- if(key==='stats')renderStats294();if(key==='history')syncArchive297();
+ if(key==='stats')renderStats294();if(key==='history')syncArchive297();if(key==='gift'&&load&&(!giftData302||Date.now()-giftAt302>60000))void loadGift302();
 }
 for(const b of document.querySelectorAll('.creator-tabs [role=tab]')){b.addEventListener('click',()=>selectTab294(b.dataset.tab));b.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...document.querySelectorAll('.creator-tabs [role=tab]:not([hidden])')],i=tabs.indexOf(b),n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length;e.preventDefault();selectTab294(tabs[n].dataset.tab,{focus:true});});}
 function renderCurrent294(){
@@ -197,6 +206,34 @@ async function loadInsights294(older=false){
  catch{insightFailed294=true;}finally{insightBusy294=false;$('raidMore').disabled=$('raidRefresh').disabled=$('refreshCurrent').disabled=false;renderCurrent294();renderRaids294();}
 }
 $('raidMore').onclick=()=>loadInsights294(true);$('raidRefresh').onclick=()=>loadInsights294();$('refreshCurrent').onclick=()=>p==='kick'?loadInsights294():loadRecords().then(()=>loadOfficial());
+let giftData302=null,giftCursor302=null,giftBusy302=false,giftAt302=0;
+function giftUrl302(x){try{const u=new URL(x);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&['blog.nicovideo.jp','audition.nicovideo.jp','koken.nicovideo.jp','nicolive-img.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp','ir.cdn.nimg.jp'].includes(u.hostname)?u.href:null;}catch{return null;}}
+function giftImage302(x){const src=giftUrl302(x);if(!src)return null;const im=node('img');im.src=src;im.alt='';im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();return im;}
+function giftEventCard302(r){
+ const box=node('article',null,'gift-event302');box.dataset.metric=r.metric;box.dataset.key=r.key;const head=node('div',null,'gift-head302'),copy=node('div'),image=giftImage302(r.banner);if(image)head.append(image);
+ const title=node('b',r.title||r.key),href=giftUrl302(r.url);if(href){const a=node('a',title.textContent);a.href=href;a.target='_blank';a.rel='noopener noreferrer';title.replaceChildren(a);}
+ const phase=r.period==='active'?'開催中・参加記録あり':r.period==='ended'?'終了':r.period==='upcoming'?'開催予定':'開催状況未確認';copy.append(node('span',r.metric==='advertising'?'ニコニ広告':'ギフト','badge'),node('span',phase,'badge'+(r.period==='active'?' live':'')),node('br'),title);head.append(copy);box.append(head);
+ const grid=node('div',null,'metrics');grid.append(metric(r.latestCurrent?'現在の観測順位':'最終観測順位',fmt(r.rank),'位',date(r.at)),metric('観測ポイント',fmt(r.points),'pt'),metric('最高観測順位',fmt(r.bestRank),'位'),metric('観測最大ポイント',fmt(r.peakPoints),'pt'));if(Number.isSafeInteger(r.finalRank))grid.append(metric('公式確定順位',fmt(r.finalRank),'位',fmt(r.finalPoints)+' pt'));box.append(grid,node('p','観測 '+date(r.firstAt)+' ～ '+date(r.at)+(r.end?' ｜ 開催終了 '+date(r.end):''),'chart-source'));if(r.period==='active'&&!r.latestCurrent)box.append(node('p','最新順位は未確認。最後に保存した参加記録を表示しています。','muted'));return box;
+}
+function renderGift302(){
+ if(p!=='nico')return;const d=giftData302||{},support=$('giftSupport302'),current=$('giftCurrent302'),hist=$('giftHistory302'),recent=$('giftRecent302');
+ support.replaceChildren();current.replaceChildren();hist.replaceChildren();recent.replaceChildren();
+ for(const [k,label] of [['gift','累計ギフト・収益順位（保存分）'],['advertising','累計ニコニ広告順位（保存分）']]){const x=d.support?.[k];support.append(metric(label,x?fmt(x.rank):'—',x?'位':'',x?fmt(x.points)+' pt ｜ 取得 '+date(x.at):'未取得・圏外と確定しません'));}
+ $('giftStatus302').textContent=giftBusy302?'取得中…':'公式開催情報 '+(d.activeChecked?date(d.activeChecked):'未確認')+' ／ ギフト速報 '+(d.newsChecked?date(d.newsChecked):'未確認')+'。対象範囲内の確認できた記録のみ。'+(id[0]==='c'?' チャンネル単位の参加順位は未確認の場合があります。':'');
+ const keys=new Set();for(const r of d.current||[]){keys.add(r.key);current.append(giftEventCard302(r));}
+ if(!current.children.length)current.append(node('p','現在確認できた参加イベントはありません（未取得・公式一覧の範囲外もあります）。','empty'));
+ for(const r of d.rows||[])if(!keys.has(r.key))hist.append(giftEventCard302(r));
+ if(!hist.children.length)hist.append(node('p','取得済みの過去の参加記録はありません。今後蓄積します。','empty'));
+ for(const r of d.recent||[]){const line=node('div',null,'gift-item302'),image=giftImage302(r.thumbnail),body=node('div');if(image)line.append(image);body.append(node('b',r.name+'　'+fmt(r.points)+' pt'),node('br'),node('small',date(r.at)+(r.program?' ｜ '+r.program:''),'muted'));line.append(body);recent.append(line);}
+ if(!recent.children.length)recent.append(node('p','最近のギフト受信記録は取得されていません。','empty'));
+ $('giftMore302').hidden=!giftCursor302;
+}
+async function loadGift302(older=false){
+ if(p!=='nico'||giftBusy302)return;giftBusy302=true;$('giftRefresh302').disabled=$('giftMore302').disabled=true;$('giftStatus302').textContent='取得中…';
+ try{const d=await api('/api/creator-gifts',{platform:p,id,before:older?giftCursor302:null});if(d.status!=='ok'||!Array.isArray(d.rows))throw Error('gift archive');if(older&&giftData302){const m=new Map(giftData302.rows.map(r=>[r.key,r]));for(const r of d.rows)m.set(r.key,r);giftData302={...giftData302,current:d.current||giftData302.current,rows:[...m.values()],support:d.support||giftData302.support};}else giftData302=d;giftCursor302=d.nextCursor||null;giftAt302=Date.now();giftBusy302=false;renderGift302();}
+ catch{$('giftStatus302').textContent='現在取得できません。再取得してください。';}finally{giftBusy302=false;$('giftRefresh302').disabled=$('giftMore302').disabled=false;}
+}
+$('giftRefresh302').onclick=()=>loadGift302();$('giftMore302').onclick=()=>loadGift302(true);
 function renderStats294(){
  const cards=$('channelMetrics'),scope=$('channelScope'),dist=$('startDistribution'),trend=$('sessionTrend'),follow=$('followerTrend');
  cards.replaceChildren();dist.replaceChildren();trend.replaceChildren();follow.replaceChildren();
@@ -226,5 +263,5 @@ function renderTrend294(host,points,unit,note){
 $('statsMore').onclick=()=>loadRecords(true);$('statsDailyMore').onclick=()=>loadDaily(true);
 $('dailyMore').onclick=()=>loadDaily(true);
 $('more').onclick=()=>loadRecords(true);$('officialMore').onclick=()=>loadOfficial(true);
-if(!valid){$('name').textContent='配信者を指定できませんでした';$('records').replaceChildren(node('p','ランキングの配信者名から開いてください。','empty'));$('officialRows').replaceChildren();$('dailyRows').replaceChildren();}else{document.body.dataset.platform=p;$('tab-raid').hidden=p!=='kick';$('service').textContent=service+' ｜ ランキング専用ページ';$('name').textContent=(p==='kick'&&slug(querySlug)?'@'+querySlug:id.slice(1))+' の配信記録';if(p==='nico')officialProfile(id[0]==='c'?'https://ch.nicovideo.jp/ch'+id.slice(1):'https://www.nicovideo.jp/user/'+id.slice(1));else if(id[0]==='s')handle=id.slice(1);else if(slug(querySlug))handle=querySlug;selectTab294(q.get('tab')||'history');loadDaily();loadRecords().then(()=>loadOfficial());}
+if(!valid){$('name').textContent='配信者を指定できませんでした';$('records').replaceChildren(node('p','ランキングの配信者名から開いてください。','empty'));$('officialRows').replaceChildren();$('dailyRows').replaceChildren();}else{document.body.dataset.platform=p;$('tab-raid').hidden=p!=='kick';$('tab-gift').hidden=p!=='nico';$('service').textContent=service+' ｜ ランキング専用ページ';$('name').textContent=(p==='kick'&&slug(querySlug)?'@'+querySlug:id.slice(1))+' の配信記録';if(p==='nico')officialProfile(id[0]==='c'?'https://ch.nicovideo.jp/ch'+id.slice(1):'https://www.nicovideo.jp/user/'+id.slice(1));else if(id[0]==='s')handle=id.slice(1);else if(slug(querySlug))handle=querySlug;selectTab294(q.get('tab')||'history');loadDaily();loadRecords().then(()=>loadOfficial());}
 </script></body></html>
