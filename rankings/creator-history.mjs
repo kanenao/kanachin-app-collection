@@ -22,7 +22,7 @@ const prefix=(p,id)=>PREFIX+p+':'+id+':';
 function recordKey(q){return prefix(q.platform,q.creator)+(q.platform==='nico'?q.program.slice(2).padStart(15,'0'):String(q.startedAt).padStart(15,'0'));}
 export function creatorObservation292(p,frame,now=Date.now()){
  const a=stamp(frame?.fetchedAt);if(frame?.home!==true||frame.status!=='ok'||frame.stale||!Number.isSafeInteger(a)||a>now||now-a>180000||!Array.isArray(frame.entries))return [];
- return frame.entries.slice(0,p==='nico'?100:50).flatMap((r,i)=>{
+ const rows=frame.entries.slice(0,p==='nico'?100:50).flatMap((r,i)=>{
   const creator=creatorKey292(p,r),start=stamp(r.startedAt),at=p==='kick'?r.viewerObservedAt287:a;
   if(!creator||r.creatorRecordEligible292===false||r.stale||r.held||r.live===false||!Number.isSafeInteger(start)||start<=0||!Number.isSafeInteger(at)||at<start||at>now||now-at>180000)return [];
   if(p==='nico'&&!/^lv\d{5,15}$/.test(r.id)||p==='kick'&&(r.viewerObservationVerified287!==true||count(r.viewers)===null))return [];
@@ -32,6 +32,15 @@ export function creatorObservation292(p,frame,now=Date.now()){
   const image=p==='kick'&&/^https:\/\/files\.kick\.com\/images\/user\/\d+\/profile_image\/[a-zA-Z0-9_./-]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s]*)?$/.test(r.profilePicture||'')?r.profilePicture:'';
   return [{platform:p,creator,program:r.id,slug:p==='kick'?r.id:'',name:str(r.name,100)||r.id,title:str(r.title),startedAt:start,at,rank:i+1,metrics,avatar:image}];
  });
+ // Save comparable per-program rankings at each observed snapshot, independently of creator/day aggregates.
+ const source=new Map(frame.entries.map(r=>[r.id,r]));
+ const keys=p==='nico'?['estimatedConcurrent','visitors','comments','gift','advertising']:['viewers','receivedComments30','active600'];
+ for(const q of rows)q.metricRanks={};
+ for(const metric of keys){
+  const sorted=rows.filter(q=>count(q.metrics[metric])!==null&&!(metric==='gift'&&source.get(q.program)?.nicoGiftEnabled===false)).sort((a,b)=>b.metrics[metric]-a.metrics[metric]||a.rank-b.rank);
+  let rank=0,prior=null;for(let i=0;i<sorted.length;i++){const q=sorted[i],value=q.metrics[metric];if(i===0||value!==prior)rank=i+1;prior=value;q.metricRanks[metric]={rank,compared:sorted.length};}
+ }
+ return rows;
 }
 function validRecord(q,p,now){
  return q?.platform===p&&validCreator292(p,q.creator)&&Number.isSafeInteger(q.startedAt)&&q.startedAt>0&&Number.isSafeInteger(q.at)&&q.at>=q.startedAt&&q.at<=now&&now-q.at<=180000&&Number.isInteger(q.rank)&&q.rank>=1&&q.rank<=100&&(p==='nico'?/^lv\d{5,15}$/.test(q.program):slug(q.program)&&q.slug===q.program)&&q.metrics&&Object.values(q.metrics).every(x=>count(x)!==null);
@@ -48,7 +57,10 @@ export async function saveCreatorObservations292(storage,p,rows,now=Date.now()){
  const old=await storage.get([...by.keys()]),write={};let saved=0;
  for(const [k,q] of by){const prev=old.get(k);if(prev&&prev.lastSeen>=q.at)continue;const metrics={...(prev?.metrics||{})};
   for(const [name,value] of Object.entries(q.metrics)){const m=metrics[name],priorSamples=Number.isSafeInteger(m?.averageSamples)&&m.averageSamples>0?m.averageSamples:count(m?.last)!==null?1:0,priorSum=Number.isFinite(m?.sum)&&m.sum>=0?m.sum:priorSamples?(m.last??0):0,sum=priorSum+value,n=priorSamples+1;metrics[name]={last:value,peak:Math.max(m?.peak??value,value),at:q.at,average:Math.round(sum/n*10)/10,averageSamples:n,sum};}
-  write[k]={platform:p,creator:q.creator,program:q.program,slug:q.slug,name:q.name,title:q.title,avatar:q.avatar||prev?.avatar||'',startedAt:prev?.startedAt??q.startedAt,firstSeen:prev?.firstSeen??q.at,lastSeen:q.at,samples:(prev?.samples||0)+1,bestRank:Math.min(prev?.bestRank??q.rank,q.rank),lastRank:q.rank,metrics};
+  const rankings={...(prev?.rankings||{})};
+  for(const [name,r] of Object.entries(q.metricRanks||{})){if(!Object.hasOwn(q.metrics,name)||!Number.isSafeInteger(r?.rank)||!Number.isSafeInteger(r?.compared)||r.rank<1||r.rank>r.compared||r.compared>100)continue;
+   const old=rankings[name];rankings[name]={bestRank:Math.min(old?.bestRank??r.rank,r.rank),lastRank:r.rank,bestAt:!old||r.rank<old.bestRank?q.at:old.bestAt,lastAt:q.at,compared:r.compared};}
+  write[k]={platform:p,creator:q.creator,program:q.program,slug:q.slug,name:q.name,title:q.title,avatar:q.avatar||prev?.avatar||'',startedAt:prev?.startedAt??q.startedAt,firstSeen:prev?.firstSeen??q.at,lastSeen:q.at,samples:(prev?.samples||0)+1,bestRank:Math.min(prev?.bestRank??q.rank,q.rank),lastRank:q.rank,metrics,rankings};
   saved++;
  }
  if(saved){write[throttle]=now;await storage.put(write);}return saved;
@@ -61,6 +73,23 @@ export async function readCreatorRecords292(storage,p,id,cursor=null,now=Date.no
  let profile=latest;if(cursor){const top=[...(await storage.list({prefix:prefix(p,id),reverse:true,limit:1})).values()][0];if(top)profile=top;}
  const official=creatorOfficial292(p,id,profile?.slug);
  return {status:'ok',platform:p,id,profile:profile?{name:profile.name,slug:profile.slug,avatar:profile.avatar,official,lastSeen:profile.lastSeen}:null,official,rows,nextCursor:raw.length>20?page.at(-1)[0]:null,retention:'no-expiry',checkedAt:now};
+}
+// Exact key lookup for any paginated official history: no scan of the most recent 20 records.
+export async function matchOfficialRanks299(storage,p,id,handle,rows){
+ if(!validCreator292(p,id)||!Array.isArray(rows)||p==='kick'&&!slug(handle))throw Error('invalid creator');
+ const entries=[];
+ for(const r of rows.slice(0,p==='nico'?20:100)){
+  if(p==='nico'&&!/^lv\d{5,15}$/.test(r?.program||''))continue;
+  if(p==='kick'&&(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(r?.program||'')||!Number.isSafeInteger(r.startedAt)||r.startedAt<=0))continue;
+  entries.push([r,recordKey({platform:p,creator:id,program:r.program,startedAt:r.startedAt})]);
+ }
+ if(!entries.length)return [];
+ const found=await storage.get([...new Set(entries.map(x=>x[1]))]),out=[];
+ for(const [r,key] of entries){const q=found.get(key);if(!q||q.platform!==p||q.creator!==id)continue;
+  if(p==='nico'&&q.program!==r.program||p==='kick'&&(q.startedAt!==r.startedAt||id[0]==='s'&&q.slug!==handle))continue;
+  out.push({program:r.program,ranking:{startedAt:q.startedAt,firstSeen:q.firstSeen,lastSeen:q.lastSeen,samples:q.samples,bestRank:q.bestRank,lastRank:q.lastRank,metrics:q.metrics||{},rankings:q.rankings||{}}});
+ }
+ return out;
 }
 const isoSeconds=x=>Number.isSafeInteger(x?.seconds)&&x.seconds>0?x.seconds*1000:null;
 // Prefer the official listing's compact per-program image, not the provider's avatar.
