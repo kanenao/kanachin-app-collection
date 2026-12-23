@@ -18,4 +18,5 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/ranking-admin.test.mjs
+      - run: node tests/admin-budget-314.cjs
       - run: node --check rankings/ranking-admin.mjs
