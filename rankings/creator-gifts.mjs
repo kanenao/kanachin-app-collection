@@ -17,7 +17,7 @@ function mergeMeta(a,b){if(!a)return b;
  const phase=b.period!=='unknown'&&(a.period==='unknown'||prefer),m=phase?b:a;
  return {key:a.key,title:prefer?b.title||a.title:a.title||b.title,metric:a.metric,url:prefer?b.url||a.url:a.url||b.url,banner:prefer?b.banner||a.banner:a.banner||b.banner,start:prefer?b.start||a.start:a.start||b.start,end:prefer?b.end||a.end:a.end||b.end,period:m.period,phaseAt:m.phaseAt,priority:m.priority};
 }
-export function collectCreatorGifts302({active,news,official,daily,now=Date.now(),only=null}={}){
+export function collectCreatorGifts302({active,news,official,daily,now=Date.now(),only=null,archive=false}={}){
  const meta=new Map(),obs=new Map(),support=new Map(),recent=[];
  const addMeta=(r,at,priority)=>{if(!keyOK(r?.key)||!metricOK(r.metric)||!atOK(at,now))return;const period=['active','ended','upcoming'].includes(r.period)?r.period:'unknown';const start=stamp(r.start),end=stamp(r.end);const x={key:r.key,title:text(r.title)||r.key,metric:r.metric,url:url(r.officialArticleUrl266||r.articleUrl163||r.url),banner:url(r.bannerUrl),start:Number.isSafeInteger(start)&&start>0?start:null,end:Number.isSafeInteger(end)&&end>0?end:null,period,phaseAt:at,priority};meta.set(x.key,mergeMeta(meta.get(x.key),x));};
  const add=(r,key,metric,at,final=false,allowStale=false)=>{const id=uid(r?.userId);if(!id||only&&only!=='u'+id||!keyOK(key)||!metricOK(metric)||!rankOK(r.rank)||!pointsOK(r.points)||!atOK(at,now)||r.stale===true&&!allowStale)return;
@@ -30,7 +30,7 @@ export function collectCreatorGifts302({active,news,official,daily,now=Date.now(
  const freshNews=news?.status==='ok'&&atOK(news.checkedAt,now)&&now-news.checkedAt<=600000;
  if(freshNews){const e=news.eventNews||{};
   for(const c of (e.catalog162||[]).slice(0,120))addMeta(c,news.checkedAt,1);
-  for(const r of [...(e.history||[]).slice(0,1200),...(e.standings||[]).slice(0,3000),...(e.latestStandings||[]).slice(0,3000)])if(r.scope==='event'){const m=meta.get(r.key);if(keyOK(r.key)&&metricOK(r.metric)&&!m)addMeta({...r,period:'unknown'},news.checkedAt,0);add(r,r.key,r.metric,r.at,false,true);}
+  for(const r of [...(e.history||[]).slice(0,archive?60000:1200),...(e.standings||[]).slice(0,3000),...(e.latestStandings||[]).slice(0,3000)])if(r.scope==='event'){const m=meta.get(r.key);if(keyOK(r.key)&&metricOK(r.metric)&&!m)addMeta({...r,period:'unknown'},news.checkedAt,0);add(r,r.key,r.metric,r.at,false,true);}
   for(const [field,kind] of [['revenueRankings','gift'],['adRankings','advertising']])for(const r of (news[field]||[]).slice(0,100)){const m=/^(user|ch):([1-9]\d{0,14})$/.exec(r.owner||'');if(!m||!rankOK(r.rank)||!pointsOK(r.points))continue;const id=(m[1]==='user'?'u':'c')+m[2];if(only&&id!==only)continue;const at=atOK(r.checkedAt,now)?r.checkedAt:news.checkedAt;const v=support.get(id)||{creator:id};v[kind]={rank:r.rank,points:r.points,at};support.set(id,v);}
   if(only?.startsWith('u'))for(const r of (news.events||[]).slice(0,200)){if(uid(r.userId)!==only.slice(1)||!pointsOK(r.point)||!atOK(r.at,now)||!text(r.name))continue;recent.push({name:text(r.name,100),points:r.point,at:r.at,program:text(r.program,150),thumbnail:url(r.thumbnail)});}
  }
@@ -47,8 +47,8 @@ function mergeEvent(prev,x){
 export async function saveCreatorGifts302(storage,batch){
  const entries=[];
  for(const x of (batch?.meta||[]).slice(0,120))if(keyOK(x.key)&&metricOK(x.metric))entries.push([META+x.key,x,'meta']);
- for(const x of (batch?.observations||[]).slice(0,5000))if(creator(x.creator)&&keyOK(x.key)&&rankOK(x.rank)&&pointsOK(x.points))entries.push([EVENT+x.creator+':'+x.key,x,'event']);
- for(const x of (batch?.support||[]).slice(0,200))if(creator(x.creator))entries.push([SUPPORT+x.creator,x,'support']);
+ for(const x of (batch?.observations||[]).slice(0,60000))if(creator(x.creator)&&keyOK(x.key)&&rankOK(x.rank)&&pointsOK(x.points))entries.push([EVENT+x.creator+':'+x.key,x,'event']);
+ for(const x of (batch?.support||[]).slice(0,24000))if(creator(x.creator))entries.push([SUPPORT+x.creator,x,'support']);
  for(let i=0;i<entries.length;i+=80){const e=entries.slice(i,i+80),old=await storage.get(e.map(x=>x[0])),write={};for(const [k,x,kind] of e){const p=old.get(k);let n;
   if(kind==='meta')n=mergeMeta(p,x);else if(kind==='event')n=mergeEvent(p,x);else{n={...p,creator:x.creator};for(const field of ['gift','advertising'])if(x[field]&&(!p?.[field]||x[field].at>=p[field].at))n[field]=x[field];}
   if(!p||JSON.stringify(p)!==JSON.stringify(n))write[k]=n;

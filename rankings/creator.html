@@ -33,6 +33,7 @@
 <section class="panel"><div class="section-head"><h2>🎁 ギフト・ニコニ広告の保存累計</h2><button id="giftRefresh302" class="btn" type="button">再取得</button></div><div id="giftSupport302" class="chart-pad metrics"></div><p class="info" id="giftStatus302" role="status">取得中…</p></section>
 <section class="panel"><div class="section-head"><h2>🏆 参加中の公式ギフト・広告イベント</h2><span class="badge">開催中・観測分</span></div><p class="info">公式開催情報と本人の順位が取得できたイベントを表示。取得範囲外の参加や未取得の順位は確定しません。</p><div id="giftCurrent302" class="chart-pad"></div></section>
 <section class="panel"><div class="section-head"><h2>公式イベント｜参加履歴・成績</h2><span class="badge">無期限保存</span></div><p class="info">終了イベント・開催状況未確認の観測記録。最終観測順位と公式確定順位を区別します。</p><div id="giftHistory302" class="chart-pad"></div><div class="foot"><button id="giftMore302" class="btn" type="button" hidden>さらに過去のイベント</button></div></section>
+<section class="panel"><div class="section-head"><h2>保存履歴｜ギフト・イベント・累計</h2><span class="badge">無期限保存</span></div><p class="info">以前から保存していた取得分も引き継ぎます。取得できた記録を重複なく保存し、古い記録も順に表示します。</p><div class="chart-pad"><label for="giftRecordKind304">種類 </label><select id="giftRecordKind304"><option value="gift">受信ギフト履歴</option><option value="event">イベント順位・ポイント履歴</option><option value="support">累計支援順位履歴</option></select><div id="giftRecords304" aria-live="polite"></div></div><div class="foot"><button id="giftRecordsMore304" class="btn" type="button" hidden>さらに過去の記録</button></div></section>
 <section class="panel"><div class="section-head"><h2>最近取得したギフト</h2><span class="badge">公式取得分</span></div><div id="giftRecent302" class="chart-pad"></div></section>
 </div>
 <div id="pane-raid" class="tab-pane" role="tabpanel" aria-labelledby="tab-raid" hidden><section class="panel"><div class="section-head"><h2>レイド関連の観測履歴</h2><span class="badge">公式未確認</span></div><p class="info">公開の視聴者数の動きから検出した候補です。実際のレイド人数・到着率・離脱率は確認できません。発信元が確定していない記録も区別します。</p><div id="raidRows" role="list"><p class="empty">レイド観測を取得中…</p></div><div class="foot"><button class="btn" id="raidMore" hidden>さらに過去の履歴</button><button class="btn" id="raidRefresh" type="button">再取得</button></div></section></div>
@@ -207,6 +208,23 @@ async function loadInsights294(older=false){
 }
 $('raidMore').onclick=()=>loadInsights294(true);$('raidRefresh').onclick=()=>loadInsights294();$('refreshCurrent').onclick=()=>p==='kick'?loadInsights294():loadRecords().then(()=>loadOfficial());
 let giftData302=null,giftCursor302=null,giftBusy302=false,giftAt302=0;
+let giftRecords304=[],giftRecordsCursor304=null,giftRecordsBusy304=false;
+function renderGiftRecords304(){
+ const box=$('giftRecords304'),kind=$('giftRecordKind304').value;box.replaceChildren();
+ for(const r of giftRecords304){const line=node('div',null,'gift-item302'),body=node('div'),image=r.kind==='gift'?giftImage302(r.thumbnail):null;if(image)line.append(image);
+ const label=r.kind==='gift'?r.name:r.kind==='event'?(r.title||r.key):(r.name||(r.metric==='gift'?'累計ギフト・収益':'累計ニコニ広告'));
+ body.append(node('b',label+'　'+(Number.isSafeInteger(r.rank)?fmt(r.rank)+'位 ｜ ':'')+fmt(r.points)+' pt'),node('br'),node('small',date(r.at)+(r.program?' ｜ '+r.program:'')+(r.final?' ｜ 公式確定':'')+(Number.isSafeInteger(r.totalPoints)?' ｜ 番組累計 '+fmt(r.totalPoints)+' pt':''),'muted'));line.append(body);box.append(line);}
+ if(!box.children.length)box.append(node('p','この種類の保存履歴はまだありません。取得済みの分から蓄積します。','empty'));
+ $('giftRecordsMore304').hidden=!giftRecordsCursor304;
+}
+async function loadGiftRecords304(older=false){
+ if(giftRecordsBusy304||p!=='nico')return;giftRecordsBusy304=true;const sel=$('giftRecordKind304'),kind=sel.value,more=$('giftRecordsMore304');sel.disabled=more.disabled=true;
+ try{const d=await api('/api/creator-gifts',{platform:p,id,recordKind:kind,recordsBefore:older?giftRecordsCursor304:null});if(d.status!=='ok'||!Array.isArray(d.records))throw Error('archive');giftRecords304=older?[...giftRecords304,...d.records]:d.records;giftRecordsCursor304=d.recordsCursor||null;renderGiftRecords304();}
+ catch{if(!older)$('giftRecords304').replaceChildren(node('p','保存履歴を取得できませんでした。再取得してください。','empty'));}
+ finally{giftRecordsBusy304=false;sel.disabled=more.disabled=false;}
+}
+$('giftRecordKind304').onchange=()=>loadGiftRecords304();$('giftRecordsMore304').onclick=()=>loadGiftRecords304(true);
+
 function giftUrl302(x){try{const u=new URL(x);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&['blog.nicovideo.jp','audition.nicovideo.jp','koken.nicovideo.jp','nicolive-img.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp','ir.cdn.nimg.jp'].includes(u.hostname)?u.href:null;}catch{return null;}}
 function giftImage302(x){const src=giftUrl302(x);if(!src)return null;const im=node('img');im.src=src;im.alt='';im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();return im;}
 function giftEventCard302(r){
@@ -230,7 +248,7 @@ function renderGift302(){
 }
 async function loadGift302(older=false){
  if(p!=='nico'||giftBusy302)return;giftBusy302=true;$('giftRefresh302').disabled=$('giftMore302').disabled=true;$('giftStatus302').textContent='取得中…';
- try{const d=await api('/api/creator-gifts',{platform:p,id,before:older?giftCursor302:null});if(d.status!=='ok'||!Array.isArray(d.rows))throw Error('gift archive');if(older&&giftData302){const m=new Map(giftData302.rows.map(r=>[r.key,r]));for(const r of d.rows)m.set(r.key,r);giftData302={...giftData302,current:d.current||giftData302.current,rows:[...m.values()],support:d.support||giftData302.support};}else giftData302=d;giftCursor302=d.nextCursor||null;giftAt302=Date.now();giftBusy302=false;renderGift302();}
+ try{const d=await api('/api/creator-gifts',{platform:p,id,before:older?giftCursor302:null});if(d.status!=='ok'||!Array.isArray(d.rows))throw Error('gift archive');if(older&&giftData302){const m=new Map(giftData302.rows.map(r=>[r.key,r]));for(const r of d.rows)m.set(r.key,r);giftData302={...giftData302,current:d.current||giftData302.current,rows:[...m.values()],support:d.support||giftData302.support};}else {giftData302=d;if($('giftRecordKind304').value==='gift'){giftRecords304=d.records||[];giftRecordsCursor304=d.recordsCursor||null;renderGiftRecords304();}else void loadGiftRecords304();}giftCursor302=d.nextCursor||null;giftAt302=Date.now();giftBusy302=false;renderGift302();}
  catch{$('giftStatus302').textContent='現在取得できません。再取得してください。';}finally{giftBusy302=false;$('giftRefresh302').disabled=$('giftMore302').disabled=false;}
 }
 $('giftRefresh302').onclick=()=>loadGift302();$('giftMore302').onclick=()=>loadGift302(true);
