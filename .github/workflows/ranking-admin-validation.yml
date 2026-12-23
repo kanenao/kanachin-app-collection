@@ -4,7 +4,10 @@ on:
     paths:
       - 'rankings/ranking-admin.mjs'
       - 'rankings/ranking-admin.html'
+      - 'rankings/unified-admin.mjs'
       - 'tests/ranking-admin.test.mjs'
+      - 'tests/admin-unification-322.mjs'
+      - 'tests/admin-unification-browser-322.cjs'
       - 'worker.js'
       - '.github/workflows/ranking-admin-validation.yml'
 permissions:
@@ -18,5 +21,6 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/ranking-admin.test.mjs
+      - run: node tests/admin-unification-322.mjs
       - run: node tests/admin-budget-314.cjs
       - run: node --check rankings/ranking-admin.mjs
