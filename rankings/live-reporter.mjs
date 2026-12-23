@@ -87,6 +87,25 @@ export async function inferReport(ai,d,comments){
 }
 
 // Durable Object input gates serialize the single shared budget and article updates.
+// Keep small, already-published observations by exact broadcast session on the home server.
+const chronologyDays335=7*86400000,chronologyMax335=360,chronologySamples335=6;
+function observation335(item){
+ if(item?.precision!=='local-v1'||item.model!=='Whisper ＋ Ollama（自宅PC）'||!Number.isSafeInteger(item.at)||!Number.isSafeInteger(item.start)||item.at<item.start)return null;
+ const sources=Array.isArray(item.precisionSources)?[...new Set(item.precisionSources.filter(k=>['video','audio'].includes(k)))]:[];
+ if(!sources.length||typeof item.news!=='string'||item.news.length>400||typeof item.headline!=='string'||item.headline.length>80)return null;
+ return {at:item.at,headline:item.headline,summary:item.news,sources,coverage:Array.isArray(item.coverage)?item.coverage.filter(k=>['video','audio','comments'].includes(k)):[]};
+}
+function keepChronology335(state,item,now){
+ const sample=observation335(item);
+ if(!sample)return item;
+ const records=Array.isArray(state.chronology335)?state.chronology335.filter(x=>x?.at>now-chronologyDays335&&x.at<=now+5000&&Array.isArray(x.samples)):[];
+ const k=key(item),old=records.find(x=>x.key===k),samples=(old?.samples||[]).filter(x=>x.at>=item.start&&x.at<sample.at);
+ // Avoid storing repeated identical model descriptions as different events.
+ if(!samples.length||samples.at(-1).summary!==sample.summary)samples.push(sample);
+ const selected=samples.length>chronologySamples335?[samples[0],...samples.slice(-(chronologySamples335-1))]:samples;
+ state.chronology335=[{key:k,at:item.at,samples:selected},...records.filter(x=>x.key!==k)].slice(0,chronologyMax335);
+ return {...item,chronology335:selected};
+}
 export async function reportStore(storage,action,payload={},now=Date.now()){
  if(action.startsWith('device-'))return deviceStore(storage,action,payload,now);
  const state=(await storage.get('reports-v1'))||{items:[],pending:[],count:0};
@@ -109,7 +128,7 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
   const item=payload.item;
   if(!valid(item)||item.at<=(state.cancelled||0))return {error:'expired'};
   if(state.items.some(x=>key(x)===key(item)&&(x.approved||x.at>=item.at||x.precision==='local-v1'&&item.precision!=='local-v1')))return {published:false};
-  replace(item);await storage.put('reports-v1',state);return {published:true};
+  replace(keepChronology335(state,item,now));await storage.put('reports-v1',state);return {published:true};
  }
  if(action==='save'){
   const {meta,auto,lease}=payload;
@@ -125,6 +144,7 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
   state.pending=state.pending.filter(x=>key(x)!==key(m));
  }else if(action==='remove'){
   state.items=state.items.filter(x=>key(x)!==key(payload));
+  if(Array.isArray(state.chronology335))state.chronology335=state.chronology335.filter(x=>x.key!==key(payload));
   state.pending=state.pending.filter(x=>key(x)!==key(payload));state.cancelled=now;
  }else return {error:'action'};
  await storage.put('reports-v1',state);

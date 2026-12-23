@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {reportStore} from '../rankings/live-reporter.mjs';
+import fs from 'node:fs';import vm from 'node:vm';
+const t=Date.now(),start=t-5*3600000,hash='0'.repeat(64),storage=new Map();storage.put=(k,v)=>storage.set(k,structuredClone(v));const st=(action,payload,clock=t)=>reportStore(storage,action,payload,clock);
+await st('device-reset',{hash});
+const publish=async (id,from,at,claim)=>{
+ await st('device-pending',{hash,meta:{key:'nico|'+id+'|'+from,to:at,times:[],window:'adjacent'}},at);
+ return st('device-publish',{hash,p:'nico',id,start:from,to:at,codes:{scene:'food',voice:'explain',chat:'unknown',precision:'local-v1',frames:3,claims:{video:claim}}},at);
+};
+assert((await publish('lv123456',start,t,'まな板で野菜を小さく刻む')).published);
+assert((await publish('lv123456',start,t+3600000,'鍋へ切った野菜を入れている')).published);
+let items=await st('read',{},t+3600000);assert.equal(items.length,1);assert.equal(items[0].chronology335.length,2);
+assert.equal(items[0].chronology335[0].at,t);assert.equal(items[0].chronology335[1].at,t+3600000);
+assert((await publish('lv123456',start,t+3600000+60000,'鍋へ切った野菜を入れている')).published);
+items=await st('read',{},t+3600000+60000);assert.equal(items[0].chronology335.length,2,'identical descriptions not inflated');
+assert((await publish('lv123456',t+3700000,t+3750000,'皿を取り出して準備している')).published);
+items=await st('read',{},t+3750000);assert.equal(items.find(x=>x.start===t+3700000).chronology335.length,1,'new broadcast does not merge with old session');
+const core=fs.readFileSync('rankings/v23.html','utf8').split('<script id="ranking-next-core">')[1].split('</script>')[0];
+const render=vm.runInNewContext(core+';((d,f,t)=>{liveDesk=d;return liveReports(f,"nico",t);})',{URL,Date});
+const frame={home:true,status:'ok',fetchedAt:new Date(t+3750000).toISOString(),entries:[{id:'lv123456',name:'fixture',title:'test',startedAt:new Date(start).toISOString(),live:true,visitors:100}]};
+const rows=render({reports:items},frame,t+3750000);assert.equal(rows.length,1);assert.equal(rows[0].paper.chronology335.length,2);
+await st('remove',{p:'nico',id:'lv123456',start},t+3750000+1000);
+assert(!storage.get('reports-v1').chronology335.some(x=>x.key==='nico|lv123456|'+start));
+console.log('Chronology: distinct precise observations survive article expiry, same-session only, duplicate suppression, UI validation, moderator removal PASS');
