@@ -3,7 +3,7 @@ import {migrateViewerArchive297,saveViewerArchive297,readViewerArchive297,validV
 import {readCreatorInsights294} from "./rankings/creator-insights.mjs";
 import {dailyRanks293,saveDailyRanks293,readDailyRanks293,validDailyCursor293,jstDay293} from "./rankings/creator-daily.mjs";
 import creatorHtml292 from "./rankings/creator.html";
-import {validCreator292,validCreatorCursor292,creatorObservation292,saveCreatorObservations292,readCreatorRecords292,nicoOfficialHistory292,kickOfficialHistory292} from "./rankings/creator-history.mjs";
+import {validCreator292,validCreatorCursor292,creatorObservation292,saveCreatorObservations292,readCreatorRecords292,matchOfficialRanks299,nicoOfficialHistory292,kickOfficialHistory292} from "./rankings/creator-history.mjs";
 import {kickObservationInput,nextKickObservations,publicKickObservations,saveKickArchive288,migrateKickArchive288,readKickArchive288,validArchiveCursor288,departureRequests288,verifyDepartures288,saveGrowthArchive289,migrateGrowthArchive289,readGrowthArchive289,validGrowthCursor289,recentRaidEvidence290,saveRaidFollowups290} from "./rankings/kick-observations.mjs";
 import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
@@ -3019,16 +3019,22 @@ async function creatorInsightsRoute294(request,ctx){
   const res=await ns.get(ns.idFromName('kick-observations-v1')).fetch(target);if(!res.ok)throw Error('insight');return json(await res.json(),200,'no-store');
  }catch{return json({status:'unavailable',session:null,raids:[],nextCursor:null},503,'no-store');}
 }
-async function creatorOfficialRoute292(request){
+async function joinOfficialRanks299(data,ctx,p,id,handle){
+ if(data?.status!=='ok'||!Array.isArray(data.rows))return json(data||{status:'unavailable',rows:[]},200,'no-store');
+ try{const res=await creatorHub292(ctx,p).fetch('https://internal/creator-official-ranks-299',{method:'POST',body:JSON.stringify({platform:p,id,handle,rows:data.rows.map(r=>({program:r.program,startedAt:r.startedAt}))})});if(!res.ok)throw Error('archive');const matches=await res.json(),map=new Map(matches.map(x=>[x.program,x.ranking]));
+ return json({...data,rankingStatus:'ok',rows:data.rows.map(r=>({...r,ranking:map.get(r.program)||null}))},200,'no-store');
+ }catch{return json({...data,rankingStatus:'unavailable'},200,'no-store');}
+}
+async function creatorOfficialRoute292(request,ctx){
  const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),handle=u.searchParams.get('slug')||'',raw=u.searchParams.get('offset')||'0',offset=Number(raw);
  if(request.method!=='GET')return json({status:'error'},405);
  if(!validCreator292(p,id)||!/^\d{1,5}$/.test(raw)||offset>10000||offset%20||p==='nico'&&handle!==''||p==='kick'&&(!/^[a-z0-9_-]{1,40}$/.test(handle)||offset!==0))return json({status:'error'},400);
- const cacheKey=new Request(new URL((p==='nico'?'/__cache/creator-official-298/':'/__cache/creator-official-292/')+p+'/'+id+'/'+handle+'/'+offset,u.origin));try{const c=await caches.default.match(cacheKey);if(c)return c;}catch{}
+ const cacheKey=new Request(new URL((p==='nico'?'/__cache/creator-official-298/':'/__cache/creator-official-292/')+p+'/'+id+'/'+handle+'/'+offset,u.origin));try{const c=await caches.default.match(cacheKey);if(c)return joinOfficialRanks299(await c.json(),ctx,p,id,handle);}catch{}
  let data=null;try{
   if(p==='nico'){const h='https://live.nicovideo.jp/front/api/v2/user-broadcast-history?providerType='+(id[0]==='c'?'channel':'user')+'&isIncludeNonPublic=false&offset='+offset+'&limit=20&withTotalCount=true&providerId='+id.slice(1);const raw=await fetchBounded(h,{headers:{accept:'application/json','X-Frontend-Id':'9'}},3500000);data=nicoOfficialHistory292(JSON.parse(raw),id);}
   else{const raw=await fetchBounded('https://kick.com/'+handle+'/videos',{headers:{accept:'text/html','accept-language':'en'}},6000000);data=kickOfficialHistory292(raw,id,handle);}
  }catch{}
- const result=json(data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]},200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return result;
+ const base=data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]};const result=json(base,200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return joinOfficialRanks299(base,ctx,p,id,handle);
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
@@ -3043,7 +3049,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/creator-records')return creatorRecordsRoute292(request,ctx);
  if(url.pathname==='/api/creator-daily')return creatorDailyRoute293(request,ctx,env);
  if(url.pathname==='/api/creator-insights')return creatorInsightsRoute294(request,ctx);
- if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request);
+ if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request,ctx);
  if(url.pathname==='/rankings/creator'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:creatorHtml292,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
 
  if(["/api/kick-raid-archive","/api/kick-growth-archive"].includes(url.pathname)){if(request.method!=="GET")return json({status:"error"},405);const growth=url.pathname==="/api/kick-growth-archive",cursor=url.searchParams.get("before");if(cursor!==null&&!(growth?validGrowthCursor289(cursor):validArchiveCursor288(cursor)))return json({status:"error"},400);const key=new Request(new URL("/__cache/kick-"+(growth?"growth":"raid")+"-archive-289"+(cursor?"?before="+encodeURIComponent(cursor):""),url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub,u=new URL("https://internal/kick-"+(growth?"growth":"raid")+"-archive");if(cursor)u.searchParams.set("before",cursor);const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch(u.href)).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",rows:[],nextCursor:null},200,"no-store");}}
@@ -3389,6 +3395,8 @@ export class RankingLiveHub extends DurableObject{
    if(request.method==='POST'){const payload=await request.json();return Response.json({saved:await this.ctx.storage.transaction(txn=>saveDailyRanks293(txn,p,payload))});}
    if(request.method==='GET'&&validCreator292(p,id)&&(cursor===null||validDailyCursor293(p,id,cursor)))return Response.json(await readDailyRanks293(this.ctx.storage,p,id,cursor));return new Response(null,{status:400});
   }
+  if(internal.hostname==='internal'&&internal.pathname==='/creator-official-ranks-299'&&request.method==='POST'){
+   const q=await request.json();try{return Response.json(await matchOfficialRanks299(this.ctx.storage,q.platform,q.id,q.handle,q.rows));}catch{return new Response(null,{status:400});}}
   if(internal.hostname==='internal'&&internal.pathname==='/creator-records'){
    const p=internal.searchParams.get('platform'),id=internal.searchParams.get('id'),cursor=internal.searchParams.get('before');
    if(!['nico','kick'].includes(p))return new Response(null,{status:400});
