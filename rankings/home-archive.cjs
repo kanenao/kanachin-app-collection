@@ -35,7 +35,7 @@ function mergeProgram308(a,b){if(!a)return b;const newest=b.lastSeen>a.lastSeen?
  return {...newest,avatar:newest.avatar||oldest.avatar,firstSeen:Math.min(a.firstSeen,b.firstSeen),samples:disjoint?(a.samples||0)+(b.samples||0):Math.max(a.samples||0,b.samples||0),bestRank:Math.min(a.bestRank,b.bestRank),metrics,rankings};
 }
 function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
- const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily=0,lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0;
+ const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0;
  function* localGiftFiles(){
   for(const rootName of ['nico-gift-events-archive-v1','nico-official-gift-events-archive-v1']){const root=path.join(dir,rootName);if(!fs.existsSync(root))continue;
    for(const event of fs.readdirSync(root,{withFileTypes:true}))if(event.isDirectory()&&/^[a-z0-9_-]{2,100}$/i.test(event.name))for(const program of fs.readdirSync(path.join(root,event.name),{withFileTypes:true}))if(program.isDirectory()&&/^lv\d{5,15}$/.test(program.name))for(const file of fs.readdirSync(path.join(root,event.name,program.name),{withFileTypes:true}))if(file.isFile()&&/^\d{4}-\d{2}-\d{2}\.json$/.test(file.name))yield {file:path.join(root,event.name,program.name,file.name),id:program.name};
@@ -63,7 +63,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now}={}){
      try{const official=readOfficial(),o=m.collectCreatorGifts302({official,now});await m.saveCreatorGifts302(s,o);await m.saveGiftDetails304(s,m.giftSummaryRecords304(o));}catch{}
      await s.put('home-archive-gift-at-308',latestNews.checkedAt);
     }
-    if(now-lastDaily>=900000){lastDaily=now;let official=null,kickGift=null;try{const d=readOfficial();official={status:'ok',checkedAt:stamp(d.checkedAt),events:d.events};}catch{}try{kickGift=readKickGift?.();}catch{}const obs=m.publicKickObservations(next.state||old,now);obs.evidence=await m.recentRaidEvidence290(s,next.state||old,now);for(const p of ['nico','kick']){const rows=m.dailyRanks293(p,frames[p],{now,news:latestNews,activeEvents:official,kickGift,obs});await m.saveDailyRanks293(s,p,rows,now);}}
+    if(['nico','kick'].some(p=>frames[p]&&now-lastDaily[p]>=180000)){let official=null,kickGift=null;try{const d=readOfficial();official={status:'ok',checkedAt:stamp(d.checkedAt),events:d.events};}catch{}try{kickGift=readKickGift?.();}catch{}const obs=m.publicKickObservations(next.state||old,now);obs.evidence=await m.recentRaidEvidence290(s,next.state||old,now);for(const p of ['nico','kick'])if(frames[p]&&now-lastDaily[p]>=180000){const rows=m.dailyRanks293(p,frames[p],{now,news:latestNews,activeEvents:official,kickGift,obs});if(rows.length){await m.saveDailyRanks293(s,p,rows,now);lastDaily[p]=now;}}}
    });state.lastCapture=now;state.error=null;await backfillLocal(now);
   }catch(e){state.error='archive-write-failed';}finally{busy=false;}
  }
