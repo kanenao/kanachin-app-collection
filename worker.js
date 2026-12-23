@@ -1,3 +1,4 @@
+import {collectCreatorGifts302,saveCreatorGifts302,readCreatorGifts302,validGiftCursor302} from "./rankings/creator-gifts.mjs";
 import {extraPrograms,savePrograms,restorePrograms} from "./rankings/ai-backup.mjs";
 import {migrateViewerArchive297,saveViewerArchive297,readViewerArchive297,validViewerQuery297} from "./rankings/kick-viewer-archive.mjs";
 import {readCreatorInsights294} from "./rankings/creator-insights.mjs";
@@ -2969,6 +2970,16 @@ async function liveDeskResponse(request,env,ctx){
  }catch{return json({status:"unavailable"},503,"no-store");}
 }
 
+function creatorGiftHub302(ctx){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('creator-gifts-302-nico'));}
+async function recordCreatorGifts302(ctx,active,news,official){const batch=collectCreatorGifts302({active,news,official});if(!batch.meta.length&&!batch.support.length)return;const r=await creatorGiftHub302(ctx).fetch('https://internal/creator-gifts-302',{method:'POST',body:JSON.stringify(batch)});if(!r.ok)throw Error('gift archive');}
+async function creatorGiftsRoute302(request,ctx){
+ const u=new URL(request.url),id=u.searchParams.get('id'),cursor=u.searchParams.get('before');if(request.method!=='GET')return json({status:'error'},405);
+ if(!validCreator292('nico',id)||cursor!==null&&!validGiftCursor302(id,cursor))return json({status:'error'},400);
+ try{const hub=creatorGiftHub302(ctx),target=new URL('https://internal/creator-gifts-302');target.searchParams.set('id',id);if(cursor)target.searchParams.set('before',cursor);let batch=null;
+ if(!cursor){const safe=async f=>{try{const res=await f();return res.ok?await res.json():null;}catch{return null;}},req=path=>new Request(new URL(path,u.origin));const [active,news,official,daily]=await Promise.all([safe(()=>activeEventRanks266(req('/api/nico-active-event-rankings'))),safe(()=>cfGiftNews180(req('/api/nico-gift-news'),ctx)),safe(()=>cfGiftEvents121(req('/api/nico-gift-events'),ctx)),safe(()=>dailyHub293(ctx,'nico').fetch('https://internal/creator-daily?platform=nico&id='+id))]);batch=collectCreatorGifts302({active,news,official,daily,only:id});if(batch.meta.length||batch.observations.length||batch.support.length){const res=await hub.fetch('https://internal/creator-gifts-302',{method:'POST',body:JSON.stringify(batch)});if(!res.ok)throw Error('gift write');}}
+ const r=await hub.fetch(target);if(!r.ok)throw Error('gift read');const data=await r.json();return json({...data,...(batch?{recent:batch.recent,activeChecked:batch.activeChecked,newsChecked:batch.newsChecked}:{} )},200,'no-store');
+ }catch{return json({status:'unavailable',rows:[]},503,'no-store');}
+}
 function dailyHub293(ctx,p){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('creator-daily-293-'+p));}
 async function refreshCreatorDaily293(ctx,frames,env){
  // Cron and the first daily-page read share one global lease. Retry a failed/abandoned run, never double-record.
@@ -2990,6 +3001,7 @@ async function refreshCreatorDaily293(ctx,frames,env){
    frames.kick?safe(()=>dailyHub293(ctx,'kick').fetch('https://internal/creator-daily-followers')):null
   ]);
   const now=Date.now(),second=await Promise.allSettled(['nico','kick'].map(async p=>{const rows=dailyRanks293(p,frames[p],{now,news,activeEvents:active,kickGift,kickEvents:events,obs,followers:followers?.profiles||{}});extra[p]=await write(p,rows);}));
+  try{await recordCreatorGifts302(ctx,active,news,await safe(()=>cfGiftEvents121(req('/api/nico-gift-events'),ctx)));}catch{}
   complete=base.nico>0&&base.kick>0&&first.every(r=>r.status==='fulfilled')&&second.every(r=>r.status==='fulfilled');
  }finally{try{await control.fetch('https://internal/creator-daily-finish',{method:'POST',body:JSON.stringify({leaseAt:lease.at,complete,base,extra})});}catch{}}
 }
@@ -3048,6 +3060,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
  if(url.pathname==='/api/creator-records')return creatorRecordsRoute292(request,ctx);
  if(url.pathname==='/api/creator-daily')return creatorDailyRoute293(request,ctx,env);
+ if(url.pathname==='/api/creator-gifts')return creatorGiftsRoute302(request,ctx);
  if(url.pathname==='/api/creator-insights')return creatorInsightsRoute294(request,ctx);
  if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request,ctx);
  if(url.pathname==='/rankings/creator'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:creatorHtml292,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
@@ -3390,6 +3403,10 @@ export class RankingLiveHub extends DurableObject{
    if(request.method==='POST'){const payload=await request.json();await this.ctx.storage.transaction(async txn=>{const now=Date.now(),old=await txn.get(key)||{},map=new Map(Object.entries(old).filter(([k,v])=>now-v.checkedAt<86400000));let changed=false;for(const q of (Array.isArray(payload)?payload:[]).slice(0,5)){if(!/^[a-z0-9_-]{1,40}$/.test(q?.slug||'')||q.source!=='Kick公式チャンネルページ'||!Number.isSafeInteger(q.count)||q.count<0||!Number.isSafeInteger(q.checkedAt)||q.checkedAt>now||now-q.checkedAt>86400000)continue;if((map.get(q.slug)?.checkedAt||0)>=q.checkedAt)continue;map.set(q.slug,{count:q.count,checkedAt:q.checkedAt});changed=true;}if(changed)await txn.put(key,Object.fromEntries([...map].sort((a,b)=>b[1].checkedAt-a[1].checkedAt).slice(0,200)));});return Response.json({ok:true});}
    return new Response(null,{status:405});
   }
+  if(internal.hostname==='internal'&&internal.pathname==='/creator-gifts-302'){
+   const id=internal.searchParams.get('id'),cursor=internal.searchParams.get('before');
+   if(request.method==='POST'){const batch=await request.json();await this.ctx.storage.transaction(txn=>saveCreatorGifts302(txn,batch));return Response.json({status:'ok'});}
+   if(request.method==='GET'&&validCreator292('nico',id)&&(cursor===null||validGiftCursor302(id,cursor)))return Response.json(await readCreatorGifts302(this.ctx.storage,id,cursor));return new Response(null,{status:400});}
   if(internal.hostname==='internal'&&internal.pathname==='/creator-daily'){
    const p=internal.searchParams.get('platform'),id=internal.searchParams.get('id'),cursor=internal.searchParams.get('before');if(!['nico','kick'].includes(p))return new Response(null,{status:400});
    if(request.method==='POST'){const payload=await request.json();return Response.json({saved:await this.ctx.storage.transaction(txn=>saveDailyRanks293(txn,p,payload))});}
