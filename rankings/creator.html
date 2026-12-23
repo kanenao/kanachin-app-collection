@@ -31,8 +31,7 @@
 </div>
 <div id="pane-gift" class="tab-pane" role="tabpanel" aria-labelledby="tab-gift" hidden>
 <section class="panel"><div class="section-head"><h2>🎁 ギフト・ニコニ広告の保存累計</h2><button id="giftRefresh302" class="btn" type="button">再取得</button></div><div id="giftSupport302" class="chart-pad metrics"></div><p class="info" id="giftStatus302" role="status">取得中…</p></section>
-<section class="panel"><div class="section-head"><h2>🏆 参加中の公式ギフト・広告イベント</h2><span class="badge">開催中・観測分</span></div><p class="info">公式開催情報と本人の順位が取得できたイベントを表示。取得範囲外の参加や未取得の順位は確定しません。</p><div id="giftCurrent302" class="chart-pad"></div></section>
-<section class="panel"><div class="section-head"><h2>公式イベント｜参加履歴・成績</h2><span class="badge">無期限保存</span></div><p class="info">終了イベント・開催状況未確認の観測記録。最終観測順位と公式確定順位を区別します。</p><div id="giftHistory302" class="chart-pad"></div><div class="foot"><button id="giftMore302" class="btn" type="button" hidden>さらに過去のイベント</button></div></section>
+<section class="panel" id="giftParticipation305"><div class="section-head"><h2>🏆 公式ギフト・広告イベント｜全参加履歴</h2><span class="badge">無期限保存</span></div><p class="info">現在参加中のイベントも、以前参加していた終了・開催状況未確認のイベントも同じ一覧に表示します。取得済みの順位・ポイントは保持し、公式確定順位と最終観測順位を区別します。</p><p class="chart-source" id="giftParticipationCount305" role="status"></p><div id="giftEvents305" class="chart-pad"></div><div class="foot"><button id="giftMore302" class="btn" type="button" hidden>さらに過去のイベント</button></div></section>
 <section class="panel"><div class="section-head"><h2>保存履歴｜ギフト・イベント・累計</h2><span class="badge">無期限保存</span></div><p class="info">以前から保存していた取得分も引き継ぎます。取得できた記録を重複なく保存し、古い記録も順に表示します。</p><div class="chart-pad"><label for="giftRecordKind304">種類 </label><select id="giftRecordKind304"><option value="gift">受信ギフト履歴</option><option value="event">イベント順位・ポイント履歴</option><option value="support">累計支援順位履歴</option></select><div id="giftRecords304" aria-live="polite"></div></div><div class="foot"><button id="giftRecordsMore304" class="btn" type="button" hidden>さらに過去の記録</button></div></section>
 <section class="panel"><div class="section-head"><h2>最近取得したギフト</h2><span class="badge">公式取得分</span></div><div id="giftRecent302" class="chart-pad"></div></section>
 </div>
@@ -228,20 +227,24 @@ $('giftRecordKind304').onchange=()=>loadGiftRecords304();$('giftRecordsMore304')
 function giftUrl302(x){try{const u=new URL(x);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&['blog.nicovideo.jp','audition.nicovideo.jp','koken.nicovideo.jp','nicolive-img.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp','ir.cdn.nimg.jp'].includes(u.hostname)?u.href:null;}catch{return null;}}
 function giftImage302(x){const src=giftUrl302(x);if(!src)return null;const im=node('img');im.src=src;im.alt='';im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();return im;}
 function giftEventCard302(r){
- const box=node('article',null,'gift-event302');box.dataset.metric=r.metric;box.dataset.key=r.key;const head=node('div',null,'gift-head302'),copy=node('div'),image=giftImage302(r.banner);if(image)head.append(image);
+ const box=node('article',null,'gift-event302');box.dataset.metric=r.metric;box.dataset.key=r.key;box.dataset.phase=r.period||'unknown';const head=node('div',null,'gift-head302'),copy=node('div'),image=giftImage302(r.banner);if(image)head.append(image);
  const title=node('b',r.title||r.key),href=giftUrl302(r.url);if(href){const a=node('a',title.textContent);a.href=href;a.target='_blank';a.rel='noopener noreferrer';title.replaceChildren(a);}
  const phase=r.period==='active'?'開催中・参加記録あり':r.period==='ended'?'終了':r.period==='upcoming'?'開催予定':'開催状況未確認';copy.append(node('span',r.metric==='advertising'?'ニコニ広告':'ギフト','badge'),node('span',phase,'badge'+(r.period==='active'?' live':'')),node('br'),title);head.append(copy);box.append(head);
  const grid=node('div',null,'metrics');grid.append(metric(r.latestCurrent?'現在の観測順位':'最終観測順位',fmt(r.rank),'位',date(r.at)),metric('観測ポイント',fmt(r.points),'pt'),metric('最高観測順位',fmt(r.bestRank),'位'),metric('観測最大ポイント',fmt(r.peakPoints),'pt'));if(Number.isSafeInteger(r.finalRank))grid.append(metric('公式確定順位',fmt(r.finalRank),'位',fmt(r.finalPoints)+' pt'));box.append(grid,node('p','観測 '+date(r.firstAt)+' ～ '+date(r.at)+(r.end?' ｜ 開催終了 '+date(r.end):''),'chart-source'));if(r.period==='active'&&!r.latestCurrent)box.append(node('p','最新順位は未確認。最後に保存した参加記録を表示しています。','muted'));return box;
 }
 function renderGift302(){
- if(p!=='nico')return;const d=giftData302||{},support=$('giftSupport302'),current=$('giftCurrent302'),hist=$('giftHistory302'),recent=$('giftRecent302');
- support.replaceChildren();current.replaceChildren();hist.replaceChildren();recent.replaceChildren();
+ if(p!=='nico')return;const d=giftData302||{},support=$('giftSupport302'),events=$('giftEvents305'),recent=$('giftRecent302');
+ support.replaceChildren();events.replaceChildren();recent.replaceChildren();
  for(const [k,label] of [['gift','累計ギフト・収益順位（保存分）'],['advertising','累計ニコニ広告順位（保存分）']]){const x=d.support?.[k];support.append(metric(label,x?fmt(x.rank):'—',x?'位':'',x?fmt(x.points)+' pt ｜ 取得 '+date(x.at):'未取得・圏外と確定しません'));}
  $('giftStatus302').textContent=giftBusy302?'取得中…':'公式開催情報 '+(d.activeChecked?date(d.activeChecked):'未確認')+' ／ ギフト速報 '+(d.newsChecked?date(d.newsChecked):'未確認')+'。対象範囲内の確認できた記録のみ。'+(id[0]==='c'?' チャンネル単位の参加順位は未確認の場合があります。':'');
- const keys=new Set();for(const r of d.current||[]){keys.add(r.key);current.append(giftEventCard302(r));}
- if(!current.children.length)current.append(node('p','現在確認できた参加イベントはありません（未取得・公式一覧の範囲外もあります）。','empty'));
- for(const r of d.rows||[])if(!keys.has(r.key))hist.append(giftEventCard302(r));
- if(!hist.children.length)hist.append(node('p','取得済みの過去の参加記録はありません。今後蓄積します。','empty'));
+ // One list for the entire acquired participation history. Current records
+ // may also occur on a history page; prefer the current representation.
+ const unique=new Map((d.rows||[]).map(r=>[r.key,r]));for(const r of d.current||[])unique.set(r.key,r);
+ const list=[...unique.values()].sort((a,b)=>Number(b.period==='active')-Number(a.period==='active')||(a.period==='active'&&b.period==='active'?a.rank-b.rank:(b.end||b.at||0)-(a.end||a.at||0))||String(a.key).localeCompare(String(b.key)));
+ const active=list.filter(r=>r.period==='active').length;
+ $('giftParticipationCount305').textContent='表示中 '+fmt(list.length)+'件（開催中の参加記録 '+fmt(active)+'件 ／ 過去・その他 '+fmt(list.length-active)+'件）'+(giftCursor302?' ｜ さらに過去の保存記録あり':'');
+ for(const r of list)events.append(giftEventCard302(r));
+ if(!list.length)events.append(node('p','取得済みの参加イベントはまだありません。開催中・過去の順位が取得でき次第表示します。','empty'));
  for(const r of d.recent||[]){const line=node('div',null,'gift-item302'),image=giftImage302(r.thumbnail),body=node('div');if(image)line.append(image);body.append(node('b',r.name+'　'+fmt(r.points)+' pt'),node('br'),node('small',date(r.at)+(r.program?' ｜ '+r.program:''),'muted'));line.append(body);recent.append(line);}
  if(!recent.children.length)recent.append(node('p','最近のギフト受信記録は取得されていません。','empty'));
  $('giftMore302').hidden=!giftCursor302;
