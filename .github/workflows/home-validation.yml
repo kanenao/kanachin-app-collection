@@ -26,6 +26,8 @@ jobs:
         run: node tests/downtime-recovery-315.cjs
       - name: Validate official ended event recovery
         run: node tests/ended-events-318.cjs
+      - name: Validate Kick command observations
+        run: node tests/kick-command-319.cjs
       - name: Decode verified original source
         run: |
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
@@ -50,6 +52,11 @@ jobs:
           console.log('Original updater offline validation passed; SHA256='+m.sha256);
           (async()=>{const {spawn}=require('node:child_process'),p=spawn(process.execPath,[path.join(dir,'server.cjs')],{env:{...process.env,RANKING_OFFLINE_TEST:'1',RANKING_PORT:'31991',RANKING_DATA_DIR:'/tmp/home-ci-health'},stdio:'inherit'});try{let health;for(let i=0;i<25;i++){try{health=await(await fetch('http://127.0.0.1:31991/health')).json();break}catch{await new Promise(r=>setTimeout(r,200))}}assert.equal(health?.mode,'hybrid-v'+v);const html=await(await fetch('http://127.0.0.1:31991/dashboard')).text();fs.writeFileSync('/tmp/event-dashboard-158.html',html);assert.ok(html.includes('nico-gift-events'));assert.ok(html.includes('r.providerKind'));for(const match of html.matchAll(/<script[^>]*>([^]*?)<[/]script>/gi))new Function(match[1]);assert.equal((await(await fetch('http://127.0.0.1:31991/api/rankings/compact')).json()).mode,'hybrid-v'+v);assert.ok(Array.isArray((await(await fetch('http://127.0.0.1:31991/api/nico-gift-events')).json()).events));assert.ok(html.includes('TOP 50 / '));assert.ok(html.includes('上位50件から検索'));assert.ok(html.includes('nicoTop50Window157'));assert.ok(!html.includes('独自勢いpt'));assert.ok(html.includes("metricKeys.niconico=metricKeys.niconico.filter(k=>k!=='momentum');metricKeys.kick=metricKeys.kick.filter(k=>k!=='momentum');"));assert.ok(html.includes("el('dt','独自総合勢い')"));assert.ok(html.includes('独自総合勢い順'));assert.ok(!html.includes('全取得番組 / '));assert.ok(html.includes('nicoWindow149'));const page=await(await fetch('http://127.0.0.1:31991/api/nico-ranking?page=1&pageSize=50')).json();assert.equal(page.schema,1);assert.equal(page.complete,null);assert.ok(Array.isArray(page.rows));console.log('Offline server health, dashboard, compact, event and expanded Nico endpoint passed');}finally{p.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
           NODE
+      - name: Validate signed Kick webhook from generated home release
+        env:
+          KICK319_STAGE: /tmp/live-ranking-server-v0.4.7/.updates/stage-ci
+          RANKING_OFFLINE_TEST: "1"
+        run: node tests/kick-command-319.cjs
       - name: Check legacy automatic official-event regression
         if: ${{ hashFiles('tests/legacy-nico-event-catalog-20261214.cjs') != '' }}
         run: node tests/legacy-nico-event-catalog-20261214.cjs

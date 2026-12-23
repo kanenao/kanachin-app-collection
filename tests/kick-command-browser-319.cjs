@@ -1,0 +1,29 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+module.exports=async function(browser){
+ const now=Date.now(),start=now-600000,cmd={id:'a'.repeat(64),at:now-30000,from:'caster',to:'target',kind:'raid',targetVerified:true,confirmed:false},noTarget={id:'b'.repeat(64),at:now-31000,from:'caster',to:'',kind:'host',targetVerified:false,confirmed:false},older={...cmd,id:'c'.repeat(64),at:now-86400000,from:'older'};
+ const surge={kind:'viewer-surge',id:'target',name:'target',start,at:now-20000,beforeAt:now-40000,before:100,after:150,delta:50,confirmed:false,sourceStatus:'unknown'};
+ const commands={status:'ok',rows:[cmd,noTarget],nextCursor:'fixture-old',retention:'no-expiry'};
+ for(const width of [1480,390,320]){
+  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const live={status:'ok',home:true,fetchedAt:new Date(now).toISOString(),stale:false,entries:[{id:'caster',name:'caster',title:'live',kickOfficialId:101,viewers:42,startedAt:new Date(start).toISOString()}]};
+  const creator={platform:'kick',creator:'u101',program:'caster',slug:'caster',name:'caster',title:'live',startedAt:start,firstSeen:now-60000,lastSeen:now-1000,samples:2,bestRank:2,lastRank:3,metrics:{viewers:{last:42,peak:50}}};
+  await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.pathname==='/rankings/next'||u.pathname==='/rankings/creator')return route.fulfill({contentType:'text/html',body:fs.readFileSync(u.pathname.endsWith('next')?'rankings/v23.html':'rankings/creator.html','utf8')});
+   if(u.pathname==='/api/home-ranking-data')return route.fulfill({json:{status:'ok',frames:{nico:{...live,entries:[]},kick:live}}});
+   if(u.pathname==='/api/kick-raid-archive')return route.fulfill({json:{status:'ok',rows:[surge],retention:'no-expiry',commands319:commands,nextCursor:null}});
+   if(u.pathname==='/api/kick-raid-commands')return route.fulfill({json:{status:'ok',rows:[older],nextCursor:null,retention:'no-expiry'}});
+   if(u.pathname==='/api/creator-records')return route.fulfill({json:{status:'ok',profile:{name:'caster',slug:'caster'},rows:[creator],nextCursor:null}});
+   if(u.pathname==='/api/creator-insights')return route.fulfill({json:{status:'ok',slug:'caster',session:null,raids:[surge],commands319:commands,nextCursor:null}});
+   return route.fulfill({json:{status:'unavailable'}});
+  });
+  try{
+   await page.goto('https://fixture.local/rankings/next');await page.locator('button[data-platform="kick"]').click();
+   const side=page.locator('#kiSide .ki-command-section319');await side.getByText('caster → target',{exact:true}).waitFor({timeout:10000});assert.match(await side.innerText(),/公式レイドコマンド観測.*実行未確認/s);assert.match(await side.innerText(),/宛先不明/);assert.match(await side.innerText(),/同じ観測区間の宛先視聴者増加 \+50人/);
+   await side.getByRole('button',{name:'過去のコマンド観測'}).click();await side.getByText('older → target',{exact:true}).waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.goto('https://fixture.local/rankings/creator?platform=kick&id=u101&slug=caster');await page.locator('#tab-raid').click();
+   const host=page.locator('#raidRows');await host.getByText('caster → target',{exact:true}).waitFor();assert.match(await host.innerText(),/実行未確認/);await host.getByRole('button',{name:'過去のコマンド観測'}).click();await host.getByText('older → target',{exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
+   console.log('Kick command global and creator page',width,'PASS');
+  }finally{await page.close();}
+ }
+};

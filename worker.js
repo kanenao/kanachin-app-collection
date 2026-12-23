@@ -2919,7 +2919,7 @@ function publicMonitor312(raw,now=Date.now()){
 function publicRecoveryStatus315(raw){
  if(!raw||!['recovering','checked'].includes(raw.status))return null;
  const count=k=>Number.isSafeInteger(raw[k])&&raw[k]>=0?raw[k]:null;
- return {status:raw.status,pending:count('pending'),checked:count('checked'),receipts:count('receipts'),totals:count('totals'),programs:count('programs'),partial:count('partial'),unavailable:count('unavailable')};
+ return {status:raw.status,pending:count('pending'),checked:count('checked'),receipts:count('receipts'),totals:count('totals'),programs:count('programs'),partial:count('partial'),unavailable:count('unavailable'),pausedForLive:raw.pausedForLive===true};
 }
 function deskHub(ctx){
  const ns=ctx.exports.RankingLiveHub;
@@ -3140,6 +3140,8 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/creator-daily')return creatorDailyRoute293(request,ctx,env);
  if(url.pathname==='/api/creator-gifts')return creatorGiftsRoute302(request,ctx);
  if(url.pathname==='/api/creator-insights')return creatorInsightsRoute294(request,ctx);
+ if(url.pathname==='/api/kick-raid-commands'){if(request.method!=='GET')return json({status:'error',rows:[]},405,'no-store');const slug=url.searchParams.get('slug'),cursor=url.searchParams.get('before');if(slug!==null&&!/^[a-z0-9_-]{1,40}$/.test(slug)||cursor!==null&&(!cursor.startsWith(slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':')||!/^\d{13}:[a-f0-9]{64}$/.test(cursor.slice((slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':').length))))return json({status:'error',rows:[]},400,'no-store');return await relayHomeArchive308(request,'kick-raid-commands')||json({status:'unavailable',rows:[]},503,'no-store');}
+
  if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request,ctx);
  if(url.pathname==='/rankings/creator'||url.pathname==='/rankings/creator-search'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:url.pathname==='/rankings/creator-search'?creatorSearchHtml307:creatorHtml292,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
 
