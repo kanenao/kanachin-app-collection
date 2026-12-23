@@ -13,6 +13,7 @@
 @media(max-width:480px){.official-rank299{padding:8px}.official-rank299 .rank-summary299{grid-template-columns:repeat(3,minmax(0,1fr))}.official-rank299 .metric{padding:5px}.official-rank299 .metric b{font-size:15px}.official-rank299 .metric small{font-size:10px}}
  .gift-event302{border:1px solid var(--line);border-left:4px solid #b84055;border-radius:8px;padding:10px;margin-bottom:8px;min-width:0;overflow-wrap:anywhere}.gift-event302[data-metric="advertising"]{border-left-color:#2865ae}.gift-head302{display:flex;align-items:center;gap:9px;min-width:0}.gift-head302 img{width:106px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;flex:none;background:#edf3f8}.gift-head302>div{min-width:0}.gift-head302 b{font-size:14px}.gift-event302 .metrics{margin-top:8px}.gift-event302 .badge{display:inline-block;margin-right:5px}.gift-event302 .badge.live{background:#ffeeee;color:#a11f3b}.gift-item302{display:flex;gap:8px;align-items:center;padding:6px;border-bottom:1px solid var(--line);min-width:0}.gift-item302 img{width:38px;height:38px;object-fit:contain;flex:none}.gift-item302 div{overflow-wrap:anywhere;min-width:0}
 @media(max-width:480px){.gift-head302 img{width:82px}.gift-event302{padding:8px}.gift-event302 .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gift-archive-grid306{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}.gift-archive-group306{border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0;background:#fbfcfe}.gift-archive-group306 h3{font-size:14px;margin:0 0 6px;overflow-wrap:anywhere}.gift-archive-group306[data-kind="gift"] h3{color:#a63d57}.gift-archive-group306[data-kind="event"] h3{color:#94600b}.gift-archive-group306[data-kind="support"] h3{color:var(--accent)}.gift-archive-list306{max-height:390px;overflow-y:auto;min-width:0;scrollbar-gutter:stable}.gift-archive-list306:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.gift-archive-group306 .btn{margin-top:7px;font-size:12px;width:100%;white-space:normal}.gift-archive-group306 .chart-source{margin:0 0 5px}.gift-archive-group306 .gift-item302{padding:7px 3px;align-items:flex-start}.gift-archive-group306 .empty{padding:14px 5px}.gift-archive-group306 .gift-item302 b{font-size:13px}.gift-archive-group306 .gift-item302 small{font-size:11px}@media(max-width:800px){.gift-archive-grid306{grid-template-columns:minmax(0,1fr)}.gift-archive-list306{max-height:320px}}
 </style></head><body><header><div class="mast"><a class="brand" href="/rankings/next">KANACHIN LIVE RANKING</a><a class="back" href="/rankings/next">← ランキングへ戻る</a></div></header>
 <main class="wrap"><section class="panel hero"><div class="avatar" id="avatar" aria-hidden="true">配</div><div class="identity"><span class="platform" id="service">配信者ページ</span><h1 id="name">記録を取得中…</h1><div id="identity" class="muted"></div></div><a class="official" id="official" hidden target="_blank" rel="noopener noreferrer">公式プロフィール ↗</a></section>
 <div class="summary" id="summary"></div>
@@ -32,7 +33,11 @@
 <div id="pane-gift" class="tab-pane" role="tabpanel" aria-labelledby="tab-gift" hidden>
 <section class="panel"><div class="section-head"><h2>🎁 ギフト・ニコニ広告の保存累計</h2><button id="giftRefresh302" class="btn" type="button">再取得</button></div><div id="giftSupport302" class="chart-pad metrics"></div><p class="info" id="giftStatus302" role="status">取得中…</p></section>
 <section class="panel" id="giftParticipation305"><div class="section-head"><h2>🏆 公式ギフト・広告イベント｜全参加履歴</h2><span class="badge">無期限保存</span></div><p class="info">現在参加中のイベントも、以前参加していた終了・開催状況未確認のイベントも同じ一覧に表示します。取得済みの順位・ポイントは保持し、公式確定順位と最終観測順位を区別します。</p><p class="chart-source" id="giftParticipationCount305" role="status"></p><div id="giftEvents305" class="chart-pad"></div><div class="foot"><button id="giftMore302" class="btn" type="button" hidden>さらに過去のイベント</button></div></section>
-<section class="panel"><div class="section-head"><h2>保存履歴｜ギフト・イベント・累計</h2><span class="badge">無期限保存</span></div><p class="info">以前から保存していた取得分も引き継ぎます。取得できた記録を重複なく保存し、古い記録も順に表示します。</p><div class="chart-pad"><label for="giftRecordKind304">種類 </label><select id="giftRecordKind304"><option value="gift">受信ギフト履歴</option><option value="event">イベント順位・ポイント履歴</option><option value="support">累計支援順位履歴</option></select><div id="giftRecords304" aria-live="polite"></div></div><div class="foot"><button id="giftRecordsMore304" class="btn" type="button" hidden>さらに過去の記録</button></div></section>
+<section class="panel" id="giftArchive306"><div class="section-head"><h2>保存履歴｜ギフト・イベント・累計</h2><span class="badge">無期限保存</span></div><p class="info">3種類を同時に表示します。取得・保存済みの全履歴を種類ごとにさかのぼれます。各一覧は個別にスクロールできます。</p><div class="chart-pad gift-archive-grid306">
+<section class="gift-archive-group306" data-kind="gift"><h3>🎁 受信ギフト履歴</h3><p id="giftArchiveStatus306-gift" class="chart-source" role="status">取得中…</p><div id="giftArchiveRows306-gift" class="gift-archive-list306" role="region" aria-label="受信ギフト履歴" tabindex="0"></div><button id="giftArchiveMore306-gift" class="btn" type="button" hidden>さらに過去のギフト</button><button id="giftArchiveRetry306-gift" class="btn" type="button" hidden>再取得</button></section>
+<section class="gift-archive-group306" data-kind="event"><h3>🏆 イベント順位・ポイント履歴</h3><p id="giftArchiveStatus306-event" class="chart-source" role="status">取得中…</p><div id="giftArchiveRows306-event" class="gift-archive-list306" role="region" aria-label="イベント順位・ポイント履歴" tabindex="0"></div><button id="giftArchiveMore306-event" class="btn" type="button" hidden>さらに過去のイベント順位</button><button id="giftArchiveRetry306-event" class="btn" type="button" hidden>再取得</button></section>
+<section class="gift-archive-group306" data-kind="support"><h3>📊 累計支援順位履歴</h3><p id="giftArchiveStatus306-support" class="chart-source" role="status">取得中…</p><div id="giftArchiveRows306-support" class="gift-archive-list306" role="region" aria-label="累計支援順位履歴" tabindex="0"></div><button id="giftArchiveMore306-support" class="btn" type="button" hidden>さらに過去の累計支援</button><button id="giftArchiveRetry306-support" class="btn" type="button" hidden>再取得</button></section>
+</div></section>
 <section class="panel"><div class="section-head"><h2>最近取得したギフト</h2><span class="badge">公式取得分</span></div><div id="giftRecent302" class="chart-pad"></div></section>
 </div>
 <div id="pane-raid" class="tab-pane" role="tabpanel" aria-labelledby="tab-raid" hidden><section class="panel"><div class="section-head"><h2>レイド関連の観測履歴</h2><span class="badge">公式未確認</span></div><p class="info">公開の視聴者数の動きから検出した候補です。実際のレイド人数・到着率・離脱率は確認できません。発信元が確定していない記録も区別します。</p><div id="raidRows" role="list"><p class="empty">レイド観測を取得中…</p></div><div class="foot"><button class="btn" id="raidMore" hidden>さらに過去の履歴</button><button class="btn" id="raidRefresh" type="button">再取得</button></div></section></div>
@@ -207,23 +212,34 @@ async function loadInsights294(older=false){
 }
 $('raidMore').onclick=()=>loadInsights294(true);$('raidRefresh').onclick=()=>loadInsights294();$('refreshCurrent').onclick=()=>p==='kick'?loadInsights294():loadRecords().then(()=>loadOfficial());
 let giftData302=null,giftCursor302=null,giftBusy302=false,giftAt302=0;
-let giftRecords304=[],giftRecordsCursor304=null,giftRecordsBusy304=false;
-function renderGiftRecords304(){
- const box=$('giftRecords304'),kind=$('giftRecordKind304').value;box.replaceChildren();
- for(const r of giftRecords304){const line=node('div',null,'gift-item302'),body=node('div'),image=r.kind==='gift'?giftImage302(r.thumbnail):null;if(image)line.append(image);
+const giftArchiveKinds306=['gift','event','support'];
+const giftArchive306=Object.fromEntries(giftArchiveKinds306.map(kind=>[kind,{rows:[],cursor:null,busy:false,error:false,loaded:false,version:0,retryOlder:false}]));
+function renderGiftArchive306(kind){
+ const state=giftArchive306[kind],box=$('giftArchiveRows306-'+kind),status=$('giftArchiveStatus306-'+kind),more=$('giftArchiveMore306-'+kind),retry=$('giftArchiveRetry306-'+kind),scroll=box.scrollTop;box.replaceChildren();
+ for(const r of state.rows){const line=node('div',null,'gift-item302'),body=node('div'),image=r.kind==='gift'?giftImage302(r.thumbnail):null;if(image)line.append(image);
  const label=r.kind==='gift'?r.name:r.kind==='event'?(r.title||r.key):(r.name||(r.metric==='gift'?'累計ギフト・収益':'累計ニコニ広告'));
  body.append(node('b',label+'　'+(Number.isSafeInteger(r.rank)?fmt(r.rank)+'位 ｜ ':'')+fmt(r.points)+' pt'),node('br'),node('small',date(r.at)+(r.program?' ｜ '+r.program:'')+(r.final?' ｜ 公式確定':'')+(Number.isSafeInteger(r.totalPoints)?' ｜ 番組累計 '+fmt(r.totalPoints)+' pt':''),'muted'));line.append(body);box.append(line);}
- if(!box.children.length)box.append(node('p','この種類の保存履歴はまだありません。取得済みの分から蓄積します。','empty'));
- $('giftRecordsMore304').hidden=!giftRecordsCursor304;
+ if(!box.children.length)box.append(node('p',state.busy?'取得中…':state.error?'保存履歴を取得できませんでした。':'この種類の保存履歴はまだありません。','empty'));
+ status.textContent=(state.loaded?'表示中 '+fmt(state.rows.length)+'件'+(state.cursor?' ｜ さらに過去の記録あり':''):'')+(state.busy?' ｜ 取得中…':state.error?' ｜ 取得できませんでした。再取得してください。':'');
+ more.hidden=!state.cursor;more.disabled=state.busy;retry.hidden=!state.error;retry.disabled=state.busy;box.scrollTop=scroll;
 }
-async function loadGiftRecords304(older=false){
- if(giftRecordsBusy304||p!=='nico')return;giftRecordsBusy304=true;const sel=$('giftRecordKind304'),kind=sel.value,more=$('giftRecordsMore304');sel.disabled=more.disabled=true;
- try{const d=await api('/api/creator-gifts',{platform:p,id,recordKind:kind,recordsBefore:older?giftRecordsCursor304:null});if(d.status!=='ok'||!Array.isArray(d.records))throw Error('archive');giftRecords304=older?[...giftRecords304,...d.records]:d.records;giftRecordsCursor304=d.recordsCursor||null;renderGiftRecords304();}
- catch{if(!older)$('giftRecords304').replaceChildren(node('p','保存履歴を取得できませんでした。再取得してください。','empty'));}
- finally{giftRecordsBusy304=false;sel.disabled=more.disabled=false;}
+function setGiftArchive306(kind,d,older=false){
+ const state=giftArchive306[kind];if(!Array.isArray(d.records)||d.recordKind&&d.recordKind!==kind)throw Error('archive kind');
+ const rows=d.records.filter(r=>r.kind===kind),key=r=>r.kind+':'+r.at+':'+(r.key||r.title||r.name||'');state.rows=older?[...new Map([...state.rows,...rows].map(r=>[key(r),r])).values()]:rows;
+ state.cursor=d.recordsCursor||null;state.loaded=true;state.error=false;
 }
-$('giftRecordKind304').onchange=()=>loadGiftRecords304();$('giftRecordsMore304').onclick=()=>loadGiftRecords304(true);
-
+async function loadGiftArchive306(kind,older=false,reset=false){
+ if(p!=='nico'||!giftArchiveKinds306.includes(kind))return;const state=giftArchive306[kind];if(state.busy&&!reset||older&&!state.cursor)return;
+ const version=++state.version,cursor=older?state.cursor:null;state.busy=true;state.error=false;state.retryOlder=older;renderGiftArchive306(kind);
+ try{const d=await api('/api/creator-gifts',{platform:p,id,recordKind:kind,recordsBefore:cursor});if(state.version!==version)return;if(d.status!=='ok')throw Error('archive');setGiftArchive306(kind,d,older);}
+ catch{if(state.version===version)state.error=true;}
+ finally{if(state.version===version){state.busy=false;renderGiftArchive306(kind);}}
+}
+function refreshGiftArchives306(d){
+ const state=giftArchive306.gift;++state.version;state.busy=false;try{setGiftArchive306('gift',d);renderGiftArchive306('gift');}catch{void loadGiftArchive306('gift',false,true);}
+ for(const kind of ['event','support'])void loadGiftArchive306(kind,false,true);
+}
+for(const kind of giftArchiveKinds306){$('giftArchiveMore306-'+kind).onclick=()=>loadGiftArchive306(kind,true);$('giftArchiveRetry306-'+kind).onclick=()=>loadGiftArchive306(kind,giftArchive306[kind].retryOlder);}
 function giftUrl302(x){try{const u=new URL(x);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&['blog.nicovideo.jp','audition.nicovideo.jp','koken.nicovideo.jp','nicolive-img.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp','ir.cdn.nimg.jp'].includes(u.hostname)?u.href:null;}catch{return null;}}
 function giftImage302(x){const src=giftUrl302(x);if(!src)return null;const im=node('img');im.src=src;im.alt='';im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();return im;}
 function giftEventCard302(r){
@@ -251,8 +267,8 @@ function renderGift302(){
 }
 async function loadGift302(older=false){
  if(p!=='nico'||giftBusy302)return;giftBusy302=true;$('giftRefresh302').disabled=$('giftMore302').disabled=true;$('giftStatus302').textContent='取得中…';
- try{const d=await api('/api/creator-gifts',{platform:p,id,before:older?giftCursor302:null});if(d.status!=='ok'||!Array.isArray(d.rows))throw Error('gift archive');if(older&&giftData302){const m=new Map(giftData302.rows.map(r=>[r.key,r]));for(const r of d.rows)m.set(r.key,r);giftData302={...giftData302,current:d.current||giftData302.current,rows:[...m.values()],support:d.support||giftData302.support};}else {giftData302=d;if($('giftRecordKind304').value==='gift'){giftRecords304=d.records||[];giftRecordsCursor304=d.recordsCursor||null;renderGiftRecords304();}else void loadGiftRecords304();}giftCursor302=d.nextCursor||null;giftAt302=Date.now();giftBusy302=false;renderGift302();}
- catch{$('giftStatus302').textContent='現在取得できません。再取得してください。';}finally{giftBusy302=false;$('giftRefresh302').disabled=$('giftMore302').disabled=false;}
+ try{const d=await api('/api/creator-gifts',{platform:p,id,before:older?giftCursor302:null});if(d.status!=='ok'||!Array.isArray(d.rows))throw Error('gift archive');if(older&&giftData302){const m=new Map(giftData302.rows.map(r=>[r.key,r]));for(const r of d.rows)m.set(r.key,r);giftData302={...giftData302,current:d.current||giftData302.current,rows:[...m.values()],support:d.support||giftData302.support};}else {giftData302=d;refreshGiftArchives306(d);}giftCursor302=d.nextCursor||null;giftAt302=Date.now();giftBusy302=false;renderGift302();}
+ catch{$('giftStatus302').textContent='現在取得できません。再取得してください。';if(!older)for(const kind of giftArchiveKinds306)void loadGiftArchive306(kind,false,true);}finally{giftBusy302=false;$('giftRefresh302').disabled=$('giftMore302').disabled=false;}
 }
 $('giftRefresh302').onclick=()=>loadGift302();$('giftMore302').onclick=()=>loadGift302(true);
 function renderStats294(){
