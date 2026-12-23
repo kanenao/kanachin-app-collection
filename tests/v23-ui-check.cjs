@@ -395,6 +395,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    const kickCard=page.locator('#rows>li').filter({has:page.locator('a[href="https://kick.com/kicktest"]')}).first();
    assert.match(await kickCard.locator('.account-identity>a').getAttribute('href'),/rankings\/creator\?platform=kick&id=skicktest/);
    await kickCard.locator('.ki-symbol-stat[data-symbol-label="フォロワー"] b').filter({hasText:'4,321'}).waitFor();
+   // The desktop may first paint a cached frame while its next 10s poll is pending.
+   await kickCard.locator('.ki-symbol-stat[data-symbol-label="コメント"] b').filter({hasText:'12件 / 30秒（受信）'}).waitFor({timeout:20000});
    assert.match(await kickCard.locator('.ki-symbol-stat[data-symbol-label="コメント"] b').innerText(),/12件 \/ 30秒（受信）/);
    assert.match(await kickCard.locator('.ki-symbol-stat[data-symbol-label="アクティブ"] b').innerText(),/34人（受信）/);
    const kickSecond=page.locator('#rows>li').filter({has:page.locator('a[href="https://kick.com/kicksecond"]')}).first();
