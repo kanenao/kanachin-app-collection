@@ -156,6 +156,7 @@ export async function reportRoute(request,io){
  if(request.method!=='POST'||url.pathname!=='/admin/live-reporter')return json({error:'method'},405);
  if(request.headers.get('origin')!==url.origin||request.headers.get('x-live-reporter')!=='1'||!/^application\/json\b/i.test(request.headers.get('content-type')||''))return json({error:'origin'},403);
  const d=await readReportBody(request);
+ if(d?.action==='agent-status')return json(await io.store('device-status',{}));
  if(d?.action==='agent-issue'||d?.action==='agent-revoke'){
   const token=d.action==='agent-issue'?(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-',''):'';
   await io.store('device-reset',{hash:token?await deviceId(token):null});
@@ -182,36 +183,66 @@ export async function reportRoute(request,io){
 }
 // Local runner credential grants exactly the three operations here, never admin login.
 const deviceId=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),v=>v.toString(16).padStart(2,'0')).join('');
+const deviceNotices330=new Set(['no-comments','media-unavailable','audio-unavailable','model-unavailable','rate-limited','network-error','published','retained','waiting','invalid-data']);
+function deviceTelemetry330(s,now){
+ const n=v=>Number.isSafeInteger(v)&&v>=0?v:null, at=v=>Number.isSafeInteger(v)&&v>0&&v<=now+5000?v:null;
+ const connected=!!s?.hash&&s.expires>now,seen=connected?at(s.lastSeen):null;
+ return {status:'ok',checkedAt:now,registered:connected,expiresAt:connected?at(s.expires)??(Number.isSafeInteger(s.expires)?s.expires:null):null,
+  issuedAt:connected?at(s.issuedAt):null,lastSeen:seen,connection:!connected?'unregistered':!seen?'waiting':now-seen<=120000?'connected':'stale',
+  stage:['list','comments','report'].includes(s?.stage)?s.stage:null,notice:deviceNotices330.has(s?.notice)?s.notice:null,noticeAt:at(s?.noticeAt),
+  attempts:n(s?.attempts),noComments:n(s?.noComments),commentSamples:n(s?.commentSamples),lastCommentAt:at(s?.lastCommentAt),lastCommentCount:n(s?.lastCommentCount),
+  lastProgram:s?.lastProgram&&['nico','kick'].includes(s.lastProgram.p)&&validId(s.lastProgram.p,s.lastProgram.id)?s.lastProgram:null,
+  lastPublishedAt:at(s?.lastPublishedAt),published:n(s?.published),lastResult:['published','retained','expired','input','no-comments','comment-unavailable','comments','busy'].includes(s?.lastResult)?s.lastResult:null,lastResultAt:at(s?.lastResultAt)};
+}
 async function deviceStore(storage,action,payload,now){
  const id='report-device-v1';
  if(action==='device-reset'){
-  await storage.put(id,{hash:payload.hash,expires:now+30*86400000});
+  await storage.put(id,{hash:payload.hash,expires:now+30*86400000,issuedAt:payload.hash?now:null,attempts:0,commentSamples:0,noComments:0,published:0});
   return {ok:true};
  }
  const state=await storage.get(id);
+ if(action==='device-status')return deviceTelemetry330(state,now);
  if(!state?.hash||state.expires<=now||state.hash!==payload.hash)return {error:'auth'};
+ const mark=(result)=>{state.lastResult=result;state.lastResultAt=now;};
+ const bump=k=>state[k]=(Number.isSafeInteger(state[k])?state[k]:0)+1;
  if(action==='device-check'){
+  const stage=['list','comments','report'].includes(payload.stage)?payload.stage:null,notice=deviceNotices330.has(payload.notice)?payload.notice:null;
+  let dirty=false;
+  if(!state.lastSeen||now-state.lastSeen>=20000||stage&&stage!==state.stage){state.lastSeen=now;if(stage)state.stage=stage;dirty=true;}
+  if(notice&&notice!==state.notice){state.notice=notice;state.noticeAt=now;dirty=true;}
   if(payload.reserve){
-   if(state.last&&now-state.last<12000)return {error:'busy'};
-   state.last=now;state.pending=null;await storage.put(id,state);
+   if(state.last&&now-state.last<12000){mark('busy');await storage.put(id,state);return {error:'busy'};}
+   state.last=now;state.pending=null;bump('attempts');dirty=true;
   }
+  if(dirty)await storage.put(id,state);
   return {ok:true};
  }
  if(action==='device-pending'){
-  state.pending=payload.meta;
+  const meta=payload.meta,parts=String(meta?.key||'').split('|');
+  if(parts.length!==3||!['nico','kick'].includes(parts[0])||!validId(parts[0],parts[1])||!Array.isArray(meta.times)||meta.times.length>20)return {error:'input'};
+  state.lastCommentAt=now;state.lastCommentCount=meta.times.length;state.lastProgram={p:parts[0],id:parts[1]};
+  if(meta.times.length){state.pending=meta;bump('commentSamples');mark('comments');}else{state.pending=meta.window==='adjacent'?meta:null;bump('noComments');mark(meta.commentUnavailable===true?'comment-unavailable':'no-comments');}
   await storage.put(id,state);
   return {ok:true};
  }
  if(action==='device-publish'){
   const pending=state.pending;
-  if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000))return {error:'expired'};
+  if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000)){mark('expired');await storage.put(id,state);return {error:'expired'};}
   const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-12000,to:pending.to};
   const comments=pending.times.map(at=>({at}));
-  const {auto}=composeReport({...session,comments,speech:true},payload.codes||{});
-  if(!auto)return {error:'input'};
+  const codes=payload.codes||{},made=composeReport({...session,comments,speech:true},codes);
+  let auto=made.auto;
+  if(pending.window==='adjacent'&&auto){
+   auto={...auto,commentWindow:'adjacent',paper:auto.paper+'\nコメントは取得時刻付近の最大45秒から取得し、映像・音声との厳密な同時性は未確認です。'};
+  }else if(pending.window==='adjacent'&&codes.chat==='unknown'&&made.labels.scene&&made.labels.voice){
+   const {scene,voice}=made.labels;
+   auto={...made.meta,localPartial:true,headline:scene+'を観測（映像・音声）',news:'映像には'+scene+'が映り、音声からは'+voice+'が聞き取れました。コメント本文は未分析です。',paper:'約12秒相当の映像・音声をAIが分類しました。映像では'+scene+'、音声では'+voice+'を確認しました。\nコメントを取得できないか分類を確定できなかったため、コメントの内容・視聴者の反応は未分析です。配信全体の内容を示すものではありません。',approved:false};
+  }
+  if(!auto){mark('input');await storage.put(id,state);return {error:'input'};}
   state.pending=null;
-  await storage.put(id,state);
-  return reportStore(storage,'local-article',{item:{...auto,model:'Whisper ＋ Ollama（自宅PC）'}},now);
+  const result=await reportStore(storage,'local-article',{item:{...auto,model:'Whisper ＋ Ollama（自宅PC）'}},now);
+  if(result.published){state.lastPublishedAt=now;bump('published');mark('published');}else mark(result.error==='expired'?'expired':'retained');
+  await storage.put(id,state);return result;
  }
  return {error:'action'};
 }
@@ -222,19 +253,18 @@ export async function agentRoute(request,io){
  const hash=await deviceId(token);
  const d=await readReportBody(request);
  if(!['list','comments','report'].includes(d?.action))return json({error:'input'},400);
- const check=await io.store('device-check',{hash,reserve:d.action==='comments'});
+ const check=await io.store('device-check',{hash,reserve:d.action==='comments',stage:d.action,notice:d.notice});
  if(check.error)return json(check,check.error==='auth'?401:429);
  const sessions=await io.list();
  if(d.action==='list')return json({sessions:sessions.map(({id,p,start})=>({id,p,start}))});
  const session=sessions.find(x=>x.p===d.p&&x.id===d.id&&x.start===d.start);
  if(!session||d.to-12000<session.start||!okTime(d.to,Date.now(),d.action==='report'?180000:45000))return json({error:'ended'},409);
  if(d.action==='comments'){
-  const rows=await io.comments({...session,from:d.to-12000,to:d.to});
-  if(rows.length){
-   const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at)}});
-   if(!saved.ok)return json({error:'auth'},401);
-  }
-  return json({texts:rows.map(x=>x.body)});
+  const adjacent=d.window==='adjacent',from=Math.max(session.start,d.to-(adjacent?45000:12000));
+  let rows,commentUnavailable=false;try{rows=await io.comments({...session,from,to:d.to});}catch(e){if(e?.message==='rate-limited')return json({error:'busy'},429);if(!adjacent)return json({error:'unavailable'},502);rows=[];commentUnavailable=true;}
+  const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at),...(adjacent?{window:'adjacent',commentUnavailable}:{})}});
+  if(!saved.ok)return json({error:'auth'},401);
+  return json({texts:rows.map(x=>x.body),...(commentUnavailable?{commentUnavailable:true}:{})});
  }
  const result=await io.store('device-publish',{hash,p:d.p,id:d.id,start:d.start,to:d.to,codes:d.codes});
  return json(result,result.error?409:200);
