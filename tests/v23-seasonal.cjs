@@ -43,7 +43,7 @@ module.exports=async function testSeasonal292(browser){
   };
   await check('christmas',/クリスマス特別仕様/);assert.ok(await page.locator('#christmasMusic331').isVisible());assert.match(await band.innerText(),/12月24日・25日限定/);assert.ok(await page.locator('.christmas330-ornaments').isVisible());assert.ok(await band.evaluate(n=>n.getBoundingClientRect().height>=90));
   await page.locator('#serverCpu312').waitFor();await page.waitForFunction(()=>document.querySelector('#serverCpu312').textContent==='22%');
-  assert.equal(await page.locator('#serverMem312').innerText(),'63%');await page.locator('summary').filter({hasText:'ランキング取得・更新履歴'}).click();assert.equal(await page.locator('#serverHistory312 [role=listitem]').count(),2);assert.match(await page.locator('#serverHistory312').innerText(),/更新待ち/);
+  assert.equal(await page.locator('#serverMem312').innerText(),'63%');await page.waitForFunction(()=>document.querySelector('#christmasMusicStatus333').textContent.includes('自動再生が制限'));await page.locator('summary').filter({hasText:'ランキング取得・更新履歴'}).click();await page.waitForFunction(()=>!document.querySelector('#christmasMusicAudio334').paused);assert.equal(await page.locator('#serverHistory312 [role=listitem]').count(),2);assert.match(await page.locator('#serverHistory312').innerText(),/更新待ち/);
   assert.equal(await page.locator('#christmasSnow309').isVisible(),true);assert.equal(await page.locator('#christmasSnow309 i').count(),14);assert.match(await page.locator('#clock309').innerText(),/2026\/12\/25/);assert.doesNotMatch(await page.locator('.brand-subtitle').first().innerText(),/試験版/);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#christmasSnow309').isVisible(),false);await page.emulateMedia({reducedMotion:'no-preference'});
   for(const w of [1480,390,320]){
@@ -57,12 +57,10 @@ module.exports=async function testSeasonal292(browser){
   }
   const player=page.locator('#christmasMusicAudio334');
   assert.equal(await player.evaluate(n=>n.loop),true);assert.equal(await page.locator('#christmasMusic331 iframe').count(),0);
-  await page.waitForFunction(()=>document.querySelector('#christmasMusicStatus333').textContent.includes('自動再生が制限'));
-  await page.locator('#christmasMusicStart331').click();
   await page.waitForFunction(()=>{const a=document.getElementById('christmasMusicAudio334');return !a.paused&&a.currentTime>0.2&&a.duration>50&&a.duration<60;});
   assert.ok(musicRequests.length>=1);assert.match(await page.locator('#christmasMusicStatus333').innerText(),/再生中/);
   for(const w of [1480,390,320]){await page.setViewportSize({width:w,height:850});await check('christmas',/クリスマス/);const box=await player.boundingBox();assert.ok(box.width<=w&&box.width>100);}
-  await page.locator('#christmasMusicStop331').click();assert.equal(await player.evaluate(n=>n.paused),true);await page.clock.fastForward(1500);assert.equal(await player.evaluate(n=>n.paused),true);
+  await page.locator('#christmasMusicStop331').click();assert.equal(await player.evaluate(n=>n.paused),true);await page.clock.fastForward(1500);await page.getByRole('button',{name:'Kick',exact:true}).click();assert.equal(await player.evaluate(n=>n.paused),true);
   await page.locator('#christmasMusicStart331').click();await page.waitForFunction(()=>!document.getElementById('christmasMusicAudio334').paused);
   // Simulate returning to an open tab without reloading, including two JST boundaries.
   for(const [stamp,theme,phrase] of [

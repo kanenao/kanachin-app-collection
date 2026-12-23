@@ -2992,7 +2992,7 @@ async function liveDeskResponse(request,env,ctx){
  // Home is the primary reporter store. Its public endpoint returns only
  // published articles; Cloudflare desk failure cannot block them.
  const homePromise=(async()=>{
-  try{const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+reporterPublic321,{headers:{accept:'application/json'}},786432));if(!Array.isArray(d))return {error:'format'};return {rows:d};}
+  try{const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+reporterPublic321,{headers:{accept:'application/json'}},2097152));if(!Array.isArray(d))return {error:'format'};return {rows:d};}
   catch(e){const code=/^HTTP (\d{3})$/.exec(e.message||'')?.[1];return {error:code?'http-'+code:'connection'};}
  })();
  const deskPromise=Promise.race([
