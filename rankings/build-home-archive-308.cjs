@@ -3,7 +3,7 @@
 // immutable v0.5.193 release. The server and details wrappers are at 512 KiB;
 // embed the trusted archive modules in the smaller live-stats wrapper.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..'),dir=process.argv[2]||path.join(root,'live-ranking-updates'),src=process.argv[3]||path.join(root,'live-ranking-updates','v0.5.193.json'),version='0.5.194',bundle=JSON.parse(fs.readFileSync(src,'utf8'));assert.equal(bundle.version,'0.5.193');bundle.version=version;
+const root=path.resolve(__dirname,'..'),dir=process.argv[2]||path.join(root,'live-ranking-updates'),src=process.argv[3]||path.join(root,'live-ranking-updates','v0.5.193.json'),version=process.argv[4]||'0.5.194',bundle=JSON.parse(fs.readFileSync(src,'utf8'));assert.equal(bundle.version,'0.5.193');bundle.version=version;
 for(const k of Object.keys(bundle.files))bundle.files[k]=bundle.files[k].replaceAll('0.5.193',version);
 const names=['creator-history','creator-search','creator-daily','creator-gifts','creator-gift-archive','creator-insights','kick-observations','kick-estimates-shared','kick-viewer-archive','home-archive-relay'],table={};
 for(const name of names){let code=fs.readFileSync(path.join(__dirname,name+'.mjs'),'utf8'),exports=[];code=code.replace(/^import\s+({[^}]+})\s+from\s+['"]\.\/([^'"]+)['"];?/gm,(_,binding,file)=>'const '+binding+'=require('+JSON.stringify(file)+');');code=code.replace(/^export\s+(async\s+)?(function|const|let|class)\s+(\w+)/gm,(_,a,b,c)=>{exports.push(c);return (a||'')+b+' '+c;});assert.ok(!/^export\s|^import\s/m.test(code));table[name+'.mjs']=code+'\nObject.assign(module.exports,{'+exports.join(',')+'});';}
