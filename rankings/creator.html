@@ -236,7 +236,7 @@ function renderGiftArchive306(kind){
  const state=giftArchive306[kind],box=$('giftArchiveRows306-'+kind),status=$('giftArchiveStatus306-'+kind),more=$('giftArchiveMore306-'+kind),retry=$('giftArchiveRetry306-'+kind),scroll=box.scrollTop;box.replaceChildren();
  for(const r of state.rows){const line=node('div',null,'gift-item302'),body=node('div'),image=r.kind==='gift'?giftImage302(r.thumbnail):null;if(image)line.append(image);
  const label=r.kind==='gift'?r.name:r.kind==='event'?(r.title||r.key):(r.name||(r.metric==='gift'?'累計ギフト・収益':'累計ニコニ広告'));
- body.append(node('b',label+'　'+(Number.isSafeInteger(r.rank)?fmt(r.rank)+'位 ｜ ':'')+fmt(r.points)+' pt'),node('br'),node('small',date(r.at)+(r.program?' ｜ '+r.program:'')+(r.final?' ｜ 公式確定':'')+(Number.isSafeInteger(r.totalPoints)?' ｜ 番組累計 '+fmt(r.totalPoints)+' pt':''),'muted'));line.append(body);box.append(line);}
+ body.append(node('b',label+'　'+(Number.isSafeInteger(r.rank)?fmt(r.rank)+'位 ｜ ':'')+fmt(r.points)+' pt'),node('br'),node('small',date(r.at)+(r.program?' ｜ '+r.program:'')+(r.final?' ｜ 公式確定':'')+(r.recovered315?' ｜ 停止中・復旧後取得':'')+(Number.isSafeInteger(r.totalPoints)?' ｜ 番組累計 '+fmt(r.totalPoints)+' pt':''),'muted'));line.append(body);box.append(line);}
  if(!box.children.length)box.append(node('p',state.busy?'取得中…':state.error?'保存履歴を取得できませんでした。':'この種類の保存履歴はまだありません。','empty'));
  status.textContent=(state.loaded?'表示中 '+fmt(state.rows.length)+'件'+(state.cursor?' ｜ さらに過去の記録あり':''):'')+(state.busy?' ｜ 取得中…':state.error?' ｜ 取得できませんでした。再取得してください。':'');
  more.hidden=!state.cursor;more.disabled=state.busy;retry.hidden=!state.error;retry.disabled=state.busy;box.scrollTop=scroll;
