@@ -20,6 +20,7 @@ jobs:
       - run: node tests/live-reporter-copy-328.cjs
       - run: node tests/live-reporter-agent-329.mjs
       - run: node tests/live-reporter-auto-330.mjs
+      - run: node tests/live-reporter-precision-ui-333.cjs
       - name: Test local AI reporting rotation and media sampling
         run: |
           if ! command -v ffmpeg >/dev/null; then

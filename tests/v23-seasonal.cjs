@@ -25,6 +25,7 @@ module.exports=async function testSeasonal292(browser){
   // the seasonal presentation never requires a new data source.
   await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
+   if(u.hostname==='www.youtube.com'&&u.pathname==='/iframe_api')return route.fulfill({contentType:'application/javascript',body:`window.YT={Player:class {constructor(frame,options){this.frame=frame;this.events=options.events;setTimeout(()=>{this.events.onReady({target:this});this.events.onAutoplayBlocked({target:this});},0);}unMute(){window.testMusicUnmuted=true;}playVideo(){this.events.onStateChange({data:1,target:this});}destroy(){this.frame.remove();}}};window.onYouTubeIframeAPIReady();`});
    if(u.hostname==='www.youtube-nocookie.com'){musicRequests.push(u);return route.fulfill({contentType:'text/html',body:'<!doctype html><title>YouTube player test fixture</title>'});}
    if(u.pathname==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
    if(u.pathname==='/api/home-ranking-data'){const at=Date.parse('2026-12-24T15:00:00Z');return route.fulfill({contentType:'application/json',body:JSON.stringify({status:'ok',frames:{},serverInfo:{version:'hybrid-v0.5.196',nico:{count:100,stale:false},kick:{count:50,stale:false},monitor:{load:{at,cpu:22,memory:63},history:[{platform:'nico',at,fetchedAt:at,count:100,status:'ok',version:'hybrid-v0.5.196'},{platform:'kick',at,fetchedAt:at,count:50,status:'stale',version:'hybrid-v0.5.196'}]}}})});}
@@ -62,6 +63,8 @@ module.exports=async function testSeasonal292(browser){
    const box=await player.boundingBox();assert.ok(box.width>=200&&box.height>=200);await check('christmas',/クリスマス/);
   }
   assert.equal(musicRequests.length,1);assert.equal(musicRequests[0].searchParams.get('autoplay'),'1');assert.equal(musicRequests[0].searchParams.get('loop'),'1');assert.equal(musicRequests[0].pathname,'/embed/YiESGPWBTzw');assert.equal(musicRequests[0].searchParams.get('playlist'),'YiESGPWBTzw');assert.equal(musicRequests[0].searchParams.get('controls'),'1');
+  await page.clock.fastForward(200);await page.waitForFunction(()=>document.querySelector('#christmasMusicStatus333').textContent.includes('音声付き自動再生を停止'));
+  await page.locator('#christmasMusicStart331').click();assert.equal(await page.evaluate(()=>window.testMusicUnmuted),true);assert.match(await page.locator('#christmasMusicStatus333').innerText(),/再生中|再生を開始/);
   await page.locator('#christmasMusicStop331').click();assert.equal(await player.count(),0);await page.clock.fastForward(1500);assert.equal(await player.count(),0);
   await page.locator('#christmasMusicStart331').click();await player.waitFor();
   // Simulate returning to an open tab without reloading, including two JST boundaries.
