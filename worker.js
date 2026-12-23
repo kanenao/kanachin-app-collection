@@ -2995,7 +2995,45 @@ async function relayHomeArchive308(request,path,params=new URL(request.url).sear
  if(!HOME_ARCHIVE_PRIMARY308)return null;try{const target=homeArchiveUrl308(HOME_RANKING_ORIGIN,path,params),edge=new Request(new URL('/__cache/home-archive-308/'+path+target.search,new URL(request.url).origin));const hit=await caches.default.match(edge);if(hit)return new Response(hit.body,{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-ranking-storage':'home'}});const r=await fetch(target,{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(7000)});if(r.status===404){await r.body?.cancel();return null;}if(!r.ok||!r.body||!/^application\/json/i.test(r.headers.get('content-type')||'')){await r.body?.cancel();return null;}const reader=r.body.getReader(),decoder=new TextDecoder();let raw='',bytes=0;try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>4*1024*1024){await reader.cancel();return null;}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}const d=JSON.parse(raw);if(d.status!=='ok'&&d.status!=='waiting')return null;await caches.default.put(edge,json(d,200,'public,max-age=10')).catch(()=>{});return new Response(JSON.stringify(d),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-ranking-storage':'home'}});}catch{return null;}}
 async function legacyArchiveRoute308(request,ctx){const u=new URL(request.url),scope=u.searchParams.get('scope'),cursor=u.searchParams.get('after');if(request.method!=='GET')return json({status:'error'},405);if(!validLegacyCursor308(scope,cursor))return json({status:'error'},400);const cache=new Request(new URL('/__cache/frozen-public-archive-308/'+scope+(cursor?'?after='+encodeURIComponent(cursor):''),u.origin));try{const previous=await caches.default.match(cache);if(previous)return previous;const ns=ctx.exports.RankingLiveHub,target=new URL('https://internal/legacy-archive-308');target.searchParams.set('scope',scope);if(cursor)target.searchParams.set('after',cursor);const r=await ns.get(ns.idFromName(ARCHIVE_SCOPES308[scope][0])).fetch(target);if(!r.ok)throw Error('archive');const d=await r.json(),response=json(d,200,'public,max-age=86400');await caches.default.put(cache,response.clone()).catch(()=>{});return response;}catch{return json({status:'unavailable',rows:[]},503,'no-store');}}
 async function statelessKickBridge308(request,env){
+ if(!env.KICK_CLIENT_ID||!env.KICK_CLIENT_SECRET)return null;
  const u=new URL(request.url),key=new Request(new URL('/__cache/stateless-kick-bridge-308',u.origin));try{const hit=await caches.default.match(key);if(hit)return await hit.json();const data=await kickRanking(env,50);if(data?.status==='error'||!Array.isArray(data?.entries)||!data.entries.length)return null;const frame={...data,status:'ok',entries:data.entries.slice(0,50),fromSnapshot:true,stale:false};await caches.default.put(key,json(frame,200,'public,max-age=45'));return frame;}catch{return null;}
+}
+// Emergency ranking: public official data only, no per-program enrichment or durable storage.
+const emergencyFrameCache316=new Map();
+async function emergencyOfficialFrame316(request,env,p){
+ const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/emergency-official-316/'+p);
+ try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();return d.status==='ok'?d:null;}}catch{}
+ if(emergencyFrameCache316.has(p))return emergencyFrameCache316.get(p);
+ const pending=(async()=>{
+  let frame=null,ttl=30;
+  try{
+   let data;
+   if(p==='kick'){
+    if(!env.KICK_CLIENT_ID||!env.KICK_CLIENT_SECRET)throw Error('official credentials unavailable');
+    data=await kickRanking(env,50);
+    if(data.source!=='Kick公式API')throw Error('not official');
+   }else{
+    const raw=await collectDirectNico(url=>fetchBounded(url,{headers:{accept:"text/html,application/json,application/rss+xml"}},2*1024*1024),10,3,0,10);
+    if(raw.pause)ttl=Math.max(ttl,Math.ceil(raw.pause/1000));
+    data={source:raw.source,fetchedAt:new Date().toISOString(),entries:raw.rows};
+   }
+   if(Array.isArray(data.entries)&&data.entries.length){
+    const at=data.fetchedAt;
+    const rows=data.entries.map(({id,title,name,startedAt,userId,channelId,providerKind,profileUrl,profilePicture,kickOfficialId,kickVerified,viewers,visitors,comments,gift,advertising,thumbnail,thumbnailVerified,url})=>({id,title,name,startedAt,userId,channelId,providerKind,profileUrl,profilePicture,kickOfficialId,kickVerified,viewers,visitors,comments,gift,advertising,thumbnail,thumbnailVerified,url}));
+    frame={...rankedBackup({[p]:{status:'ok',fetchedAt:at,entries:rows,stale:false}},p)[p],simple316:true,source:data.source};
+   }
+  }catch(e){if([403,429].includes(e?.status)||/HTTP (?:403|429)/.test(e?.message||''))ttl=300;}
+  try{await caches.default.put(key,json(frame||{status:'unavailable'},200,'public,max-age='+(frame?Math.max(60,ttl):ttl)));}catch{}
+  return frame;
+ })();
+ emergencyFrameCache316.set(p,pending);
+ try{return await pending;}finally{emergencyFrameCache316.delete(p);}
+}
+async function emergencyOfficialRanking316(request,env){
+ const service=new URL(request.url).searchParams.get('service');
+ const kinds=service===''||service===null?['nico','kick']:['nico','kick'].filter(p=>p===service);
+ const result={};await Promise.all(kinds.map(async p=>{const f=await emergencyOfficialFrame316(request,env,p);if(f)result[p]=f;}));
+ return json(result,200,'no-store');
 }
 function creatorGiftHub302(ctx){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('creator-gifts-302-nico'));}
 async function recordCreatorGifts302(ctx,active,news,official){if(HOME_ARCHIVE_PRIMARY308)return;const batch=collectCreatorGifts302({active,news,official});if(!batch.meta.length&&!batch.support.length&&!batch.observations.length)return;batch.records=giftSummaryRecords304(batch);const r=await creatorGiftHub302(ctx).fetch('https://internal/creator-gifts-302',{method:'POST',body:JSON.stringify(batch)});if(!r.ok)throw Error('gift archive');}
@@ -3140,7 +3178,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(isRankingPagePath(url.pathname)||(url.pathname==="/"&&url.searchParams.get("page")==="rankings")){const analytics=await rankingAnalyticsEnv(env);return rankingPageResponse(request,html=>rankingAudienceHtml(html,analytics,"legacy"));}
  if(url.pathname==="/"||url.pathname==="/index.html")return homePageResponse(request);
  if(url.pathname==="/api/ranking-fallback"&&request.method==="GET"){
-  if(HOME_ARCHIVE_PRIMARY308&&url.searchParams.get("service")==="kick"){const kick=await statelessKickBridge308(request,env);if(kick)return json(rankedBackup({kick},"kick"));}
+  if(HOME_ARCHIVE_PRIMARY308)return emergencyOfficialRanking316(request,env);
   try{
    const ns=ctx.exports.RankingLiveHub;
    const result=await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/rankings-snapshot?all=1");
