@@ -159,7 +159,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   const savedFrames=Array.from({length:127},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),at:Date.parse(startedAt)+1000+i*4000,elapsed:1+i*4}));
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
-   if(path==='/api/thumb-history'){const before=Number(new URL(route.request().url()).searchParams.get('before'))||Infinity,eligible=savedFrames.filter(f=>f.at<before),frames=eligible.slice(-120);return route.fulfill({json:{schema:1,startedAt:Date.parse(startedAt),frames,total:savedFrames.length,olderBefore:eligible.length>120?frames[0].at:null,unlimited:true}});}
+   if(path==='/api/thumb-history'){const q=new URL(route.request().url()).searchParams,before=Number(q.get('before'))||Infinity,after=Number(q.get('after'))||0,asc=q.get('order')==='asc'||after>0,eligible=savedFrames.filter(f=>f.at<before&&f.at>after),frames=asc?eligible.slice(0,120):eligible.slice(-120);return route.fulfill({json:{schema:1,startedAt:Date.parse(startedAt),frames,total:savedFrames.length,firstAt:savedFrames[0].at,lastAt:savedFrames.at(-1).at,olderBefore:frames[0]?.at>savedFrames[0].at?frames[0].at:null,newerAfter:frames.at(-1)?.at<savedFrames.at(-1).at?frames.at(-1).at:null,unlimited:true}});}
    if(path==='/api/kick-growth-archive'){const at=growthAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{...growthRow,id:'growth-older',name:'4日前の増加記録',start:at-60000,beforeAt:at-15000,at}],nextCursor:null}});}
    if(path==='/api/kick-raid-archive'&&new URL(route.request().url()).searchParams.has('before')){const at=raidAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{key:'kick-raid-archive-288:'+at+':older-receiver:'+(at-100000),id:'older-receiver',name:'さらに古い保存記録',start:at-100000,at,before:30,after:70,delta:40,kind:'viewer-surge',confirmed:false,sourceStatus:'unknown'}],nextCursor:null}});}
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
@@ -197,9 +197,15 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    const historyButton=profileA.locator('.thumb-button');if(width===1480)await historyButton.click();else await historyButton.dispatchEvent('pointerdown',{pointerType:'touch'}).then(()=>historyButton.click());
    await page.locator('#thumbDialog[open]').waitFor();
    await page.getByText('120 / 127枚表示', {exact:false}).waitFor();
-   await page.getByRole('button',{name:'さらに古い画像を表示'}).click();
-   await page.getByText('127 / 127枚表示',{exact:false}).waitFor();
-   assert.equal(await page.locator('#thumbGrid button[aria-pressed]').count(),127);
+   assert.ok((await page.locator('#thumbLarge').getAttribute('src')).includes(savedFrames[0].id));
+   await page.getByRole('button',{name:'次の画像一覧'}).click();
+   await page.getByText('7 / 127枚表示',{exact:false}).waitFor();
+   assert.equal(await page.locator('#thumbGrid button[aria-pressed]').count(),7);
+   assert.ok((await page.locator('#thumbLarge').getAttribute('src')).includes(savedFrames[120].id));
+   await page.getByRole('button',{name:'最後の保存画像へ'}).click();
+   await page.waitForFunction(x=>document.getElementById('thumbLarge').getAttribute('src')?.includes(x),savedFrames.at(-1).id);
+   await page.getByRole('button',{name:'最初の保存画像へ'}).click();
+   await page.waitForFunction(x=>document.getElementById('thumbLarge').getAttribute('src')?.includes(x),savedFrames[0].id);
    await page.locator('#thumbGrid button[aria-pressed]').first().click();
    assert.ok(await page.locator('#thumbLarge').getAttribute('src'));
    await page.locator('#thumbClose').click();
