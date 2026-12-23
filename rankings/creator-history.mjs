@@ -63,6 +63,20 @@ export async function readCreatorRecords292(storage,p,id,cursor=null,now=Date.no
  return {status:'ok',platform:p,id,profile:profile?{name:profile.name,slug:profile.slug,avatar:profile.avatar,official,lastSeen:profile.lastSeen}:null,official,rows,nextCursor:raw.length>20?page.at(-1)[0]:null,retention:'no-expiry',checkedAt:now};
 }
 const isoSeconds=x=>Number.isSafeInteger(x?.seconds)&&x.seconds>0?x.seconds*1000:null;
+// Prefer the official listing's compact per-program image, not the provider's avatar.
+export function nicoHistoryThumbnail298(row){
+ if(row?.socialGroup?.isSafeThumbnail?.value===false||row?.socialGroup?.isSafeThumbnail===false)return null;
+ const t=row?.thumbnail,l=t?.listing,s=t?.screenshot;
+ for(const raw of [l?.middle,s?.small,l?.large,s?.middle,l?.xlarge,s?.large,s?.micro]){
+  const value=typeof raw==='string'?raw:raw?.value;
+  if(typeof value!=='string'||value.length>1500)continue;
+  try{const u=new URL(value);
+   if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||!(/^(?:nicolive\.cdn\.nimg\.jp|secure-dcdn\.cdn\.nimg\.jp|asset\d{0,2}\.dlive\.nicovideo\.jp)$/.test(u.hostname))||! /\.(?:jpe?g|png|webp)$/i.test(u.pathname))continue;
+   return u.href;
+  }catch{}
+ }
+ return null;
+}
 export function nicoOfficialHistory292(payload,id,now=Date.now()){
  if(!validCreator292('nico',id)||payload?.meta?.status!==200||!Array.isArray(payload?.data?.programsList))return null;
  const expected=id.slice(1),rows=[];
@@ -71,7 +85,7 @@ export function nicoOfficialHistory292(payload,id,now=Date.now()){
   const p=r.program,owner=r.programProvider,program=r.id?.value,at=isoSeconds(p?.schedule?.beginTime),type=owner?.type;
   if(r.publicStatus!==0||String(owner?.programProviderId?.value)!==expected||!(id[0]==='u'?type==='COMMUNITY'||type==='USER':type==='CHANNEL'||type==='OFFICIAL')||!/^lv\d{5,15}$/.test(program||'')||!at||at>now||!['ENDED','ON_AIR'].includes(p?.schedule?.status))continue;
   const ended=p.schedule.status==='ENDED',end=ended?isoSeconds(p.schedule.endTime):null;
-  rows.push({program,title:str(p.title),startedAt:at,endedAt:end&&end>=at&&end<=now?end:null,live:!ended,visitors:count(r.statistics?.viewers?.value),comments:count(r.statistics?.comments?.value),url:'https://live.nicovideo.jp/watch/'+program});
+  rows.push({program,title:str(p.title),startedAt:at,endedAt:end&&end>=at&&end<=now?end:null,live:!ended,visitors:count(r.statistics?.viewers?.value),comments:count(r.statistics?.comments?.value),thumbnailUrl:nicoHistoryThumbnail298(r),url:'https://live.nicovideo.jp/watch/'+program});
  }
  return {name:str(payload.data.programsList.find(r=>String(r.programProvider?.programProviderId?.value)===expected)?.programProvider?.name,100),rows,hasNext:payload.data.hasNext===true,source:'ニコニコ公式公開番組履歴'};
 }
