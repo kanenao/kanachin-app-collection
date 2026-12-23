@@ -45,7 +45,7 @@ small,.note,details{font-size:13px;color:#48617b}.note{line-height:1.75}details 
 <details><summary>自宅接続キー（認証エラー時のみ）</summary><p>自宅PCのランキングサーバーフォルダー内の <code>data/reporter-link-key.txt</code> を開き、64文字のキーをここに入力してください。このキーはチャットに貼らないでください。</p><input type="password" id="homeKey321" autocomplete="off" maxlength="64" aria-label="自宅接続キー"></details>
 <div class="actions"><button id="issue">接続キーを発行</button><button class="stop" id="revoke">接続を解除</button></div>
 <input readonly id="deviceToken" type="password" autocomplete="off" hidden aria-label="自動取材の接続キー">
-<button hidden id="copyToken">キーをコピー</button><p id="deviceMsg" role="status"></p>
+<div class="actions"><button type="button" hidden id="copyToken">キーをコピー</button><button type="button" hidden id="showToken" aria-pressed="false">キーを表示・選択</button></div><p id="deviceMsg" role="status"></p>
 </details>
 </section>
 <section>
@@ -269,15 +269,25 @@ async function device(issue){
  by('issue').disabled=by('revoke').disabled=true;
  try{
   const data=await api({action:issue?'agent-issue':'agent-revoke'});
-  input.value=data.token||'';input.hidden=by('copyToken').hidden=!input.value;
-  by('deviceMsg').textContent=issue?'キーはこの画面で一度だけ取得できます。':'接続を解除しました。';
+  input.type='password';input.value=data.token||'';input.hidden=by('copyToken').hidden=by('showToken').hidden=!input.value;
+  by('showToken').textContent='キーを表示・選択';by('showToken').setAttribute('aria-pressed','false');
+  by('deviceMsg').textContent=issue?'キーはこの画面で一度だけ取得できます。コピーできない時は「キーを表示・選択」を使ってください。':'接続を解除しました。';
  }catch(e){by('deviceMsg').textContent=errors[e.message]||'通信できませんでした。しばらくしてから再試行してください。';}
  finally{by('issue').disabled=by('revoke').disabled=false;}
 }
 by('issue').onclick=()=>device(true);by('revoke').onclick=()=>device(false);
+function selectDeviceToken328(){const input=by('deviceToken');input.focus();input.select();try{input.setSelectionRange(0,input.value.length);}catch{}}
+by('showToken').onclick=()=>{
+ const input=by('deviceToken'),show=input.type==='password';if(!input.value)return;
+ input.type=show?'text':'password';by('showToken').textContent=show?'キーを隠す':'キーを表示・選択';by('showToken').setAttribute('aria-pressed',String(show));
+ if(show){selectDeviceToken328();by('deviceMsg').textContent='選択されたキーを Ctrl+C でコピーし、PowerShellに貼り付けてください。公開・共有しないでください。';}
+};
 by('copyToken').onclick=async()=>{
- try{await navigator.clipboard.writeText(by('deviceToken').value);by('deviceMsg').textContent='コピーしました。取材プログラムに貼り付けてください。';}
- catch{by('deviceMsg').textContent='ブラウザのクリップボード権限を確認してください。';}
+ const input=by('deviceToken');if(!input.value)return;
+ const done=()=>{by('deviceMsg').textContent='コピーしました。取材プログラムに貼り付けてください。';};
+ try{if(!navigator.clipboard?.writeText)throw Error('clipboard');await navigator.clipboard.writeText(input.value);done();return;}catch{}
+ try{selectDeviceToken328();if(document.execCommand&&document.execCommand('copy')){done();return;}}catch{}
+ by('deviceMsg').textContent='自動コピーできません。「キーを表示・選択」を押し、Ctrl+Cでコピーしてください。';
 };
 by('refresh').onclick=refresh;by('service').onchange=filter;by('query').oninput=filter;by('program').onchange=choose;
 by('share').onclick=share;by('stop').onclick=()=>stop('取材を停止しました。掲載済みの記事は個別に取り下げられます。');

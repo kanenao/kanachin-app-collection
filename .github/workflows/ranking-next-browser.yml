@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/ai-backup.test.mjs
+      - run: node tests/live-reporter-copy-328.cjs
       - name: Test local AI reporting rotation and media sampling
         run: |
           if ! command -v ffmpeg >/dev/null; then
