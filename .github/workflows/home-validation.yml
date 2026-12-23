@@ -24,6 +24,8 @@ jobs:
         run: node tests/home-archive-309.cjs
       - name: Validate downtime recovery
         run: node tests/downtime-recovery-315.cjs
+      - name: Validate official ended event recovery
+        run: node tests/ended-events-318.cjs
       - name: Decode verified original source
         run: |
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/base.zip
