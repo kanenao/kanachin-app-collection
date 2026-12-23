@@ -69,7 +69,8 @@ const core=fs.readFileSync('rankings/v23.html','utf8').split('<script id="rankin
 const reports=vm.runInNewContext(core+';((d,f,t)=>{liveDesk=d;return journalismItems(null,f,"nico",t);})',{URL,Date});
 const shown=reports(doc,frame,now);
 assert.equal(shown.news[0].media,true);assert.match(shown.papers[0].body,/ゲーム画面/);assert.equal(shown.papers[0].evidence.length,3);
-assert.equal(reports(doc,{...frame,stale:true},now).papers.length,0);
+const staleReports=reports(doc,{...frame,stale:true},now).papers;
+assert.equal(staleReports.length,1);assert.notEqual(staleReports[0].media,true);assert.match(staleReports[0].body,/現在の配信状態・順位は未確認/);assert.match(staleReports[0].body,/映像・音声・コメント本文は未分析/);
 assert.equal(reports(doc,{...frame,entries:[{...frame.entries[0],startedAt:start+1}]},now).papers.some(x=>x.media),false);
 const approval={...show,...result.draft,action:'approve',confirmed:true,at:now};
 assert.equal((await (await send({...approval,at:now-1})).json()).error,'expired');
