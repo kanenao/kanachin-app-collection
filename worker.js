@@ -7,7 +7,7 @@ import {kickObservationInput,nextKickObservations,publicKickObservations,saveKic
 import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter.html";
-import { reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
+import { agentRoute, reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
@@ -2936,7 +2936,8 @@ async function liveReporterRequest(request,env,ctx){
   comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,
    publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl})
  };
- try{return await reportRoute(request,io);}catch{return adminResponse('{"error":"unavailable"}',503,{'content-type':'application/json'});}
+ const handler=new URL(request.url).pathname==='/api/live-reporter-agent'?agentRoute:reportRoute;
+ try{return await handler(request,io);}catch{return adminResponse('{"error":"unavailable"}',503,{'content-type':'application/json'});}
 }
 async function liveDeskResponse(request,env,ctx){
  if(request.method!=="GET")return new Response(null,{status:405,headers:{allow:"GET"}});
@@ -3019,7 +3020,7 @@ async function creatorOfficialRoute292(request){
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))];jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
- if(url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
+ if(url.pathname==="/api/live-reporter-agent"||url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);

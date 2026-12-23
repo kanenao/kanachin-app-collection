@@ -1349,7 +1349,7 @@ function pressTimeline(x){const start=x.context?.startedAt,end=x.at;if(!Number.i
 function liveReports(frame,p,now){
  if(!Array.isArray(liveDesk?.reports)||!validFrame(frame,now)||staleFrame(frame,now))return [];
  const rows=[];
- for(const item of liveDesk.reports.slice(0,12)){
+ for(const item of liveDesk.reports.slice(0,26)){
   if(!item||item.p!==p||!validId(p,item.id)||!Number.isSafeInteger(item.at)||item.at>now+5000||item.at<item.start||item.expires!==item.at+300000||item.expires<=now)continue;
   const matches=frame.entries.filter(r=>r?.id===item.id);
   const r=matches[0];
@@ -1360,10 +1360,10 @@ function liveReports(frame,p,now){
   if(![item.headline,item.news,item.paper].every(value=>typeof value==='string'&&value.trim()&&value.length<=1000))continue;
   const name=safeText(r.name,100)||r.id,approved=item.approved===true;
   const article={id:r.id,name,title:safeText(r.title,250),context,at:item.at,auto:!approved,approvedAt:item.approvedAt,
-   media:true,category:'配信の展開',headline:name+'　'+item.headline,model:'Whisper ＋ Llama 4 Scout',
+   media:true,category:'配信の展開',headline:name+'　'+item.headline,model:item.model==='Whisper ＋ Ollama（自宅PC）'?item.model:'Whisper ＋ Llama 4 Scout',
    url:p==='nico'?'https://live.nicovideo.jp/watch/'+r.id:'https://kick.com/'+r.id,
    thumbnail:thumbnailUrl(p,{...r,home:frame.home===true}),evidence,
-   newsReason:'映像2枚・約12秒のタブ音声・同じ時間帯の公開コメントを分析。'+(approved?'管理者が原稿を確認しました。':'自動分類に基づく非公式の要約です。誤認識の可能性があります。')};
+   newsReason:'映像2枚・約12秒の配信音声・同じ時間帯の公開コメントを分析。'+(approved?'管理者が原稿を確認しました。':'自動分類に基づく非公式の要約です。誤認識の可能性があります。')};
   rows.push({news:{...article,body:item.news},paper:{...article,body:item.paper}});
  }
  return rows;
