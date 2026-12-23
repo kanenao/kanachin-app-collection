@@ -1,3 +1,4 @@
+import {saveCreatorDirectory307} from './creator-search.mjs';
 // Public creator identity and observed programme records. Never key by display name.
 const uid=x=>/^[1-9]\d{0,14}$/.test(String(x??''))?String(x):'';
 const slug=x=>typeof x==='string'&&/^[a-z0-9_-]{1,40}$/.test(x);
@@ -29,7 +30,7 @@ export function creatorObservation292(p,frame,now=Date.now()){
   const metrics={};const add=(k,v)=>{if(count(v)!==null)metrics[k]=v;};
   if(p==='nico'){for(const k of ['visitors','comments','gift','advertising'])add(k,r[k]);if(Number.isSafeInteger(r.nicoConcurrentEstimate?.at)&&r.nicoConcurrentEstimate.at>=start&&r.nicoConcurrentEstimate.at<=now&&now-r.nicoConcurrentEstimate.at<=180000)add('estimatedConcurrent',r.nicoConcurrentEstimate.value);}
   else{add('viewers',r.viewers);const t=stamp(r.webhookChatSampledAt);if(r.chatSubscriptionVerified&&Number.isSafeInteger(t)&&t>=start&&t<=now&&now-t<=45000){if(r.webhookChatWindowSeconds===30)add('receivedComments30',r.webhookChatReceived);if(r.webhookActiveWindowSeconds===600)add('active600',r.webhookActiveReceived);}}
-  const image=p==='kick'&&/^https:\/\/files\.kick\.com\/images\/user\/\d+\/profile_image\/[a-zA-Z0-9_./-]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s]*)?$/.test(r.profilePicture||'')?r.profilePicture:'';
+  const image=p==='kick'&&/^https:\/\/files\.kick\.com\/images\/user\/\d+\/profile_image\/[a-zA-Z0-9_./-]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s]*)?$/.test(r.profilePicture||'')?r.profilePicture:p==='nico'&&/^https:\/\/(?:img\.nicoprofile\.nimg\.jp|secure-dcdn\.cdn\.nimg\.jp)\/[^<>\s]+$/.test(r.publicProfile?.avatar||'')?r.publicProfile.avatar:'';
   return [{platform:p,creator,program:r.id,slug:p==='kick'?r.id:'',name:str(r.name,100)||r.id,title:str(r.title),startedAt:start,at,rank:i+1,metrics,avatar:image}];
  });
  // Save comparable per-program rankings at each observed snapshot, independently of creator/day aggregates.
@@ -63,7 +64,7 @@ export async function saveCreatorObservations292(storage,p,rows,now=Date.now()){
   write[k]={platform:p,creator:q.creator,program:q.program,slug:q.slug,name:q.name,title:q.title,avatar:q.avatar||prev?.avatar||'',startedAt:prev?.startedAt??q.startedAt,firstSeen:prev?.firstSeen??q.at,lastSeen:q.at,samples:(prev?.samples||0)+1,bestRank:Math.min(prev?.bestRank??q.rank,q.rank),lastRank:q.rank,metrics,rankings};
   saved++;
  }
- if(saved){write[throttle]=now;await storage.put(write);}return saved;
+ if(saved){write[throttle]=now;await storage.put(write);await saveCreatorDirectory307(storage,p,Object.values(write).filter(r=>r?.creator),now);}return saved;
 }
 export function validCreatorCursor292(p,id,c){return typeof c==='string'&&c.startsWith(prefix(p,id))&&/^\d{15}$/.test(c.slice(prefix(p,id).length));}
 export async function readCreatorRecords292(storage,p,id,cursor=null,now=Date.now()){
