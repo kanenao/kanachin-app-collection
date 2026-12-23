@@ -34,6 +34,7 @@
 <div id="pane-gift" class="tab-pane" role="tabpanel" aria-labelledby="tab-gift" hidden>
 <section class="panel"><div class="section-head"><h2>🎁 ギフト・ニコニ広告の保存累計</h2><button id="giftRefresh302" class="btn" type="button">再取得</button></div><div id="giftSupport302" class="chart-pad metrics"></div><p class="info" id="giftStatus302" role="status">取得中…</p></section>
 <section class="panel" id="giftParticipation305"><div class="section-head"><h2>🏆 公式ギフト・広告イベント｜全参加履歴</h2><span class="badge">無期限保存</span></div><p class="info">現在参加中のイベントも、以前参加していた終了・開催状況未確認のイベントも同じ一覧に表示します。取得済みの順位・ポイントは保持し、公式確定順位と最終観測順位を区別します。</p><p class="chart-source" id="giftParticipationCount305" role="status"></p><div id="giftEvents305" class="chart-pad"></div><div class="foot"><button id="giftMore302" class="btn" type="button" hidden>さらに過去のイベント</button></div></section>
+<section class="panel" id="officialAchievement321"><div class="section-head"><h2>🏅 ニコニコ公式ユーザー実績｜イベント履歴</h2><a id="achievementSource321" class="btn" target="_blank" rel="noopener noreferrer" hidden>公式実績ページ ↗</a></div><p class="info">ニコニコ公式が公開している本人の実績です。受賞・入賞、スコア達成、スピードランキング、トップサポーター、参加記録を区別します。ランキングサーバーの観測順位・累計ポイントとは別の記録です。</p><p id="achievementStatus321" class="chart-source" role="status">取得待ち</p><div id="achievementRows321" class="chart-pad" style="max-height:560px;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere" role="region" aria-label="ニコニコ公式イベント実績" tabindex="0"></div><div class="foot"><button id="achievementMore321" class="btn" type="button" hidden>さらに過去の公式実績</button> <button id="achievementRefresh321" class="btn" type="button">再取得</button></div></section>
 <section class="panel" id="giftArchive306"><div class="section-head"><h2>保存履歴｜ギフト・イベント・累計</h2><span class="badge">無期限保存</span></div><p class="info">3種類を同時に表示します。取得・保存済みの全履歴を種類ごとにさかのぼれます。各一覧は個別にスクロールできます。</p><div class="chart-pad gift-archive-grid306">
 <section class="gift-archive-group306" data-kind="gift"><h3>🎁 受信ギフト履歴</h3><p id="giftArchiveStatus306-gift" class="chart-source" role="status">取得中…</p><div id="giftArchiveRows306-gift" class="gift-archive-list306" role="region" aria-label="受信ギフト履歴" tabindex="0"></div><button id="giftArchiveMore306-gift" class="btn" type="button" hidden>さらに過去のギフト</button><button id="giftArchiveRetry306-gift" class="btn" type="button" hidden>再取得</button></section>
 <section class="gift-archive-group306" data-kind="event"><h3>🏆 イベント順位・ポイント履歴</h3><p id="giftArchiveStatus306-event" class="chart-source" role="status">取得中…</p><div id="giftArchiveRows306-event" class="gift-archive-list306" role="region" aria-label="イベント順位・ポイント履歴" tabindex="0"></div><button id="giftArchiveMore306-event" class="btn" type="button" hidden>さらに過去のイベント順位</button><button id="giftArchiveRetry306-event" class="btn" type="button" hidden>再取得</button></section>
@@ -127,7 +128,7 @@ function selectTab294(key,{focus=false,load=true}={}){
  tab294=key;for(const b of document.querySelectorAll('.creator-tabs [role=tab]')){const selected=b.dataset.tab===key;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;$('pane-'+b.dataset.tab).hidden=!selected;if(selected&&focus)b.focus();}
  if(key==='current'){renderCurrent294();if(load&&p==='kick'&&(!insight294||Date.now()-insightAt294>30000))void loadInsights294();}
  if(key==='raid'){renderRaids294();if(load&&(!insight294||Date.now()-insightAt294>30000))void loadInsights294();}
- if(key==='stats')renderStats294();if(key==='history')syncArchive297();if(key==='gift'&&load&&(!giftData302||Date.now()-giftAt302>60000))void loadGift302();
+ if(key==='stats')renderStats294();if(key==='history')syncArchive297();if(key==='gift'&&load&&(!giftData302||Date.now()-giftAt302>60000))void loadGift302();if(key==='gift'&&load&&!achievementLoaded321)void loadAchievement321();
 }
 for(const b of document.querySelectorAll('.creator-tabs [role=tab]')){b.addEventListener('click',()=>selectTab294(b.dataset.tab));b.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...document.querySelectorAll('.creator-tabs [role=tab]:not([hidden])')],i=tabs.indexOf(b),n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length;e.preventDefault();selectTab294(tabs[n].dataset.tab,{focus:true});});}
 function renderCurrent294(){
@@ -272,6 +273,35 @@ function giftEventCard302(r){
  const phase=r.period==='active'?'開催中・参加記録あり':r.period==='ended'?'終了':r.period==='upcoming'?'開催予定':'開催状況未確認';copy.append(node('span',r.metric==='advertising'?'ニコニ広告':'ギフト','badge'),node('span',phase,'badge'+(r.period==='active'?' live':'')),node('br'),title);head.append(copy);box.append(head);
  const grid=node('div',null,'metrics');grid.append(metric(r.latestCurrent?'現在の観測順位':'最終観測順位',fmt(r.rank),'位',date(r.at)),metric('観測ポイント',fmt(r.points),'pt'),metric('最高観測順位',fmt(r.bestRank),'位'),metric('観測最大ポイント',fmt(r.peakPoints),'pt'));if(Number.isSafeInteger(r.finalRank))grid.append(metric('公式確定順位',fmt(r.finalRank),'位',fmt(r.finalPoints)+' pt'));box.append(grid,node('p','観測 '+date(r.firstAt)+' ～ '+date(r.at)+(r.end?' ｜ 開催終了 '+date(r.end):''),'chart-source'));if(r.period==='ended'&&!Number.isSafeInteger(r.finalRank))box.append(node('p','終了済み・公式の最終確定順位は未確認。取得できた観測順位を表示しています。','muted'));if(r.period==='active'&&!r.latestCurrent)box.append(node('p','最新順位は未確認。最後に保存した参加記録を表示しています。','muted'));return box;
 }
+const achievementRowsMap321=new Map(),achievementPages321=new Map();let achievementLoaded321=false,achievementPage321=0,achievementTotal321=0,achievementNext321=false,achievementBusy321=false,achievementError321=false,achievementStale321=false;
+const achievementLabels321={rank:'受賞・入賞順位',score:'スコア達成',speed:'スピードランキング',supporter:'トップサポーター',participation:'参加記録',other:'その他イベント実績'};
+function achievementRecordLink321(url){return typeof url==='string'&&(/^(?:https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}(?:\.html)?|https:\/\/live\.nicovideo\.jp\/watch\/lv\d{5,15}|https:\/\/koken\.nicovideo\.jp\/campaign\/event\/[a-z0-9_-]{2,110})$/).test(url)?url:null;}
+function renderAchievement321(){
+ const rows=$('achievementRows321'),status=$('achievementStatus321');rows.replaceChildren();const user=p==='nico'&&/^u[1-9]\d{0,14}$/.test(id);
+ $('officialAchievement321').hidden=!user;if(!user)return;
+ const link=$('achievementSource321');link.hidden=false;link.href='https://www.nicovideo.jp/user/'+id.slice(1)+'/achievement';
+ const ordered=[...achievementRowsMap321.values()].sort((a,b)=>b.at-a.at||b.id.localeCompare(a.id));
+ for(const r of ordered){const card=node('article',null,'gift-event302');card.dataset.category321=r.category;const text=node('div'),title=node('b',r.title),url=achievementRecordLink321(r.url);if(url){const a=node('a',r.title);a.href=url;a.target='_blank';a.rel='noopener noreferrer';title.replaceChildren(a);}
+  text.append(node('span',achievementLabels321[r.category],'badge'),node('br'),title,node('br'),node('small',new Date(r.at).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})+' 獲得','muted'));
+  if(Number.isSafeInteger(r.rank)&&r.rank>0)text.append(node('p',(r.category==='participation'?'参加順位':r.category==='speed'?'スピード順位':r.category==='supporter'?'サポーター順位':'公式掲載順位')+'：'+fmt(r.rank)+'位'));
+  if(Number.isSafeInteger(r.threshold)&&r.threshold>0)text.append(node('p',(r.category==='speed'?'対象スコア':'達成スコア')+'：'+fmt(r.threshold)+' pt（実績条件）'));
+  if(r.rank==null&&typeof r.result==='string'&&r.result)text.append(node('p','公式結果：'+r.result));card.append(text);rows.append(card);
+ }
+ const seen=[...achievementPages321.values()].reduce((n,v)=>n+v,0);
+ if(!ordered.length&&!achievementBusy321)rows.append(node('p',achievementError321?'公式実績を取得できません。未取得は参加実績0件を意味しません。':achievementLoaded321?'取得範囲にイベント実績はありません。':'公式実績を取得しています。','empty'));
+ status.textContent=(achievementStale321?'前回取得済み公式実績 ／ ':'')+(achievementLoaded321?'イベント実績 '+fmt(ordered.length)+'件表示 ／ 全実績 '+fmt(seen)+' / '+fmt(achievementTotal321)+'件を確認済み（イベント以外も含む）':'公式実績の取得待ち')+(achievementBusy321?' ／ 取得中…':achievementError321?' ／ 再取得待ち':'')+(achievementLoaded321&&!achievementNext321?' ／ 公開一覧の最終ページまで確認':'');
+ $('achievementMore321').hidden=!achievementNext321;$('achievementMore321').disabled=$('achievementRefresh321').disabled=achievementBusy321;
+}
+async function loadAchievement321(older=false){
+ if(p!=='nico'||!/^u[1-9]\d{0,14}$/.test(id)){renderAchievement321();return;}
+ if(achievementBusy321||older&&!achievementNext321)return;achievementBusy321=true;renderAchievement321();
+ const page=older?achievementPage321+1:1;
+ try{const d=await api('/api/creator-achievements',{platform:'nico',id,page});if(d?.status!=='ok'||d.user!==id||d.page!==page||!Array.isArray(d.rows)||!Number.isSafeInteger(d.officialTotal)||d.officialTotal<0||!Number.isSafeInteger(d.rawCount)||d.rawCount<0||d.rawCount>100)throw Error('public achievement');
+  if(!older){achievementRowsMap321.clear();achievementPages321.clear();achievementStale321=false;}for(const r of d.rows.slice(0,100))if(r&&/^\d{1,16}$/.test(r.id||'')&&typeof r.title==='string'&&r.title.length<=240&&Object.hasOwn(achievementLabels321,r.category)&&Number.isSafeInteger(r.at)&&r.at>0&&r.at<=Date.now()+86400000)achievementRowsMap321.set(r.id,r);
+  achievementPages321.set(page,d.rawCount);achievementLoaded321=true;achievementPage321=page;achievementTotal321=d.officialTotal;achievementNext321=d.hasNext===true;achievementError321=false;achievementStale321=achievementStale321||d.stale===true;
+ }catch{achievementError321=true;}finally{achievementBusy321=false;renderAchievement321();}
+}
+$('achievementMore321').onclick=()=>loadAchievement321(true);$('achievementRefresh321').onclick=()=>loadAchievement321();
 function renderGift302(){
  if(p!=='nico')return;const d=giftData302||{},support=$('giftSupport302'),events=$('giftEvents305'),recent=$('giftRecent302');
  support.replaceChildren();events.replaceChildren();recent.replaceChildren();
