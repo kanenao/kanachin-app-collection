@@ -8,6 +8,8 @@ on:
       - 'tests/ranking-admin.test.mjs'
       - 'tests/admin-unification-322.mjs'
       - 'tests/admin-unification-browser-322.cjs'
+      - 'tests/ranking-acquisition-325.cjs'
+      - 'rankings/ranking-acquisition-325.cjs'
       - 'worker.js'
       - '.github/workflows/ranking-admin-validation.yml'
 permissions:
@@ -23,4 +25,5 @@ jobs:
       - run: node tests/ranking-admin.test.mjs
       - run: node tests/admin-unification-322.mjs
       - run: node tests/admin-budget-314.cjs
+      - run: node tests/ranking-acquisition-325.cjs
       - run: node --check rankings/ranking-admin.mjs
