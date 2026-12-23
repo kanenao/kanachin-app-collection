@@ -1,0 +1,10 @@
+import {strict as assert} from 'node:assert';import fs from 'node:fs';import vm from 'node:vm';
+const source=fs.readFileSync('worker.js','utf8');const raw=source.slice(source.indexOf('async function liveDeskResponse('),source.indexOf('const HOME_ARCHIVE_PRIMARY308'));
+const json=(v,status=200)=>new Response(JSON.stringify(v),{status});
+const req=new Request('https://example.org/api/live-ai-desk');
+const test=async(home,desk,cacheBroken=false)=>{const ctx={waitUntil(){}};const run=vm.runInNewContext(raw+';liveDeskResponse',{URL,Request,Response,Promise,setTimeout,json,reporterPublic321:'/api/reporter-public-321',HOME_RANKING_ORIGIN:'https://home.example',fetchBounded:home,deskHub:()=>({fetch:desk}),caches:{default:{match:async()=>{if(cacheBroken)throw Error('cache');return null;},put:async()=>{}}}});return run(req,{},ctx);};
+const fail=async()=>{throw Error('HTTP 503');},ok=async(url,options)=>{assert.equal(url,'https://home.example/api/reporter-public-321');assert.equal(options.headers.accept,'application/json');return '[]';};
+let r=await test(ok,fail,true);assert.equal(r.status,200);assert.deepEqual(await r.json(),{status:'waiting',plans:{},changes:{},reports:[],reportStorage:'home'});
+r=await test(fail,fail);assert.equal(r.status,503);assert.deepEqual(await r.json(),{status:'unavailable',reportStorage:'unavailable',reportError:'http-503'});
+r=await test(fail,async()=>json({status:'ok',plans:{nico:{}}}));assert.equal(r.status,200);assert.equal((await r.json()).reportStorage,'unavailable');
+console.log('Home published reporter survives cache or DO outage; diagnostic status validated.');

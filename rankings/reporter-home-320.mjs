@@ -13,7 +13,7 @@ export async function relayReporter320(origin,secret,action,payload,fetcher=fetc
  const body=JSON.stringify({action,payload}),at=String(Date.now()),nonce=crypto.randomUUID();
  if(new TextEncoder().encode(body).length>65536)throw Error('report request size');
  const signature=await reporterSignature320(secret,body,at,nonce);
- const res=await fetcher(origin+reporterPath320,{method:'POST',headers:{'content-type':'application/json','x-report-time':at,'x-report-nonce':nonce,'x-report-signature':signature},body,redirect:'error',signal:AbortSignal.timeout(8000)});
+ const res=await fetcher(origin+reporterPath320,{method:'POST',headers:{accept:'application/json','content-type':'application/json','x-report-time':at,'x-report-nonce':nonce,'x-report-signature':signature},body,redirect:'manual',signal:AbortSignal.timeout(8000)});
  if(!res.ok)throw Error(res.status===401?'homekey':'storage');
  const data=await res.json();
  if(action==='read'?!Array.isArray(data):!data||typeof data!=='object'||Array.isArray(data))throw Error('home reporter response');

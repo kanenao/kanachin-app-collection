@@ -2986,25 +2986,25 @@ async function liveReporterRequest(request,env,ctx){
 }
 async function liveDeskResponse(request,env,ctx){
  if(request.method!=="GET")return new Response(null,{status:405,headers:{allow:"GET"}});
- try{
-  const url=new URL(request.url);
-  const key=new Request(new URL("/__cache/live-ai-desk-v321",url.origin));
-  const cached=await caches.default.match(key);
-  if(cached)return cached;
-  const [desk,reports]=await Promise.allSettled([
-   (async()=>{const r=await deskHub(ctx).fetch("https://internal/desk-read");if(!r.ok)throw Error('desk');return r.json();})(),
-   (async()=>{const r=await fetch(HOME_RANKING_ORIGIN+reporterPublic321,{redirect:'error',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('home reporter unavailable');const d=await r.json();if(!Array.isArray(d))throw Error('report format');return d;})()
-  ]);
-  if(desk.status==='rejected'&&reports.status==='rejected')return json({status:'unavailable'},503,'no-store');
-  const d={...(desk.status==='fulfilled'?desk.value:{status:'waiting',plans:{},changes:{}}),reports:reports.status==='fulfilled'?reports.value:[],reportStorage:reports.status==='fulfilled'?'home':'unavailable'};
-  // A visit can wake a cold production desk. The same global lease covers cron.
-  if(desk.status==='fulfilled'&&url.hostname==="kanachin-app-collection.kanenao0224.workers.dev" && (!d.at || Date.now()-d.at>240000)){
-   ctx.waitUntil(refreshLiveDesk(env,ctx).catch(()=>{}));
-  }
-  const response=json(d,200,"public, max-age=15");
-  ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));
-  return response;
- }catch{return json({status:"unavailable"},503,"no-store");}
+ const url=new URL(request.url),key=new Request(new URL("/__cache/live-ai-desk-v323",url.origin));
+ try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
+ // Home is the primary reporter store. Its public endpoint returns only
+ // published articles; Cloudflare desk failure cannot block them.
+ const homePromise=(async()=>{
+  try{const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+reporterPublic321,{headers:{accept:'application/json'}},131072));if(!Array.isArray(d))return {error:'format'};return {rows:d};}
+  catch(e){const code=/^HTTP (\d{3})$/.exec(e.message||'')?.[1];return {error:code?'http-'+code:'connection'};}
+ })();
+ const deskPromise=Promise.race([
+  (async()=>{try{const r=await deskHub(ctx).fetch("https://internal/desk-read");if(!r.ok)return null;const d=await r.json();return d&&typeof d==='object'&&['ok','waiting'].includes(d.status)?d:null;}catch{return null;}})(),
+  new Promise(resolve=>setTimeout(()=>resolve(null),2500))
+ ]);
+ const [home,desk]=await Promise.all([homePromise,deskPromise]);
+ if(!home.rows&&!desk)return json({status:'unavailable',reportStorage:'unavailable',reportError:home.error},503,'no-store');
+ const d={...(desk||{status:'waiting',plans:{},changes:{}}),reports:home.rows||[],reportStorage:home.rows?'home':'unavailable',...(home.error?{reportError:home.error}:{})};
+ if(desk&&url.hostname==="kanachin-app-collection.kanenao0224.workers.dev"&&(!d.at||Date.now()-d.at>240000))try{ctx.waitUntil(refreshLiveDesk(env,ctx).catch(()=>{}));}catch{}
+ const response=json(d,200,"public, max-age=15");
+ try{ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));}catch{}
+ return response;
 }
 
 const HOME_ARCHIVE_PRIMARY308=true;
