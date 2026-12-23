@@ -14,7 +14,7 @@ ffmpeg -version
 ```
 
 2. [管理画面](https://kanachin-app-collection.kanenao0224.workers.dev/admin) にログインし、[配信取材室](https://kanachin-app-collection.kanenao0224.workers.dev/admin/live-reporter) で「全番組の自動取材を設定」を開きます。接続キーを発行し、自宅PCの取材プログラムの入力欄にだけ貼り付けます。キーは30日間有効で、発行し直すと以前のキーは無効になります。ブラウザのタブ共有や番組ごとの操作は不要です。
-3. 取材、AI分析、掲載が許可された公開番組のみを対象にします。全対象の許可を確認済みの場合、次のコマンドで連続巡回を開始します。個別に選ぶ場合は `all` を `nico:lv123456,kick:channel` のように置き換えてください。既定のWhisperモデルはbaseです。初回起動後は端末を開いたままにします。停止するには Ctrl+C を押します。
+3. Windowsでは同じフォルダーに置いた `start-reporter.cmd` をダブルクリックする方法も利用できます。取材・掲載の許可を確認して YES と入力し、取材室で接続キーをコピー後、Enterを押すとクリップボードから読み込みます。キーは表示・保存されません。取材、AI分析、掲載が許可された公開番組のみを対象にします。全対象の許可を確認済みの場合、次のコマンドで連続巡回を開始します。個別に選ぶ場合は `all` を `nico:lv123456,kick:channel` のように置き換えてください。既定のWhisperモデルはbaseです。初回起動後は端末を開いたままにします。停止するには Ctrl+C を押します。
 
 ```powershell
 .\.reporter\Scripts\python.exe .\live-report-agent.py --targets all --authorized
