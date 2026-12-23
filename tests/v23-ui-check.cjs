@@ -385,9 +385,18 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    kick.fetchedAt=new Date().toISOString();kick.entries[0].webhookChatSampledAt=kick.fetchedAt;
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
+   // #295: a nested vertical Kick menu used to stretch all horizontal mobile tabs to ~400px.
+   await page.locator('#kiNav').waitFor();
+   const menu295=await page.evaluate(()=>{const n=document.querySelector('.nav'),k=document.querySelector('#kiNav');return {height:n.offsetHeight,button:n.querySelector('button').offsetHeight,scroll:n.scrollWidth,width:n.clientWidth,kickHeight:k.offsetHeight,kickScroll:k.scrollWidth,kickWidth:k.clientWidth,kickDisplay:getComputedStyle(k).display,sibling:n.nextElementSibling===k};});
+   assert.ok(menu295.sibling,JSON.stringify(menu295));
+   if(width<=650){assert.ok(menu295.height<=64&&menu295.button<=64&&menu295.kickHeight<=75,JSON.stringify(menu295));assert.ok(menu295.scroll>menu295.width&&menu295.kickScroll>menu295.kickWidth,JSON.stringify(menu295));}
+   else assert.equal(menu295.kickDisplay,'grid');
+
    const kickCard=page.locator('#rows>li').filter({has:page.locator('a[href="https://kick.com/kicktest"]')}).first();
    assert.match(await kickCard.locator('.account-identity>a').getAttribute('href'),/rankings\/creator\?platform=kick&id=skicktest/);
    await kickCard.locator('.ki-symbol-stat[data-symbol-label="フォロワー"] b').filter({hasText:'4,321'}).waitFor();
+   // The desktop may first paint a cached frame while its next 10s poll is pending.
+   await kickCard.locator('.ki-symbol-stat[data-symbol-label="コメント"] b').filter({hasText:'12件 / 30秒（受信）'}).waitFor({timeout:20000});
    assert.match(await kickCard.locator('.ki-symbol-stat[data-symbol-label="コメント"] b').innerText(),/12件 \/ 30秒（受信）/);
    assert.match(await kickCard.locator('.ki-symbol-stat[data-symbol-label="アクティブ"] b').innerText(),/34人（受信）/);
    const kickSecond=page.locator('#rows>li').filter({has:page.locator('a[href="https://kick.com/kicksecond"]')}).first();
