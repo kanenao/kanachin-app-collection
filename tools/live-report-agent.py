@@ -37,7 +37,7 @@ http = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()
 def post(url, data, token=None):
     if url not in (API, OLLAMA) or bool(token) != (url == API):
         raise ValueError('endpoint')
-    headers = {'Content-Type': 'application/json'}
+    headers = {'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'KANACHIN-LIVE-Reporter/1.1'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
     req = urllib.request.Request(url, json.dumps(data).encode(), headers=headers)
@@ -162,7 +162,9 @@ def main():
         parser.error('ローカルの画像対応モデルを指定してください。')
     import numpy as np
     from faster_whisper import WhisperModel
-    token = os.environ.get('LIVE_REPORT_AGENT_TOKEN') or getpass.getpass('配信取材室の接続キー (非表示) > ')
+    token = (os.environ.get('LIVE_REPORT_AGENT_TOKEN') or getpass.getpass('配信取材室の接続キー (非表示) > ')).strip()
+    if not re.fullmatch(r'(?:[a-f0-9]{64}|v2\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{192})', token):
+        sys.exit('接続キーの形式が違います。配信取材室で発行した接続キーをコピーしてください。')
     api = lambda d: post(API, d, token)
     api({'action':'list'})
     asr = WhisperModel(args.whisper, device='cpu', compute_type='int8', cpu_threads=2)
@@ -197,4 +199,9 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     except urllib.error.HTTPError as error:
-        sys.exit('取材室への接続失敗 HTTP '+str(error.code))
+        try:
+            reason = json.loads(error.read(2048)).get('error')
+        except (ValueError, OSError, AttributeError):
+            reason = None
+        reason_label = {'auth':'接続キー未認証', 'input':'要求形式エラー', 'homekey':'自宅連携キー認証失敗', 'storage':'自宅保存の接続失敗', 'unavailable':'接続待ち'}.get(reason, '通信エラー')
+        sys.exit('取材室への接続失敗 HTTP '+str(error.code)+'（'+reason_label+'）')

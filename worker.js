@@ -2948,16 +2948,16 @@ async function refreshLiveDesk(env,ctx,snapshot292=null){
 }
 async function liveReporterRequest(request,env,ctx){
  const isAgent=new URL(request.url).pathname==='/api/live-reporter-agent';
- let link='',authorizedRequest=request;
+ let link='',agentToken;
  if(isAgent){
   const bearer=request.headers.get('authorization')?.match(/^Bearer (v2\..+)$/)?.[1];
-  if(bearer){const opened=await openAgent321(bearer,env.KICK_ADMIN_PASSWORD);if(!opened)return adminResponse('{"error":"auth"}',401,{'content-type':'application/json'});link=opened.link;const headers=new Headers(request.headers);headers.set('authorization','Bearer '+opened.token);authorizedRequest=new Request(request,{headers});}
+  if(bearer){const opened=await openAgent321(bearer,env.KICK_ADMIN_PASSWORD);if(!opened)return adminResponse('{"error":"auth"}',401,{'content-type':'application/json'});link=opened.link;agentToken=opened.token;}
  }else{
   const supplied=request.headers.get('x-home-reporter-key')||'';
   if(supplied){if(!/^[a-f0-9]{64}$/.test(supplied)||!await kickAdminAuthorized(request,env))return adminResponse('{"error":"auth"}',401,{'content-type':'application/json'});link=supplied;}
  }
  const io={
-  html:reportHtml,ai:env.AI,reply:adminResponse,authorized:()=>kickAdminAuthorized(request,env),
+  html:reportHtml,ai:env.AI,reply:adminResponse,agentToken,authorized:()=>kickAdminAuthorized(request,env),
   list:async()=>{
    const source=new Request(new URL('/api/home-ranking-data',request.url));
    const snapshot=await (await enhancedHomeRanking(source,ctx,env)).json();
@@ -2980,7 +2980,7 @@ async function liveReporterRequest(request,env,ctx){
  };
  const handler=isAgent?agentRoute:reportRoute;
  try{
-  const r=await handler(authorizedRequest,io);
+  const r=await handler(request,io);
   if(!isAgent&&link&&request.method==='POST'&&r.ok){const d=await r.clone().json();if(d.token)return adminResponse(JSON.stringify({...d,token:await sealAgent321(d.token,link,env.KICK_ADMIN_PASSWORD)}),200,{'content-type':'application/json'});}
   return r;
  }catch(e){return adminResponse(JSON.stringify({error:e.message==='homekey'?'homekey':'storage'}),503,{'content-type':'application/json'});}

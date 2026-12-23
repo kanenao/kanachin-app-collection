@@ -217,8 +217,8 @@ async function deviceStore(storage,action,payload,now){
 }
 export async function agentRoute(request,io){
  const json=(data,status=200)=>io.reply(JSON.stringify(data),status,{'content-type':'application/json; charset=utf-8'});
- const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
- if(request.method!=='POST'||request.headers.has('origin')||!token||!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'auth'},401);
+ const token=io.agentToken??request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+ if(request.method!=='POST'||request.headers.has('origin')||typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)||!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'auth'},401);
  const hash=await deviceId(token);
  const d=await readReportBody(request);
  if(!['list','comments','report'].includes(d?.action))return json({error:'input'},400);
