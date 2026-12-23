@@ -1484,7 +1484,7 @@ function pressEvidence(j,refs,started,observed){const labels={comments:'コメ�
 function pressArticleKey(x,p,kind){return JSON.stringify([p,kind,x.id,x.context?.startedAt,x.at,x.approvedAt,x.headline,x.body]);}
 function pressTimeline(x){const start=x.context?.startedAt,end=x.at;if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end)return [];const points=[{at:start,label:'放送開始'},{at:end,label:'記事の観測時点'}];for(const e of x.evidence||[]){if(!['comments','audio','video'].includes(e.key)||!Number.isSafeInteger(e.from)||!Number.isSafeInteger(e.to)||e.from<start||e.to<e.from||e.to>end)continue;points.push({at:e.from,label:e.label+'観測開始'},{at:e.to,label:e.label+'観測終了'});}return points.sort((a,b)=>a.at-b.at).reduce((out,p)=>{const prev=out.at(-1);if(prev?.at===p.at){if(!prev.labels.includes(p.label))prev.labels.push(p.label);}else out.push({at:p.at,labels:[p.label]});return out;},[]);}
 function reportChronology335(item){
- if(item?.precision!=='local-v1'||item.model!=='Whisper ＋ Ollama（自宅PC）'||!Array.isArray(item.chronology335))return [];
+ if(!['local-v1','local-v2'].includes(item?.precision)||item.model!=='Whisper ＋ Ollama（自宅PC）'||!Array.isArray(item.chronology335))return [];
  const seen=new Set(),rows=[];
  for(const x of item.chronology335.slice(0,6)){
   if(!x||!Number.isSafeInteger(x.at)||x.at<item.start||x.at>item.at||item.at-x.at>7*86400000||seen.has(x.at))continue;
@@ -1497,23 +1497,24 @@ function liveReports(frame,p,now){
  if(!Array.isArray(liveDesk?.reports)||!validFrame(frame,now)||staleFrame(frame,now))return [];
  const rows=[];
  for(const item of liveDesk.reports.slice(0,150)){
-  const precise=item?.precision==='local-v1'&&item?.model==='Whisper ＋ Ollama（自宅PC）';
+  const precise=['local-v1','local-v2'].includes(item?.precision)&&item?.model==='Whisper ＋ Ollama（自宅PC）',v2=precise&&item.precision==='local-v2';
   if(!item||item.p!==p||!validId(p,item.id)||!Number.isSafeInteger(item.at)||item.at>now+5000||item.at<item.start||item.expires!==item.at+(precise?1800000:300000)||item.expires<=now)continue;
   const matches=frame.entries.filter(r=>r?.id===item.id);
   const r=matches[0];
   if(matches.length!==1||r.held||r.stale||r.live===false||item.start!==safeStamp(r.startedAt,now))continue;
   const context=paperContext(r,p,frame,now);
   const local=item.model==='Whisper ＋ Ollama（自宅PC）',partial=local&&item.localPartial===true&&Array.isArray(item.coverage)&&item.coverage.length===2&&item.coverage.includes('video')&&item.coverage.includes('audio'),adjacent=local&&item.commentWindow==='adjacent';
-  const required=partial?['video','audio']:['video','audio','comments'];
+  const required=v2&&Array.isArray(item.coverage)?[...new Set(item.coverage.filter(k=>['video','audio','comments'].includes(k)))]:partial?['video','audio']:['video','audio','comments'];
+  if(v2&&(!required.some(k=>['audio','video'].includes(k))||item.sampleMs!==24000||!Array.isArray(item.precisionSources)||!item.precisionSources.some(k=>['audio','video'].includes(k)&&required.includes(k))))continue;
   const evidence=pressEvidence(item,required,item.start,item.at);
-  if(evidence.length!==required.length||evidence.some(e=>e.from==null||e.to==null||e.from<item.at-(adjacent&&e.key==='comments'?45000:22000)))continue;
+  if(evidence.length!==required.length||evidence.some(e=>e.from==null||e.to==null||e.from<item.at-(adjacent&&e.key==='comments'?45000:v2?24000:22000)))continue;
   if(![item.headline,item.news,item.paper].every(value=>typeof value==='string'&&value.trim()&&value.length<=1000))continue;
   const name=safeText(r.name,100)||r.id,approved=item.approved===true;
   const article={id:r.id,name,title:safeText(r.title,250),context,at:item.at,auto:!approved,approvedAt:item.approvedAt,
-   media:true,partial,precise,chronology335:reportChronology335(item),coverage:required,category:'配信の展開',headline:name+'　'+item.headline,model:item.model==='Whisper ＋ Ollama（自宅PC）'?item.model:'Whisper ＋ Llama 4 Scout',
+   media:true,partial:v2?required.length<3:partial,precise,chronology335:reportChronology335(item),coverage:required,category:'配信の展開',headline:name+'　'+item.headline,model:item.model==='Whisper ＋ Ollama（自宅PC）'?item.model:'Whisper ＋ Llama 4 Scout',
    url:p==='nico'?'https://live.nicovideo.jp/watch/'+r.id:'https://kick.com/'+r.id,
    thumbnail:thumbnailUrl(p,{...r,home:frame.home===true}),creatorRow:{id:r.id,userId:r.userId,channelId:r.channelId,providerKind:r.providerKind,profileUrl:r.profileUrl||r.publicProfile?.url,viewerBroadcasterId288:r.viewerBroadcasterId288},evidence,
-   newsReason:(precise?'具体的な映像・発話の記述をAIで照合した短区間の取材。観測後の配信内容は未確認。':'短区間の分類結果。具体的な話題は未確認。')+(partial?' コメント本文は未分析。':adjacent?' 取得時刻付近の公開コメントを分析（厳密な同時性は未確認）。':' 同じ時間帯の公開コメントを分析。')+(approved?'管理者が原稿を確認しました。':'自動分類に基づく非公式の要約です。誤認識の可能性があります。')};
+   newsReason:(precise?'具体的な映像・発話の記述をAIで照合した短区間の取材。観測後の配信内容は未確認。':'短区間の分類結果。具体的な話題は未確認。')+(!required.includes('comments')?' コメント本文は未分析。':adjacent?' 取得時刻付近の公開コメントを分析（厳密な同時性は未確認）。':' 同じ時間帯の公開コメントを分析。')+(approved?'管理者が原稿を確認しました。':'自動分類に基づく非公式の要約です。誤認識の可能性があります。')};
   rows.push({news:{...article,body:item.news},paper:{...article,body:item.paper}});
  }
  return rows.sort((a,b)=>Number(b.news.precise)-Number(a.news.precise)||b.news.at-a.news.at);

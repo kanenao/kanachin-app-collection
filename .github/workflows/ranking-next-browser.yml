@@ -22,6 +22,7 @@ jobs:
       - run: node tests/live-reporter-auto-330.mjs
       - run: node tests/live-reporter-precision-ui-333.cjs
       - run: node tests/live-reporter-chronology-335.mjs
+      - run: node tests/live-reporter-336.mjs
       - run: node tests/live-reporter-precision-333.mjs
       - name: Test local AI reporting rotation and media sampling
         run: |
@@ -32,6 +33,7 @@ jobs:
           python3 tests/live-report-agent-test.py
           python3 tests/live-report-agent-330.py
           python3 tests/live-report-agent-precision-333.py
+          python3 tests/live-report-agent-336.py
       - run: npm install --prefix /tmp/ranking-next-browser --no-audit --no-fund playwright@1.56.1
       - run: /tmp/ranking-next-browser/node_modules/.bin/playwright install --with-deps chromium
       - run: NODE_PATH=/tmp/ranking-next-browser/node_modules node tests/ranking-next-browser.cjs
