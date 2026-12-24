@@ -93,6 +93,12 @@ export async function matchOfficialRanks299(storage,p,id,handle,rows){
  return out;
 }
 const isoSeconds=x=>Number.isSafeInteger(x?.seconds)&&x.seconds>0?x.seconds*1000:null;
+// Official availability metadata only. Never obtain or store media URLs, cookies or recordings.
+export function nicoArchive356(r,live,now=Date.now()){
+ const t=r.timeshiftSetting,until=isoSeconds(t?.endTime),reservationDeadline=isoSeconds(t?.reservationDeadline);
+ const state=live?'live':t===null?'no-timeshift':!t?'unknown':t.status==='CLOSED'||until!==null&&until<=now?'expired':t.status==='OPENED'&&until!==null&&until>now?'available-period':t.status==='BEFORE_OPEN'?'scheduled':'unknown';
+ return {kind:'nico-timeshift',state,until,reservationDeadline,reservationRequired:t?.requirement==='RESERVATION',loginRequired:r.audienceLimitation?.loginLimitation==='LOGGED_IN',memberOnly:Array.isArray(r.features?.enabledList)&&r.features.enabledList.includes('MEMBER_ONLY'),checkedAt:now};
+}
 // Prefer the official listing's compact per-program image, not the provider's avatar.
 export function nicoHistoryThumbnail298(row){
  if(row?.socialGroup?.isSafeThumbnail?.value===false||row?.socialGroup?.isSafeThumbnail===false)return null;
@@ -115,7 +121,7 @@ export function nicoOfficialHistory292(payload,id,now=Date.now()){
   const p=r.program,owner=r.programProvider,program=r.id?.value,at=isoSeconds(p?.schedule?.beginTime),type=owner?.type;
   if(r.publicStatus!==0||String(owner?.programProviderId?.value)!==expected||!(id[0]==='u'?type==='COMMUNITY'||type==='USER':type==='CHANNEL'||type==='OFFICIAL')||!/^lv\d{5,15}$/.test(program||'')||!at||at>now||!['ENDED','ON_AIR'].includes(p?.schedule?.status))continue;
   const ended=p.schedule.status==='ENDED',end=ended?isoSeconds(p.schedule.endTime):null;
-  rows.push({program,title:str(p.title),startedAt:at,endedAt:end&&end>=at&&end<=now?end:null,live:!ended,visitors:count(r.statistics?.viewers?.value),comments:count(r.statistics?.comments?.value),thumbnailUrl:nicoHistoryThumbnail298(r),url:'https://live.nicovideo.jp/watch/'+program});
+  rows.push({program,title:str(p.title),startedAt:at,endedAt:end&&end>=at&&end<=now?end:null,live:!ended,visitors:count(r.statistics?.viewers?.value),comments:count(r.statistics?.comments?.value),thumbnailUrl:nicoHistoryThumbnail298(r),archive:nicoArchive356(r,!ended,now),url:'https://live.nicovideo.jp/watch/'+program});
  }
  return {name:str(payload.data.programsList.find(r=>String(r.programProvider?.programProviderId?.value)===expected)?.programProvider?.name,100),rows,hasNext:payload.data.hasNext===true,source:'ニコニコ公式公開番組履歴'};
 }
@@ -135,6 +141,6 @@ export function kickOfficialHistory292(html,id,handle,now=Date.now()){
  if(id[0]==='u'&&owner!==id.slice(1)||id[0]==='s'&&id.slice(1)!==handle)return null;
  const d=nextQueries292(html,'{"queryKey":["WebVideo","lists",'+ch.id+']').map(q=>q.state?.data?.data).filter(Array.isArray);if(d.length!==1)return null;
  const rows=[];for(const r of d[0].slice(0,100)){const at=stamp(r.start_time),program=r.id;if(r.status!=='public'||r.channel?.id!==ch.id||r.channel?.slug!==handle||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(program||'')||!Number.isSafeInteger(at)||at<=0||at>now||typeof r.is_live!=='boolean')continue;
-  rows.push({program,title:str(r.title),startedAt:at,live:r.is_live,duration:r.is_live?null:count(r.duration),vodViews:r.is_live?null:count(r.viewer_count),url:'https://kick.com/'+handle+'/videos/'+program});}
+  rows.push({program,title:str(r.title),startedAt:at,live:r.is_live,duration:r.is_live?null:count(r.duration),vodViews:r.is_live?null:count(r.viewer_count),archive:{kind:'kick-vod',state:r.is_live?'live':'public-vod',checkedAt:now},url:'https://kick.com/'+handle+'/videos/'+program});}
  return {name:handle,rows,hasNext:false,source:'Kick公式公開VOD一覧（公開中のみ）'};
 }
