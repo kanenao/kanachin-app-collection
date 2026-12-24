@@ -29,7 +29,7 @@ module.exports=async function testV23(browser){
  const photo285='https://files.kick.com/images/user/123/profile_image/conversion/actual-medium.webp';assert.equal(avatar285(photo285,'123'),photo285);assert.equal(avatar285(photo285,'456'),'');assert.equal(avatar285(photo285.replace('files.kick.com','evil.invalid'),'123'),'');
 
  const newsRelay275=vm.runInNewContext(worker.slice(worker.indexOf('function safeGiftNews180('),worker.indexOf('async function cfGiftNews180('))+';safeGiftNews180',{validGiftImage184:()=>null});
- const eventsParser284=vm.runInNewContext(worker.slice(worker.indexOf('function safeKickEvents143('),worker.indexOf('let kickEventsPending308'))+';({parseKickEventPage284,safeKickEvents143})');
+ const eventsParser284=vm.runInNewContext(worker.slice(worker.indexOf('function safeKickEvents143('),worker.indexOf('let kickEventsPending308'))+';({parseKickEventPage284,safeKickEvents143,kickEventsApi367,kickEventApiPage367})',{URL,Date,JSON,Set,Map});
  const event284={id:'fixture',slug:'japan-event',title:'日本語のイベント',description:'東京都で開催',phase:'pre',is_draft:false,default_language:'ja',languages:['ja'],start_time:new Date(Date.now()+86400000).toISOString(),end_time:new Date(Date.now()+2*86400000).toISOString(),category:{name:'Pachinko'},view_count:0,num_livestreams:0,assets:{promo_banner:'https://content.kick.com/public/events/promo/banners/fixture.png'},organiser:{channel:{slug:'host'},user:{username:'公式主催者'}}};
  const html284=(phase,events)=>'<html><head><link rel="canonical" href="https://kick.com/events/browse/'+phase+'"></head><body><script>self.__next_f.push('+JSON.stringify([1,'a:'+JSON.stringify(['$','$L',null,{state:{queries:[{queryKey:['WebEvents','browse',{status:phase},'pages'],state:{data:{pages:[{data:{events}}]}}}]}}])+'\n'])+')</script></body></html>';
  const parsed284=eventsParser284.parseKickEventPage284(html284('upcoming',[event284,{...event284,slug:'japan-unknown',description:'特別企画'},{...event284,slug:'foreign',description:'韓国にいる友達に会いに行く'},{...event284,slug:'draft',is_draft:true}]),'upcoming');
@@ -42,6 +42,12 @@ module.exports=async function testV23(browser){
  const safe293=eventsParser284.safeKickEvents143({live:{status:'ok',checkedAt:Date.now(),rows:live293}},Date.now());assert.equal(safe293.live.rows[0].officialViewCount,0);assert.equal(safe293.live.rows[0].officialLivestreamCount,3);
  const unsafe293=eventsParser284.safeKickEvents143({live:{status:'ok',checkedAt:Date.now(),rows:[{...live293[0],officialViewCount:-1,officialLivestreamCount:'3'}]}},Date.now());assert.equal(unsafe293.live.rows[0].officialViewCount,undefined);assert.equal(unsafe293.live.rows[0].officialLivestreamCount,undefined);
 assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
+ const eventApi367={...event284,phase:'live',num_livestreams:1,streams:[{channel:{slug:'host'},livestream:{id:'fixture-live',view_count:100}},{channel:{slug:'bad'},livestream:null}]};let apiCalls367=0;
+ const eventApiResult367=await eventsParser284.kickEventsApi367('live',async(url,options)=>{apiCalls367++;assert.match(url,/^https:\/\/web\.kick\.com\/api\/v1\/events\/browse\?/);assert.equal(new URL(url).searchParams.get('status'),'live');assert.equal(options.headers['x-app-platform'],'web');return JSON.stringify({data:{available_languages:['ja'],events:[eventApi367]}});});
+ assert.equal(eventApiResult367.sourceMode367,'official-browse-api');assert.equal(apiCalls367,1);assert.deepEqual([...eventApiResult367.rows[0].liveChannels],['host']);assert.equal(eventsParser284.safeKickEvents143({live:eventApiResult367}).live.sourceMode367,'official-browse-api');
+ assert.equal(eventsParser284.kickEventApiPage367({data:{}}),null);
+ const empty367=await eventsParser284.kickEventsApi367('upcoming',async()=>JSON.stringify({data:{events:[]}}));assert.equal(empty367.rows.length,0);
+
  const now275=Date.now(),adReceipt={id:'lv123456',key:'ad-fixture',at:now275-1000,points:500,delta:100,name:'広告配信者',userId:'123',source:'公式一覧'};
  const relayed275=newsRelay275({status:'ok',checkedAt:now275,rows:[],events:[],adNews:{status:'ok',events:[adReceipt,{...adReceipt,key:'unknown',source:'not-verified'}],history:[adReceipt]}},now275);
  assert.equal(relayed275.adNews.events[0].source,'公式一覧');assert.equal(relayed275.adNews.events[1].source,null);assert.equal(relayed275.adNews.history[0].source,'公式一覧');
