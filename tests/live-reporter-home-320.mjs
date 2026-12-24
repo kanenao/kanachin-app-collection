@@ -31,6 +31,9 @@ try{
  const next=await(await device({action:'agent-issue'})).json();assert.equal((await run(issued.token)).status,401);assert.equal((await run(next.token)).status,200);
  assert.equal((await device({action:'agent-revoke'})).status,200);assert.equal((await run(next.token)).status,401);
  assert.deepEqual(await store('read',{}),[]);
+ assert.deepEqual(await store('article-list',{}),{rows:[]});
+ assert.equal((await device({action:'article-remove',confirmed:true,p:'nico',id:'lv123456',start:Date.now()-6000,at:Date.now()-1000})).status,409);
+
  const link=fs.readFileSync(path.join(dir,'reporter-link-key.txt'),'utf8').trim();assert.match(link,/^[a-f0-9]{64}$/);
  const paired=(action,payload)=>relayReporter320(origin,link,action,payload);
  const third=await(await reportRoute(request({action:'agent-issue'}),{...io,store:paired})).json();
