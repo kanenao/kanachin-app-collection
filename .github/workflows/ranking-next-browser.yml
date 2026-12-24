@@ -23,6 +23,7 @@ jobs:
       - run: node tests/live-reporter-precision-ui-333.cjs
       - run: node tests/live-reporter-chronology-335.mjs
       - run: node tests/live-reporter-336.mjs
+      - run: node tests/live-reporter-delete-337.mjs
       - run: node tests/live-reporter-precision-333.mjs
       - name: Test local AI reporting rotation and media sampling
         run: |

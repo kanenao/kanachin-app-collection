@@ -112,6 +112,31 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
  const valid=x=>x.expires>now&&x.at<=now+5000;
  state.items=state.items.filter(valid);state.pending=state.pending.filter(valid);
  if(action==='read')return state.items;
+ // Operator-only management inventory includes surviving precise history, even after public expiry.
+ const removed337=Object.fromEntries(Object.entries(state.removed337||{}).filter(([k,v])=>Number.isSafeInteger(v)&&now-v<300000&&v<=now+5000));
+ const blocked337=(item,at=item.at)=>Number.isSafeInteger(at)&&at<=(removed337[key(item)]||0);
+ if(action==='article-list'){
+  const rows=new Map();
+  for(const r of state.items)rows.set(key(r),{p:r.p,id:r.id,start:r.start,at:r.at,headline:r.headline,news:r.news,public:true,samples:r.chronology335?.length||0});
+  for(const h of state.chronology335||[]){
+   if(!Number.isSafeInteger(h.at)||h.at<=now-chronologyDays335||!Array.isArray(h.samples)||!h.samples.length||rows.has(h.key))continue;
+   const [p,id,start]=String(h.key).split('|'),last=h.samples.at(-1);
+   if(!['nico','kick'].includes(p)||!validId(p,id)||!Number.isSafeInteger(Number(start)))continue;
+   rows.set(h.key,{p,id,start:Number(start),at:h.at,headline:last.headline,news:last.summary,public:false,samples:h.samples.length});
+  }
+  return {rows:[...rows.values()].sort((a,b)=>b.at-a.at)};
+ }
+ if(action==='article-remove'){
+  if(payload.confirmed!==true||!['nico','kick'].includes(payload.p)||!validId(payload.p,payload.id)||!Number.isSafeInteger(payload.start)||payload.start<=0||!Number.isSafeInteger(payload.at))return {error:'input'};
+  const k=key(payload),item=state.items.find(x=>key(x)===k),history=(state.chronology335||[]).find(x=>x.key===k&&x.at>now-chronologyDays335);
+  if(!item&&!history)return {error:'expired'};
+  if(Math.max(item?.at||0,history?.at||0)!==payload.at)return {error:'updated'};
+  state.items=state.items.filter(x=>key(x)!==k);
+  state.pending=state.pending.filter(x=>key(x)!==k);
+  if(Array.isArray(state.chronology335))state.chronology335=state.chronology335.filter(x=>x.key!==k);
+  removed337[k]=now;state.removed337=removed337;
+  await storage.put('reports-v1',state);return {ok:true};
+ }
  if(action==='reserve'){
   const day=Math.floor(now/86400000);
   if(state.day!==day){state.day=day;state.count=0;}
@@ -126,18 +151,18 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
  };
  if(action==='local-article'){
   const item=payload.item;
-  if(!valid(item)||item.at<=(state.cancelled||0))return {error:'expired'};
+  if(!valid(item)||blocked337(item)||item.at<=(state.cancelled||0))return {error:'expired'};
   if(state.items.some(x=>key(x)===key(item)&&(x.approved||x.at>=item.at||['local-v1','local-v2'].includes(x.precision)&&!['local-v1','local-v2'].includes(item.precision))))return {published:false};
   replace(keepChronology335(state,item,now));await storage.put('reports-v1',state);return {published:true};
  }
  if(action==='save'){
   const {meta,auto,lease}=payload;
-  if(state.last!==lease||!valid(meta)||lease<=(state.cancelled||0))return {error:'expired'};
+  if(state.last!==lease||!valid(meta)||blocked337(meta,lease)||lease<=(state.cancelled||0))return {error:'expired'};
   state.pending=[meta,...state.pending.filter(x=>key(x)!==key(meta))].slice(0,12);
   if(auto&&!state.items.some(x=>key(x)===key(meta)&&x.approved))replace(auto);
  }else if(action==='approve'){
   const m=state.pending.find(x=>key(x)===key(payload)&&x.at===payload.at);
-  if(!m||m.coverage.length!==3||payload.confirmed!==true)return {error:'expired'};
+  if(!m||blocked337(m)||m.coverage.length!==3||payload.confirmed!==true)return {error:'expired'};
   const headline=plain(payload.headline,80),news=plain(payload.news,240),paper=plain(payload.paper,900);
   if(!headline||!news||!paper)return {error:'text'};
   replace({...m,approved:true,approvedAt:now,headline,news,paper});
@@ -176,6 +201,10 @@ export async function reportRoute(request,io){
  if(request.method!=='POST'||url.pathname!=='/admin/live-reporter')return json({error:'method'},405);
  if(request.headers.get('origin')!==url.origin||request.headers.get('x-live-reporter')!=='1'||!/^application\/json\b/i.test(request.headers.get('content-type')||''))return json({error:'origin'},403);
  const d=await readReportBody(request);
+ if(d?.action==='article-list')return json(await io.store('article-list',{}));
+ if(d?.action==='article-remove'){
+  const result=await io.store('article-remove',d);return json(result,result.error==='input'?400:result.error?409:200);
+ }
  if(d?.action==='agent-status')return json(await io.store('device-status',{}));
  if(d?.action==='agent-issue'||d?.action==='agent-revoke'){
   const token=d.action==='agent-issue'?(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-',''):'';
@@ -242,7 +271,7 @@ function deviceTelemetry330(s,now){
   stage:['list','comments','report'].includes(s?.stage)?s.stage:null,notice:deviceNotices330.has(s?.notice)?s.notice:null,noticeAt:at(s?.noticeAt),
   attempts:n(s?.attempts),noComments:n(s?.noComments),commentSamples:n(s?.commentSamples),lastCommentAt:at(s?.lastCommentAt),lastCommentCount:n(s?.lastCommentCount),
   lastProgram:s?.lastProgram&&['nico','kick'].includes(s.lastProgram.p)&&validId(s.lastProgram.p,s.lastProgram.id)?s.lastProgram:null,
-  agentVersion:s?.agentVersion==='v5'?'v5':null,precisePublished:n(s?.precisePublished),lastPreciseAt:at(s?.lastPreciseAt),
+  agentVersion:['v5','v6'].includes(s?.agentVersion)?s.agentVersion:null,precisePublished:n(s?.precisePublished),lastPreciseAt:at(s?.lastPreciseAt),
   lastPublishedAt:at(s?.lastPublishedAt),published:n(s?.published),lastResult:['published','retained','expired','input','no-comments','comment-unavailable','comments','busy'].includes(s?.lastResult)?s.lastResult:null,lastResultAt:at(s?.lastResultAt)};
 }
 async function deviceStore(storage,action,payload,now){
@@ -259,7 +288,7 @@ async function deviceStore(storage,action,payload,now){
  if(action==='device-check'){
   const stage=['list','comments','report'].includes(payload.stage)?payload.stage:null,notice=deviceNotices330.has(payload.notice)?payload.notice:null;
   let dirty=false;
-  if(payload.agentVersion==='v5'&&state.agentVersion!=='v5'){state.agentVersion='v5';dirty=true;}
+  if(['v5','v6'].includes(payload.agentVersion)&&state.agentVersion!==payload.agentVersion){state.agentVersion=payload.agentVersion;dirty=true;}
   if(!state.lastSeen||now-state.lastSeen>=20000||stage&&stage!==state.stage){state.lastSeen=now;if(stage)state.stage=stage;dirty=true;}
   if(notice&&notice!==state.notice){state.notice=notice;state.noticeAt=now;dirty=true;}
   if(payload.reserve){
@@ -279,8 +308,12 @@ async function deviceStore(storage,action,payload,now){
  }
  if(action==='device-publish'){
   const pending=state.pending;
-  if(state.lastCompleted336?.key===key(payload)&&state.lastCompleted336.to===payload.to&&okTime(payload.to,now,180000))return {published:state.lastCompleted336.published,replayed:true};
+  if(state.lastCompleted336?.key===key(payload)&&state.lastCompleted336.to===payload.to&&okTime(payload.to,now,180000)){
+   const items=await reportStore(storage,'read',{},now);
+   return {published:state.lastCompleted336.published&&items.some(r=>key(r)===key(payload)&&r.at===payload.to),replayed:true};
+  }
   if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000)){mark('expired');await storage.put(id,state);return {error:'expired'};}
+  state.lastSeen=now;state.stage='report';if(['v5','v6'].includes(payload.agentVersion))state.agentVersion=payload.agentVersion;
   const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-(pending.sampleMs===24000?24000:12000),to:pending.to};
   const comments=pending.times.map(at=>({at}));
   const raw=payload.codes||{},detail=precisionDetails332(raw,pending),precise=Object.keys(detail).length>0,codes=precise?{...raw,chat:hintCount332(pending,raw.chat)?raw.chat:'unknown'}:raw,made=composeReport({...session,comments,speech:true},codes);
@@ -310,6 +343,13 @@ export async function agentRoute(request,io){
  const hash=await deviceId(token);
  const d=await readReportBody(request);
  if(!['list','comments','report'].includes(d?.action))return json({error:'input'},400);
+ // The exact authenticated pending record already binds the official session and
+ // observation timestamp. Avoid a second ranking fetch and relay before publication.
+ if(d.action==='report'){
+  if(!['nico','kick'].includes(d.p)||!validId(d.p,d.id)||!Number.isSafeInteger(d.start)||d.start<=0||d.to-12000<d.start||!okTime(d.to,Date.now(),180000))return json({error:'ended'},409);
+  const result=await io.store('device-publish',{hash,p:d.p,id:d.id,start:d.start,to:d.to,codes:d.codes,agentVersion:d.agentVersion});
+  return json(result,result.error==='auth'?401:result.error?409:200);
+ }
  const check=await io.store('device-check',{hash,reserve:d.action==='comments',stage:d.action,notice:d.notice,agentVersion:d.agentVersion});
  if(check.error)return json(check,check.error==='auth'?401:429);
  const sessions=await io.list();
@@ -324,6 +364,5 @@ export async function agentRoute(request,io){
   if(!saved.ok)return json({error:'auth'},401);
   return json({texts:rows.map(x=>x.body),...(commentUnavailable?{commentUnavailable:true}:{})});
  }
- const result=await io.store('device-publish',{hash,p:d.p,id:d.id,start:d.start,to:d.to,codes:d.codes});
- return json(result,result.error?409:200);
+ return json({error:'input'},400);
 }

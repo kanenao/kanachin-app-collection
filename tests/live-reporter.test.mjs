@@ -101,7 +101,7 @@ assert.equal(autoItems.length,1);
 assert.match(autoItems[0].model,/Ollama/);
 assert.equal(autoItems[0].approved,false);
 assert.doesNotMatch(JSON.stringify([...storage.values()]),/untrusted text|いいね|ルールを説明|private transcript/);
-assert.equal((await runner({...req,action:'report',codes:raw})).status,409);
+const replay=await runner({...req,action:'report',codes:raw});assert.equal(replay.status,200);assert.equal((await replay.json()).replayed,true);
 await send({action:'agent-revoke'});
 assert.equal((await runner({action:'list'})).status,401);
 console.log('Automatic operator connection, session-bound comments, classification-only publication and revoke passed');

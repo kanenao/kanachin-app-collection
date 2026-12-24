@@ -22,6 +22,9 @@ button,input{font:inherit;border:1px solid #b8c9da;border-radius:8px;padding:9px
 <input readonly id="deviceToken" class="key" type="password" autocomplete="off" hidden aria-label="自動取材の接続キー">
 <div class="actions"><button type="button" hidden id="copyToken">キーをコピー</button><button type="button" hidden id="showToken" aria-pressed="false">キーを表示・選択</button></div><p id="deviceMsg" role="status" class="note"></p></section>
 <section><h2>自動取材の使い方</h2><ol class="step"><li>取材・掲載を許可された番組を対象にしてください。</li><li>自宅PCで <code>start-reporter.cmd</code> を起動します。</li><li>接続キーをコピーし、黒い画面でEnter。PCのウィンドウは開いたままにします。</li><li>この画面で通信・取得・記事掲載を確認できます。</li></ol><p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noopener noreferrer">設定手順</a></p><p class="note">番組名・公開数値に基づく記事は常時自動更新。映像・音声・コメント取材は自宅PCが順番に巡回します。取材できた資料のみ記事に反映し、コメント未分析や取得失敗は区別します。</p></section></div>
+<section aria-label="記事・ニュース管理"><div class="row"><h2>AI記事・ニュースの削除</h2><button id="refreshArticles" type="button">保存記事を読み込む</button></div>
+<p class="note">配信単位で保存記事・ニュース・新聞と精密取材履歴を削除できます。削除は元に戻せません。新しい取材結果は再掲載される場合があります。ランキング記録・ギフト等には影響しません。</p>
+<div class="actions"><select id="articlePlatform" aria-label="サービス"><option value="">すべて</option><option value="nico">ニコニコ</option><option value="kick">Kick</option></select><input id="articleQuery" placeholder="番組ID・見出しで検索" aria-label="記事を検索"></div><p id="articleStatus" role="status" class="note">「保存記事を読み込む」を押してください。</p><div id="articleRows" class="list"></div></section>
 </main><script>
 'use strict';const by=id=>document.getElementById(id);let busy=false,generation=0;
 const errors={auth:'管理者のログイン期限が切れました。管理ページから入り直してください。',homekey:'自宅サーバーとの認証キーが一致しません。「自宅接続キー」を入力してください。',storage:'自宅サーバーの取材保存に接続できません。復旧後に再試行してください。',origin:'ページを開き直してください。',unavailable:'取材室に接続できません。'};
@@ -30,16 +33,16 @@ const results={published:'記事を掲載',retained:'既存記事を維持',expi
 const notices={'no-comments':'コメント未取得','media-unavailable':'映像取得不可','audio-unavailable':'音声取得不可','model-unavailable':'AI分類不可','rate-limited':'取得制限・待機','network-error':'通信エラー',published:'記事を掲載',retained:'既存記事を維持',waiting:'待機', 'invalid-data':'取得データ未確定'};
 const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('ja-JP'):'—',stamp=n=>Number.isSafeInteger(n)&&n>0?new Date(n).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
 function chip(state,text){by('connection').dataset.state=state;by('connection').textContent=text;}
-async function api(action){
+async function api(action,payload={}){
  const key=by('homeKey321').value.trim();
- const r=await fetch('/admin/live-reporter',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000),headers:{'Content-Type':'application/json','X-Live-Reporter':'1',...(key?{'X-Home-Reporter-Key':key}:{})},body:JSON.stringify({action})});
+ const r=await fetch('/admin/live-reporter',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(18000),headers:{'Content-Type':'application/json','X-Live-Reporter':'1',...(key?{'X-Home-Reporter-Key':key}:{})},body:JSON.stringify({action,...payload})});
  if(r.status===401)throw Error('auth');if(r.status===403)throw Error('origin');const d=await r.json().catch(()=>{throw Error('storage');});if(!r.ok||d.error)throw Error(d.error||'storage');return d;
 }
 function paint(d){
  const states={connected:'接続確認済み',stale:'通信が途切れています',waiting:'初回通信待ち',unregistered:'未接続・キー未発行'};chip(d.connection,states[d.connection]||'状況未取得');
  by('statusText').textContent=d.connection==='connected'?'自宅取材プログラムと通信できています。掲載結果は下の件数で確認してください。':d.connection==='stale'?'2分以上通信がありません。取材処理中・停止・通信障害の可能性があります。':d.connection==='waiting'?'接続キー発行済み。自宅PCの取材プログラムを起動してください。':'接続キーを発行して自宅PCで起動してください。';
  for(const [id,k] of [['attempts','attempts'],['commentSamples','commentSamples'],['noComments','noComments'],['commentCount','lastCommentCount'],['published','published']])by(id).textContent=fmt(d[k]);
- by('agentVersion').textContent=d.agentVersion==='v5'?'v5（24秒）':'旧版または未確認';by('precisePublished').textContent=fmt(d.precisePublished);by('lastPreciseAt').textContent=stamp(d.lastPreciseAt);
+ by('agentVersion').textContent=['v5','v6'].includes(d.agentVersion)?d.agentVersion+'（24秒）':'旧版または未確認';by('precisePublished').textContent=fmt(d.precisePublished);by('lastPreciseAt').textContent=stamp(d.lastPreciseAt);
  by('seen').textContent=stamp(d.lastSeen);by('publishedAt').textContent=stamp(d.lastPublishedAt);by('expires').textContent=stamp(d.expiresAt);
  by('stage').textContent=labels[d.stage]||'—';by('lastProgram').textContent=d.lastProgram&&['nico','kick'].includes(d.lastProgram.p)?(d.lastProgram.p==='nico'?'ニコニコ':'Kick')+' '+d.lastProgram.id:'—';
  by('lastResult').textContent=(results[d.lastResult]||'—')+(d.lastResultAt?' ｜ '+stamp(d.lastResultAt):'');by('notice').textContent=(notices[d.notice]||'—')+(d.noticeAt?' ｜ '+stamp(d.noticeAt):'');
@@ -62,5 +65,32 @@ async function device(issue){
 function selectToken(){const i=by('deviceToken');i.focus();i.select();try{i.setSelectionRange(0,i.value.length);}catch{}}
 by('showToken').onclick=()=>{const i=by('deviceToken');if(!i.value)return;const show=i.type==='password';i.type=show?'text':'password';by('showToken').textContent=show?'キーを隠す':'キーを表示・選択';by('showToken').setAttribute('aria-pressed',String(show));if(show){selectToken();by('deviceMsg').textContent='選択されたキーをCtrl+Cでコピーしてください。';}};
 by('copyToken').onclick=async()=>{const i=by('deviceToken');if(!i.value)return;try{await navigator.clipboard.writeText(i.value);by('deviceMsg').textContent='コピーしました。';return;}catch{}try{selectToken();if(document.execCommand('copy')){by('deviceMsg').textContent='コピーしました。';return;}}catch{}by('deviceMsg').textContent='自動コピー不可。「キーを表示・選択」からCtrl+Cを押してください。';};
+let articles337=[],articleBusy337=false;
+function renderArticles337(){
+ const box=by('articleRows'),platform=by('articlePlatform').value,query=by('articleQuery').value.trim().toLowerCase();box.replaceChildren();
+ const filtered=articles337.filter(r=>(!platform||r.p===platform)&&(!query||[r.id,r.headline,r.news].some(v=>String(v||'').toLowerCase().includes(query))));
+ for(const r of filtered){
+  const row=document.createElement('article');row.style.cssText='padding:12px;border:1px solid var(--line);border-radius:8px;margin:8px 0;overflow-wrap:anywhere';
+  const title=document.createElement('h3'),meta=document.createElement('p'),news=document.createElement('p'),button=document.createElement('button');
+  title.textContent=r.headline||'見出しなし';meta.className='note';meta.textContent=(r.p==='nico'?'ニコニコ':'Kick')+' / '+r.id+' / '+stamp(r.at)+' JST / '+(r.public?'掲載中':'保存履歴')+' / 精密履歴 '+fmt(r.samples)+'件';news.textContent=r.news||'';
+  button.type='button';button.className='stop';button.textContent='削除';button.disabled=articleBusy337;button.onclick=()=>removeArticle337(r);
+  row.append(title,meta,news,button);box.append(row);
+ }
+ by('articleStatus').textContent=filtered.length+'件表示（保存 '+articles337.length+'件）';
+}
+async function loadArticles337(){
+ if(articleBusy337)return;articleBusy337=true;by('refreshArticles').disabled=true;by('articleStatus').textContent='読み込み中';
+ try{const d=await api('article-list');if(!Array.isArray(d.rows))throw Error('storage');articles337=d.rows;articleBusy337=false;renderArticles337();}
+ catch(e){by('articleStatus').textContent=errors[e.message]||'記事を取得できません。';if(e.message==='homekey')by('keyDetails').open=true;}
+ finally{articleBusy337=false;by('refreshArticles').disabled=false;for(const b of by('articleRows').querySelectorAll('button'))b.disabled=false;}
+}
+async function removeArticle337(r){
+ if(articleBusy337||!confirm(r.id+' の保存AI記事・ニュース・新聞・精密履歴を削除しますか？ 元に戻せません。'))return;
+ articleBusy337=true;by('refreshArticles').disabled=true;for(const b of by('articleRows').querySelectorAll('button'))b.disabled=true;
+ try{const d=await api('article-remove',{p:r.p,id:r.id,start:r.start,at:r.at,confirmed:true});if(d.ok!==true)throw Error('storage');articles337=articles337.filter(x=>!(x.p===r.p&&x.id===r.id&&x.start===r.start));articleBusy337=false;renderArticles337();by('articleStatus').textContent='削除しました。 '+by('articleStatus').textContent;}
+ catch(e){by('articleStatus').textContent=e.message==='updated'||e.message==='expired'?'記事が更新・期限切れになりました。保存記事を再読み込みしてください。':errors[e.message]||'削除に失敗しました。';}
+ finally{articleBusy337=false;by('refreshArticles').disabled=false;for(const b of by('articleRows').querySelectorAll('button'))b.disabled=false;}
+}
+by('refreshArticles').onclick=loadArticles337;by('articlePlatform').onchange=by('articleQuery').oninput=renderArticles337;
 by('refreshStatus').onclick=by('checkLink').onclick=refreshStatus;by('issue').onclick=()=>device(true);by('revoke').onclick=()=>device(false);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshStatus();});window.addEventListener('pagehide',resetKey);void refreshStatus();setInterval(refreshStatus,15000);
 </script></body></html>

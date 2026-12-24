@@ -10,6 +10,9 @@ speech='野菜を小さく切るのは火が通りやすくなるからです。
 a='野菜を小さく切る理由を説明'
 assert ns['grounded_part336'](a,ns['speech_parts336'](speech)[0])
 assert not ns['grounded_part336']('海岸を走る自動車について説明',speech)
+parts=['最初に器具を用意します。','野菜を小さく切るのは火が通りやすくなるからです。']
+assert ns['support_window337'](a,parts,0)==parts[0]+' '+parts[1]
+assert not ns['support_window337']('海岸を走る自動車について説明',parts,1)
 seen=[]
 def ask(model,schema,prompt,deadline,limit=42,image=None):
  seen.append((schema,image))
