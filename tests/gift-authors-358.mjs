@@ -5,7 +5,7 @@ assert.deepEqual(giftAuthorImage358(image),{asset:'user138114005_13.png',id:'138
 assert.equal(giftAuthorImage358('https://ir.cdn.nimg.jp.evil.invalid/res/nage/thumbnail/user138114005_13.png'),null);
 assert.equal(giftAuthorImage358('https://ir.cdn.nimg.jp/res/nage/thumbnail/santa.png'),null);
 const data={meta:{status:200},data:{histories:[{advertiserName:'送信者は公開しない',userId:999,item},{item:{...item,giftCreator:{...creator,userPageUrl:'https://www.nicovideo.jp/user/999'}}},{item:{...item,giftCreator:null}}]}};
-const expected={name:'ちょき',asset:'user138114005_13.png',id:'138114005',nickname:'りて',source:'official-gift-history'};
+const expected={name:'ちょき',asset:'user138114005_13.png',id:'138114005',nickname:'りて',thumbnail:image,source:'official-gift-history'};
 assert.deepEqual(giftAuthorsFromHistory358(data),[expected]);assert.doesNotMatch(JSON.stringify(giftAuthorsFromHistory358(data)),/送信者|999/);
 assert.deepEqual(giftAuthorProfile358({meta:{status:200},data:{user:{id:123,nickname:'公式プロフィール'}}},'123'),{id:'123',nickname:'公式プロフィール',source:'official-user-profile'});
 assert.equal(giftAuthorProfile358({meta:{status:200},data:{user:{id:456,nickname:'別人'}}},'123'),null);
