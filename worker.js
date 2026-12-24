@@ -296,7 +296,7 @@ function jsonRow(raw) {
   const broadcasterId=providerType||hasIdentityLink?officialSupplierUserId(provider):
     /^\d{1,15}$/.test(numeric)?numeric:"";
   return {liveId:id,title,name:clean(provider.name??p.broadcasterName??p.providerName,80),
-    broadcasterId,channelOwner:nicoChannelOwner(p,raw),providerKind:nicoProviderKind(p,raw),programThumbnails:nicoProgramThumbnails(p,raw),historyOwner:nicoOwnerForHistory({...p,supplier:provider}),profileUrl:nicoProfile({...p,supplier:provider}),
+    broadcasterId,channelOwner:nicoChannelOwner(p,raw),providerKind:nicoProviderKind(p,raw),programKind:['user','official','channel'].includes(providerType)?providerType:(['user','official','channel'].includes(p.providerType)?p.providerType:undefined),programThumbnails:nicoProgramThumbnails(p,raw),historyOwner:nicoOwnerForHistory({...p,supplier:provider}),profileUrl:nicoProfile({...p,supplier:provider}),
     startedAt:time(p.schedule?.beginTime??p.beginTime??p.beginAt??p.startTime??p.startedAt),
     iconUrl:firstRankingImage(provider.icon,provider.iconUrl,provider.icons?.large,provider.icons?.small,provider.icon?.large,provider.icon?.small,provider.thumbnailUrl),
     thumbnailUrl:programThumbnailCandidates(p,raw)[0]||"",thumbnailCandidates:programThumbnailCandidates(p,raw),
@@ -1115,7 +1115,7 @@ function directNicoProgram(p){
  if(/^[1-9]\d{0,14}$/.test(pid)&&type==="user"){userId=pid;profileUrl="https://www.nicovideo.jp/user/"+pid;}else if(/^(?:ch)?[1-9]\d{0,14}$/.test(pid)&&type==="channel"){channelId=pid.replace(/^ch/,"");profileUrl="https://ch.nicovideo.jp/ch"+channelId;}
  let startedAt="";const start=p.schedule?.beginTime??p.beginTime??p.startTime??p.startedAt??p.beginAt;const t=typeof start==="number"?(start<1e12?start*1000:start):typeof start==="string"?Date.parse(start):NaN;if(Number.isFinite(t)&&t>0&&t<Date.now()+30000)startedAt=new Date(t).toISOString();
  const images=[p.screenshot?.url,p.screenshot?.urlSet?.large,p.thumbnail?.screenshot?.large,p.thumbnail?.screenshot,p.thumbnail?.large,p.thumbnail?.middle,p.thumbnail?.small,p.thumbnailUrl,p.thumbnail].map(directNicoImage).filter(Boolean);
- return {id,title,name:directNicoText(provider.name??p.broadcasterName??p.providerName,100),profileUrl,userId,channelId,providerKind:type==="channel"?"channel":type==="user"?"user":"",startedAt,confirmed,visitors:directNicoCount(stats.watchCount,stats.visitors,stats.viewers,p.watchCount,p.viewCounter,p.visitors),comments:directNicoCount(stats.commentCount,stats.comments,p.commentCount,p.comments),advertising:directNicoCount(stats.advertisingPoint,stats.totalAdPoints,stats.totalNicoadPoints,p.advertisingPoint,p.totalAdPoints),gift:directNicoCount(stats.giftPoint,stats.totalGiftPoints,p.giftPoint,p.totalGiftPoints),thumbnail:images[0]||"",thumbnailCandidates:[...new Set(images)],programThumbnails:[...new Set(images)],url:"https://live.nicovideo.jp/watch/"+id};
+ return {id,title,name:directNicoText(provider.name??p.broadcasterName??p.providerName,100),profileUrl,userId,channelId,providerKind:['channel','official'].includes(type)?'channel':type==='user'?'user':'',programKind:['user','official','channel'].includes(type)?type:'unknown',startedAt,confirmed,visitors:directNicoCount(stats.watchCount,stats.visitors,stats.viewers,p.watchCount,p.viewCounter,p.visitors),comments:directNicoCount(stats.commentCount,stats.comments,p.commentCount,p.comments),advertising:directNicoCount(stats.advertisingPoint,stats.totalAdPoints,stats.totalNicoadPoints,p.advertisingPoint,p.totalAdPoints),gift:directNicoCount(stats.giftPoint,stats.totalGiftPoints,p.giftPoint,p.totalGiftPoints),thumbnail:images[0]||"",thumbnailCandidates:[...new Set(images)],programThumbnails:[...new Set(images)],url:"https://live.nicovideo.jp/watch/"+id};
 }
 function directNicoDecode(v){return v.replace(/&quot;|&#34;/g,'"').replace(/&apos;|&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");}
 function directNicoPayloads(raw){
@@ -2249,6 +2249,14 @@ function enhancedHomeFrames(d,now=Date.now()){
   for(const r of d[kind].slice(0,counts[type])){
    if(!r||typeof r.id!=="string"||!(type==="nico"?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(r.id)||seen.has(r.id))continue;seen.add(r.id);
    const row={id:r.id,name:text(r.name,100),title:text(r.title),startedAt:text(r.startedAt,50),duration:text(r.duration,40),home:true,rank:entries.length+1,overallUsed:new Set(used).size,overallTotal:total,scoreModel:text(r.scoreModel,50),overallScore:typeof r.momentumScore==="number"&&Number.isFinite(r.momentumScore)&&r.momentumScore>=0?r.momentumScore:null,thumbnail:text(r.thumbnail,2048),thumbnailCandidates:[...(Array.isArray(r.thumbnailCandidates)?r.thumbnailCandidates:[]),...(Array.isArray(r.programThumbnails)?r.programThumbnails:[])].filter(x=>typeof x==="string"&&x.length<=2048).slice(0,8),profileUrl:text(r.profileUrl,300),providerKind:text(r.providerKind,20),channelId:typeof r.channelId==="number"&&Number.isSafeInteger(r.channelId)&&r.channelId>0?String(r.channelId):text(r.channelId,20),userId:typeof r.userId==="number"&&Number.isSafeInteger(r.userId)&&r.userId>0?String(r.userId):text(r.userId,20),previousRank:Number.isInteger(r.previousRank)&&r.previousRank>=1&&r.previousRank<=counts[type]?r.previousRank:null};
+   if(type==='nico'){
+    if(['user','official','channel','unknown'].includes(r.programKind))row.programKind=r.programKind;
+    // Official per-program gift-event observations: no titles, guesses or unrelated cumulative scores.
+    if(!r.stale&&!r.held&&r.live!==false&&row.providerKind==='user'&&!row.channelId&&/^[1-9]\d{0,14}$/.test(row.userId||'')){
+     const observed=(Array.isArray(r.officialCampaigns142)?r.officialCampaigns142:[]).slice(0,40).filter(e=>e?.metric==='gift'&&e.scoreScope==='event'&&/^20\d{2}(?:0[1-9]|1[0-2])-giftevent-[a-z0-9_-]{1,100}$/i.test(e.key||'')&&e.final!==true&&e.stale!==true&&!['ended','upcoming','entry'].includes(e.period)&&Number.isSafeInteger(e.rank)&&e.rank>0&&Number.isSafeInteger(e.points)&&e.points>=0).map(e=>({key:e.key,at:typeof e.checkedAt==='number'?e.checkedAt:Date.parse(e.checkedAt)})).filter(e=>Number.isFinite(e.at)&&e.at<=now&&now-e.at<=180000);
+     if(observed.length)row.giftEventMembership362=observed;
+    }
+   }
    row.creatorRecordEligible292=!r.stale&&!r.held&&r.live!==false;
    if(type==='kick'&&!r.stale&&!r.held&&r.live!==false&&d.kickStale===false&&now-at<=180000){
     const matches=[...(Array.isArray(r.kickEventMatches155)?r.kickEventMatches155:[]),...(Array.isArray(r.kickLiveEvents)?r.kickLiveEvents:[])].slice(0,10);
@@ -2827,7 +2835,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
- const fields='id userId profileUrl channelId providerKind programKind held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 creatorRecordEligible292'.split(' ');
+ const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activeEstimate activeEstimateAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 creatorRecordEligible292'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,entries}}};
 }
@@ -3040,7 +3048,7 @@ async function emergencyOfficialFrame316(request,env,p){
    }
    if(Array.isArray(data.entries)&&data.entries.length){
     const at=data.fetchedAt;
-    const rows=data.entries.map(({id,title,name,startedAt,userId,channelId,providerKind,profileUrl,profilePicture,kickOfficialId,kickVerified,viewers,visitors,comments,gift,advertising,thumbnail,thumbnailVerified,url})=>({id,title,name,startedAt,userId,channelId,providerKind,profileUrl,profilePicture,kickOfficialId,kickVerified,viewers,visitors,comments,gift,advertising,thumbnail,thumbnailVerified,url}));
+    const rows=data.entries.map(({id,title,name,startedAt,userId,channelId,providerKind,programKind,profileUrl,profilePicture,kickOfficialId,kickVerified,viewers,visitors,comments,gift,advertising,thumbnail,thumbnailVerified,url})=>({id,title,name,startedAt,userId,channelId,providerKind,programKind,profileUrl,profilePicture,kickOfficialId,kickVerified,viewers,visitors,comments,gift,advertising,thumbnail,thumbnailVerified,url}));
     frame={...rankedBackup({[p]:{status:'ok',fetchedAt:at,entries:rows,stale:false}},p)[p],simple316:true,source:data.source};
    }
   }catch(e){if([403,429].includes(e?.status)||/HTTP (?:403|429)/.test(e?.message||''))ttl=300;}
