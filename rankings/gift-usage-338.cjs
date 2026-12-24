@@ -113,12 +113,25 @@ function readKickGiftUsageFile338(dir,now=Date.now()){
 function rankGiftRecipients339(rows){
  let prev=null,rank=0;return rows.sort((a,b)=>b.count-a.count||b.points-a.points||a.id.localeCompare(b.id)).map((r,i)=>{if(!prev||r.count!==prev.count||r.points!==prev.points)rank=i+1;prev=r;return {...r,rank};});
 }
+function sortedGiftTypes350(rows,mode){
+ return rows.slice().sort((a,b)=>(b[mode]||0)-(a[mode]||0)||b.count-a.count||(b.points||0)-(a.points||0)||String(a.name).localeCompare(String(b.name),'ja'));
+}
+function giftTypeRanks350(next,previous){
+ const maps={};
+ const comparable=previous?.status==='ok'&&previous.platform==='nico'&&Number.isFinite(previous.checkedAt)&&next.checkedAt>previous.checkedAt&&next.checkedAt-previous.checkedAt<=600000&&Array.isArray(previous.rows);
+ for(const mode of ['count','points']){
+  const prior=comparable?new Map(sortedGiftTypes350(previous.rows,mode).map((r,i)=>[r.name,i+1])):new Map();
+  maps[mode]=new Map(sortedGiftTypes350(next.rows,mode).map((r,i)=>{const rank=i+1,previousRank=prior.get(r.name)??null;return [r.name,{rank,previousRank,move:previousRank===null?null:rank<previousRank?'UP':rank>previousRank?'DOWN':'KEEP'}];}));
+ }
+ return r=>({...r,typeCountRank350:maps.count.get(r.name)??null,typePointsRank350:maps.points.get(r.name)??null});
+}
 function giftRankMoves339(next,previous){
  const map=new Map((previous?.recent||[]).filter(r=>r.creator&&Number.isSafeInteger(r.rank)&&r.rank>0).map(r=>[r.creator+'|'+r.name,r.rank]));
- return {...next,recent:next.recent.map(r=>{const prev=map.get(r.creator+'|'+r.name);return {...r,previousRank:prev??null,move:!r.rank||!prev?null:r.rank<prev?'UP':r.rank>prev?'DOWN':'KEEP'};})};
+ const decorate=next.platform==='nico'&&Array.isArray(next.rows)?giftTypeRanks350(next,previous):r=>r;
+ return {...next,rows:next.rows.map(decorate),recent:next.recent.map(r=>{const prev=map.get(r.creator+'|'+r.name);return decorate({...r,previousRank:prev??null,move:!r.rank||!prev?null:r.rank<prev?'UP':r.rank>prev?'DOWN':'KEEP'});})};
 }
 function pageGiftUsage339(data,sort='count',page=1,size=200){
- const mode=sort==='points'&&data.platform==='nico'?'points':'count',rows=data.rows.slice().sort((a,b)=>(b[mode]||0)-(a[mode]||0)||b.count-a.count||(b.points||0)-(a.points||0)||String(a.name).localeCompare(String(b.name),'ja'));
+ const mode=sort==='points'&&data.platform==='nico'?'points':'count',rows=sortedGiftTypes350(data.rows,mode);
  return {...data,rows:rows.slice((page-1)*size,page*size),sort:mode,page,nextPage:page*size<rows.length?page+1:null,truncated:false};
 }
 function pageGiftDetail339(data,creatorPage=1,programPage=1,size=50){
