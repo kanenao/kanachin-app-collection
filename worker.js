@@ -3143,6 +3143,17 @@ async function creatorOfficialRoute292(request,ctx){
  if(!data&&offset===0){const params=new URLSearchParams({platform:p,id});const saved=await relayHomeArchive308(request,'creator-official-recovery',params);if(saved){const recovered=await saved.json();if(recovered?.status==='ok'&&Array.isArray(recovered.rows)&&recovered.rows.length)return joinOfficialRanks299(recovered,ctx,p,id,handle);}}
  const base=data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]};const result=json(base,200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return joinOfficialRanks299(base,ctx,p,id,handle);
 }
+// Manual Nico user programme selection: verify only the public programme page, not media.
+async function publicViewerNicoSession357(id,origin){
+ if(!/^lv\d{5,15}$/.test(id))return null;
+ const key=new Request(new URL('/__cache/viewer-public-session-357/'+id,origin));
+ try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<30000)return d.session||null;}}catch{}
+ let session=null;try{const detail=publicNicoDetail(await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),id),start=Date.parse(detail?.startedAt);
+  if(detail?.statisticsEndpoint&&Number.isSafeInteger(start)&&start>0&&start<=Date.now())session={p:'nico',id,start};
+ }catch{}
+ try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=30'));}catch{}
+ return session;
+}
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  if(url.pathname==="/api/live-reporter-agent"||url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
@@ -3151,14 +3162,14 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==='/api/viewer-embed-status')return viewerEmbed355(request,{
-  cache:caches.default,
+  cache:caches.default,lookup:id=>publicViewerNicoSession357(id,url.origin),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
   metadata:async id=>JSON.parse(await fetchBounded('https://live2.nicovideo.jp/api/v2/programs/'+id+'/external.json?websocket=v2&cache_busting='+Date.now(),{headers:{accept:'application/json','X-Referer':new URL('/rankings/next',request.url).href,origin:'https://ext.live.nicovideo.jp'}},65536))
  });
  if(url.pathname==='/api/viewer-comments')return viewerComments353(request,{
-  cache:caches.default,
+  cache:caches.default,lookup:id=>publicViewerNicoSession357(id,url.origin),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
-  comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl})
+  comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl},{viewer:true})
  });
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);

@@ -8,3 +8,5 @@ assert.equal((await(await viewerEmbed355(req,{...io,cache:noCache,metadata:async
 assert.equal((await(await viewerEmbed355(req,{...io,cache:noCache,metadata:async()=>({data:{programId:id,audienceToken:null,websocketEndpointUrl:null}})},now)).json()).status,'restricted');
 assert.equal((await(await viewerEmbed355(req,{...io,cache:noCache,sessions:async()=>[]},now)).json()).status,'unknown');
 console.log('Provider embed eligibility: offered/restricted/unknown only, no credentials or media details exposed PASS');
+const manual=await(await viewerEmbed355(req,{...io,cache:noCache,sessions:async()=>[],lookup:async()=>({p:'nico',id,start:now-60000}),metadata:async()=>{throw Error('HTTP 403');}},now)).json();
+assert.equal(manual.status,'restricted');assert.equal(manual.start,now-60000);assert.doesNotMatch(JSON.stringify(manual),/websocket|audienceToken/i);
