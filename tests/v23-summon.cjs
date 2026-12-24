@@ -13,7 +13,14 @@ function testQueue(){
  q.ingest(doc([receipt('召喚獣・改')]),now);assert.equal(q.next(now),null,'duplicate poll');
  q.ingest(doc([receipt('召喚獣','c'.repeat(24))],[],'stale'),now);assert.equal(q.next(now),null);
  q.ingest(doc([receipt('召喚獣','c'.repeat(24))],[],'ok',now-61000),now);assert.equal(q.next(now),null);
- q.ingest(doc([],[{id:'lv123456',name:'テスト',status:'observed',recent:[receipt('赤召喚獣','d'.repeat(24),now-65000)]}]),now);assert.equal(q.next(now).kind,'red','mobile poll jitter / recent history');
+ const delayed=createSummonQueue328();delayed.ingest(doc(),now);
+ const later=now+180000,delayedReceipt=receipt('赤召喚獣','d'.repeat(24),now+1000);
+ delayed.ingest(doc([],[{id:'lv123456',name:'テスト',status:'observed',recent:[delayedReceipt]}],'ok',later),later);
+ delayed.ingest(doc([],[],'stale',later),later);assert.equal(delayed.next(later).kind,'red','179-second delayed real receipt survives stale second source');
+ delayed.ingest({...doc([],[],'ok',later),summons342:[{...delayedReceipt,key:delayedReceipt.id+':'+delayedReceipt.key}]},later);assert.equal(delayed.next(later),null,'saved and direct duplicate');
+ const delayedFirst=createSummonQueue328(new Map(),now);delayedFirst.ingest(doc([delayedReceipt],[],'ok',later),later);assert.equal(delayedFirst.next(later).kind,'red','first successful poll delayed after page opened');
+ const old=receipt('召喚獣','b'.repeat(24),now-30000);q.ingest(doc([old]),now);assert.equal(q.next(now),null,'previous baseline receipt never replays');
+ const lateOld=createSummonQueue328();lateOld.ingest(doc(),now);lateOld.ingest(doc([receipt('召喚獣','9'.repeat(24),now-120000)],[],'ok',later),later);assert.equal(lateOld.next(later),null,'old pre-session archive never animates');
  const k='e'.repeat(24),x=receipt('クリスマス召喚獣',k);q.ingest(doc([x]),now);assert.equal(q.next(now).kind,'christmas');q.ingest({...doc(),summons342:[{...x,key:x.id+':'+k}]},now);assert.equal(q.next(now),null,'overlap across actual gift/archived receipt sources');
  assert.equal(summonKind328({name:'召喚獣新種',thumbnail:'https://ir.cdn.nimg.jp/res/nage/thumbnail/bahamut_new.png'}),'officialVariant');assert.equal(summonKind328({name:'召喚獣ちびミラー',thumbnail:'https://ir.cdn.nimg.jp/res/nage/thumbnail/bahamut_new.png'}),null);
  return {html,now,receipt};
@@ -38,7 +45,11 @@ module.exports=async function testSummon(browser){
    assert.equal(await overlay.locator('svg').count(),1);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await overlay.getByRole('button',{name:'召喚獣演出を閉じる'}).click();
    events=[giftWithIcon('召喚獣・改','e'.repeat(24),'kai')];await refresh();await overlay.waitFor();const marker=page.locator('#rows .summon-card-mark275');await marker.waitFor();assert.equal(await marker.locator('img').count(),1);assert.equal(await marker.locator('img').getAttribute('alt'),'召喚獣・改');assert.equal(await marker.locator('img').getAttribute('src'),icon('kai'));assert.doesNotMatch(await marker.innerText(),/🐉/);assert.match(await overlay.innerText(),/テスト配信者.*100 pt/s);assert.equal(await overlay.getAttribute('data-summon-entry334'),'dash');
-   await overlay.locator('button').click();await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.count(),1,'marker persists after animation');
+   await overlay.locator('button').click();await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.count(),1,'marker persists after animation');assert.match(await page.locator('#summonLatest352').innerText(),/召喚獣・改.*100 pt/);
+   await page.locator('#summonReplay352').click();await overlay.waitFor();assert.match(await overlay.innerText(),/再表示.*新規受信ではありません/s);assert.equal(await marker.locator('img').count(),1);await overlay.locator('button').click();
+   await page.locator('#rows button[data-watch-id347="lv123456"]').click();const watch=page.locator('#siteWatchPanel347');await watch.waitFor();
+   events=[giftWithIcon('召喚獣・改','8'.repeat(24),'kai')];await refresh();await overlay.waitFor();assert.equal(await watch.locator('#summon-overlay328.summon-inline352').count(),1);assert.ok(await page.evaluate(()=>{const s=document.querySelector('#siteWatchFrame347').getBoundingClientRect(),v=document.querySelector('#summon-overlay328').getBoundingClientRect();return v.top>=s.bottom-1;}),'summon does not cover active player');
+   await overlay.locator('button').click();await watch.getByRole('button',{name:'サイト内視聴を閉じる'}).click();assert.equal(await marker.locator('[data-kind="kai"] .summon-count344').innerText(),'×2');
    await check.uncheck();events=[giftWithIcon('召喚獣','f'.repeat(24),'normal')];await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.locator('img').count(),2,'different actual icons remain together');assert.equal(await page.locator('.summon-preview332').isDisabled(),true);await check.check();
    // A receipt received while disabled remains seen, so re-enabling is not a replay.
    await refresh();assert.equal(await overlay.count(),0);assert.equal(await marker.locator('img').count(),2);

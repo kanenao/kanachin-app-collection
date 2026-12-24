@@ -406,7 +406,7 @@ body[data-card-layout$="compact"] :is(#rows,#aiRows)>li>.thumb-button>span{displ
 .badge-no-crown191 .badge-photo342{top:23%;width:28%;height:28%}
 .public-event-badge342~.account-icon{display:none}
 /* BEGIN SUMMON GIFT 328 */
-.summon-controls328{font-size:12px;text-align:right;padding:2px 8px;color:inherit}
+.summon-controls328{font-size:12px;text-align:right;padding:2px 8px;color:inherit}.summon-latest352{flex:1 1 100%;text-align:left;font-size:11px;overflow-wrap:anywhere;color:#38516b;background:#eff6ff;border-radius:5px;padding:5px 7px}.summon-replay352{font:inherit}.summon-replay352:disabled{opacity:.5}.summon-overlay328.summon-inline352{position:relative;right:auto;bottom:auto;width:min(330px,100%);z-index:auto;margin:8px auto 0;pointer-events:none}.summon-inline352 .summon-original330 svg{max-height:150px}.summon-inline352 .summon-text328 strong{font-size:16px}
 .summon-overlay328{position:fixed;right:12px;bottom:16px;z-index:9998;width:min(390px,calc(100vw - 24px));border:1px solid #99c8ff;border-radius:12px;background:linear-gradient(140deg,#0c1638,#23396d);color:#fff;box-shadow:0 5px 18px #0004;overflow:hidden;pointer-events:none}
 .summon-overlay328 button{position:absolute;right:6px;top:6px;pointer-events:auto;background:#122650;color:#fff;border:1px solid #b7d7ff;border-radius:5px;padding:2px 9px;cursor:pointer}
 .summon-art328{height:auto;overflow:hidden}.summon-art328[hidden]{display:none}.summon-art328 video{display:block;width:100%;height:auto;max-height:45vh;object-fit:contain}
@@ -448,7 +448,7 @@ body[data-card-layout$="compact"] :is(#rows,#aiRows)>li>.thumb-button>span{displ
 @keyframes suPlanet331{0%,25%{opacity:0;transform:scale(.75)}45%,80%{opacity:1;transform:scale(1)}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.summon-reference331 *{animation:none!important}.su-charge331,.su-planet331,.summon-reference331 .su-breath330{display:none}}
 
-.summon-preview332{margin-left:8px;padding:3px 8px;border:1px solid #b9c9de;border-radius:5px;background:#f4f8ff;color:#203b69;cursor:pointer}.summon-preview332:disabled{opacity:.5;cursor:default}
+.summon-preview332,.summon-replay352{margin-left:8px;padding:3px 8px;border:1px solid #b9c9de;border-radius:5px;background:#f4f8ff;color:#203b69;cursor:pointer}.summon-preview332:disabled{opacity:.5;cursor:default}
 /* END SUMMON GIFT 328 */
 .summon-select334{max-width:145px;margin-left:6px;font:inherit}
 .summon-overlay328{border-color:var(--su-accent334,#8cd8ff)}
@@ -1745,7 +1745,7 @@ function siteWatchCloseFrame347(){
 }
 function siteWatchClose347(){
  const only=document.body.dataset.siteWatchPopout347==='true';siteWatchCloseFrame347();siteWatchState347=null;if(siteWatch347)siteWatch347.panel.hidden=true;
- document.body.removeAttribute('data-site-watch-active347');
+ document.body.removeAttribute('data-site-watch-active347');summonRelocate352();
  if(only){document.body.removeAttribute('data-site-watch-popout347');try{history.replaceState(null,'',location.pathname);}catch{}paint();void update();}
 }
 function siteWatchPanel347(){
@@ -1772,7 +1772,7 @@ function siteWatchOpen347(r,p,only=false){
  if(!same){siteWatchCloseFrame347();siteWatchState347={p,id:r.id,urls};v.stage.replaceChildren(el('div',p==='nico'?'ニコニコ公式外部プレイヤーで視聴できます（許可番組のみ）。':'Kick公式プレイヤーで視聴できます。','site-watch-placeholder347'));v.start.disabled=false;v.start.textContent='公式プレイヤーを開く';v.status.textContent=p==='nico'?'サイト内視聴は番組ごとの許可条件に従います':'プレイヤーは再生ボタンで起動します';}
  v.title.textContent=safeText(r.title,180)||r.id;v.owner.textContent=(p==='nico'?'ニコニコ生放送':'Kick')+' ｜ '+(safeText(r.name,100)||r.id);v.official.href=urls.official;v.pop.href=urls.popout;v.pop.hidden=only;
  v.note.textContent=p==='nico'?'公式外部プレイヤー対応の番組のみサイト内視聴できます。視聴制限・ログインが必要な場合は公式サイトへ。アプリの導入は不要です。':'映像はKick公式プレイヤーから直接視聴。ランキング側では配信映像を中継・保存しません。公式チャットは公式サイトで利用できます。';
- v.panel.hidden=false;document.body.dataset.siteWatchActive347='true';document.dispatchEvent(new Event('site-watch-open347'));summonStopV23();if(only)document.body.dataset.siteWatchPopout347='true';v.panel.scrollIntoView({block:'start',behavior:'instant'});v.panel.focus({preventScroll:true});
+ v.panel.hidden=false;document.body.dataset.siteWatchActive347='true';document.dispatchEvent(new Event('site-watch-open347'));summonRelocate352();if(only)document.body.dataset.siteWatchPopout347='true';v.panel.scrollIntoView({block:'start',behavior:'instant'});v.panel.focus({preventScroll:true});
  // Keep a separate-window launch gated by an explicit extra click after navigation.
  // Clicking a card directly is the user's explicit request to open the embedded player.
  if(!only&&!same)siteWatchStart347();
@@ -2344,20 +2344,35 @@ function summonReceipts275(d,now=Date.now(),maxAge=86400000){
  }
  return [...unique.values()];
 }
-function createSummonQueue328(seen=new Map()){
- let pending=[],initialized=false;
+function createSummonQueue328(seen=new Map(),initialAt=null){
+ let pending=[],baselineAt=Number.isFinite(initialAt)?initialAt:null;
+ const maxDelay352=300000;
  return {ingest(d,now=Date.now()){
   for(const [k,t] of seen)if(!Number.isFinite(t)||now-t>600000)seen.delete(k);
-  pending=pending.filter(e=>now-e.at<=90000);
-  if(d?.status!=='ok'||(!Number.isFinite(d.checkedAt)||d.checkedAt>now+30000||now-d.checkedAt>60000)){pending=[];return;}
-  const maxAge=initialized?90000:25000;
-  initialized=true;
-  for(const e of summonReceipts275(d,now,maxAge)){
+  pending=pending.filter(e=>now-e.at<=maxDelay352);
+  // A stale response from one feed cannot discard an already-confirmed gift
+  // queued by the other feed. Never enqueue stale/estimated events.
+  if(d?.status!=='ok'||!Number.isFinite(d.checkedAt)||d.checkedAt>now+30000||now-d.checkedAt>60000)return;
+  if(baselineAt===null)baselineAt=now;
+  for(const e of summonReceipts275(d,now,maxDelay352)){
    if(seen.has(e.key)||seen.has(e.key.split(':').at(-1)))continue;
-   seen.set(e.key,e.at);pending.push(e);
+   seen.set(e.key,e.at);
+   // No automatic replay of a receipt from before the page was watching.
+   // During this session, tolerate delayed acquisition for five minutes.
+   if(e.at<baselineAt-25000)continue;
+   pending.push(e);
   }
   pending.sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key));pending=pending.slice(-8);
- },next(now=Date.now()){while(pending.length){const e=pending.shift();if(now-e.at<=90000&&e.at<=now)return e;}return null;},snapshot(){return [...seen].slice(-500);},clear(){pending=[];}};
+ },next(now=Date.now()){while(pending.length){const e=pending.shift();if(now-e.at<=maxDelay352&&e.at<=now)return e;}return null;},snapshot(){return [...seen].slice(-500);},clear(){pending=[];}};
+}
+let summonLatest352=null;
+function summonLatestUpdate352(d,now=Date.now()){
+ for(const e of summonReceipts275(d,now))if(!summonLatest352||e.at>summonLatest352.at||e.at===summonLatest352.at&&e.key>summonLatest352.key)summonLatest352=e;
+ const label=document.getElementById('summonLatest352'),replay=document.getElementById('summonReplay352');if(!label||!replay)return;
+ const e=summonLatest352,available=e&&now-e.at<=86400000;
+ const message=available?'最新受信：'+safeText(e.name,100)+' ／ '+fmt(e.point)+' pt ／ '+editorialTime(e.at)+' ／ '+(safeText(e.program,100)||e.id):'最新召喚獣：受信確認待ち（過去24時間）';
+ if(label.textContent!==message)label.textContent=message;
+ replay.disabled=!available||!document.querySelector('#summon-controls328 input')?.checked;
 }
 function summonSetup328(){
  if(document.getElementById('summon-controls328'))return;
@@ -2367,7 +2382,9 @@ function summonSetup328(){
  label.append(check,document.createTextNode(' 召喚獣演出'));
  check.addEventListener('change',()=>{try{localStorage.setItem('summon-enabled328',check.checked?'1':'0');}catch{}if(!check.checked)summonStopV23();});
  const select=document.createElement('select');select.className='summon-select334';select.setAttribute('aria-label','召喚獣演出の種類');for(const [kind,v] of Object.entries(SUMMON_VARIANTS334)){const option=document.createElement('option');option.value=kind;option.textContent=v.label;select.append(option);}select.value='normal';
- const preview=document.createElement('button');preview.type='button';preview.className='summon-preview332';preview.textContent='演出テスト';preview.title='テスト表示のみ。ギフト・順位には加算しません';preview.addEventListener('click',()=>{if(!check.checked||summonBusy328||!summonActiveV23())return;const kind=select.value;summonPlay328({kind,name:summonVariant334(kind).label,program:'演出テスト',point:0,demo332:true});});check.addEventListener('change',()=>{preview.disabled=!check.checked;});preview.disabled=!check.checked;box.append(label,select,preview);const host=document.getElementById('bulletinStatus');host.after(box);
+ const preview=document.createElement('button');preview.type='button';preview.className='summon-preview332';preview.textContent='演出テスト';preview.title='テスト表示のみ。ギフト・順位には加算しません';preview.addEventListener('click',()=>{if(!check.checked||summonBusy328||!summonActiveV23())return;const kind=select.value;summonPlay328({kind,name:summonVariant334(kind).label,program:'演出テスト',point:0,demo332:true});});check.addEventListener('change',()=>{preview.disabled=!check.checked;summonLatestUpdate352(null);});preview.disabled=!check.checked;
+ const latest=el('div','最新召喚獣：受信確認待ち（過去24時間）','summon-latest352');latest.id='summonLatest352';latest.setAttribute('role','status');const replay=el('button','最新の演出を再表示','summon-replay352');replay.id='summonReplay352';replay.type='button';replay.disabled=true;replay.title='保存済みの最新召喚獣を再表示します。新規受信・ランキング加算ではありません。';replay.onclick=()=>{if(summonLatest352&&Date.now()-summonLatest352.at<=86400000&&check.checked&&summonActiveV23()&&!summonBusy328)summonPlay328({...summonLatest352,replay352:true});};
+ box.append(label,select,preview,replay,latest);const host=document.getElementById('bulletinStatus');host.after(box);
 }
 // Store unique observed receipts for each broadcast, not only the last icon.
 // The same receipt can appear in both live and saved feeds, so count once.
@@ -2435,28 +2452,21 @@ function paintSummonMarks275(now=Date.now()){
   const identity=host.querySelector('.account-identity');if(identity)identity.after(mark);else host.append(mark);
  }
 }
-let summonQueue328=null,summonBusy328=false,summonFinish330=null;
-let summonSavedBaseline342=false;const summonSavedSeen342=new Map();
+let summonQueue328=null,summonBusy328=false,summonFinish330=null,summonWatchingSince352=Date.now();
 function summonSavedIngest342(d,now=Date.now()){
  if(d?.platform!=='nico'||d.status!=='ok'||!Array.isArray(d.summons342))return;
- const all=summonReceipts275(d,now);if(!all.length){if(platform==='nico')summonSavedBaseline342=true;return;}
- // Backfill only identity indicators from saved receipts. A historic receipt
- // never starts an animation, and the live overlay requires this exact broadcast.
- observeSummonMarks275(d,now);
- if(platform!=='nico'||document.hidden||bulletinPaused)return;
- const cutoff=summonSavedBaseline342?90000:25000;summonSavedBaseline342=true;
- const live=new Map((frames.nico?.entries||[]).filter(r=>r.live!==false).map(r=>[r.id,r]));
- for(const [key,at] of summonSavedSeen342)if(now-at>86400000)summonSavedSeen342.delete(key);const eligible=[];for(const e of all){if(summonSavedSeen342.has(e.key))continue;summonSavedSeen342.set(e.key,e.at);const r=live.get(e.id),start=typeof r?.startedAt==='number'?r.startedAt:Date.parse(r?.startedAt);if(r&&e.at<=now&&now-e.at<=cutoff&&(!Number.isFinite(start)||e.at>=start))eligible.push(e);}
- if(eligible.length)summonIngest328({...d,events:[],revenueNews:[],rows:[],summons342:eligible});
+ // Both sources share one receipt queue/identity baseline. The saved source
+ // may arrive before the ranking frame, or contain a program outside top 100.
+ // The receipt itself is verified; cards still require the exact live program.
+ summonIngest328({...d,events:[],revenueNews:[],rows:[]});
 }
-
 function summonIngest328(d){
- observeSummonMarks275(d);summonSetup328();
- if(!summonQueue328){let seen=[];try{seen=JSON.parse(sessionStorage.getItem('summon-seen328')||'[]');if(!Array.isArray(seen))seen=[];}catch{}try{summonQueue328=createSummonQueue328(new Map(seen));}catch{summonQueue328=createSummonQueue328();}}
+ observeSummonMarks275(d);summonSetup328();summonLatestUpdate352(d);
+ if(!summonQueue328){let seen=[];try{seen=JSON.parse(sessionStorage.getItem('summon-seen328')||'[]');if(!Array.isArray(seen))seen=[];}catch{}try{summonQueue328=createSummonQueue328(new Map(seen),summonWatchingSince352);}catch{summonQueue328=createSummonQueue328(new Map(),summonWatchingSince352);}}
  if(!summonActiveV23()){summonStopV23();return;}
  summonQueue328.ingest(d);
  try{sessionStorage.setItem('summon-seen328',JSON.stringify(summonQueue328.snapshot()));}catch{}
- if(d?.status!=='ok'||document.hidden||!document.querySelector('#summon-controls328 input')?.checked){summonQueue328.clear();return;}
+ if(document.hidden||!document.querySelector('#summon-controls328 input')?.checked){summonQueue328.clear();return;}
  summonPlay328();
 }
 // Reference: user-provided clip, 255s and 270s. Original vector recreation, not official animation.
@@ -2469,23 +2479,24 @@ function summonArt330(kind,thumbnail){
 }
 function summonPlay328(preview332=null){
  if(summonBusy328||!summonActiveV23()||!document.querySelector('#summon-controls328 input')?.checked)return;
- const e=preview332?.demo332===true?preview332:summonQueue328?.next();if(!e)return;
+ const e=preview332?.demo332===true||preview332?.replay352===true?preview332:summonQueue328?.next();if(!e)return;
  summonBusy328=true;
  const panel=document.createElement('aside');panel.id='summon-overlay328';panel.className='summon-overlay328 summon-'+e.kind+'328';panel.setAttribute('role','status');
  const variant=summonVariant334(e.kind),art=summonArt330(e.kind,e.thumbnail);panel.dataset.summonEntry334=variant.entry;panel.style.setProperty('--su-duration334',variant.duration+'ms');panel.style.setProperty('--su-accent334',variant.accent);
  const text=document.createElement('div');text.className='summon-text328';
- const title=document.createElement('strong');title.textContent=(e.demo332?variant.label:String(e.name||variant.label).slice(0,100))+' 出現！';
+ const title=document.createElement('strong');title.textContent=(e.demo332?variant.label:String(e.name||variant.label).slice(0,100))+(e.replay352?' 再表示':' 出現！');
  const sub=document.createElement('span');sub.textContent=e.demo332?'テスト再生 ｜ 実際のギフト受信ではありません':String(e.program||'配信者名未取得').slice(0,100)+' ｜ '+String(e.name)+' ＋'+e.point.toLocaleString('ja-JP')+' pt';
- const note=document.createElement('small');note.textContent=e.demo332?'プレビュー・ランキングに加算しません':'ギフト受信速報・かなちん独自演出';
+ const note=document.createElement('small');note.textContent=e.demo332?'プレビュー・ランキングに加算しません':e.replay352?'保存済み受信の再表示（新規受信ではありません）':'ギフト受信速報・かなちん独自演出';
  text.append(title,sub,note);
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','召喚獣演出を閉じる');
  let timer,finished=false;const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);summonFinish330=null;panel.remove();summonBusy328=false;summonPlay328();};summonFinish330=finish;close.addEventListener('click',finish);
- panel.append(art,text,close);document.body.append(panel);timer=setTimeout(finish,variant.duration);
+ panel.append(art,text,close);document.body.append(panel);summonRelocate352();timer=setTimeout(finish,variant.duration);
 }
 // END SUMMON GIFT 328
 function validGiftImage184(value){if(typeof value!=='string'||value.length>1024)return null;try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||!['ir.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp'].includes(u.hostname)||!/^\/(?:nicoad\/)?res\/nage\/thumbnail\/[A-Za-z0-9_-]+\.(?:png|jpe?g|webp|gif)$/i.test(u.pathname))return null;const t=u.searchParams.get('updatedAt');u.search='';if(t&&/^\d{1,15}$/.test(t))u.searchParams.set('updatedAt',t);return u.href;}catch{return null;}}
-function summonActiveV23(){return platform==='nico'&&!bulletinPaused&&!document.hidden&&document.body.dataset.siteWatchActive347!=='true';}
-function summonStopV23(){summonQueue328?.clear();summonQueue328=null;summonFinish330?.();}
+function summonRelocate352(){const panel=document.getElementById('summon-overlay328');if(!panel)return;const watch=document.body.dataset.siteWatchActive347==='true'&&siteWatch347?.stage?.isConnected&&!siteWatch347.panel.hidden;if(watch){panel.classList.add('summon-inline352');if(panel.previousElementSibling!==siteWatch347.stage)siteWatch347.stage.after(panel);}else{panel.classList.remove('summon-inline352');if(panel.parentNode!==document.body)document.body.append(panel);}}
+function summonActiveV23(){return platform==='nico'&&!bulletinPaused&&!document.hidden;}
+function summonStopV23(){summonQueue328?.clear();summonQueue328=null;summonWatchingSince352=Date.now();summonFinish330?.();}
 
 async function updateBulletins(){const p=platform;if(bulletinPaused||bulletinBusy.has(p)||Date.now()-(bulletinLast.get(p)||0)<(p==='nico'?(small?15000:10000):(small?60000:15000)))return;bulletinBusy.add(p);bulletinLast.set(p,Date.now());try{const d=await request(p==='nico'?'/api/nico-gift-news':'/api/kick-gift-news');if(!['ok','stale','saved'].includes(d?.status))throw Error('source');bulletinCache.set(p,{doc:d});if(p==='nico'){summonIngest328(d);refreshCampaignFacts259();for(const m of ['revenue','adTotal']){const key=p+'|'+m;extraCache.set(key,mergeExtraEntry(p,m,extraCache.get(key),d,Date.now()));}}}catch{const old=bulletinCache.get(p);if(old)bulletinCache.set(p,{...old,failed:true});if(p==='nico')for(const m of ['revenue','adTotal']){const key=p+'|'+m,entry=extraCache.get(key);extraCache.set(key,mergeExtraEntry(p,m,entry,null,Date.now()));}}finally{bulletinBusy.delete(p);if(platform===p&&!bulletinPaused){requestPaint();}}}
 function paintGiftMovement(now){const cached=bulletinCache.get(platform),ledger=extraCache.get(platform+'|revenue'),groups=platform==='nico'?extraFor(platform,'events',extraCache,cached?.doc,now).groups:[],data=giftMovementRanking(platform,cached?.doc,ledger?.doc,now),host=by('giftMovementRows'),failed=!!(ledger?.failed||cached?.failed),moves=compareRankSnapshot(metricPrevious,platform+'|gift-revenue-news',data.stamp,data.rows,data.fresh&&!failed,'saved-revenue'),sig=JSON.stringify([platform,failed,data,[...moves],sideAvatarSig,groups]);by('giftMovementStatus').textContent=(failed?'再接続待ち・前回取得分 ／ ':'')+'保存累計順位・最新獲得速報 ／ '+data.note+(platform==='nico'&&data.rows.length>3?' ／ '+scrollNote282(data.rows.length):'');if(host._rankingSignature===sig)return;host._rankingSignature=sig;const scroll=host.scrollTop;host.replaceChildren();for(const x of (platform==='nico'?data.rows:data.rows.slice(0,30))){const li=el('li',null,'tv-row'),meta=el('div',null,'tv-name'),a=el(x.url?'a':'strong',x.name);if(x.url){a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';}meta.append(sideIdentity(x,a));if(platform==='nico'){meta.append(el('small','推定収益（仮40%） '+(nonneg(x.savedIncome)!==null?fmt(x.savedIncome)+' 円':'未取得')));if(x.items.length)meta.append(supportItemLine(x.items));meta.append(sideEventLinks(groups,x.id,'gift'));}else{if(x.detail)meta.append(el('small',x.detail));for(const e of x.recent){const n=el('div',null,'side-support-item');n.append(cardSymbol('ギフト'),el('span',e.detail));meta.append(n);}}const move=moves.get(x.id)||'—';li.append(el('strong',x.rank+'位','tv-position'),meta,el('span',move,'tv-delta '+(move.startsWith('▲')?'up':move.startsWith('▽')?'down':'muted')),el('strong',x.score,'tv-value'));host.append(li);}if(!data.rows.length)host.append(el('li','順位取得待ち・未取得','muted'));configureThree282(host,data.rows.length,platform==='nico');if(platform==='nico')fitLedgerThree281(host);host.scrollTop=scroll;}
@@ -3639,6 +3650,6 @@ async function update(){
  }
 }
 for(const b of document.querySelectorAll('button[data-platform]'))b.addEventListener('click',()=>{platform=b.dataset.platform;giftUsagePlatform339=platform;giftUsagePage339=1;giftUsageLimit338=50;giftUsageSort338='count';if(platform==='kick')summonStopV23();if(platform==='kick'&&['gift','ad','adTotal'].includes(metric))metric='ai';paint();void update();});
-for(const b of document.querySelectorAll('button[data-metric]'))b.addEventListener('click',()=>{metric=b.dataset.metric;paint();void update();});by('openRecommend').addEventListener('click',()=>{metric='recommend';paint();void update();});by('openAiNews').addEventListener('click',()=>{metric='aiNews';paint();void update();});by('openAiPaper').addEventListener('click',()=>{metric='aiPaper';paint();void update();});by('discoveryQuery').addEventListener('input',()=>{query=by('discoveryQuery').value;paint();});by('discoveryClear').addEventListener('click',()=>{query='';by('discoveryQuery').value='';favoritesOnly=false;by('favoritesOnly').checked=false;paint();});by('favoritesOnly').addEventListener('change',()=>{favoritesOnly=by('favoritesOnly').checked;paint();});by('bulletinPause').addEventListener('click',()=>{bulletinPaused=!bulletinPaused;if(bulletinPaused)summonStopV23();by('bulletinPause').textContent=bulletinPaused?'再開':'一時停止';by('bulletinPause').setAttribute('aria-pressed',String(bulletinPaused));by('bulletinStatus').textContent=bulletinPaused?'表示一時停止中':'再取得中';if(!bulletinPaused){bulletinSig='';paintBulletins(Date.now());void updateBulletins();}});by('allEvents257').onclick=()=>{metric='events';paint();by('title').scrollIntoView({block:'start'});void update();};by('refresh').addEventListener('click',()=>{attempts.clear();deckDue=0;campaignDue259=0;bulletinLast.clear();extraLast.clear();void update();});let importGeneration=0;by('aiCoverage').addEventListener('change',()=>{aiKey=by('aiCoverage').value;paint();});by('aiClear').addEventListener('click',()=>{importGeneration++;aiDoc=null;aiKey='';by('aiFile').value='';by('aiRows').replaceChildren();by('aiCoverage').replaceChildren();delete by('aiCoverage').dataset.sig;by('aiImportStatus').textContent='未読込';paint();});by('aiFile').addEventListener('change',async()=>{const g=++importGeneration,file=by('aiFile').files?.[0];aiDoc=null;aiKey='';by('aiRows').replaceChildren();paint();if(!file)return;try{if(file.size>8*1024*1024)throw Error();const doc=JSON.parse(await file.text());if(g!==importGeneration)return;if(doc?.publication!=='review-required'||!Array.isArray(doc.drafts)||doc.drafts.length>150)throw Error();aiDoc=doc;metric='ai';paint();}catch{if(g===importGeneration){by('aiImportStatus').textContent='読込失敗：AI下書きJSONを確認してください';}}});setInterval(()=>{const now=Date.now(),watchOnly=document.body.dataset.siteWatchPopout347==='true',key=small||watchOnly?platform:'all',interval=watchOnly?30000:small?15000:10000;if(!document.hidden&&!requests.has(key)&&now-(attempts.get(key)||0)>=interval)void update();},1000);setInterval(()=>updateDurations272(),1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)summonStopV23();else{updateDurations272();void update();}});summonSetup328();siteWatchInit347();paint();void update();
+for(const b of document.querySelectorAll('button[data-metric]'))b.addEventListener('click',()=>{metric=b.dataset.metric;paint();void update();});by('openRecommend').addEventListener('click',()=>{metric='recommend';paint();void update();});by('openAiNews').addEventListener('click',()=>{metric='aiNews';paint();void update();});by('openAiPaper').addEventListener('click',()=>{metric='aiPaper';paint();void update();});by('discoveryQuery').addEventListener('input',()=>{query=by('discoveryQuery').value;paint();});by('discoveryClear').addEventListener('click',()=>{query='';by('discoveryQuery').value='';favoritesOnly=false;by('favoritesOnly').checked=false;paint();});by('favoritesOnly').addEventListener('change',()=>{favoritesOnly=by('favoritesOnly').checked;paint();});by('bulletinPause').addEventListener('click',()=>{bulletinPaused=!bulletinPaused;if(bulletinPaused)summonStopV23();by('bulletinPause').textContent=bulletinPaused?'再開':'一時停止';by('bulletinPause').setAttribute('aria-pressed',String(bulletinPaused));by('bulletinStatus').textContent=bulletinPaused?'表示一時停止中':'再取得中';if(!bulletinPaused){bulletinSig='';paintBulletins(Date.now());void updateBulletins();}});by('allEvents257').onclick=()=>{metric='events';paint();by('title').scrollIntoView({block:'start'});void update();};by('refresh').addEventListener('click',()=>{attempts.clear();deckDue=0;campaignDue259=0;bulletinLast.clear();extraLast.clear();void update();});let importGeneration=0;by('aiCoverage').addEventListener('change',()=>{aiKey=by('aiCoverage').value;paint();});by('aiClear').addEventListener('click',()=>{importGeneration++;aiDoc=null;aiKey='';by('aiFile').value='';by('aiRows').replaceChildren();by('aiCoverage').replaceChildren();delete by('aiCoverage').dataset.sig;by('aiImportStatus').textContent='未読込';paint();});by('aiFile').addEventListener('change',async()=>{const g=++importGeneration,file=by('aiFile').files?.[0];aiDoc=null;aiKey='';by('aiRows').replaceChildren();paint();if(!file)return;try{if(file.size>8*1024*1024)throw Error();const doc=JSON.parse(await file.text());if(g!==importGeneration)return;if(doc?.publication!=='review-required'||!Array.isArray(doc.drafts)||doc.drafts.length>150)throw Error();aiDoc=doc;metric='ai';paint();}catch{if(g===importGeneration){by('aiImportStatus').textContent='読込失敗：AI下書きJSONを確認してください';}}});setInterval(()=>{const now=Date.now(),watchOnly=document.body.dataset.siteWatchPopout347==='true',key=small||watchOnly?platform:'all',interval=watchOnly?30000:small?15000:10000;if(!document.hidden&&!requests.has(key)&&now-(attempts.get(key)||0)>=interval)void update();},1000);setInterval(()=>updateDurations272(),1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)summonStopV23();else{updateDurations272();void update();}});summonSetup328();summonSetup328();siteWatchInit347();paint();void update();
 })();
 </script></body></html>
