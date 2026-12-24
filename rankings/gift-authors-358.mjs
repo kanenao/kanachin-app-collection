@@ -17,7 +17,8 @@ export function giftAuthorsFromHistory358(payload){
   if(!img||!name||!nick)continue;
   const id=/^https:\/\/www\.nicovideo\.jp\/user\/([1-9]\d{0,14})\/?$/.exec(creator?.userPageUrl||'')?.[1]||'';
   if(id!==img.id)continue;
-  const key=JSON.stringify([name,img.asset]);map.set(key,{name,asset:img.asset,id,nickname:nick,source:'official-gift-history'});
+  const u=new URL(item.thumbnailUrl),updated=u.searchParams.get('updatedAt');u.search='';if(/^\d{1,15}$/.test(updated||''))u.searchParams.set('updatedAt',updated);
+  const key=JSON.stringify([name,img.asset]);map.set(key,{name,asset:img.asset,id,nickname:nick,thumbnail:u.href,source:'official-gift-history'});
  }
  return [...map.values()];
 }
