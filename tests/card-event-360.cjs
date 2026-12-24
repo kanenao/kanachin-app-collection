@@ -1,0 +1,15 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const html=fs.readFileSync('rankings/v23.html','utf8'),core=html.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1];
+const {cardEventMemberships,activeCardBoards360}=new Function(core+';return {cardEventMemberships,activeCardBoards360}')();
+const now=Date.now(),id='123',row={id:'lv123456',userId:id,providerKind:'user'},board=(metric,rank)=>({key:metric==='gift'?'202612-giftevent-fixture':'202612-nicoadevent-fixture',source:'ニコニコ公式イベントランキング',status:'ok',period:'active',metric,scoreScope:'event',title:metric==='gift'?'公式ギフト':'公式広告',url:'https://koken.nicovideo.jp/campaign/event/fixture',start:now-60000,end:now+600000,fetchedAt:now-1000,rows:[{userId:id,rank,points:100,name:'試験配信者'}]});
+const direct={status:'ok',checkedAt:now-500,events:[board('gift',2),board('advertising',3)]};
+assert.deepEqual(cardEventMemberships('nico',row,[],null,direct,now).map(r=>[r.kind,r.rank]),[['gift',2],['ad',3]]);
+assert.equal(cardEventMemberships('nico',{...row,channelId:'123'},[],null,direct,now).length,0);
+assert.equal(cardEventMemberships('nico',{...row,providerKind:'official'},[],null,direct,now).length,0);
+assert.equal(cardEventMemberships('nico',{...row,publicProfile:{id:'456'}},[],null,direct,now).length,0);
+assert.equal(activeCardBoards360({...direct,events:[{...direct.events[0],end:now},{...direct.events[1],start:now+1000}]},now).length,0);
+assert.equal(activeCardBoards360({...direct,checkedAt:now-300001},now).length,0);
+const older={...direct,events:[{...direct.events[0],fetchedAt:now-200000,stale:true}]};assert.equal(cardEventMemberships('nico',row,[],null,older,now)[0].previous,true);
+const ambiguous={...direct,events:[{...direct.events[0],rows:[...direct.events[0].rows,{...direct.events[0].rows[0],rank:9}]}]};assert.equal(cardEventMemberships('nico',row,[],null,ambiguous,now).length,0);
+console.log('Card event independent active boards, exact identities, expired/upcoming, stale labels, duplicate rejection passed');
