@@ -58,8 +58,8 @@ function readNicoGiftUsage338(dir,now=Date.now()){return withNicoReceipts339(dir
       WHERE label IN (SELECT label FROM recent) AND creator IS NOT NULL AND length(creator) BETWEEN 2 AND 16
       AND substr(creator,1,1) IN ('u','c') AND substr(creator,2) NOT GLOB '*[^0-9]*' GROUP BY label,creator),
     ranks AS (SELECT *,RANK() OVER(PARTITION BY label ORDER BY received DESC,giftPoints DESC) AS rank FROM totals)
-    SELECT r.programId,r.programName,r.creator,r.label AS name,r.points,r.at,r.thumbnail,g.rank,g.received
-    FROM recent r LEFT JOIN ranks g ON r.label=g.label AND r.creator=g.creator ORDER BY r.at DESC,r.receipt`).all().map(r=>({id:r.programId,creator:/^[uc][1-9]\d{0,14}$/.test(r.creator||'')?r.creator:null,program:text(r.programName)||r.programId,name:text(r.name)||'名称未取得',points:r.points,at:r.at,thumbnail:image(r.thumbnail),count:by.get(text(r.name)||'名称未取得')?.count??null,rank:count(r.rank),received:count(r.received)}));
+    SELECT r.receipt,r.programId,r.programName,r.creator,r.creatorHint,r.label AS name,r.points,r.at,r.thumbnail,g.rank,g.received
+    FROM recent r LEFT JOIN ranks g ON r.label=g.label AND r.creator=g.creator ORDER BY r.at DESC,r.receipt`).all().map(r=>({key:r.receipt,id:r.programId,creator:/^[uc][1-9]\d{0,14}$/.test(r.creator||'')?r.creator:null,creatorName:text(r.creatorHint)||null,program:text(r.programName)||r.programId,name:text(r.name)||'名称未取得',points:r.points,at:r.at,thumbnail:image(r.thumbnail),count:by.get(text(r.name)||'名称未取得')?.count??null,giftTotalPoints:by.get(text(r.name)||'名称未取得')?.points??null,rank:count(r.rank),received:count(r.received)}));
   // Actual saved summon receipts, independent of the latest-100 general feed.
   // Use the original receipt identity so overlapping live and archive feeds
   // cannot play the same animation twice. No new upstream call or disk write.

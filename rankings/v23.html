@@ -227,7 +227,7 @@ body[data-platform=kick][data-ranking-metric="aiPaper"] #editorialRows{--paper-a
 @media print{
  @page{size:A4 portrait;margin:12mm}
  body[data-ranking-metric="aiPaper"]{background:white!important;color:#222!important}
- body[data-ranking-metric="aiPaper"]>header,body[data-ranking-metric="aiPaper"] .wrap>.ai-top,body[data-ranking-metric="aiPaper"] .wrap>aside,body[data-ranking-metric="aiPaper"] .wrap>main>:not(#aiEditorial),body[data-ranking-metric="aiPaper"] #editorialNote,body[data-ranking-metric="aiPaper"] .paper-layout-controls,body[data-ranking-metric="aiPaper"] .paper-scenes>button,body[data-ranking-metric="aiPaper"] .press-related,body[data-ranking-metric="aiPaper"] dialog{display:none!important}
+ body[data-ranking-metric="aiPaper"]>header,body[data-ranking-metric="aiPaper"] .wrap>.ai-top,body[data-ranking-metric="aiPaper"] .wrap>aside,body[data-ranking-metric="aiPaper"] .wrap>main>:not(#aiEditorial):not(#siteWatchPanel347),body[data-ranking-metric="aiPaper"] #editorialNote,body[data-ranking-metric="aiPaper"] .paper-layout-controls,body[data-ranking-metric="aiPaper"] .paper-scenes>button,body[data-ranking-metric="aiPaper"] .press-related,body[data-ranking-metric="aiPaper"] dialog{display:none!important}
  body[data-ranking-metric="aiPaper"] .wrap,body[data-ranking-metric="aiPaper"] .wrap>main,body[data-ranking-metric="aiPaper"] #editorialRows{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}
  body[data-ranking-metric="aiPaper"] #editorialRows .paper-masthead{print-color-adjust:exact;-webkit-print-color-adjust:exact}
  body[data-ranking-metric="aiPaper"] #editorialRows .paper-article{border:0;border-top:2px solid #333;background:white;padding:8px 0;margin:0;break-before:page}
@@ -638,7 +638,22 @@ body[data-season292=christmas] .christmas-snow309 i{color:#fffdf8;text-shadow:0 
 #giftUsageCenter338 .gift-usage-item338:nth-child(-n+3){background:var(--pale)}
 #giftUsageCenter338 .gift-usage-list338{list-style:none;padding:0;margin:8px 0}
 #giftUsageCenter338[hidden],#giftUsageNews338[hidden]{display:none!important}
-body[data-ranking-metric="giftUsage"] .wrap>main.panel>:not(.services):not(.heading):not(#giftUsageCenter338){display:none!important}
+body[data-ranking-metric="giftUsage"] .wrap>main.panel>:not(.services):not(.heading):not(#giftUsageCenter338):not(#siteWatchPanel347){display:none!important}
+
+/* 348: readable gift-type receipts, retaining every displayed receipt node. */
+body[data-platform=nico] #giftUsageRecent338.gift-news-stable348{overflow-anchor:none;scroll-behavior:auto;max-height:290px;list-style:none;padding:0}
+body[data-platform=nico] #giftUsageRecent338 .gift-news-row348{display:grid;grid-template-columns:46px minmax(0,1fr) auto;grid-template-areas:"time time points" "icon meta meta";gap:4px 7px;align-items:start;padding:6px 3px;min-height:90px;border-bottom:1px solid #e0e8f1}
+.gift-news-row348 time{grid-area:time;font-size:11px;font-variant-numeric:tabular-nums;color:#64748b;align-self:center}.gift-news-points348{grid-area:points;font-size:14px;font-weight:850;color:#1768a6;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gift-news-icon348{grid-area:icon;display:flex;width:44px;height:44px;align-items:center;justify-content:center;border:1px solid #dce9f6;border-radius:6px;background:#f3f9ff;box-sizing:border-box;padding:2px;align-self:center}
+body[data-platform=nico] #giftUsageRecent338 .gift-news-icon348 img{width:100%;height:100%;object-fit:contain}.gift-news-icon348 .card-symbol{width:30px;height:30px}
+.gift-news-meta348{grid-area:meta;display:grid;min-width:0;gap:3px;line-height:1.35}.gift-news-meta348 .gift-item-open339{font-size:14px;text-align:left;font-weight:800;justify-self:start;max-width:100%;overflow-wrap:anywhere}
+.gift-news-person348{display:flex;align-items:center;gap:4px;font-size:12px;min-width:0}.gift-news-person348 a,.gift-news-person348 span:last-child{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+body[data-platform=nico] #giftUsageRecent338 .gift-news-avatar348{width:19px;height:19px;flex:none;border-radius:50%;object-fit:cover}
+body[data-platform=nico] #giftUsageRecent338 .gift-news-count348{display:block;color:#175f9a;font-size:12px;font-weight:750}
+@keyframes giftArrive348{from{opacity:.5;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+body[data-platform=nico] #giftUsageRecent338 .gift-arrive348{animation:giftArrive348 190ms ease-out both}
+@media(prefers-reduced-motion:reduce){body[data-platform=nico] #giftUsageRecent338 .gift-arrive348{animation:none}}
+@media(max-width:759px){body[data-platform=nico] #giftUsageRecent338 .gift-news-row348{grid-template-columns:42px minmax(0,1fr) auto}.gift-news-icon348{width:40px;height:40px}.gift-news-meta348 .gift-item-open339{font-size:13px}}
 </style><style id="gift-detail-339-style">
 #giftDetail339{width:min(840px,calc(100vw - 20px));max-height:88vh;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:#fff;overflow:auto}
 #giftDetail339::backdrop{background:#0008}.gift-detail-grid339{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gift-detail-grid339 section{min-width:0;border:1px solid var(--line);padding:9px;border-radius:8px}
@@ -2099,15 +2114,53 @@ by('giftDetailClose339').onclick=()=>by('giftDetail339').close();by('giftDetail3
 for(const [id,k,n] of [['giftDetailCreatorPrev339','creatorPage',-1],['giftDetailCreatorNext339','creatorPage',1],['giftDetailProgramPrev339','programPage',-1],['giftDetailProgramNext339','programPage',1]])by(id).onclick=()=>{if(giftDetailSelection339){giftDetailSelection339[k]=Math.max(1,giftDetailSelection339[k]+n);void loadGiftDetail339();}};
 function giftNameButton339(r,p){const b=el('button',r.name||'名称未取得','gift-item-open339');b.type='button';b.title='受取配信者・番組の詳細を開く';b.onclick=()=>void openGiftDetail339(r,p);return b;}
 function giftUsageIcon338(r){const src=supportItemImage(r.thumbnail),fallback=()=>el('span','🎁','gift-icon338');if(!src)return fallback();const img=el('img');img.src=src;img.alt='';img.loading='lazy';img.onerror=()=>img.replaceWith(fallback());return img;}
+// The saved-gift feed has a receipt identity in v215. An occurrence-based
+// visual key keeps old servers compatible until their automatic update arrives.
+function paintNicoGiftNews348(news,d,now=Date.now()){
+ const oldPlatform=news._platform338==='nico',old=oldPlatform?new Map([...news.querySelectorAll(':scope > .gift-news-row348')].map(n=>[n.dataset.receiptKey348,n])):new Map(),legacy=new Map([...old.values()].filter(n=>n.dataset.receiptKey348?.startsWith('legacy|')).map(n=>[n.dataset.legacyKey348,n]));
+ const current=new Map((frames.nico?.entries||[]).map(r=>[r.id,r])),occur=new Map(),rows=[];
+ for(const r of (d?.recent||[]).slice(0,50)){
+  if(!r||!Number.isFinite(r.at)||!safeText(r.name,100))continue;
+  const base=JSON.stringify([r.id,r.at,r.name,r.points]),n=occur.get(base)||0;occur.set(base,n+1);const fallback='legacy|'+base+'|'+n;
+  const key=validId('nico',r.id)&&typeof r.key==='string'&&r.key.startsWith(r.id+':')&&/^[a-f0-9]{24}$/.test(r.key.slice(r.id.length+1))?r.key:fallback;
+  const live=current.get(r.id),creator=/^([uc])([1-9]\d{0,14})$/.exec(String(r.creator||'')),known=safeText(live?.name,100)||safeText(r.creatorName,100),name=known||safeText(r.program,100)||r.id||'配信者未取得',identity=creator?(creator[1]==='u'?'https://www.nicovideo.jp/user/'+creator[2]:'https://ch.nicovideo.jp/ch'+creator[2]):null;
+  const portrait=accountAvatar(live,'nico')||rankingAvatar({url:identity},'nico',sideAvatarIndex);
+  rows.push({r,key,fallback,name,known,portrait,signature:JSON.stringify([key,r.id,r.name,r.at,r.points,r.count,r.giftTotalPoints,r.thumbnail,name,known,portrait])});
+ }
+ const sig=JSON.stringify([!!d,d?.status,rows.map(r=>r.signature)]);if(oldPlatform&&news._giftSig338===sig)return;
+ const scrollTop=oldPlatform?news.scrollTop:0,bodyRect=scrollTop>5?news.getBoundingClientRect():null,anchor=bodyRect?[...old.values()].find(n=>n.getBoundingClientRect().bottom>bodyRect.top):null,offset=anchor?anchor.getBoundingClientRect().top-bodyRect.top:0;
+ const desired=[],used=new Set();for(const [i,x] of rows.entries()){
+  const {r,key,fallback,name,known,portrait,signature}=x;let prior=old.get(key)||legacy.get(fallback);
+  if(used.has(prior))prior=null;
+  let row=prior;
+  if(!prior||prior._sig348!==signature){
+   const li=el('li',null,'gift-usage-item338 gift-news-row348'),time=el('time',editorialTime(r.at),'muted'),point=el('strong',nonneg(r.points)!==null?'+'+fmt(r.points)+' pt':'—','gift-news-points348');
+   const icon=el('div',null,'gift-news-icon348'),src=supportItemImage(r.thumbnail),fallbackIcon=()=>{icon.replaceChildren(cardSymbol('ギフト'));icon.title='ギフト画像未取得';};
+   if(src){const img=el('img');img.src=src;img.alt=safeText(r.name,100)||'ギフト';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.addEventListener('error',fallbackIcon,{once:true});icon.append(img);}else fallbackIcon();
+   const meta=el('div',null,'gift-news-meta348'),button=giftNameButton339(r,'nico'),person=el('div',null,'gift-news-person348'),who=el(validId('nico',r.id)?'a':'span',name);
+   who.title=name;if(validId('nico',r.id)){who.href='https://live.nicovideo.jp/watch/'+r.id;who.target='_blank';who.rel='noopener noreferrer';}
+   if(portrait){const avatar=el('img',null,'gift-news-avatar348');avatar.src=portrait;avatar.alt='';avatar.loading='lazy';avatar.referrerPolicy='no-referrer';avatar.addEventListener('error',()=>avatar.remove(),{once:true});person.append(avatar);}
+   person.append(el('span',known?'受取：':'保存名：','muted'),who);const count=el('small',nonneg(r.count)!==null?'このギフトの使用累計 '+fmt(r.count)+'回'+(nonneg(r.giftTotalPoints)!==null?' ／ '+fmt(r.giftTotalPoints)+' pt':''):'使用累計 未取得','gift-news-count348');
+   meta.append(button,person,count);li.append(time,point,icon,meta);row=patchBulletinRow346(prior,li);row._sig348=signature;
+   if(!prior&&old.size&&scrollTop<=5&&i<3){row.classList.add('gift-arrive348');row.addEventListener('animationend',()=>row.classList.remove('gift-arrive348'),{once:true});}
+  }
+  row.dataset.receiptKey348=key;row.dataset.legacyKey348=fallback;used.add(row);desired.push(row);
+ }
+ if(!desired.length){news._empty348??=el('li','保存済みのギフト明細なし','muted');const text=d?'保存済みのギフト明細なし':'取得待ち';if(news._empty348.textContent!==text)news._empty348.textContent=text;desired.push(news._empty348);}
+ reconcileDom346(news,desired);if(scrollTop>5){if(anchor?.isConnected&&anchor.parentNode===news){const delta=anchor.getBoundingClientRect().top-news.getBoundingClientRect().top-offset;if(Math.abs(delta)>.5)news.scrollTop+=delta;}else news.scrollTop=scrollTop;}
+ else if(!oldPlatform)news.scrollTop=0;
+ news._platform338='nico';news._giftSig338=sig;news.classList.add('gift-news-stable348');if(!oldPlatform)fitBulletinThree345(news,'.gift-news-row348',330);
+}
 function paintGiftUsage338(){
  const p=platform,d=giftUsageCache338.get(p),news=by('giftUsageRecent338'),center=by('giftUsageCenter338'),status=by('giftUsageNewsStatus338');center.hidden=metric!=='giftUsage';
  by('giftUsageNewsTitle338').textContent=(p==='nico'?'ニコニコ':'Kick')+'｜ギフト速報（ギフト別）';
  const fresh=d?.status==='ok'&&Date.now()-d.checkedAt<150000,label=fresh?'自宅保存明細':d?'前回取得分・最新未確認':'取得待ち・未取得';
- status.textContent=label+(d?' ／ 累計 '+fmt(d.totalCount)+'回':'')+' ／ 最新50件・スクロール';
+ const statusText=label+(d?' ／ 全ギフト累計 '+fmt(d.totalCount)+'回':'')+' ／ 最新50件・スクロール'+(p==='nico'?' ／ ギフト名を押すと詳細':'');if(status.textContent!==statusText)status.textContent=statusText;
+ if(p==='nico')paintNicoGiftNews348(news,d);else{news.classList.remove('gift-news-stable348');news.style.maxHeight='';
  const newsSig=JSON.stringify([p,d?.recent,d?.status]);if(news._giftSig338!==newsSig){news._giftSig338=newsSig;const pos=news._platform338===p?news.scrollTop:0;news._platform338=p;news.replaceChildren();
  for(const r of (d?.recent||[]).slice(0,50)){const li=el('li',null,'gift-usage-item338'),info=el('div'),v=el('div',null,'gift-value338'),title=giftNameButton339(r,p),valid=validId(p,r.id),who=el(valid?'a':'small',p==='kick'?(frames.kick?.entries||[]).find(x=>x.id===r.id)?.name||r.program||r.id||'配信者未取得':r.program||r.id||'配信者未取得');if(valid){who.href=(p==='nico'?'https://live.nicovideo.jp/watch/':'https://kick.com/')+r.id;who.target='_blank';who.rel='noopener noreferrer';}
  info.append(title,who);v.append(el('strong',fmt(p==='nico'?r.points:r.amount)+' '+(p==='nico'?'pt':r.unit||'')),el('small','累計 '+fmt(r.count)+'回'));li.append(el('time',editorialTime(r.at),'muted'),giftUsageIcon338(r),info,v);news.append(li);}
- if(!news.children.length)news.append(el('li',d?'保存済みのギフト明細なし':'取得待ち','muted'));news.scrollTop=pos;}
+ if(!news.children.length)news.append(el('li',d?'保存済みのギフト明細なし':'取得待ち','muted'));news.scrollTop=pos;}}
  if(center.hidden)return;
  const target=giftUsageTarget339(p),rankData=giftUsageRankCache339.get(target.key);
  by('title').textContent=(p==='nico'?'ニコニコ':'Kick')+'｜🎁総ギフトランキング';by('source').textContent=label;by('giftUsagePoints338').hidden=p!=='nico';by('giftUsagePoints338').setAttribute('aria-pressed',String(giftUsageSort338==='points'));by('giftUsageCount338').setAttribute('aria-pressed',String(p==='kick'||giftUsageSort338==='count'));
