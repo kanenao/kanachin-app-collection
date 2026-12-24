@@ -4098,7 +4098,7 @@ function safeKickEvents143(d,now=Date.now()){function kickEventDetails293(e){
   ...(e?.phase==='live'&&count(e.officialViewCount)?{officialViewCount:e.officialViewCount}:{}),
   ...(e?.phase==='live'&&count(e.officialLivestreamCount)?{officialLivestreamCount:e.officialLivestreamCount}:{})};
 }
-const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({id:typeof e.id==='string'&&e.id.length<=350&&e.id?e.id:e.url+'|'+e.title,title:e.title,phase,url:e.url,japanDomestic:e.japanDomestic===true,japanLocation:e.japanDomestic===true?'domestic':e.japanLocation==='foreign'?'foreign':'unknown',host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,50):[],...(e.japaneseLanguage===true?{japaneseLanguage:true}:{}),...(typeof e.thumbnailUrl==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(e.thumbnailUrl)?{thumbnailUrl:e.thumbnailUrl}:{}),...(Number.isFinite(e.startAt)&&e.startAt>0?{startAt:e.startAt}:{}),...(Number.isFinite(e.endAt)&&e.endAt>0&&(!Number.isFinite(e.startAt)||e.endAt>=e.startAt)?{endAt:e.endAt}:{}),...kickEventDetails293(e)}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows,...(x.source==='Kick公式イベントページ・公開データ'?{source:x.source}:{})};}return out;}
+const out={};for(const phase of ['live','upcoming']){const x=d?.[phase],age=now-x?.checkedAt;if(!x||!['ok','stale'].includes(x.status)||!Number.isSafeInteger(x.checkedAt)||age<0||age>3600000||!Array.isArray(x.rows)||x.rows.length>100){out[phase]={status:'unavailable',checkedAt:null,rows:[]};continue;}const rows=x.rows.filter(e=>e?.phase===phase&&typeof e.title==='string'&&e.title.length<=250&&/^https:\/\/kick\.com\/(?:events\/[a-z0-9_-]{1,150}|[a-z0-9_-]{1,40})$/.test(e.url||'')).map(e=>({id:typeof e.id==='string'&&e.id.length<=350&&e.id?e.id:e.url+'|'+e.title,title:e.title,phase,url:e.url,japanDomestic:e.japanDomestic===true,japanLocation:e.japanDomestic===true?'domestic':e.japanLocation==='foreign'?'foreign':'unknown',host:/^[a-z0-9_-]{1,40}$/.test(e.host||'')?e.host:null,liveChannels:phase==='live'&&Array.isArray(e.liveChannels)?e.liveChannels.filter(s=>/^[a-z0-9_-]{1,40}$/.test(s)).slice(0,50):[],...(e.japaneseLanguage===true?{japaneseLanguage:true}:{}),...(typeof e.thumbnailUrl==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(e.thumbnailUrl)?{thumbnailUrl:e.thumbnailUrl}:{}),...(Number.isFinite(e.startAt)&&e.startAt>0?{startAt:e.startAt}:{}),...(Number.isFinite(e.endAt)&&e.endAt>0&&(!Number.isFinite(e.startAt)||e.endAt>=e.startAt)?{endAt:e.endAt}:{}),...kickEventDetails293(e)}));out[phase]={status:x.status==='ok'&&age<=180000?'ok':'stale',checkedAt:x.checkedAt,rows,...(x.source==='Kick公式イベントページ・公開データ'?{source:x.source}:{}) ,...(x.sourceMode367==='official-browse-api'?{sourceMode367:x.sourceMode367}:{}),...(x.partial367===true?{partial367:true}:{})};}return out;}
 function parseKickEvents143(html,phase){
  const source='https://kick.com/events/browse/'+phase;
  if(!['live','upcoming'].includes(phase)||typeof html!=='string'||html.length>6000000||!/<\/html\s*>\s*$/i.test(html))return null;
@@ -4172,7 +4172,10 @@ function parseKickEventPage284(html,phase,now=Date.now()){
  let chunks='';for(const m of html.matchAll(/self\.__next_f\.push\((\[[\s\S]*?\])\)<\/script>/g)){try{const payload=JSON.parse(m[1]);if(payload[0]===1&&typeof payload[1]==='string')chunks+=payload[1];}catch{}if(chunks.length>3000000)return null;}
  let events=null;
  for(const line of chunks.split('\n')){if(!line.includes('"queryKey":["WebEvents","browse"'))continue;try{const data=JSON.parse(line.slice(line.indexOf(':')+1));const queries=data?.[3]?.state?.queries;if(!Array.isArray(queries))continue;const q=queries.find(x=>x?.queryKey?.[0]==='WebEvents'&&x.queryKey[1]==='browse'&&x.queryKey[2]?.status===phase&&x.queryKey[3]==='pages');const pages=q?.state?.data?.pages;if(!Array.isArray(pages)||!pages.length||pages.some(p=>!Array.isArray(p?.data?.events)))continue;events=pages.flatMap(p=>p.data.events);break;}catch{}}
- if(!Array.isArray(events)||events.length>100)return null;
+ return parseKickEventRows367(events,phase,now);
+}
+function parseKickEventRows367(events,phase,now=Date.now()){
+ if(!['live','upcoming'].includes(phase)||!Array.isArray(events)||events.length>100)return null;
  const out=[],seen=new Set();for(const e of events){
   const slug=e?.slug,title=typeof e?.title==='string'?e.title.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,250):'',start=Date.parse(e?.start_time),end=Date.parse(e?.end_time);
   if(typeof slug!=='string'||! /^[a-z0-9_-]{1,150}$/.test(slug)||seen.has(slug)||!title||e.is_draft!==false||e.phase!==(phase==='live'?'live':'pre')||!Number.isFinite(start)||start<=0||(Number.isFinite(end)&&end<start))continue;
@@ -4181,19 +4184,34 @@ function parseKickEventPage284(html,phase,now=Date.now()){
   const foreign=/^(?:KR|KOR|Korea|South Korea|TH|THA|Thailand|USA|US|Singapore|Malta|Bahamas|Argentina)$/i.test(location)||/(?:韓国|ソウル|タイ|バンコク|パタヤ|シンガポール|米国|アメリカ|海外)(?:にいる|に行く|へ行く|で開催|から配信|へ移動)/.test(title+' '+description)||/\b(?:held|taking place|live from|trip to|visit my dad in)\s+(?:Korea|Thailand|Bangkok|Singapore|Miami|Malta)\b/i.test(title+' '+description);
   const local=/^(?:JP|JPN|Japan|日本|日本国内)$/i.test(location)||/(?:日本国内|東京都|東京|大阪府|大阪|京都府|京都|横浜|名古屋|札幌|福岡)(?:で開催|から配信|にて開催)/.test(description)||/\b(?:held|taking place|live from)\s+(?:in\s+)?(?:Japan|Tokyo|Osaka|Kyoto|Yokohama|Nagoya|Sapporo|Fukuoka)\b/i.test(description);
   const japanDomestic=local&&!foreign,host=e.organiser?.channel?.slug,thumbnailUrl=[e.assets?.promo_banner,e.assets?.banner,e.assets?.promo_poster,e.assets?.thumbnail].find(v=>typeof v==='string'&&/^https:\/\/content\.kick\.com\/public\/events\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/i.test(v));
-  seen.add(slug);out.push({id:slug,title,phase,url:'https://kick.com/events/'+slug,host:typeof host==='string'&&/^[a-z0-9_-]{1,40}$/.test(host)?host:null,liveChannels:[],japanDomestic,japanLocation:foreign?'foreign':japanDomestic?'domestic':'unknown',...(language?{japaneseLanguage:true}:{}),...(thumbnailUrl?{thumbnailUrl}:{}),startAt:start,...(Number.isFinite(end)?{endAt:end}:{}),...kickEventDetails293({phase,description:e.description,category:e.category?.name,hostName:e.organiser?.user?.username,officialViewCount:e.view_count,officialLivestreamCount:e.num_livestreams})});
+  seen.add(slug);out.push({id:slug,title,phase,url:'https://kick.com/events/'+slug,host:typeof host==='string'&&/^[a-z0-9_-]{1,40}$/.test(host)?host:null,liveChannels:phase==='live'&&Array.isArray(e.streams)?[...new Set(e.streams.flatMap(stream=>{const slug=stream?.channel?.slug,id=stream?.livestream?.id;return typeof slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(slug)&&(typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)||Number.isSafeInteger(id)&&id>0)?[slug]:[];}))].slice(0,50):[],japanDomestic,japanLocation:foreign?'foreign':japanDomestic?'domestic':'unknown',...(language?{japaneseLanguage:true}:{}),...(thumbnailUrl?{thumbnailUrl}:{}),startAt:start,...(Number.isFinite(end)?{endAt:end}:{}),...kickEventDetails293({phase,description:e.description,category:e.category?.name,hostName:e.organiser?.user?.username,officialViewCount:e.view_count,officialLivestreamCount:e.num_livestreams})});
  }
  // A nonempty malformed list is unavailable, not a confirmed empty list.
  return events.length&&!out.length?null:out;
 }
 
+// The public site now loads browse results client-side; the canonical HTML contains
+// skeletons only. Use the same documented-by-the-site public GET, not a third-party feed.
+function kickEventApiPage367(d){const data=d?.data;if(!data||!Array.isArray(data.events)||data.events.length>100)return null;const cursor=data.next_cursor??'';if(typeof cursor!=='string'||cursor.length>512||/[\x00-\x1f\x7f]/.test(cursor))return null;return {events:data.events,cursor};}
+async function kickEventsApi367(phase,read=fetchBounded){
+ if(!['live','upcoming'].includes(phase))return null;
+ let cursor='',events=[],seen=new Set(),partial=false;
+ for(let i=0;i<3;i++){const u=new URL('https://web.kick.com/api/v1/events/browse');u.searchParams.set('status',phase);u.searchParams.set('sort_by','default');u.searchParams.set('cursor',cursor);
+  let p;try{p=kickEventApiPage367(JSON.parse(await read(u.href,{headers:{accept:'application/json','x-app-platform':'web',referer:'https://kick.com/','accept-language':'en'}},1500000)));}catch{return null;}
+  if(!p||p.cursor&&seen.has(p.cursor))return null;
+  events.push(...p.events);if(events.length>100){events=events.slice(0,100);partial=true;break;}
+  if(!p.cursor)break;seen.add(p.cursor);cursor=p.cursor;if(i===2)partial=true;
+ }
+ const rows=parseKickEventRows367(events,phase);return rows===null?null:{status:'ok',checkedAt:Date.now(),rows,source:'Kick公式イベントページ・公開データ',sourceMode367:'official-browse-api',...(partial?{partial367:true}:{})};
+}
 let kickEventsPending308=null;
 async function kickEventsDirect308(phase,read=fetchBounded){
+ const api=await kickEventsApi367(phase,read);if(api)return api;
  try{const raw=await read('https://kick.com/events/browse/'+phase,{headers:{accept:'text/html'}},6000000),structured=parseKickEventPage284(raw,phase),rows=structured??parseKickEvents143(raw,phase);return rows?{status:'ok',checkedAt:Date.now(),rows,...(structured?{source:'Kick公式イベントページ・公開データ'}:{})}:null;}catch{return null;}
 }
 async function cfKickEvents143(request){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
- const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/kick-events293'),lastKey=new Request(origin+'/__cache/kick-events-last284');
+ const origin=new URL(request.url).origin,key=new Request(origin+'/__cache/kick-events367'),lastKey=new Request(origin+'/__cache/kick-events-last284');
  try{const hit=await caches.default.match(key);if(hit)return json(safeKickEvents143(await hit.json()),200,'public, max-age=15');}catch{}
  if(kickEventsPending308)return json(await kickEventsPending308,200,'public, max-age=15');
  kickEventsPending308=(async()=>{
