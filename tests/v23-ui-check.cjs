@@ -159,7 +159,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   const savedFrames=Array.from({length:127},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),at:Date.parse(startedAt)+1000+i*4000,elapsed:1+i*4}));
   await page.route('**/*',route=>{
    const u=new URL(route.request().url()),path=u.pathname;
-   if(path==='/assets/christmas-music-334.mp3')return route.fulfill({path:'.'+path,contentType:'audio/mpeg'});
+   if(path==='/assets/christmas-music-334.mp3')return route.abort();
    if(path==='/api/thumb-history'){const q=new URL(route.request().url()).searchParams,before=Number(q.get('before'))||Infinity,after=Number(q.get('after'))||0,asc=q.get('order')==='asc'||after>0,eligible=savedFrames.filter(f=>f.at<before&&f.at>after),frames=asc?eligible.slice(0,120):eligible.slice(-120);return route.fulfill({json:{schema:1,startedAt:Date.parse(startedAt),frames,total:savedFrames.length,firstAt:savedFrames[0].at,lastAt:savedFrames.at(-1).at,olderBefore:frames[0]?.at>savedFrames[0].at?frames[0].at:null,newerAfter:frames.at(-1)?.at<savedFrames.at(-1).at?frames.at(-1).at:null,unlimited:true}});}
    if(path==='/api/kick-growth-archive'){const at=growthAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{...growthRow,id:'growth-older',name:'4日前の増加記録',start:at-60000,beforeAt:at-15000,at}],nextCursor:null}});}
    if(path==='/api/kick-raid-archive'&&new URL(route.request().url()).searchParams.has('before')){const at=raidAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{key:'kick-raid-archive-288:'+at+':older-receiver:'+(at-100000),id:'older-receiver',name:'さらに古い保存記録',start:at-100000,at,before:30,after:70,delta:40,kind:'viewer-surge',confirmed:false,sourceStatus:'unknown'}],nextCursor:null}});}
@@ -265,6 +265,10 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    await page.locator('button[data-metric="momentum"]').click();
    await page.locator('button[data-metric="ai"]').click();
    assert.deepEqual(await ledgerBoards.evaluateAll(ns=>ns.map(n=>n.scrollTop)),ledgerScroll);
+   await page.evaluate(()=>{const ids=['#ledgerRows [data-board]','#savedLedgerRows [data-saved-ledger]','#extraRows details[data-active-support] [data-board]','#followerMovementRows','#giftMovementRows'];window.right354=ids.flatMap(q=>[...document.querySelectorAll(q)]).map(n=>({n,row:n.children[0],avatar:n.children[0]?.querySelector('img')?.naturalWidth>0?n.children[0].querySelector('img'):null}));});
+   ledgerRows[0].points+=100;data['/api/nico-gift-news'].checkedAt=Date.now();await page.locator('#refresh').click();await page.waitForTimeout(300);
+   const preserved354=await page.evaluate(()=>window.right354.map(x=>({id:x.n.id||x.n.dataset.board||x.n.dataset.savedLedger,n:x.n.isConnected,row:!x.row||x.row.isConnected,avatar:!x.avatar||x.avatar.isConnected})));assert.ok(preserved354.length>=5&&preserved354.every(x=>x.n&&x.row&&x.avatar),JSON.stringify(preserved354));
+   ledgerRows[0].points-=100;
    await ledgerBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
    const recentBoards=page.locator('#followerMovementRows[data-ledger-three281],#giftMovementRows[data-ledger-three281],#supportPeriodRows [data-ledger-three281]');
    await page.waitForFunction(()=>document.querySelectorAll('#followerMovementRows[data-ledger-three281],#giftMovementRows[data-ledger-three281],#supportPeriodRows [data-ledger-three281]').length===6&&[...document.querySelectorAll('#followerMovementRows,#giftMovementRows,#supportPeriodRows [data-ledger-three281]')].every(n=>n.children.length>3));
@@ -510,6 +514,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    await page.locator('button[data-metric="momentum"]').click();
 
    await page.locator('#kickRankMovementPanels').waitFor();
+   await page.evaluate(()=>{window.rightKick354=[...document.querySelectorAll('#kickRankMovementPanels .krm-list354,#kiSide .ki-raid-feed284,#kiSide .ki-growth287')].map(n=>({n,row:n.children[0]}));});await page.locator('#refresh').click();await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>window.rightKick354.length>=4&&window.rightKick354.every(x=>x.n.isConnected&&(!x.row||x.row.isConnected))),'Kick right-side lists and unchanged rows survive refresh');
+
    const k=await geometry();console.log('Kick bounds',k);assert.ok(k[0]<=k[1]+1,'Kick overflow');
    assert.doesNotMatch(await page.locator('body').innerText(),/KANACHIN TV|確認用サンプル|テレビ中継モード|架空の|見本/);
    assert.equal(await page.locator('#nicoStartLeft').isVisible(),false);
@@ -529,7 +535,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await page.locator('#officialBannerRows img').count(),0,'never use a participant image as a banner');
    assert.equal(await page.locator('#officialBannerPanel').isVisible(),true);
    assert.match(await page.locator('#officialBannerStatus').innerText(),/取得待ち/);
-   data['/api/nico-campaign-details']={status:'ok',checkedAt:now,items:[{key:events[0].key,start:now-50000,end:now+80000,bannerUrl:photo}]};
+   const campaignNow354=Date.now();data['/api/nico-campaign-details']={status:'ok',checkedAt:campaignNow354,items:[{key:events[0].key,start:campaignNow354-50000,end:campaignNow354+80000,bannerUrl:photo}]};
    await page.locator('#refresh').click();
    await page.locator('#extraRows [data-active-gift]').first().waitFor();
    assert.equal(await page.locator('#extraRows [data-recent-gift]').count(),0);
