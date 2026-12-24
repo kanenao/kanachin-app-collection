@@ -18,6 +18,7 @@ import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter-auto-330.html";
 import { agentRoute, reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
+import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
@@ -3148,6 +3149,11 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
+ if(url.pathname==='/api/viewer-comments')return viewerComments353(request,{
+  cache:caches.default,
+  sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
+  comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl})
+ });
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
