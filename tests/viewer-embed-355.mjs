@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {viewerEmbed355} from '../rankings/viewer-embed-355.mjs';
+const id='lv123456',req=new Request('https://ranking.example/api/viewer-embed-status?id='+id),cache=new Map(),now=Date.now(),io={cache:{match:async r=>cache.get(r.url)?.clone(),put:async(r,v)=>cache.set(r.url,v.clone())},sessions:async()=>[{p:'nico',id}],metadata:async()=>({data:{programId:id,audienceToken:'never expose',websocketEndpointUrl:'private session data'}})};
+const d=await(await viewerEmbed355(req,io,now)).json();assert.equal(d.status,'offered');assert.doesNotMatch(JSON.stringify(d),/never expose|private session data/);
+const cached=await(await viewerEmbed355(req,{...io,metadata:async()=>{throw Error('unexpected')}},now+100)).json();assert.equal(cached.status,'offered');
+const noCache={match:async()=>null,put:async()=>{}};
+assert.equal((await(await viewerEmbed355(req,{...io,cache:noCache,metadata:async()=>{throw Error('HTTP 403')}},now)).json()).status,'restricted');
+assert.equal((await(await viewerEmbed355(req,{...io,cache:noCache,metadata:async()=>({data:{programId:id,audienceToken:null,websocketEndpointUrl:null}})},now)).json()).status,'restricted');
+assert.equal((await(await viewerEmbed355(req,{...io,cache:noCache,sessions:async()=>[]},now)).json()).status,'unknown');
+console.log('Provider embed eligibility: offered/restricted/unknown only, no credentials or media details exposed PASS');
