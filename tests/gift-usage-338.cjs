@@ -12,8 +12,21 @@ try{
  let d=readNicoGiftUsage338(dir,now);assert.equal(d.totalCount,4);assert.equal(d.totalPoints,3650);assert.equal(d.rows[0].name,'花束');assert.equal(d.rows[0].count,2);assert.equal(d.recent[0].count,2);assert.match(d.recent[0].thumbnail,/flower/);assert.equal(d.firstAt,now-86400000);assert(!JSON.stringify(d).includes('user:1'));assert.equal(d.recent.length,4);
  insert.run('creator-record-292:nico:u1:000000000123456',JSON.stringify({title:'料理の番組',name:'受取配信者'}));
  let detail=readNicoGiftDetail339(dir,'花束',now);assert.equal(detail.totalCount,2);assert.equal(detail.totalPoints,600);assert.equal(detail.creatorCount,1);assert.equal(detail.creators[0].rank,1);assert.equal(detail.programs[0].title,'料理の番組');assert.equal(detail.programs[0].name,'受取配信者');assert.equal(detail.programs[0].id,'lv123456');
- assert.equal(d.recent[0].rank,1);assert.equal(d.recent[0].received,2);
+ assert.equal(d.recent[0].rank,1);assert.equal(d.recent[0].received,2);assert.equal(d.rows[0].creatorCount,1);assert.equal(d.rows[0].programCount,1);assert.equal(d.rows[0].unknownCreatorPrograms,0);
  assert.equal(giftRankMoves339(d,{recent:[{creator:'u1',name:'花束',rank:3}]}).recent[0].move,'UP');assert.equal(giftRankMoves339(d,d).recent[0].move,'KEEP');assert.equal(giftRankMoves339(d,null).recent[0].move,null);
+ // Count distinct saved programs, not receipts, and deduplicate the same creator
+ // across multiple programs. Conflicting or missing IDs cannot create people.
+ const extra=[
+  {...gift('lv123458','e'.repeat(24),'花束',10,now-2),creator:'u1'},
+  {...gift('lv123459','f'.repeat(24),'花束',10,now-3),creator:'u2'},
+  {...gift('lv123460','1'.repeat(24),'花束',10,now-4),creator:null},
+  {...gift('lv123461','2'.repeat(24),'花束',10,now-5),creator:'u1'},
+  {...gift('lv123461','3'.repeat(24),'花束',10,now-6),creator:'u2'},
+  {...gift('lv123462','4'.repeat(24),'花束',10,now-7),creator:'u0'}
+ ];for(const [i,r] of extra.entries())insert.run('creator-gift-detail-304:u1:gift:extra'+i,JSON.stringify(r));
+ const coverage=readNicoGiftUsage338(dir,now).rows.find(r=>r.name==='花束'),full=readNicoGiftDetail339(dir,'花束',now);
+ assert.equal(coverage.count,8);assert.equal(coverage.creatorCount,2);assert.equal(coverage.programCount,6);assert.equal(coverage.unknownCreatorPrograms,3);
+ for(const key of ['creatorCount','programCount','unknownCreatorPrograms'])assert.equal(coverage[key],full[key]);
  const fake={platform:'nico',rows:Array.from({length:1001},(_,i)=>({name:'gift'+i,count:1001-i,points:i===1000?1e8:i})),types:1001};
  assert.equal(pageGiftUsage339(fake,'points',1).rows[0].name,'gift1000');assert.equal(pageGiftUsage339(fake,'count',6).rows.length,1);assert.equal(pageGiftUsage339(fake,'count',6).nextPage,null);
  assert.equal(pageGiftDetail339({creators:[1,2],programs:[1,2]},1,2,1).programs[0],2);
