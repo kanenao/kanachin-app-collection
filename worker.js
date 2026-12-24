@@ -19,6 +19,7 @@ import reportHtml from "./rankings/live-reporter-auto-330.html";
 import { agentRoute, reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
 import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
+import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
@@ -3149,6 +3150,11 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
+ if(url.pathname==='/api/viewer-embed-status')return viewerEmbed355(request,{
+  cache:caches.default,
+  sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
+  metadata:async id=>JSON.parse(await fetchBounded('https://live2.nicovideo.jp/api/v2/programs/'+id+'/external.json?websocket=v2&cache_busting='+Date.now(),{headers:{accept:'application/json','X-Referer':new URL('/rankings/next',request.url).href,origin:'https://ext.live.nicovideo.jp'}},65536))
+ });
  if(url.pathname==='/api/viewer-comments')return viewerComments353(request,{
   cache:caches.default,
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
