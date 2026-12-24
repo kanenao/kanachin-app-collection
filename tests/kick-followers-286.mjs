@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {parseKickFollowerPage,kickFollowersResponse} from '../rankings/kick-followers.mjs';
+import {parseKickFollowerPage,kickFollowersResponse,kickSocialUrl366} from '../rankings/kick-followers.mjs';
 const now=Date.now(),name='tester',q=(slug,count)=>({queryKey:['Channel','info',slug],state:{data:{id:123,slug,followers_count:count}}});
 const html=(...queries)=>'<html><link rel="canonical" href="https://kick.com/'+queries[0].queryKey[2]+'"><script>self.__next_f.push('+JSON.stringify([1,'a:'+JSON.stringify({queries})])+')</script></html>';
 assert.deepEqual(parseKickFollowerPage(html(q(name,1234)),name,now),{slug:name,count:1234,checkedAt:now,source:'Kick公式チャンネルページ'});
@@ -8,6 +8,20 @@ assert.equal(parseKickFollowerPage(html(q('other',1234)),name,now),null);
 assert.equal(parseKickFollowerPage(html(q(name,1),q(name,2)),name,now),null);
 assert.equal(parseKickFollowerPage(html(q(name,-1)),name,now),null);
 assert.equal(parseKickFollowerPage(html(q(name,123)), '../test',now),null);
+const profile=q(name,123);profile.state.data.user={twitter:'@Official_X',youtube:'@配信者Test',instagram:'official.ig',tiktok:'@official_tok',facebook:'official.fb',discord:'https://discord.com/invite/xyz123',bio:'https://evil.invalid'};
+const socials=parseKickFollowerPage(html(profile),name,now).socials;
+assert.deepEqual(socials,{twitter:'https://x.com/Official_X',youtube:'https://www.youtube.com/@%E9%85%8D%E4%BF%A1%E8%80%85Test',instagram:'https://www.instagram.com/official.ig',tiktok:'https://www.tiktok.com/@official_tok',facebook:'https://www.facebook.com/official.fb',discord:'https://discord.gg/xyz123'});
+assert.equal(kickSocialUrl366('twitter','https://x.com.evil.invalid/foo'),'');
+assert.equal(kickSocialUrl366('youtube','https://www.youtube.com/watch?v=123'),'');
+assert.equal(kickSocialUrl366('youtube','https://www.youtube.com/watch'),'');
+assert.equal(kickSocialUrl366('youtube','https://www.youtube.com/@a%2Fbad'),'');
+assert.equal(kickSocialUrl366('instagram','https://www.instagram.com/direct'),'');
+assert.equal(kickSocialUrl366('discord','https://discord.com/channels/123'),'');
+const conflict=q(name,123);conflict.state.data.user={twitter:'other'};
+assert.equal(parseKickFollowerPage(html(profile,conflict),name,now).socials,undefined);
+conflict.state.data.id=321;assert.equal(parseKickFollowerPage(html(profile,conflict),name,now),null);
+const absent=q(name,123);absent.state.data.user={twitter:'',youtube:null};assert.deepEqual(parseKickFollowerPage(html(absent),name,now).socials,{});
+
 let calls=0,clock=now;const cacheMap=new Map(),cache={match:async r=>cacheMap.get(r.url)?.clone(),put:async (r,v)=>cacheMap.set(r.url,v.clone())};
 const opts={read:async url=>{calls++;return html(q(new URL(url).pathname.slice(1),0));},cache,json:(v,status)=>new Response(JSON.stringify(v),{status}),clock:()=>clock};
 const req=new Request('https://test.invalid/api/kick-followers?ids=tester,other');
