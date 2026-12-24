@@ -37,8 +37,21 @@ function readNicoGiftUsage338(dir,now=Date.now()){return withNicoReceipts339(dir
   // read-only connection and disappears when it closes. No saved data changes.
   db.exec('PRAGMA temp_store=MEMORY');db.prepare('CREATE TEMP TABLE gift_unique339 AS '+cte+' SELECT * FROM unique_receipts').run(now);
   cte='WITH unique_receipts AS (SELECT * FROM gift_unique339)';
-  const groups=db.prepare(cte+" SELECT label AS name,COUNT(*) AS count,SUM(points) AS points,MIN(at) AS firstAt,MAX(at) AS lastAt,MAX(thumbnail) AS thumbnail FROM unique_receipts GROUP BY label ORDER BY count DESC,points DESC,label").all();
-  const rows=groups.map(r=>({name:text(r.name)||'名称未取得',count:count(r.count),points:count(r.points),firstAt:r.firstAt,lastAt:r.lastAt,thumbnail:image(r.thumbnail)})).filter(r=>r.count!==null&&r.points!==null);
+  // Use the same program-level creator rule as the detail list. A missing or
+  // conflicting creator ID counts as a program, not as a guessed person.
+  const groups=db.prepare(cte+` , per_program AS (
+    SELECT label,programId,COUNT(*) AS count,SUM(points) AS points,MIN(at) AS firstAt,MAX(at) AS lastAt,MAX(thumbnail) AS thumbnail,
+      CASE WHEN COUNT(DISTINCT creator)=1 THEN MAX(creator) END AS creator
+    FROM unique_receipts GROUP BY label,programId
+  ), known AS (
+    SELECT *,CASE WHEN length(creator) BETWEEN 2 AND 16 AND substr(creator,1,1) IN ('u','c')
+      AND substr(creator,2,1) GLOB '[1-9]' AND substr(creator,2) NOT GLOB '*[^0-9]*' THEN creator END AS knownCreator
+    FROM per_program
+  )
+  SELECT label AS name,SUM(count) AS count,SUM(points) AS points,MIN(firstAt) AS firstAt,MAX(lastAt) AS lastAt,MAX(thumbnail) AS thumbnail,
+    COUNT(DISTINCT knownCreator) AS creatorCount,COUNT(*) AS programCount,SUM(knownCreator IS NULL) AS unknownCreatorPrograms
+  FROM known GROUP BY label ORDER BY count DESC,points DESC,label`).all();
+  const rows=groups.map(r=>({name:text(r.name)||'名称未取得',count:count(r.count),points:count(r.points),firstAt:r.firstAt,lastAt:r.lastAt,thumbnail:image(r.thumbnail),creatorCount:count(r.creatorCount),programCount:count(r.programCount),unknownCreatorPrograms:count(r.unknownCreatorPrograms)})).filter(r=>r.count!==null&&r.points!==null);
   const by=new Map(rows.map(r=>[r.name,r]));
   const recent=db.prepare(cte+` , recent AS (SELECT * FROM unique_receipts ORDER BY at DESC,receipt LIMIT 100),
     totals AS (SELECT label,creator,COUNT(*) AS received,SUM(points) AS giftPoints FROM unique_receipts
