@@ -9,6 +9,7 @@ const thumb324=require('./thumb-history-324.cjs');bundle.files['details.cjs']=th
 const names=['creator-history','creator-search','creator-daily','creator-gifts','creator-gift-archive','creator-insights','kick-observations','kick-estimates-shared','kick-viewer-archive','home-archive-relay','live-reporter','reporter-home-320','nico-achievements-321'],table={};
 for(const name of names){let code=fs.readFileSync(path.join(__dirname,name+'.mjs'),'utf8'),exports=[];code=code.replace(/^import\s+({[^}]+})\s+from\s+['"]\.\/([^'"]+)['"];?/gm,(_,binding,file)=>'const '+binding+'=require('+JSON.stringify(file)+');');code=code.replace(/^export\s+(async\s+)?(function|const|let|class)\s+(\w+)/gm,(_,a,b,c)=>{exports.push(c);return (a||'')+b+' '+c;});assert.ok(!/^export\s|^import\s/m.test(code));table[name+'.mjs']=code+'\nObject.assign(module.exports,{'+exports.join(',')+'});';}
 table['./ranking-acquisition-325.cjs']=fs.readFileSync(path.join(__dirname,'ranking-acquisition-325.cjs'),'utf8');
+table['./gift-usage-338.cjs']=fs.readFileSync(path.join(__dirname,'gift-usage-338.cjs'),'utf8');
 table['./reporter-home-320.cjs']=fs.readFileSync(path.join(__dirname,'reporter-home-320.cjs'),'utf8');
 table['./ended-events-318.cjs']=fs.readFileSync(path.join(__dirname,'ended-events-318.cjs'),'utf8');
 table['./downtime-recovery.cjs']=fs.readFileSync(path.join(__dirname,'downtime-recovery.cjs'),'utf8');
@@ -20,7 +21,7 @@ const patchThumbHistory324=${thumb324.patchThumbHistory324.toString()};
 const homeArchiveModules308=${JSON.stringify(table)};
 const homeArchiveCache308=new Map();
 function homeArchiveRequire308(name){if(!Object.hasOwn(homeArchiveModules308,name))return require(name);if(homeArchiveCache308.has(name))return homeArchiveCache308.get(name).exports;const mod={exports:{}};homeArchiveCache308.set(name,mod);new Function('require','module','exports',homeArchiveModules308[name])(homeArchiveRequire308,mod,mod.exports);return mod.exports;}
-const homeArchiveApi308=Object.assign({},...${JSON.stringify(names.map(n=>n+'.mjs'))}.map(homeArchiveRequire308),homeArchiveRequire308('home-archive.cjs'),homeArchiveRequire308('./kick-raid-commands-319.cjs'),homeArchiveRequire308('./reporter-home-320.cjs'),homeArchiveRequire308('./ranking-acquisition-325.cjs'));
+const homeArchiveApi308=Object.assign({},...${JSON.stringify(names.map(n=>n+'.mjs'))}.map(homeArchiveRequire308),homeArchiveRequire308('home-archive.cjs'),homeArchiveRequire308('./kick-raid-commands-319.cjs'),homeArchiveRequire308('./reporter-home-320.cjs'),homeArchiveRequire308('./ranking-acquisition-325.cjs'),homeArchiveRequire308('./gift-usage-338.cjs'));
 module.exports.homeArchiveApi308=homeArchiveApi308;
 const baseActiveGiftSource308=module.exports.activeGiftSource193;
 module.exports.activeGiftSource193=function(source){

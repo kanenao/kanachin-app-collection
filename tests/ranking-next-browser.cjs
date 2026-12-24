@@ -85,6 +85,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  allowAI=false;const fallback=await context.newPage();await fallback.goto(base+'/rankings/next');await fallback.getByRole('button',{name:'AI総合',exact:true}).click();await fallback.locator('#aiHeadlines p').first().waitFor();await fallback.locator('#rows').getByText('ニコ試験配信者',{exact:true}).waitFor();assert.match(await fallback.locator('#notice').innerText(),/従来の総合勢い/);assert.ok(!(await fallback.locator('#aiLocal').isVisible()));await fallback.getByRole('button',{name:'AIニュース',exact:true}).click();assert.match(await fallback.locator('#editorialRows').innerText(),/確認済みAI分析を取得できていません/);await context.close();
  console.log('Next ranking browser: approved AI, fallback, separate cumulative and event tabs, mobile overflow, and no JS errors passed');
  // Run the longer independent suites after the time-limited lite-page fixtures.
+ await require('./gift-usage-browser-338.cjs')(browser);
  await require('./live-reporter-auto-browser-330.cjs')(browser);
  await require('./v23-ui-check.cjs')(browser);
  await require('./thumb-history-browser-324.cjs')(browser);
