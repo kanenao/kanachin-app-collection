@@ -6,11 +6,13 @@ export async function viewerEmbed355(request,io,now=Date.now()){
  const base={id,status:'unknown',checkedAt:now};
  if(request.method!=='GET')return reply(base,405);
  if(!/^lv\d{5,15}$/.test(id)||request.headers.get('sec-fetch-site')==='cross-site')return reply(base,400);
- const key=new Request(new URL('/__cache/viewer-embed-status-355/'+id,u.origin));
+ const key=new Request(new URL('/__cache/viewer-embed-status-357/'+id,u.origin));
  try{const hit=await io.cache.match(key);if(hit){const d=await hit.json();if(d.id===id&&now-d.checkedAt>=0&&now-d.checkedAt<60000)return reply(d);}}catch{}
  let d=base;
  try{
-  if(!(await io.sessions()).some(r=>r.p==='nico'&&r.id===id))return reply(base);
+  const session=(await io.sessions()).find(r=>r.p==='nico'&&r.id===id)||await io.lookup?.(id);
+  if(!session)return reply(base);
+  if(Number.isSafeInteger(session.start)&&session.start>0&&session.start<=now)base.start=session.start;
   const raw=await io.metadata(id),provided=raw?.data;
   if(provided&&(String(provided.programId)===id||String(provided.programId)===id.slice(2))){
    d={...base,status:provided.audienceToken||provided.websocketEndpointUrl?'offered':provided.audienceToken===null&&provided.websocketEndpointUrl===null?'restricted':'unknown'};

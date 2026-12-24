@@ -6,19 +6,21 @@ function cleanMessage(text){
  return text.normalize('NFKC').replace(/https?:\/\/\S+|\S+@\S+|@[\w.-]+|\d[0-9 -]{6,}\d|\[emote:[^\]]*\]/gi,' ')
   .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/g,' ').trim().slice(0,64);
 }
-export function recentComments(rows,from,to){
+export function recentComments(rows,from,to,{limit=10,viewer=false}={}){
  const texts=new Set(),out=[];
  for(const x of rows.filter(r=>r.at>=from&&r.at<=to).sort((a,b)=>b.at-a.at)){
   const body=cleanMessage(x.body);
-  if(!body||texts.has(body))continue;
-  texts.add(body);out.push({at:x.at,body});
-  if(out.length>=10)break;
+  const key=viewer?x.at+'|'+body:body;
+  if(!body||texts.has(key))continue;
+  texts.add(key);out.push({at:x.at,body});
+  if(out.length>=limit)break;
  }
  return out.reverse();
 }
 const isRateLimit=e=>e?.message==='rate-limited'||/^HTTP 429\b/.test(String(e?.message||''));
 const rateError=e=>{if(isRateLimit(e))throw Error('rate-limited');};
-export async function reportComments(session,io){
+export async function reportComments(session,io,{viewer=false}={}){
+ const limit=viewer?30:10;
  const {p,id,start,from,to}=session,rows=[];
  try{if(p==='kick'){
   const read=async url=>JSON.parse(await io.fetchBounded(url,{headers:{accept:'application/json'}},1048576));
@@ -33,7 +35,7 @@ export async function reportComments(session,io){
    const times=items.map(m=>io.kickChatTime(m?.created_at)).filter(Number.isFinite),oldest=times.length?Math.min(...times):Infinity;
    if(times.length&&oldest>=last)break;if(times.length)last=oldest;
    for(const m of items){if(!m||m.deleted_at||m.is_deleted||m.type&&!['message','reply'].includes(m.type))continue;if(m.chatroom_id!=null&&String(m.chatroom_id)!==identity.room)continue;const at=io.kickChatTime(m.created_at);if(Number.isFinite(at)&&at>=Math.max(start,from)&&at<=to)rows.push({at,body:m.content});}
-   if(page.snapshotOnly||oldest<=Math.max(start,from)||recentComments(rows,Math.max(start,from),to).length>=10)break;
+   if(page.snapshotOnly||oldest<=Math.max(start,from)||recentComments(rows,Math.max(start,from),to,{limit,viewer}).length>=limit)break;
    const next=typeof page.data.cursor==='string'?page.data.cursor:Number.isSafeInteger(page.data.cursor)?String(page.data.cursor):'';
    if(!items.length||!next||next.length>512||/[\x00-\x20\x7f]/.test(next)||next===cursor||visited.has(next))break;visited.add(cursor);cursor=next;
   }
@@ -41,9 +43,9 @@ export async function reportComments(session,io){
   const detail=io.publicNicoDetail(await io.fetchBounded('https://live.nicovideo.jp/watch/'+id),id);
   if(!detail?.statisticsEndpoint)throw Error('no public session');
   const signal=AbortSignal.timeout(18000),feed=await messageServer(io,detail.statisticsEndpoint,signal);
-  await readNicoSample(io,feed,signal,rows,from,to);
+  await readNicoSample(io,feed,signal,rows,from,to,limit);
  }
- return recentComments(rows,Math.max(from,start),to);
+ return recentComments(rows,Math.max(from,start),to,{limit,viewer});
  }catch(e){rateError(e);throw e;}
 }
 async function messageServer(io,endpoint,signal){
@@ -74,7 +76,7 @@ async function messageServer(io,endpoint,signal){
   try{ws.accept();ws.send(JSON.stringify(io.watchStartRequest()));}catch{finish();}
  });
 }
-export async function readNicoSample(io,view,signal,rows,from,to=Date.now()){
+export async function readNicoSample(io,view,signal,rows,from,to=Date.now(),limit=10){
  const fields=io.activityFields,stamp=b=>b instanceof Uint8Array?Number(fields(b).get(1))*1000:NaN,decodeUrl=b=>io.activityFeedUrl(decode(b));
  const parse=chunk=>{const meta=chunk.get(1),raw=chunk.get(2);if(!meta||!raw)return;const at=stamp(fields(meta).get(2)),msg=fields(raw),chat=msg.get(1)||msg.get(20);if(chat&&at>=from&&at<=to&&rows.length<1200)rows.push({at,body:decode(fields(chat).get(1))});};
  const segments=new Map(),backs=new Map(),seen=new Set();let cursor=null,readOk=false;
@@ -88,7 +90,7 @@ export async function readNicoSample(io,view,signal,rows,from,to=Date.now()){
  };
  const readSegments=async()=>{for(const {url} of [...segments.values()].sort((a,b)=>b.end-a.end).filter(x=>!seen.has(x.url.href)).slice(0,3)){if(signal.aborted)break;seen.add(url.href);try{for await(const chunk of io.activityFrames(url,signal))parse(chunk);readOk=true;}catch(e){rateError(e);}}};
  await readView('now');await readSegments();
- if(rows.length<10&&!signal.aborted){for(const {url} of [...backs.values()].sort((a,b)=>b.end-a.end).slice(0,1)){let next=url;for(let i=0;i<2&&next&&!signal.aborted&&rows.length<10;i++){if(seen.has(next.href))break;seen.add(next.href);let oldest=Infinity;try{const packet=fields(await io.activityBytes(next,signal),1,b=>{const chunk=fields(b);if(chunk.has(1)){const at=stamp(fields(chunk.get(1)).get(2));if(Number.isFinite(at))oldest=Math.min(oldest,at);}parse(chunk);});readOk=true;if(oldest<=from||!packet.has(2))break;next=decodeUrl(fields(packet.get(2)).get(1));}catch(e){rateError(e);break;}}}}
- if(rows.length<10&&!signal.aborted){const at=Math.floor(from/1000),now=Math.floor(Date.now()/1000);if(Number.isSafeInteger(at)&&at>=now-900&&at<=now+2){await readView(at);await readSegments();}if(!readOk&&!segments.size&&Number.isSafeInteger(cursor)&&cursor>=now-900&&cursor<=now+2&&!signal.aborted){await readView(cursor);await readSegments();}}
+ if(rows.length<limit&&!signal.aborted){for(const {url} of [...backs.values()].sort((a,b)=>b.end-a.end).slice(0,1)){let next=url;for(let i=0;i<2&&next&&!signal.aborted&&rows.length<limit;i++){if(seen.has(next.href))break;seen.add(next.href);let oldest=Infinity;try{const packet=fields(await io.activityBytes(next,signal),1,b=>{const chunk=fields(b);if(chunk.has(1)){const at=stamp(fields(chunk.get(1)).get(2));if(Number.isFinite(at))oldest=Math.min(oldest,at);}parse(chunk);});readOk=true;if(oldest<=from||!packet.has(2))break;next=decodeUrl(fields(packet.get(2)).get(1));}catch(e){rateError(e);break;}}}}
+ if(rows.length<limit&&!signal.aborted){const at=Math.floor(from/1000),now=Math.floor(Date.now()/1000);if(Number.isSafeInteger(at)&&at>=now-900&&at<=now+2){await readView(at);await readSegments();}if(!readOk&&!segments.size&&Number.isSafeInteger(cursor)&&cursor>=now-900&&cursor<=now+2&&!signal.aborted){await readView(cursor);await readSegments();}}
  if(!readOk&&!rows.length)throw Error('comment feed unavailable');
 }
