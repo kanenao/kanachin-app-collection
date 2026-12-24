@@ -235,7 +235,7 @@ const deviceId=async token=>Array.from(new Uint8Array(await crypto.subtle.digest
 const precisionTTL332=1800000;
 const claimDeny332=/[\x00-\x1f\x7f<>「」『』【】"'@#:/\\A-Za-z0-9]|氏名|本名|住所|電話|連絡先|個人情報|アカウント|ユーザー名|勤務先|病気|治療|診断|妊娠|死亡|自殺|犯罪|逮捕|容疑|被害|借金|口座|投資|性的|宗教|選挙|児童|未成年|パスワード|認証キー|暗証番号|さん|ちゃん|君|氏|様|配信者|視聴者|男性|女性|本人|家族|友人|同僚|子供|子ども|母親|父親|彼女|彼氏|してください|しろ/;
 const genericClaim332=/^(?:ゲーム画面|トーク画面|屋外の風景|演奏|料理|制作画面|資料|イベント会場|スポーツ|動物)(?:が|を)?(?:映る|映っている|見える|表示されている|している|を確認した)$/;
-export function precisionClaim332(value){if(typeof value!=='string')return '';const text=value.normalize('NFKC').trim().replace(/。+$/,'');return text.length>=8&&text.length<=60&&/[ぁ-んァ-ン一-龯]/.test(text)&&!claimDeny332.test(text)&&!genericClaim332.test(text)?text:'';}
+export function precisionClaim332(value){if(typeof value!=='string')return '';const text=value.normalize('NFKC').trim().replace(/。+$/,'');return text.length>=8&&text.length<=60&&/[ぁ-んァ-ン一-龯]/.test(text)&&!claimDeny332.test(text)&&!genericClaim332.test(text)&&!/おそらく|たぶん|かもしれ|と思われ|と推測|ように見え|可能性/.test(text)?text:'';}
 const commentPattern332={cheer:/頑張|がんば|応援|ファイト|いけー/i,laugh:/w{2,}|草|笑/i,question:/[?？]|どうやって|なぜ|なんで|ですか|ますか|教えて/i,surprise:/びっくり|驚|まじか|すごい|ええっ/i,hello:/こんにちは|こんばんは|おはよう|初見/i,advice:/したほうが|してみ|おすすめ|試して/i,congratulate:/おめでとう|祝/i,thanks:/ありがとう|感謝/i,agree:/そうだね|わかる|同意|確かに|その通り/i};
 export function commentHints332(rows){const counts={};for(const k of Object.keys(commentPattern332))counts[k]=0;for(const r of (Array.isArray(rows)?rows:[]).slice(0,20)){if(typeof r?.body!=='string')continue;const text=r.body.normalize('NFKC').slice(0,64);for(const [k,p] of Object.entries(commentPattern332))if(p.test(text))counts[k]++;}return counts;}
 function precisionDetails332(codes,pending){if(pending?.window!=='adjacent'||codes?.precision!=='local-v1'||codes.frames!==3||!codes.claims||typeof codes.claims!=='object'||Array.isArray(codes.claims))return {};const detail={};if(pick(scenes,codes.scene)){const text=precisionClaim332(codes.claims.video);if(text)detail.video=text;}if(pick(voices,codes.voice)){const text=precisionClaim332(codes.claims.audio);if(text)detail.audio=text;}return detail;}
@@ -271,7 +271,7 @@ function deviceTelemetry330(s,now){
   stage:['list','comments','report'].includes(s?.stage)?s.stage:null,notice:deviceNotices330.has(s?.notice)?s.notice:null,noticeAt:at(s?.noticeAt),
   attempts:n(s?.attempts),noComments:n(s?.noComments),commentSamples:n(s?.commentSamples),lastCommentAt:at(s?.lastCommentAt),lastCommentCount:n(s?.lastCommentCount),
   lastProgram:s?.lastProgram&&['nico','kick'].includes(s.lastProgram.p)&&validId(s.lastProgram.p,s.lastProgram.id)?s.lastProgram:null,
-  agentVersion:['v5','v6'].includes(s?.agentVersion)?s.agentVersion:null,precisePublished:n(s?.precisePublished),lastPreciseAt:at(s?.lastPreciseAt),
+  agentVersion:['v5','v6','v7'].includes(s?.agentVersion)?s.agentVersion:null,precisePublished:n(s?.precisePublished),lastPreciseAt:at(s?.lastPreciseAt),
   lastPublishedAt:at(s?.lastPublishedAt),published:n(s?.published),lastResult:['published','retained','expired','input','no-comments','comment-unavailable','comments','busy'].includes(s?.lastResult)?s.lastResult:null,lastResultAt:at(s?.lastResultAt)};
 }
 async function deviceStore(storage,action,payload,now){
@@ -288,7 +288,7 @@ async function deviceStore(storage,action,payload,now){
  if(action==='device-check'){
   const stage=['list','comments','report'].includes(payload.stage)?payload.stage:null,notice=deviceNotices330.has(payload.notice)?payload.notice:null;
   let dirty=false;
-  if(['v5','v6'].includes(payload.agentVersion)&&state.agentVersion!==payload.agentVersion){state.agentVersion=payload.agentVersion;dirty=true;}
+  if(['v5','v6','v7'].includes(payload.agentVersion)&&state.agentVersion!==payload.agentVersion){state.agentVersion=payload.agentVersion;dirty=true;}
   if(!state.lastSeen||now-state.lastSeen>=20000||stage&&stage!==state.stage){state.lastSeen=now;if(stage)state.stage=stage;dirty=true;}
   if(notice&&notice!==state.notice){state.notice=notice;state.noticeAt=now;dirty=true;}
   if(payload.reserve){
@@ -313,7 +313,7 @@ async function deviceStore(storage,action,payload,now){
    return {published:state.lastCompleted336.published&&items.some(r=>key(r)===key(payload)&&r.at===payload.to),replayed:true};
   }
   if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000)){mark('expired');await storage.put(id,state);return {error:'expired'};}
-  state.lastSeen=now;state.stage='report';if(['v5','v6'].includes(payload.agentVersion))state.agentVersion=payload.agentVersion;
+  state.lastSeen=now;state.stage='report';if(['v5','v6','v7'].includes(payload.agentVersion))state.agentVersion=payload.agentVersion;
   const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-(pending.sampleMs===24000?24000:12000),to:pending.to};
   const comments=pending.times.map(at=>({at}));
   const raw=payload.codes||{},detail=precisionDetails332(raw,pending),precise=Object.keys(detail).length>0,codes=precise?{...raw,chat:hintCount332(pending,raw.chat)?raw.chat:'unknown'}:raw,made=composeReport({...session,comments,speech:true},codes);
