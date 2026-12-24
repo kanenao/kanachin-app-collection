@@ -18,6 +18,7 @@ import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter-auto-330.html";
 import { agentRoute, reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
+import { giftAuthorRoute358 } from "./rankings/gift-authors-358.mjs";
 import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
 import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
@@ -3174,6 +3175,11 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==='/api/gift-author-metadata')return giftAuthorRoute358(request,{
+  cache:caches.default,
+  history:async id=>JSON.parse(await fetchBounded('https://api.gift.nicovideo.jp/v3/contents/nage_agv/'+id+'/histories?limit=100',{headers:{accept:'application/json','X-Frontend-Id':'9','X-Frontend-Version':'1.2.32',origin:'https://gift.nicovideo.jp'}},1048576)),
+  profile:async id=>JSON.parse(await fetchBounded('https://nvapi.nicovideo.jp/v1/users/'+id,{headers:{accept:'application/json','X-Frontend-Id':'6','X-Frontend-Version':'0',origin:'https://www.nicovideo.jp'}},262144))
+ });
  if(['/api/gift-usage','/api/gift-usage-detail'].includes(url.pathname)){const platform=url.searchParams.get('platform'),detail=url.pathname.endsWith('-detail'),name=url.searchParams.get('name')||'',sort=url.searchParams.get('sort')||'count',page=Number(url.searchParams.get('page')||'1'),creatorPage=Number(url.searchParams.get('creatorPage')||'1'),programPage=Number(url.searchParams.get('programPage')||'1');if(request.method!=='GET'||!['nico','kick'].includes(platform)||(!detail&&!['count','points'].includes(sort))||detail&&(!name.trim()||name.length>100||/[\u0000-\u001f\u007f]/.test(name))||![page,creatorPage,programPage].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=10000))return json({status:'error',rows:[],recent:[]},400,'no-store');const params=new URLSearchParams(detail?{platform,name,creatorPage:String(creatorPage),programPage:String(programPage)}:{platform,sort,page:String(page)});const r=await relayHomeArchive308(request,detail?'gift-usage-detail':'gift-usage',params);return r||json({status:'unavailable',platform,rows:[],recent:[]},200,'no-store');}
  if(url.pathname==='/api/legacy-ranking-archive')return legacyArchiveRoute308(request,ctx);
  if(request.method==='GET'&&['/api/creator-search','/api/creator-records','/api/creator-daily','/api/creator-gifts','/api/creator-insights','/api/kick-raid-archive','/api/kick-growth-archive','/api/kick-viewer-rank-archive','/api/kick-viewer-observations'].includes(url.pathname)){const home=await relayHomeArchive308(request,url.pathname.slice(5));if(home)return home;}
