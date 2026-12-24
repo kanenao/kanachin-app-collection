@@ -27,6 +27,8 @@ try{
  const coverage=readNicoGiftUsage338(dir,now).rows.find(r=>r.name==='花束'),full=readNicoGiftDetail339(dir,'花束',now);
  assert.equal(coverage.count,8);assert.equal(coverage.creatorCount,2);assert.equal(coverage.programCount,6);assert.equal(coverage.unknownCreatorPrograms,3);
  for(const key of ['creatorCount','programCount','unknownCreatorPrograms'])assert.equal(coverage[key],full[key]);
+ const summon={...gift('lv123456','0'.repeat(24),'クリスマス召喚獣',50000,now-5000)};insert.run('creator-gift-detail-304:u1:gift:summon',JSON.stringify(summon));ledger.prepare('INSERT INTO gift_receipt254 VALUES(?,?,?,?,?,?,?,?)').run('0'.repeat(24),'user:1','lv123456','1','クリスマス召喚獣',50000,now-5000,'https://ir.cdn.nimg.jp/res/nage/thumbnail/bahamut_xmas.png');
+ const saved=readNicoGiftUsage338(dir,now);assert.equal(saved.summons342.length,1);assert.equal(saved.summons342[0].key,summon.key);assert.equal(saved.summons342[0].point,50000);assert.equal(saved.summons342[0].status,'observed');assert.match(saved.summons342[0].thumbnail,/bahamut_xmas/);
  const fake={platform:'nico',rows:Array.from({length:1001},(_,i)=>({name:'gift'+i,count:1001-i,points:i===1000?1e8:i})),types:1001};
  assert.equal(pageGiftUsage339(fake,'points',1).rows[0].name,'gift1000');assert.equal(pageGiftUsage339(fake,'count',6).rows.length,1);assert.equal(pageGiftUsage339(fake,'count',6).nextPage,null);
  assert.equal(pageGiftDetail339({creators:[1,2],programs:[1,2]},1,2,1).programs[0],2);

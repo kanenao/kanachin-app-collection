@@ -60,7 +60,11 @@ function readNicoGiftUsage338(dir,now=Date.now()){return withNicoReceipts339(dir
     ranks AS (SELECT *,RANK() OVER(PARTITION BY label ORDER BY received DESC,giftPoints DESC) AS rank FROM totals)
     SELECT r.programId,r.programName,r.creator,r.label AS name,r.points,r.at,r.thumbnail,g.rank,g.received
     FROM recent r LEFT JOIN ranks g ON r.label=g.label AND r.creator=g.creator ORDER BY r.at DESC,r.receipt`).all().map(r=>({id:r.programId,creator:/^[uc][1-9]\d{0,14}$/.test(r.creator||'')?r.creator:null,program:text(r.programName)||r.programId,name:text(r.name)||'名称未取得',points:r.points,at:r.at,thumbnail:image(r.thumbnail),count:by.get(text(r.name)||'名称未取得')?.count??null,rank:count(r.rank),received:count(r.received)}));
-  return {status:'ok',platform:'nico',checkedAt:now,rows,recent,totalCount:rows.reduce((a,r)=>a+r.count,0),totalPoints:rows.reduce((a,r)=>a+r.points,0),types:rows.length,firstAt:rows.length?Math.min(...rows.map(r=>r.firstAt)):null,complete:false,truncated:false};
+  // Actual saved summon receipts, independent of the latest-100 general feed.
+  // Use the original receipt identity so overlapping live and archive feeds
+  // cannot play the same animation twice. No new upstream call or disk write.
+  const summons342=db.prepare(cte+" SELECT receipt,programId,programName,creator,label AS name,points,at,thumbnail FROM unique_receipts WHERE label LIKE '%召喚獣%' AND at>=? ORDER BY at DESC,receipt LIMIT 1000").all(now-86400000).map(r=>({key:r.receipt,id:r.programId,program:text(r.programName)||r.programId,creator:/^[uc][1-9]\d{0,14}$/.test(r.creator||'')?r.creator:null,name:text(r.name)||'名称未取得',point:r.points,at:r.at,thumbnail:image(r.thumbnail),status:'observed'}));
+  return {status:'ok',platform:'nico',checkedAt:now,rows,recent,summons342,totalCount:rows.reduce((a,r)=>a+r.count,0),totalPoints:rows.reduce((a,r)=>a+r.points,0),types:rows.length,firstAt:rows.length?Math.min(...rows.map(r=>r.firstAt)):null,complete:false,truncated:false};
  });}
 function readNicoGiftDetail339(dir,name,now=Date.now()){
  if(typeof name!=='string'||name.length>100||!name.trim())return {status:'error'};

@@ -5,7 +5,7 @@ function testQueue(){
  const start=html.indexOf('function summonKind328('),end=html.indexOf('function summonSetup328(',start);
  const {summonKind328,createSummonQueue328}=new Function(html.slice(start,end)+';return {summonKind328,createSummonQueue328}')();
  const now=Date.now(),receipt=(name,key='a'.repeat(24),at=now-1000)=>({id:'lv123456',key,name,point:100,at,status:'observed',program:'テスト配信者'});
- for(const [name,kind] of [['召喚獣','normal'],['召喚獣・改','kai'],['召喚獣・神（ゴッド）','god'],['5色召喚獣','rainbow'],['赤色召喚獣','red'],['召喚獣ちびミラー',null]])assert.equal(summonKind328({name}),kind);
+ for(const [name,kind] of [['召喚獣','normal'],['召喚獣・改','kai'],['召喚獣・神（ゴッド）','god'],['5色召喚獣','rainbow'],['赤色召喚獣','red'],['クリスマス召喚獣','christmas'],['クリスマス召喚獣改','christmasKai'],['クリスマス召喚獣 神（ゴッド）','christmasGod'],['召喚獣パール','pearl'],['召喚獣ローズ','rose'],['召喚獣サンダー','thunder'],['召喚獣ちびミラー',null]])assert.equal(summonKind328({name}),kind);
  let q=createSummonQueue328();
  const doc=(events=[],rows=[],status='ok',checkedAt=now)=>({status,checkedAt,events,rows});
  q.ingest(doc([receipt('召喚獣','b'.repeat(24),now-30000)]),now);assert.equal(q.next(now),null,'do not replay older receipt on first load');
@@ -14,17 +14,19 @@ function testQueue(){
  q.ingest(doc([receipt('召喚獣','c'.repeat(24))],[],'stale'),now);assert.equal(q.next(now),null);
  q.ingest(doc([receipt('召喚獣','c'.repeat(24))],[],'ok',now-61000),now);assert.equal(q.next(now),null);
  q.ingest(doc([],[{id:'lv123456',name:'テスト',status:'observed',recent:[receipt('赤召喚獣','d'.repeat(24),now-65000)]}]),now);assert.equal(q.next(now).kind,'red','mobile poll jitter / recent history');
+ const k='e'.repeat(24),x=receipt('クリスマス召喚獣',k);q.ingest(doc([x]),now);assert.equal(q.next(now).kind,'christmas');q.ingest({...doc(),summons342:[{...x,key:x.id+':'+k}]},now);assert.equal(q.next(now),null,'overlap across actual gift/archived receipt sources');
+ assert.equal(summonKind328({name:'召喚獣新種',thumbnail:'https://ir.cdn.nimg.jp/res/nage/thumbnail/bahamut_new.png'}),'officialVariant');assert.equal(summonKind328({name:'召喚獣ちびミラー',thumbnail:'https://ir.cdn.nimg.jp/res/nage/thumbnail/bahamut_new.png'}),null);
  return {html,now,receipt};
 }
 module.exports=async function testSummon(browser){
  const {html,now,receipt}=testQueue();
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);
-  let events=[],rows=[],status='ok',hits=0;
+  let events=[],rows=[],summons342=[],status='ok',hits=0,savedHits=0;
   const icon=(kind,updated=1)=>'https://ir.cdn.nimg.jp/res/nage/thumbnail/summon_'+kind+'_fixture.png?updatedAt='+updated;
   const giftWithIcon=(name,key,kind,updated=1)=>({...receipt(name,key,Date.now()-100),thumbnail:icon(kind,updated)});
   const frame={status:'ok',home:true,fetchedAt:new Date().toISOString(),entries:[{id:'lv123456',userId:'123',name:'テスト配信者',title:'テスト',startedAt:new Date(now-600000).toISOString(),overallScore:10},{id:'lv654321',userId:'456',name:'別の配信者',title:'別番組',startedAt:new Date(now-600000).toISOString(),overallScore:5}]};
-  await page.route('**/*',r=>{const u=new URL(r.request().url()),path=u.pathname;if(u.hostname==='ir.cdn.nimg.jp'&&path.endsWith('_fixture.png'))return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#946bff"/></svg>'});if(path==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(path==='/api/nico-gift-news'){hits++;return r.fulfill({json:{status,checkedAt:Date.now(),events,rows}});}if(path==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico:frame,kick:{...frame,entries:[]}}}});return r.fulfill({json:{status:'unavailable',rows:[]}});});
+  await page.route('**/*',r=>{const u=new URL(r.request().url()),path=u.pathname;if(u.hostname==='ir.cdn.nimg.jp'&&path.endsWith('_fixture.png'))return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#946bff"/></svg>'});if(path==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(path==='/api/nico-gift-news'){hits++;return r.fulfill({json:{status,checkedAt:Date.now(),events,rows}});}if(path==='/api/gift-usage'){savedHits++;return r.fulfill({json:{status:'ok',platform:'nico',checkedAt:Date.now(),rows:[],recent:[],totalCount:0,summons342}});}if(path==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico:frame,kick:{...frame,entries:[]}}}});return r.fulfill({json:{status:'unavailable',rows:[]}});});
   try{
    await page.goto('https://fixture.local/rankings/next');
    await page.locator('#summon-controls328').waitFor();
@@ -49,6 +51,10 @@ module.exports=async function testSummon(browser){
    await check.uncheck();events=[{...giftWithIcon('白召喚獣','4'.repeat(24),'white'),id:'lv654321',program:'別の配信者'}];await refresh();
    const second=page.locator('#rows>li').filter({hasText:'別の配信者'}).locator('.summon-card-mark275');await second.waitFor();assert.equal(await second.locator('img').count(),1);assert.equal(await second.locator('img').getAttribute('alt'),'白召喚獣');
    const firstCard=page.locator('#rows>li').filter({hasText:'テスト配信者'}).locator('.summon-card-mark275');assert.equal(await firstCard.locator('img').count(),3);assert.equal(await firstCard.locator('img[alt="白召喚獣"]').count(),0);await check.check();
+   // Seasonal names were previously ignored even though the official gift was received.
+   events=[giftWithIcon('クリスマス召喚獣 神（ゴッド）','5'.repeat(24),'xmasgod')];await refresh();await overlay.waitFor();assert.match(await overlay.innerText(),/クリスマス召喚獣 神（ゴッド） 出現/);assert.equal(await overlay.getAttribute('data-summon-entry334'),'descend');assert.equal(await firstCard.locator('img[alt="クリスマス召喚獣 神（ゴッド）"]').count(),1);await overlay.locator('button').click();
+   await page.locator('button[data-metric="giftUsage"]').click();const beforeSaved=savedHits;const archiveGift=giftWithIcon('召喚獣ローズ','6'.repeat(24),'rose');summons342=[{...archiveGift,key:archiveGift.id+':'+archiveGift.key},{...events[0],key:events[0].id+':'+events[0].key},{...giftWithIcon('クリスマス召喚獣','7'.repeat(24),'xmas'),key:'lv123456:'+'7'.repeat(24),at:Date.now()-120000}];
+   await page.locator('#giftUsagePoints338').click();await page.waitForFunction(()=>!!document.querySelector('#summon-overlay328'));assert.ok(savedHits>beforeSaved);assert.match(await overlay.innerText(),/召喚獣ローズ/);await overlay.locator('button').click();await page.locator('button[data-metric="ai"]').click();await firstCard.locator('img[alt="召喚獣ローズ"]').waitFor();assert.equal(await firstCard.locator('img[alt="クリスマス召喚獣"]').count(),1);assert.equal(await overlay.count(),0,'historic or duplicate saved receipt must not replay');
    await page.locator('button[data-platform="kick"]').click();assert.equal(await overlay.count(),0);assert.equal(await page.locator('#rows .summon-card-mark275:visible').count(),0);assert.equal(await page.locator('#summon-controls328').isVisible(),false);
    assert.deepEqual(errors,[]);
   }finally{await page.close();}

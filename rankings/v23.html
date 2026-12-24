@@ -447,6 +447,9 @@ body[data-platform=kick] .summon-card-mark275{display:none}
 .summon-gift-item278{display:inline-flex;align-items:center;justify-content:center;flex:none;max-width:100%;padding:2px;border:1px solid #cbbce8;border-radius:6px;background:#f7f3ff}
 .summon-gift-item278[data-kind=god]{border-color:#e5b84b;background:#fff3c8}
 .summon-gift-item278[data-kind=kai]{border-color:#e5a6cf;background:#ffe9f7}
+.summon-gift-item278[data-kind^=christmas]{border-color:#d24956;background:#fff4ee}.summon-gift-item278[data-kind=christmasGod]{border-color:#e5b84b;background:#fff3c8}
+.summon-overlay328[class*="summon-christmas"] .summon-original330{background:radial-gradient(ellipse at center,#13694e,#152f3c 70%)}.summon-overlay328[class*="summon-christmas"] .su-sparks330{fill:#fff7dd}.summon-overlay328 .su-gift-thumb331{width:60px;height:60px;border:2px solid var(--su-accent334,#8cd8ff);box-shadow:0 0 12px var(--su-accent334,#8cd8ff)}.summon-overlay328[class*="summon-christmas"] .summon-text328{border-top:2px solid #b94a54}
+
 .summon-gift-icons278 .summon-gift-item278 img{width:34px;height:34px;object-fit:contain;display:block}
 .summon-gift-missing278{font-size:10px;font-weight:650;color:#655783;overflow-wrap:anywhere}
 @media(max-width:759px){.summon-gift-icons278 .summon-gift-item278 img{width:30px;height:30px}}
@@ -1810,7 +1813,7 @@ async function updateGiftUsage338(p=platform,now=Date.now(),force=false){
  const {sort,page,key}=giftUsageTarget339(p);
  if(document.hidden||giftUsageBusy338.has(key)||!force&&now<(giftUsageDue338.get(key)||0))return;
  giftUsageDue338.set(key,now+(small?60000:30000));giftUsageBusy338.add(key);
- try{const d=await request('/api/gift-usage?'+new URLSearchParams({platform:p,sort,page:String(page)}));if(!['ok','stale'].includes(d?.status)||d.platform!==p||!Array.isArray(d.rows)||!Array.isArray(d.recent)||!Number.isSafeInteger(d.totalCount))throw Error('gift usage');giftUsageCache338.set(p,d);giftUsageRankCache339.delete(key);giftUsageRankCache339.set(key,d);while(giftUsageRankCache339.size>8)giftUsageRankCache339.delete(giftUsageRankCache339.keys().next().value);}
+ try{const d=await request('/api/gift-usage?'+new URLSearchParams({platform:p,sort,page:String(page)}));if(!['ok','stale'].includes(d?.status)||d.platform!==p||!Array.isArray(d.rows)||!Array.isArray(d.recent)||!Number.isSafeInteger(d.totalCount))throw Error('gift usage');giftUsageCache338.set(p,d);if(p==='nico')summonSavedIngest342(d);giftUsageRankCache339.delete(key);giftUsageRankCache339.set(key,d);while(giftUsageRankCache339.size>8)giftUsageRankCache339.delete(giftUsageRankCache339.keys().next().value);}
  catch{const old=giftUsageCache338.get(p);if(old)giftUsageCache338.set(p,{...old,status:'stale'});const cached=giftUsageRankCache339.get(key);if(cached)giftUsageRankCache339.set(key,{...cached,status:'stale'});}
  finally{giftUsageBusy338.delete(key);if(platform===p)requestPaint();}
 }
@@ -1951,12 +1954,17 @@ function requestPaint(){
 }
 // BEGIN SUMMON GIFT 328
 function summonKind328(e){
- const n=String(e?.name||'').normalize('NFKC').replace(/\s+/g,'').replace(/\(ゴッド\)$/,'ゴッド');
- if(n==='召喚獣・神'||n==='召喚獣・神ゴッド'||n==='召喚獣神'||n==='召喚獣ゴッド'||n==='召喚獣神ゴッド')return 'god';
- if(n==='召喚獣改'||n==='召喚獣・改')return 'kai';
- if(n==='召喚獣')return 'normal';
- if(n==='5色召喚獣')return 'rainbow';
+ const n=String(e?.name||'').normalize('NFKC').replace(/\s+/g,'').replace(/・/g,'').replace(/\(ゴッド\)$/,'ゴッド');
+ const seasonal=n.startsWith('クリスマス')?n.slice('クリスマス'.length):null,base=seasonal??n;
+ if(['召喚獣神','召喚獣神ゴッド','召喚獣ゴッド'].includes(base))return seasonal!==null?'christmasGod':'god';
+ if(base==='召喚獣改')return seasonal!==null?'christmasKai':'kai';
+ if(base==='召喚獣')return seasonal!==null?'christmas':'normal';
+ if(base==='5色召喚獣')return 'rainbow';
+ const named={'召喚獣パール':'pearl','召喚獣ローズ':'rose','召喚獣サンダー':'thunder'};if(Object.hasOwn(named,n))return named[n];
  const color=/^(赤|青|緑|白|黒|紫|金|黄)色?召喚獣$/.exec(n);if(color)return ({赤:'red',青:'blue',緑:'green',白:'white',黒:'black',紫:'purple',金:'gold',黄:'yellow'})[color[1]];
+ // Future official variants require both a summon name and an actual Bahamut
+ // gift graphic, not merchandise names or arbitrary third-party images.
+ try{const t=new URL(e?.thumbnail||'');if(/^召喚獣[\p{L}\p{N}]{1,18}$/u.test(n)&&/^https:$/.test(t.protocol)&&!t.username&&!t.password&&!t.port&&['ir.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp'].includes(t.hostname)&&/^\/(?:nicoad\/)?res\/nage\/thumbnail\/bahamut_[a-z0-9_]+\.(?:png|webp|gif)$/i.test(t.pathname)&&!/ちび|ミラー|グッズ|風|風味/.test(n))return 'officialVariant';}catch{}
  return null;
 }
 const SUMMON_VARIANTS334=Object.freeze({
@@ -1971,12 +1979,19 @@ const SUMMON_VARIANTS334=Object.freeze({
  black:{label:'黒召喚獣',duration:6500,accent:'#a5a1d2',entry:'rise'},
  purple:{label:'紫召喚獣',duration:6500,accent:'#c68cff',entry:'rise'},
  gold:{label:'金召喚獣',duration:6500,accent:'#ffcc52',entry:'rise'},
- yellow:{label:'黄召喚獣',duration:6500,accent:'#fff36a',entry:'rise'}
+ yellow:{label:'黄召喚獣',duration:6500,accent:'#fff36a',entry:'rise'},
+ christmas:{label:'クリスマス召喚獣',duration:7500,accent:'#ff7277',entry:'rise'},
+ christmasKai:{label:'クリスマス召喚獣 改',duration:9000,accent:'#81eacc',entry:'dash'},
+ christmasGod:{label:'クリスマス召喚獣 神（ゴッド）',duration:10500,accent:'#ffdf80',entry:'descend'},
+ pearl:{label:'召喚獣パール',duration:6500,accent:'#fff7e5',entry:'rise'},
+ rose:{label:'召喚獣ローズ',duration:6500,accent:'#ff9abd',entry:'spiral'},
+ thunder:{label:'召喚獣サンダー',duration:7500,accent:'#ffe66d',entry:'dash'},
+ officialVariant:{label:'召喚獣',duration:6500,accent:'#c4ddff',entry:'rise'}
 });
 function summonVariant334(kind){return Object.hasOwn(SUMMON_VARIANTS334,kind)?SUMMON_VARIANTS334[kind]:SUMMON_VARIANTS334.normal;}
 function summonReceipts275(d,now=Date.now(),maxAge=86400000){
  if(d?.status!=='ok'||!Number.isFinite(d.checkedAt)||d.checkedAt>now+30000||now-d.checkedAt>60000)return [];
- const list=v=>Array.isArray(v)?v:[],candidates=[...list(d.events).slice(0,100),...list(d.revenueNews).slice(0,100)];
+ const list=v=>Array.isArray(v)?v:[],candidates=[...list(d.events).slice(0,100),...list(d.revenueNews).slice(0,100),...list(d.summons342).slice(0,1000)];
  for(const row of list(d.rows).slice(0,300)){
   if(row?.status!=='observed'||!/^lv\d{5,15}$/.test(row.id||''))continue;
   for(const e of list(row.recent).slice(0,12))if(e&&typeof e==='object')candidates.push({...e,id:row.id,program:row.name,status:row.status});
@@ -1985,7 +2000,8 @@ function summonReceipts275(d,now=Date.now(),maxAge=86400000){
  for(const e of candidates){
   const kind=summonKind328(e);
   if(!kind||e.status!=='observed'||typeof e.key!=='string'||!e.key||e.key.length>128||!/^lv\d{5,15}$/.test(e.id||'')||!Number.isSafeInteger(e.point)||e.point<=0||!Number.isFinite(e.at)||e.at>now||now-e.at>maxAge)continue;
-  if(!unique.has(e.key))unique.set(e.key,{...e,kind});
+  const receiptHash=/^(?:lv\d{5,15}:)?([a-f0-9]{24})$/.exec(e.key)?.[1],key=receiptHash?e.id+':'+receiptHash:e.id+'|'+e.key;
+  if(!unique.has(key))unique.set(key,{...e,key,kind});
  }
  return [...unique.values()];
 }
@@ -1998,7 +2014,7 @@ function createSummonQueue328(seen=new Map()){
   const maxAge=initialized?90000:25000;
   initialized=true;
   for(const e of summonReceipts275(d,now,maxAge)){
-   if(seen.has(e.key))continue;
+   if(seen.has(e.key)||seen.has(e.key.split(':').at(-1)))continue;
    seen.set(e.key,e.at);pending.push(e);
   }
   pending.sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key));pending=pending.slice(-8);
@@ -2066,6 +2082,20 @@ function paintSummonMarks275(now=Date.now()){
  }
 }
 let summonQueue328=null,summonBusy328=false,summonFinish330=null;
+let summonSavedBaseline342=false;const summonSavedSeen342=new Map();
+function summonSavedIngest342(d,now=Date.now()){
+ if(d?.platform!=='nico'||d.status!=='ok'||!Array.isArray(d.summons342))return;
+ const all=summonReceipts275(d,now);if(!all.length){if(platform==='nico')summonSavedBaseline342=true;return;}
+ // Backfill only identity indicators from saved receipts. A historic receipt
+ // never starts an animation, and the live overlay requires this exact broadcast.
+ observeSummonMarks275(d,now);
+ if(platform!=='nico'||document.hidden||bulletinPaused)return;
+ const cutoff=summonSavedBaseline342?90000:25000;summonSavedBaseline342=true;
+ const live=new Map((frames.nico?.entries||[]).filter(r=>r.live!==false).map(r=>[r.id,r]));
+ for(const [key,at] of summonSavedSeen342)if(now-at>86400000)summonSavedSeen342.delete(key);const eligible=[];for(const e of all){if(summonSavedSeen342.has(e.key))continue;summonSavedSeen342.set(e.key,e.at);const r=live.get(e.id),start=typeof r?.startedAt==='number'?r.startedAt:Date.parse(r?.startedAt);if(r&&e.at<=now&&now-e.at<=cutoff&&(!Number.isFinite(start)||e.at>=start))eligible.push(e);}
+ if(eligible.length)summonIngest328({...d,events:[],revenueNews:[],rows:[],summons342:eligible});
+}
+
 function summonIngest328(d){
  observeSummonMarks275(d);summonSetup328();
  if(!summonQueue328){let seen=[];try{seen=JSON.parse(sessionStorage.getItem('summon-seen328')||'[]');if(!Array.isArray(seen))seen=[];}catch{}try{summonQueue328=createSummonQueue328(new Map(seen));}catch{summonQueue328=createSummonQueue328();}}
@@ -2090,7 +2120,7 @@ function summonPlay328(preview332=null){
  const panel=document.createElement('aside');panel.id='summon-overlay328';panel.className='summon-overlay328 summon-'+e.kind+'328';panel.setAttribute('role','status');
  const variant=summonVariant334(e.kind),art=summonArt330(e.kind,e.thumbnail);panel.dataset.summonEntry334=variant.entry;panel.style.setProperty('--su-duration334',variant.duration+'ms');panel.style.setProperty('--su-accent334',variant.accent);
  const text=document.createElement('div');text.className='summon-text328';
- const title=document.createElement('strong');title.textContent=variant.label+' 出現！';
+ const title=document.createElement('strong');title.textContent=(e.demo332?variant.label:String(e.name||variant.label).slice(0,100))+' 出現！';
  const sub=document.createElement('span');sub.textContent=e.demo332?'テスト再生 ｜ 実際のギフト受信ではありません':String(e.program||'配信者名未取得').slice(0,100)+' ｜ '+String(e.name)+' ＋'+e.point.toLocaleString('ja-JP')+' pt';
  const note=document.createElement('small');note.textContent=e.demo332?'プレビュー・ランキングに加算しません':'ギフト受信速報・かなちん独自演出';
  text.append(title,sub,note);
