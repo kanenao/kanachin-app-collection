@@ -690,6 +690,7 @@ body[data-platform=nico] #giftUsageRecent338 .gift-news-count348{display:block;c
 body[data-platform=nico] #giftUsageRecent338 .gift-arrive348{animation:giftArrive348 190ms ease-out both}
 @media(prefers-reduced-motion:reduce){body[data-platform=nico] #giftUsageRecent338 .gift-arrive348{animation:none}}
 @media(max-width:759px){body[data-platform=nico] #giftUsageRecent338 .gift-news-row348{grid-template-columns:42px minmax(0,1fr) auto}.gift-news-icon348{width:40px;height:40px}.gift-news-meta348 .gift-item-open339{font-size:13px}}
+.gift-author358{color:#775112!important;font-weight:700;overflow-wrap:anywhere;margin-top:3px}.gift-author358 a{color:#83530b;text-decoration:underline}
 </style><style id="gift-detail-339-style">
 #giftDetail339{width:min(840px,calc(100vw - 20px));max-height:88vh;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:#fff;overflow:auto}
 #giftDetail339::backdrop{background:#0008}.gift-detail-grid339{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gift-detail-grid339 section{min-width:0;border:1px solid var(--line);padding:9px;border-radius:8px}
@@ -2092,6 +2093,29 @@ function paintEditorial(f,now){
  if(!data.total)host.append(el('p','比較できる最新の配信データを取得できていません。','empty'));else if(!(metric==='recommend'?filtered.recommendations.length:filtered.articles.length))host.append(el('p','検索条件に一致する配信がありません。','empty'));
 }
 let giftUsageCache338=new Map(),giftUsageRankCache339=new Map(),giftUsageDue338=new Map(),giftUsageBusy338=new Set(),giftUsageSort338='count',giftUsageLimit338=50,giftUsagePage339=1,giftUsagePlatform339='nico';
+// Exact official gift-history attribution, with a separately-labelled public profile hint.
+const giftAuthorExact358=new Map(),giftAuthorProfiles358=new Map(),giftAuthorTried358=new Map(),giftAuthorProgramTried358=new Map();let giftAuthorBusy358=false,giftAuthorVersion358=0;
+function giftAuthorImage358(raw){
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||!['ir.cdn.nimg.jp','secure-dcdn.cdn.nimg.jp'].includes(u.hostname))return null;const m=/^\/(?:nicoad\/)?res\/nage\/thumbnail\/(user([1-9]\d{0,14})_[a-z0-9_-]+\.(?:png|jpe?g|webp|gif))$/i.exec(u.pathname);return m?{asset:m[1],id:m[2]}:null;}catch{return null;}
+}
+function giftAuthorLine358(r){
+ const img=giftAuthorImage358(r.thumbnail);if(!img)return null;
+ const exact=giftAuthorExact358.get(JSON.stringify([r.name,img.asset])),profile=giftAuthorProfiles358.get(img.id),record=exact||profile,line=el('small',null,'gift-author358');
+ if(!record){line.textContent='オリジナルギフト ｜ 制作者未確認';return line;}
+ line.append(document.createTextNode(exact?'🎨 制作者（表示画像）：':'🎨 画像IDのユーザー：'));const a=el('a',record.nickname);a.href='https://www.nicovideo.jp/user/'+img.id;a.target='_blank';a.rel='noopener noreferrer';line.append(a);if(!exact)line.append(document.createTextNode('（作者未確認）'));line.title=exact?'ニコニコ公式ギフト履歴の該当画像・名称から確認。同名ギフトは合算の場合があります。':'公式プロフィールと画像IDの照合。ギフトの制作情報は未確認です。';return line;
+}
+async function updateGiftAuthors358(rows,recent,extraPrograms=[]){
+ if(document.hidden||platform!=='nico'||giftAuthorBusy358)return;
+ const now=Date.now(),users=[...new Set(rows.map(r=>giftAuthorImage358(r.thumbnail)?.id).filter(Boolean))].filter(id=>!giftAuthorProfiles358.has(id)&&now-(giftAuthorTried358.get(id)||0)>300000).slice(0,12);
+ const originals=recent.filter(r=>giftAuthorImage358(r.thumbnail)),programs=[...new Set([...extraPrograms,...originals.map(r=>r.id)])].filter(id=>validId('nico',id)&&now-(giftAuthorProgramTried358.get(id)||0)>1800000).slice(0,4);
+ if(!users.length&&!programs.length)return;
+ giftAuthorBusy358=true;for(const id of users)giftAuthorTried358.set(id,now);for(const id of programs)giftAuthorProgramTried358.set(id,now);
+ try{const d=await request('/api/gift-author-metadata?'+new URLSearchParams({users:users.join(','),programs:programs.join(',')}));if(d?.status!=='ok')return;
+  for(const a of (d.authors||[]).slice(0,400)){if(a?.source!=='official-gift-history'||!/^user[1-9]\d{0,14}_[a-z0-9_-]+\.(?:png|jpe?g|webp|gif)$/i.test(a.asset||'')||!String(a.asset).startsWith('user'+a.id+'_')||!/^\d{1,15}$/.test(a.id)||typeof a.nickname!=='string'||typeof a.name!=='string')continue;const row={...a,nickname:safeText(a.nickname,100)};if(!row.nickname)continue;giftAuthorExact358.set(JSON.stringify([a.name,a.asset]),row);giftAuthorProfiles358.set(a.id,row);}
+  for(const a of (d.profiles||[]).slice(0,12)){if(a?.source==='official-user-profile'&&users.includes(a.id)&&typeof a.nickname==='string')giftAuthorProfiles358.set(a.id,{...a,nickname:safeText(a.nickname,100)});}
+  while(giftAuthorExact358.size>3000)giftAuthorExact358.delete(giftAuthorExact358.keys().next().value);while(giftAuthorProfiles358.size>1500)giftAuthorProfiles358.delete(giftAuthorProfiles358.keys().next().value);giftAuthorVersion358++;if(platform==='nico')requestPaint();
+ }catch{}finally{giftAuthorBusy358=false;}
+}
 function giftUsageTarget339(p){const forRank=metric==='giftUsage'&&p===platform,sort=p==='nico'&&forRank?giftUsageSort338:'count',page=forRank?giftUsagePage339:1;return {sort,page,key:[p,sort,page].join('|')};}
 async function updateGiftUsage338(p=platform,now=Date.now(),force=false){
  if(p!==giftUsagePlatform339){giftUsagePlatform339=p;giftUsagePage339=1;giftUsageLimit338=50;giftUsageSort338='count';}
@@ -2233,7 +2257,7 @@ function bulletinBoard341(lanes,current,type,title,rows,note,kind,failed=false){
 
 let giftDetailSelection339=null,giftDetailGeneration339=0;
 async function openGiftDetail339(r,p=platform){
- giftDetailSelection339={p,name:r.name,creatorPage:1,programPage:1};by('giftDetailTitle339').textContent='🎁 '+r.name+' の受取詳細';by('giftDetailCreators339').replaceChildren();by('giftDetailPrograms339').replaceChildren();if(!by('giftDetail339').open)by('giftDetail339').showModal();await loadGiftDetail339();
+ giftDetailSelection339={p,name:r.name,thumbnail:r.thumbnail,creatorPage:1,programPage:1};by('giftDetailTitle339').textContent='🎁 '+r.name+' の受取詳細';by('giftDetailCreators339').replaceChildren();by('giftDetailPrograms339').replaceChildren();if(!by('giftDetail339').open)by('giftDetail339').showModal();await loadGiftDetail339();
 }
 async function loadGiftDetail339(){
  const sel=giftDetailSelection339;if(!sel)return;const generation=++giftDetailGeneration339;
@@ -2249,6 +2273,7 @@ async function loadGiftDetail339(){
  if(!ch.children.length)ch.append(el('li','受取配信者未取得','muted'));if(!pg.children.length)pg.append(el('li',d.programNote||'保存番組なし','muted'));
  for(const [id,visible] of [['giftDetailCreatorPrev339',sel.creatorPage>1],['giftDetailCreatorNext339',!!d.nextCreatorPage],['giftDetailProgramPrev339',sel.programPage>1],['giftDetailProgramNext339',!!d.nextProgramPage]])by(id).hidden=!visible;
  if(d.unknownCreatorPrograms)by('giftDetailStatus339').textContent+=' ／ 配信者未取得 '+fmt(d.unknownCreatorPrograms)+'番組';
+ if(sel.p==='nico'&&giftAuthorImage358(sel.thumbnail)){void updateGiftAuthors358([sel],[],d.programs.map(r=>r.id));}
  }catch{if(generation===giftDetailGeneration339)by('giftDetailStatus339').textContent='保存詳細を取得できません。再度お試しください（未取得≠0）。';}
  finally{if(generation===giftDetailGeneration339)for(const id of ['giftDetailCreatorPrev339','giftDetailCreatorNext339','giftDetailProgramPrev339','giftDetailProgramNext339'])by(id).disabled=false;}
 }
@@ -2311,12 +2336,13 @@ function paintGiftUsage338(){
  const target=giftUsageTarget339(p),rankData=giftUsageRankCache339.get(target.key);
  by('title').textContent=(p==='nico'?'ニコニコ':'Kick')+'｜🎁総ギフトランキング';by('source').textContent=label;by('giftUsagePoints338').hidden=p!=='nico';by('giftUsagePoints338').setAttribute('aria-pressed',String(giftUsageSort338==='points'));by('giftUsageCount338').setAttribute('aria-pressed',String(p==='kick'||giftUsageSort338==='count'));
  by('giftUsageTotal338').textContent=d?'取得済み '+fmt(d.totalCount)+'回 ／ '+fmt(d.types)+'種類'+(p==='nico'?' ／ '+fmt(d.totalPoints)+'pt':''):'自宅保存明細を取得中（未取得≠0）';
- by('giftUsageScope338').textContent=p==='nico'?'保存したギフト明細のみ。同じ明細は重複除外。全配信の実数・広告pt・イベント累計とは別集計。'+(d?.firstAt?' 保存最古 '+new Date(d.firstAt).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'')+' ／ 全種類をページ分割表示。順位変動は同じ集計方法の前回保存実測と比較。':'公式Webhook受信分のギフト送信イベント数。Kicksとサブスクの数量は別単位で表示。全配信の実数ではありません。';
- const rank=by('giftUsageRanks338'),mode=p==='nico'?giftUsageSort338:'count',sorted=rankData?.rows||[],rankFresh=rankData?.status==='ok'&&Date.now()-rankData.checkedAt<150000,sig=JSON.stringify([p,mode,giftUsagePage339,giftUsageLimit338,sorted,d?.totalCount,rankFresh]);
+ by('giftUsageScope338').textContent=p==='nico'?'保存したギフト明細のみ。同じ明細は重複除外。全配信の実数・広告pt・イベント累計とは別集計。'+(d?.firstAt?' 保存最古 '+new Date(d.firstAt).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'')+' ／ 全種類をページ分割表示。順位変動は同じ集計方法の前回保存実測と比較。制作情報は表示ギフト画像の公式履歴から照合（同名ギフトは合算の場合あり）。':'公式Webhook受信分のギフト送信イベント数。Kicksとサブスクの数量は別単位で表示。全配信の実数ではありません。';
+ const rank=by('giftUsageRanks338'),mode=p==='nico'?giftUsageSort338:'count',sorted=rankData?.rows||[],rankFresh=rankData?.status==='ok'&&Date.now()-rankData.checkedAt<150000,sig=JSON.stringify([p,mode,giftUsagePage339,giftUsageLimit338,sorted,d?.totalCount,rankFresh,giftAuthorVersion358]);
  by('giftUsageMore338').hidden=sorted.length<=giftUsageLimit338&&!rankData?.nextPage;by('giftUsagePrev339').hidden=giftUsagePage339<=1;by('giftUsagePage339').textContent=rankData?((giftUsagePage339-1)*200+1)+'〜'+((giftUsagePage339-1)*200+Math.min(giftUsageLimit338,sorted.length))+'位 ／ '+fmt(rankData.types)+'種類':'取得待ち';
+ if(p==='nico'&&metric==='giftUsage'&&rankData)void updateGiftAuthors358(sorted.slice(0,giftUsageLimit338),d?.recent||[]);
  if(rank._sig338===sig)return;rank._sig338=sig;
  const priorRows=new Map([...rank.children].filter(n=>n.dataset.giftTypeKey350).map(n=>[n.dataset.giftTypeKey350,n])),desired=[];
- for(const [i,r] of sorted.slice(0,giftUsageLimit338).entries()){const li=el('li',null,'gift-usage-item338'),info=el('div'),v=el('div',null,'gift-value338');info.append(giftNameButton339(r,p),el('small',d?.totalCount?((100*r.count/d.totalCount).toFixed(1)+'% ／ 取得ギフト明細の割合'):'割合未取得'));if(p==='nico'){const known=n=>Number.isSafeInteger(n)&&n>=0,coverage=el('small','受取生主 '+(known(r.creatorCount)?fmt(r.creatorCount)+'人':'未取得')+' ／ 使用番組 '+(known(r.programCount)?fmt(r.programCount)+'番組':'未取得'),'gift-coverage340');if(known(r.unknownCreatorPrograms)&&r.unknownCreatorPrograms>0)coverage.append(el('span','（生主未取得 '+fmt(r.unknownCreatorPrograms)+'番組）','muted'));info.append(coverage);const badge=giftTypeBadge350(mode==='points'?r.typePointsRank350:r.typeCountRank350,'総合',rankFresh);if(badge)info.append(badge);}v.append(el('strong',fmt(r.count)+'回'),el('small',fmt(p==='nico'?r.points:r.amount)+' '+(p==='nico'?'pt':r.unit||'')));li.append(el('span',((giftUsagePage339-1)*200+i+1)+'位','gift-rank338'),giftUsageIcon338(r),info,v);const key=JSON.stringify([p,mode,r.name]),rowSig=JSON.stringify([r,i,giftUsagePage339,d?.totalCount,rankFresh]);const prior=priorRows.get(key),node=prior?prior._sig350===rowSig?prior:patchBulletinRow346(prior,li):li;node._sig350=rowSig;node.dataset.giftTypeKey350=key;desired.push(node);}
+ for(const [i,r] of sorted.slice(0,giftUsageLimit338).entries()){const li=el('li',null,'gift-usage-item338'),info=el('div'),v=el('div',null,'gift-value338');info.append(giftNameButton339(r,p),el('small',d?.totalCount?((100*r.count/d.totalCount).toFixed(1)+'% ／ 取得ギフト明細の割合'):'割合未取得'));if(p==='nico'){const author=giftAuthorLine358(r);if(author)info.append(author);const known=n=>Number.isSafeInteger(n)&&n>=0,coverage=el('small','受取生主 '+(known(r.creatorCount)?fmt(r.creatorCount)+'人':'未取得')+' ／ 使用番組 '+(known(r.programCount)?fmt(r.programCount)+'番組':'未取得'),'gift-coverage340');if(known(r.unknownCreatorPrograms)&&r.unknownCreatorPrograms>0)coverage.append(el('span','（生主未取得 '+fmt(r.unknownCreatorPrograms)+'番組）','muted'));info.append(coverage);const badge=giftTypeBadge350(mode==='points'?r.typePointsRank350:r.typeCountRank350,'総合',rankFresh);if(badge)info.append(badge);}v.append(el('strong',fmt(r.count)+'回'),el('small',fmt(p==='nico'?r.points:r.amount)+' '+(p==='nico'?'pt':r.unit||'')));li.append(el('span',((giftUsagePage339-1)*200+i+1)+'位','gift-rank338'),giftUsageIcon338(r),info,v);const key=JSON.stringify([p,mode,r.name]),rowSig=JSON.stringify([r,i,giftUsagePage339,d?.totalCount,rankFresh,info.querySelector('.gift-author358')?.textContent||'']);const prior=priorRows.get(key),node=prior?prior._sig350===rowSig?prior:patchBulletinRow346(prior,li):li;node._sig350=rowSig;node.dataset.giftTypeKey350=key;desired.push(node);}
  if(!desired.length)desired.push(el('li',rankData?'保存済みのギフト明細なし':'取得待ち・未取得','muted'));
  reconcileDom346(rank,desired);
 }
