@@ -451,7 +451,7 @@ body[data-platform=kick] .summon-card-mark275{display:none}
 .summon-overlay328[class*="summon-christmas"] .summon-original330{background:radial-gradient(ellipse at center,#13694e,#152f3c 70%)}.summon-overlay328[class*="summon-christmas"] .su-sparks330{fill:#fff7dd}.summon-overlay328 .su-gift-thumb331{width:60px;height:60px;border:2px solid var(--su-accent334,#8cd8ff);box-shadow:0 0 12px var(--su-accent334,#8cd8ff)}.summon-overlay328[class*="summon-christmas"] .summon-text328{border-top:2px solid #b94a54}
 
 .summon-gift-icons278 .summon-gift-item278 img{width:34px;height:34px;object-fit:contain;display:block}
-.summon-gift-missing278{font-size:10px;font-weight:650;color:#655783;overflow-wrap:anywhere}
+.summon-gift-missing278{font-size:10px;font-weight:650;color:#655783;overflow-wrap:anywhere}.summon-gift-item278{gap:3px}.summon-count344{display:inline-flex;align-items:center;white-space:nowrap;font-size:11px;font-weight:800;background:#4b337d;color:#fff;border-radius:6px;padding:2px 4px;line-height:1.1}
 @media(max-width:759px){.summon-gift-icons278 .summon-gift-item278 img{width:30px;height:30px}}
 /* Preserve all cumulative ranking details, but show exactly the first three rows. */
 .side :is(#ledgerPanel,#followerMovementPanel,#giftMovementPanel,#supportPeriodPanel) [data-ledger-three281]{max-height:var(--ledger-height281,168px);height:auto;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0;border:0;list-style:none}
@@ -2037,53 +2037,68 @@ function summonSetup328(){
  const select=document.createElement('select');select.className='summon-select334';select.setAttribute('aria-label','召喚獣演出の種類');for(const [kind,v] of Object.entries(SUMMON_VARIANTS334)){const option=document.createElement('option');option.value=kind;option.textContent=v.label;select.append(option);}select.value='normal';
  const preview=document.createElement('button');preview.type='button';preview.className='summon-preview332';preview.textContent='演出テスト';preview.title='テスト表示のみ。ギフト・順位には加算しません';preview.addEventListener('click',()=>{if(!check.checked||summonBusy328||!summonActiveV23())return;const kind=select.value;summonPlay328({kind,name:summonVariant334(kind).label,program:'演出テスト',point:0,demo332:true});});check.addEventListener('change',()=>{preview.disabled=!check.checked;});preview.disabled=!check.checked;box.append(label,select,preview);const host=document.getElementById('bulletinStatus');host.after(box);
 }
-// Keep each received summon gift identity for the same broadcast, not only its last receipt.
+// Store unique observed receipts for each broadcast, not only the last icon.
+// The same receipt can appear in both live and saved feeds, so count once.
 const summonMarks275=new Map();
 function summonIconRecord278(e,now=Date.now()){
- if(!e||!/^lv\d{5,15}$/.test(e.id||'')||summonKind328(e)!==e.kind||!Number.isSafeInteger(e.point)||e.point<=0||!Number.isFinite(e.at)||e.at>now||now-e.at>86400000)return null;
+ if(!e||!/^lv\d{5,15}$/.test(e.id||'')||summonKind328(e)!==e.kind||!Number.isSafeInteger(e.point)||e.point<=0||!Number.isFinite(e.at)||e.at>now||now-e.at>86400000||typeof e.key!=='string'||!e.key||e.key.length>128)return null;
+ const hash=/^(?:lv\d{5,15}:)?([a-f0-9]{24})$/.exec(e.key)?.[1],key=hash?e.id+':'+hash:e.key.startsWith(e.id+'|')?e.key:e.id+'|'+e.key;
  const thumbnail=validGiftImage184(e.thumbnail),identity=e.kind+'|'+(thumbnail?new URL(thumbnail).pathname:'missing');
- return {id:e.id,key:e.key,kind:e.kind,name:e.name,point:e.point,at:e.at,thumbnail,identity};
+ return {id:e.id,key,kind:e.kind,name:e.name,point:e.point,at:e.at,thumbnail,identity};
 }
 function rememberSummonIcon278(e,now){
  const item=summonIconRecord278(e,now);if(!item)return false;
- let icons=summonMarks275.get(item.id);if(!icons){icons=new Map();summonMarks275.set(item.id,icons);}
- const prev=icons.get(item.identity);
- if(prev&&prev.at>=item.at)return false;
- // An actual gift thumbnail supersedes the unavailable placeholder for that kind.
- if(item.thumbnail)icons.delete(item.kind+'|missing');
- else if([...icons.values()].some(x=>x.kind===item.kind&&x.thumbnail))return false;
- icons.set(item.identity,item);
- if(icons.size>36){const oldest=[...icons.values()].sort((a,b)=>a.at-b.at)[0];icons.delete(oldest.identity);}
- return true;
+ let receipts=summonMarks275.get(item.id);if(!receipts){receipts=new Map();summonMarks275.set(item.id,receipts);}
+ const prev=receipts.get(item.key);
+ if(prev){
+  if(prev.at!==item.at||prev.point!==item.point||prev.kind!==item.kind)return false;
+  if(!item.thumbnail||item.thumbnail===prev.thumbnail||prev.thumbnail&&prev.identity!==item.identity)return false;
+ }
+ receipts.set(item.key,item);return true;
 }
 try{
- for(const key of ['summon-marks275','summon-gift-icons278']){
-  const stored=JSON.parse(sessionStorage.getItem(key)||'[]');if(Array.isArray(stored))for(const e of stored.slice(-1800))rememberSummonIcon278(e,Date.now());
+ for(const key of ['summon-gift-receipts344','summon-marks275','summon-gift-icons278']){
+  const stored=JSON.parse(sessionStorage.getItem(key)||'[]');if(Array.isArray(stored))for(const e of stored.slice(-4000))rememberSummonIcon278(e,Date.now());
  }
 }catch{}
 function observeSummonMarks275(d,now=Date.now()){
  let changed=false;
- for(const [id,icons] of summonMarks275){for(const [key,e] of icons)if(now-e.at>86400000||e.at>now){icons.delete(key);changed=true;}if(!icons.size)summonMarks275.delete(id);}
+ for(const [id,receipts] of summonMarks275){for(const [key,e] of receipts)if(now-e.at>86400000||e.at>now){receipts.delete(key);changed=true;}if(!receipts.size)summonMarks275.delete(id);}
  for(const e of summonReceipts275(d,now))if(rememberSummonIcon278(e,now))changed=true;
  if(changed)try{
-  const rows=[...summonMarks275.values()].flatMap(m=>[...m.values()]).sort((a,b)=>a.at-b.at).slice(-1800);
-  sessionStorage.setItem('summon-gift-icons278',JSON.stringify(rows));sessionStorage.removeItem('summon-marks275');
+  const rows=[...summonMarks275.values()].flatMap(m=>[...m.values()]).sort((a,b)=>a.at-b.at);
+  for(const e of rows.slice(0,Math.max(0,rows.length-4000))){const receipts=summonMarks275.get(e.id);receipts?.delete(e.key);if(receipts?.size===0)summonMarks275.delete(e.id);}
+  sessionStorage.setItem('summon-gift-receipts344',JSON.stringify(rows.slice(-4000)));sessionStorage.removeItem('summon-marks275');sessionStorage.removeItem('summon-gift-icons278');
  }catch{}
+}
+function groupSummonReceipts344(receipts){
+ const groups=new Map(),known=new Map(),nameKey=e=>e.kind+'|'+String(e.name||'').normalize('NFKC').replace(/[\s・]/g,'');
+ // A missing thumbnail may join an identical named gift only if a single
+ // verified graphic identifies that gift. Do not guess between different icons.
+ for(const e of receipts)if(e.thumbnail){const key=nameKey(e),set=known.get(key)||new Set();set.add(e.identity);known.set(key,set);}
+ for(const e of receipts){
+  const matched=known.get(nameKey(e)),identity=e.thumbnail?e.identity:matched?.size===1?[...matched][0]:nameKey(e)+'|missing';
+  let g=groups.get(identity);if(!g){g={...e,identity,count:0,totalPoints:0,firstAt:e.at};groups.set(identity,g);}
+  g.count++;g.totalPoints+=e.point;g.firstAt=Math.min(g.firstAt,e.at);
+  if(e.at>=g.at){g.at=e.at;g.key=e.key;g.name=e.name;g.point=e.point;if(e.thumbnail)g.thumbnail=e.thumbnail;}
+  else if(!g.thumbnail&&e.thumbnail)g.thumbnail=e.thumbnail;
+ }
+ return [...groups.values()].sort((a,b)=>a.firstAt-b.firstAt||a.identity.localeCompare(b.identity));
 }
 function paintSummonMarks275(now=Date.now()){
  const rows=new Map((frames.nico?.entries||[]).map(r=>[r.id,r]));
  for(const card of document.querySelectorAll('#rows>li,#aiRows>li')){
   const old=card.querySelector('.summon-card-mark275'),link=card.querySelector('.card-program-title a'),id=/^https:\/\/live\.nicovideo\.jp\/watch\/(lv\d{5,15})$/.exec(link?.href||'')?.[1],r=rows.get(id),icons=platform==='nico'?summonMarks275.get(id):null,started=typeof r?.startedAt==='number'?r.startedAt:Date.parse(r?.startedAt);
-  const items=r&&r.live!==false&&icons?[...icons.values()].filter(e=>e.at<=now&&now-e.at<=86400000&&(!Number.isFinite(started)||e.at>=started)).sort((a,b)=>a.at-b.at||a.identity.localeCompare(b.identity)):[];
+  const receipts=r&&r.live!==false&&icons?[...icons.values()].filter(e=>e.at<=now&&now-e.at<=86400000&&(!Number.isFinite(started)||e.at>=started)):[],items=groupSummonReceipts344(receipts);
   if(!items.length){old?.remove();continue;}
-  const key=JSON.stringify(items.map(e=>[e.identity,e.at,e.key]));if(old?.dataset.key===key)continue;old?.remove();
+  const key=JSON.stringify(items.map(e=>[e.identity,e.at,e.key,e.count,e.totalPoints,e.thumbnail]));if(old?.dataset.key===key)continue;old?.remove();
   const host=card.querySelector('.account-line');if(!host)continue;
-  const mark=el('span',null,'summon-card-mark275 summon-gift-icons278');mark.dataset.key=key;mark.setAttribute('role','group');mark.setAttribute('aria-label','受信済み召喚獣ギフト '+items.length+'種類');
+  const mark=el('span',null,'summon-card-mark275 summon-gift-icons278');mark.dataset.key=key;mark.setAttribute('role','group');mark.setAttribute('aria-label','取得済み召喚獣ギフト '+items.length+'種類・'+receipts.length+'回');
   for(const e of items){
-   const variant=summonVariant334(e.kind),name=safeText(e.name,100)||variant.label,slot=el('span',null,'summon-gift-item278');slot.dataset.kind=e.kind;slot.dataset.giftIdentity=e.identity;slot.title=name+' 受信済み ／ '+editorialTime(e.at)+' JST ／ '+e.point.toLocaleString('ja-JP')+' pt';slot.setAttribute('aria-label',slot.title);
+   const variant=summonVariant334(e.kind),name=safeText(e.name,100)||variant.label,slot=el('span',null,'summon-gift-item278');slot.dataset.kind=e.kind;slot.dataset.giftIdentity=e.identity;slot.dataset.receivedCount=String(e.count);slot.title=name+' 取得済み '+fmt(e.count)+'回 ／ 合計 '+fmt(e.totalPoints)+' pt ／ 最新 '+editorialTime(e.at)+' JST';slot.setAttribute('aria-label',slot.title);
    const src=validGiftImage184(e.thumbnail),missing=()=>el('span',name+'（画像未取得）','summon-gift-missing278');
    if(src){const img=el('img');img.src=src;img.alt=name;img.title=slot.title;img.loading='lazy';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>img.replaceWith(missing()),{once:true});slot.append(img);}else slot.append(missing());
-   mark.append(slot);
+   slot.append(el('span','×'+fmt(e.count),'summon-count344'));mark.append(slot);
   }
   const identity=host.querySelector('.account-identity');if(identity)identity.after(mark);else host.append(mark);
  }
