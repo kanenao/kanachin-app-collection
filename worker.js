@@ -3151,6 +3151,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-statistics")return url.searchParams.get("stream")==="1"&&request.method==="GET"?nicoStatisticsStream(request):nicoSupplementalStatistics(request);
  if(url.pathname==="/api/live-thumbnail")return liveThumbnail(request);
  if(url.pathname==="/api/live-profile"&&request.method==="GET")return resolveNicoProfile(request);
+ if(url.pathname==='/api/gift-usage'){const platform=url.searchParams.get('platform');if(request.method!=='GET'||!['nico','kick'].includes(platform))return json({status:'error',rows:[],recent:[]},400,'no-store');const r=await relayHomeArchive308(request,'gift-usage',new URLSearchParams({platform}));return r||json({status:'unavailable',platform,rows:[],recent:[]},200,'no-store');}
  if(url.pathname==='/api/legacy-ranking-archive')return legacyArchiveRoute308(request,ctx);
  if(request.method==='GET'&&['/api/creator-search','/api/creator-records','/api/creator-daily','/api/creator-gifts','/api/creator-insights','/api/kick-raid-archive','/api/kick-growth-archive','/api/kick-viewer-rank-archive','/api/kick-viewer-observations'].includes(url.pathname)){const home=await relayHomeArchive308(request,url.pathname.slice(5));if(home)return home;}
  if(url.pathname==='/api/creator-search')return creatorSearchRoute307(request,ctx);

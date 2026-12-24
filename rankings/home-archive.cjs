@@ -2,6 +2,7 @@
 // Local persistent archive: the same validated ranking record schemas used by
 // the public UI, with no Cloudflare writes. One WAL SQLite DB under DATA.
 const os=require('node:os'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
+const {readNicoGiftUsage338,readKickGiftUsageFile338}=require('./gift-usage-338.cjs');
 const {createRecovery315}=require('./downtime-recovery.cjs');
 const {saveKickCommands319,readKickCommands319}=require('./kick-raid-commands-319.cjs');
 const {createEndedEvents318}=require('./ended-events-318.cjs');
@@ -115,8 +116,10 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
    await db.tx(async s=>{await mergeLegacy(s,scope,d.rows);const next={scopeIndex:progress.scopeIndex+(d.nextCursor?0:1),cursor:d.nextCursor,count:progress.count+d.rows.length,nextAt:now+60000};await s.put('home-archive-migration-308',next);state.migrated=next.count;state.migrationComplete=next.scopeIndex>=scopes.length;});state.lastMigration=now;
   }catch{await db.tx(async s=>{const p=await s.get('home-archive-migration-308')||{scopeIndex:0,cursor:null,count:0};await s.put('home-archive-migration-308',{...p,nextAt:now+600000});});}finally{migrating=false;}
  }
+ const giftUsageCache338=new Map();
  async function route(u){
   const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before'),kind=u.searchParams.get('recordKind')||'gift',path=u.pathname.split('/').pop(),valid=()=>m.validCreator292(p,id);
+  if(path==='gift-usage'){if(!['nico','kick'].includes(p))return {status:'error',rows:[],recent:[]};const now=clock(),cached=giftUsageCache338.get(p);if(cached&&now-cached.checkedAt<30000&&now>=cached.checkedAt)return cached;try{const result=p==='nico'?readNicoGiftUsage338(dir,now):readKickGiftUsageFile338(dir,now);if(result.status==='ok'){giftUsageCache338.set(p,result);return result;}}catch{}return cached?{...cached,status:'stale'}:{status:'unavailable',platform:p,rows:[],recent:[]};}
   if(path==='creator-achievements'){if(p!=='nico'||!m.validAchievementUser321(id))return {status:'error',rows:[]};return achievements?achievements.read(id,Number(u.searchParams.get('page')||'1')):{status:'unavailable',rows:[]};}
   if(path==='creator-official-recovery'){if(!valid())return {status:'error'};return recovery?recovery.read(p,id):{status:'waiting',rows:[]};}
   if(path==='creator-search'){const q=u.searchParams.get('q')||'',after=u.searchParams.get('after');if(!['nico','kick'].includes(p)||q.length>120||after!==null&&!m.validSearchCursor307(p,after))return {status:'error'};return {...await m.searchCreatorDirectory307(S,p,q,after),indexComplete:state.migrationComplete,storage:'home'};}
