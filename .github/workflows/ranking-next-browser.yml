@@ -36,6 +36,7 @@ jobs:
           python3 tests/live-report-agent-330.py
           python3 tests/live-report-agent-precision-333.py
           python3 tests/live-report-agent-336.py
+          python3 tests/live-report-agent-368.py
       - run: npm install --prefix /tmp/ranking-next-browser --no-audit --no-fund playwright@1.56.1
       - run: /tmp/ranking-next-browser/node_modules/.bin/playwright install --with-deps chromium
       - run: NODE_PATH=/tmp/ranking-next-browser/node_modules node tests/ranking-next-browser.cjs

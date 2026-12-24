@@ -9,6 +9,10 @@ assert.equal(render({reports:[{...item,precision:undefined}]},frame,now).length,
 assert.equal(render({reports:[{...item,model:'unknown'}]},frame,now).length,0);
 assert.equal(render({reports:[{...item,start:start+1}]},frame,now).length,0);
 assert.equal(render({reports:[item]},{...frame,entries:[{...frame.entries[0],live:false}]},now).length,0);
+assert.match(rows[0].news.body,/ランキング観測値.*取材サンプルとは別時点.*来場者累計 100人/);
+assert.equal(render({reports:[{...item,headline:'映像｜おそらく犬が映っている'}]},frame,now).length,0);
+assert.equal(render({reports:[{...item,headline:'映像｜おそらく犬が映っている',approved:true}]},frame,now).length,1);
+
 assert.equal(render({reports:[item]},{...frame,fetchedAt:new Date(at+1800000).toISOString()},at+1800000).length,0);
 const old={...item,at:now-60000,expires:now+240000,precision:undefined,intervals:{video:{from:now-72000,to:now-60000},audio:{from:now-72000,to:now-60000}}};
 rows=render({reports:[old]},frame,now);assert.equal(rows.length,1);assert.equal(rows[0].news.precise,false);

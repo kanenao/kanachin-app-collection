@@ -42,7 +42,7 @@ function paint(d){
  const states={connected:'接続確認済み',stale:'通信が途切れています',waiting:'初回通信待ち',unregistered:'未接続・キー未発行'};chip(d.connection,states[d.connection]||'状況未取得');
  by('statusText').textContent=d.connection==='connected'?'自宅取材プログラムと通信できています。掲載結果は下の件数で確認してください。':d.connection==='stale'?'2分以上通信がありません。取材処理中・停止・通信障害の可能性があります。':d.connection==='waiting'?'接続キー発行済み。自宅PCの取材プログラムを起動してください。':'接続キーを発行して自宅PCで起動してください。';
  for(const [id,k] of [['attempts','attempts'],['commentSamples','commentSamples'],['noComments','noComments'],['commentCount','lastCommentCount'],['published','published']])by(id).textContent=fmt(d[k]);
- by('agentVersion').textContent=['v5','v6'].includes(d.agentVersion)?d.agentVersion+'（24秒）':'旧版または未確認';by('precisePublished').textContent=fmt(d.precisePublished);by('lastPreciseAt').textContent=stamp(d.lastPreciseAt);
+ by('agentVersion').textContent=['v5','v6','v7'].includes(d.agentVersion)?d.agentVersion+'（24秒）':'旧版または未確認';by('precisePublished').textContent=fmt(d.precisePublished);by('lastPreciseAt').textContent=stamp(d.lastPreciseAt);
  by('seen').textContent=stamp(d.lastSeen);by('publishedAt').textContent=stamp(d.lastPublishedAt);by('expires').textContent=stamp(d.expiresAt);
  by('stage').textContent=labels[d.stage]||'—';by('lastProgram').textContent=d.lastProgram&&['nico','kick'].includes(d.lastProgram.p)?(d.lastProgram.p==='nico'?'ニコニコ':'Kick')+' '+d.lastProgram.id:'—';
  by('lastResult').textContent=(results[d.lastResult]||'—')+(d.lastResultAt?' ｜ '+stamp(d.lastResultAt):'');by('notice').textContent=(notices[d.notice]||'—')+(d.noticeAt?' ｜ '+stamp(d.noticeAt):'');
