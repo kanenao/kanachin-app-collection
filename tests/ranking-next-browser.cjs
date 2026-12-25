@@ -99,6 +99,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await require('./site-watch-347.cjs')(browser);
  await require('./live-reporter-auto-browser-330.cjs')(browser);
  await require('./nico-all-events-390.cjs')(browser);
+ await require('./nico-game-scoreboards-395.cjs')(browser);
  await require('./v23-ui-check.cjs')(browser);
  await require('./thumb-history-browser-324.cjs')(browser);
  await require('./v23-seasonal.cjs')(browser);
