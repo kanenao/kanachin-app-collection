@@ -162,7 +162,7 @@ console.log('three panels, 24h SQLite advertising history, dedupe, source change
  assert.equal(idx342([e342],{...frame342,stale:true}).get('42').live,false);
  assert.equal(idx342([{...e342,period:'ended'}]).size,0);
  assert.equal(idx342([e342],frame342,now342+180001).size,0);
- assert.ok(next342.includes("img.src='/assets/event-badges-335/'+file"));
+ assert.ok(!next342.includes("/assets/event-badges-335/"));assert.ok(next342.includes('event-status386'));
  for(const [file,bytes] of Object.entries(webAssets337))assert.equal(fs.readFileSync('assets/event-badges-335/'+file).toString('base64'),bytes,file);
  console.log('public next ranking badge membership and original asset parity passed');
  }

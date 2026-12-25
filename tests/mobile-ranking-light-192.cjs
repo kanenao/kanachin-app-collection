@@ -10,7 +10,7 @@ assert.equal(wrangler.assets.directory,'./');
 assert.ok(require('node:zlib').gzipSync(next).length<24576,'keep compressed HTML below 24 KiB');
 assert.ok(Buffer.byteLength(next)<75000,'next HTML must not include inline badge sprites');
 assert.doesNotMatch(next,/data:image\/webp;base64,/);
-assert.match(next,/img\.src='\/assets\/event-badges-335\/'\+file/);
+assert.doesNotMatch(next,/['"]\/assets\/event-badges-335\//);assert.match(next,/event-status386/);
 for(const name of ['gift.webp','ad.webp','both.webp','other.webp','member.webp','gift-deluxe.webp','ad-deluxe.webp','both-deluxe.webp','gift-deluxe-no-crown.webp','ad-deluxe-no-crown.webp','both-deluxe-no-crown.webp']){
  assert.ok(fs.statSync(path.join('assets/event-badges-335',name)).size>100,'missing image '+name);
 }

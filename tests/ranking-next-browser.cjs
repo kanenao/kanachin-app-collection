@@ -46,7 +46,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
   return route.abort();
  });
  await phone.goto(base+'/rankings/next');
- await phone.locator('#rows .public-event-badge342').first().waitFor();
+ await phone.locator('#rows .event-status386').first().waitFor();assert.equal(await phone.locator('#rows .public-event-badge342').count(),0);assert.equal(phoneRequests.filter(u=>u.includes('/assets/event-badges-335/')).length,0);
  assert.equal(await phone.locator('#rows>li').count(),10);
  assert.equal(await phone.locator('#rows .thumb img').count(),0);
  assert.deepEqual(phoneRequests.filter(u=>u.startsWith('/api/')).map(u=>u.split('?')[0]),['/api/home-ranking-data','/api/ranking-brief']);
@@ -91,6 +91,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await require('./listener-details-browser-377.cjs')(browser);
  await require('./v23-layout-380.cjs')(browser);
  await require('./v23-feed-layout-381.cjs')(browser);
+ await require('./event-art-retired-386.cjs')(browser);
  await require('./nico-program-type-362.cjs')(browser);
  await require('./right-rail-354.cjs')(browser);
  await require('./site-watch-347.cjs')(browser);
