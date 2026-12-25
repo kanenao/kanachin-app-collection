@@ -4171,7 +4171,7 @@ async function loadListenerDetail377(token,box,page=1){
  try{const data=await request('/api/listener-gifts-detail?'+new URLSearchParams({token,page:String(page)}));if(!box.isConnected)return;if(data.status!=='ok'||!Array.isArray(data.rows))throw Error('unavailable');
   if(page===1)list.replaceChildren();
   status.textContent='記録した明細 '+fmt(data.detailed)+'件 ／ 送信合計 '+fmt(data.total)+'件 ／ 明細未取得 '+fmt(data.missing)+'件';
-  for(const r of data.rows){const li=el('li'),who=el('div');who.append(el('b',r.gift||'ギフト名未取得'),el('small','受取：'+(r.recipient||'配信者未確認')),r.title?el('small',r.title):el('span'));const icon=el('span',null,'listener-gift-icon378');icon.append(giftUsageIcon338(r));li.append(icon,who,el('strong',fmt(r.count)+'回 ／ '+fmt(r.points)+' pt'));list.append(li);}
+  for(const r of data.rows){const li=el('li'),who=el('div');who.append(el('b',r.gift||'ギフト名未取得'),el('small','受取：'+(r.recipient||'配信者未確認')),r.title?el('small',r.title):el('span'));const src=supportItemImage(r.thumbnail);if(src){const icon=el('span',null,'listener-gift-icon378'),img=el('img');img.src=src;img.alt=r.gift||'ギフト画像';img.loading='lazy';img.onerror=()=>{icon.remove();who.append(el('small','画像取得不可'));};icon.append(img);li.append(icon);}else who.append(el('small','画像未取得'));li.append(who,el('strong',fmt(r.count)+'回 ／ '+fmt(r.points)+' pt'));list.append(li);}
   if(!list.children.length)list.append(el('li','公開名付きのギフト明細はまだ取得されていません。','muted'));
   more.hidden=!data.nextPage;if(data.nextPage)more.onclick=()=>loadListenerDetail377(token,box,data.nextPage);
  }catch{status.textContent='明細の取得待ち、または表示期限切れです。上の更新ボタンで最新順位を取得してください。';}finally{box.dataset.busy='0';}
