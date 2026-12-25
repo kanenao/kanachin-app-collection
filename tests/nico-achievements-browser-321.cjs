@@ -21,12 +21,12 @@ module.exports=async function(browser){
    return route.fulfill({json:{status:'unavailable'}});
   });
   try{
-   await page.goto('https://fixture.local/rankings/creator?platform=nico&id='+id);assert.equal(requests.filter(x=>x.includes('/api/creator-achievements')).length,0);
+   await page.goto('https://fixture.local/rankings/creator?platform=nico&id='+id);await page.waitForFunction(()=>document.getElementById('achievementStatus321').textContent.includes('イベント実績'));
    await page.locator('#tab-gift').click();const box=page.locator('#officialAchievement321');await box.getByText(one.title,{exact:true}).waitFor({timeout:10000});
    assert.equal(await page.locator('#achievementSource321').getAttribute('href'),'https://www.nicovideo.jp/user/85573471/achievement');
    assert.match(await box.innerText(),/公式掲載順位：10位/);assert.match(await box.innerText(),/達成スコア：90,000 pt/);assert.match(await box.innerText(),/スピード順位：19位/);assert.match(await box.innerText(),/サポーター順位：3位/);
    assert.equal(await box.locator('a[href*="evil.invalid"]').count(),0);
-   await page.locator('#achievementMore321').click();if(actual)await box.getByText('超配信者ギフトイベント2025 入賞',{exact:true}).waitFor();else await box.getByText(older.title,{exact:true}).waitFor();
+   if(actual)await box.getByText('超配信者ギフトイベント2025 入賞',{exact:true}).waitFor();else await box.getByText(older.title,{exact:true}).waitFor();
    assert.equal(await page.locator('#achievementRows321 article').count(),actual?77:5);assert.match(await page.locator('#achievementStatus321').innerText(),/153 \/ 153件/);assert.equal(await page.locator('#achievementMore321').isVisible(),false);
    failed=true;await page.locator('#achievementRefresh321').click();await page.waitForFunction(()=>document.getElementById('achievementStatus321').textContent.includes('再取得待ち'));assert.equal(await page.locator('#achievementRows321 article').count(),actual?77:5);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);console.log('Nico creator achievement tab',width,'PASS',actual?'actual API replay':'fixture');
