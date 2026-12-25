@@ -234,7 +234,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
 
    assert.equal(await page.locator('#rows>li').filter({hasText:'配信者B1'}).first().locator('.nico-premium-badge').count(),0);
 
-   await page.locator('#rows .public-event-badge342').first().waitFor();
+   assert.equal(await page.locator('#rows .public-event-badge342').count(),0);await page.locator('#rows .account-avatar').first().waitFor({state:'attached'});
    assert.equal(await page.locator('#cardLayoutControls button[data-card-layout]').count(),4);
    const geometry=async()=>page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,...['.nav','main','.side'].map(c=>Math.round(document.querySelector(c).getBoundingClientRect().x))]);
    const bounds=await geometry();console.log('v23 bounds',bounds);

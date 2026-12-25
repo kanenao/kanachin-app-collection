@@ -71,8 +71,14 @@ async function test(browser){
     return route.fulfill({json:{status:'pending',kick:[],niconico:[],rows:[],entries:[]}});
    });
    await page.goto('http://fixture.local/dashboard?rankView=nico');
-   const badge=name==='home'?'.home-badge335':name==='old'?'.common-event-badge325':'.public-event-badge342';
-   const card=(name==='next'?'#rows':'[data-platform=nico] .rank-list')+' '+badge;
+   if(name==='next'){
+    const status=page.locator('#rows .event-status386');await status.first().waitFor({state:'attached',timeout:5000});assert.match(await status.first().innerText(),/ギフト＋広告イベント/);assert.equal(await page.locator('.public-event-badge342').count(),0);
+    await page.getByRole('button',{name:'公式イベント',exact:true}).click();await page.locator('#extraRows .event-status386').first().waitFor();assert.equal(await page.locator('.public-event-badge342').count(),0);
+    await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);console.log('Lite event text retained, decorative portraits removed');continue;
+   }
+
+   const badge=name==='home'?'.home-badge335':'.common-event-badge325';
+   const card='[data-platform=nico] .rank-list '+badge;
    await page.locator(card).first().waitFor({state:'attached',timeout:5000});
    if(name!=='next'){
     const direct=(name==='home'?'#nico-gift-event-list table':'#home-nico-gift-list li')+' '+badge;
@@ -87,11 +93,6 @@ async function test(browser){
    const icon=page.locator(card).first();await icon.scrollIntoViewIfNeeded({timeout:4000});
    await page.waitForFunction(selector=>[...document.querySelectorAll(selector+' img')].filter(i=>i.complete&&i.naturalWidth>0).length>=2,card,{timeout:4000});
    const width=await icon.evaluate(n=>n.getBoundingClientRect().width);assert.ok(width>=32,'badge width '+width);
-   if(name==='next'){
-    await page.getByRole('button',{name:'公式イベント',exact:true}).click();
-    const rows=page.locator('#extraRows .public-event-badge342');await rows.first().waitFor();assert.equal(await rows.count(),2);
-    await page.getByRole('button',{name:'総合勢い',exact:true}).click();
-   }
    await page.setViewportSize({width:390,height:844});
    assert.ok(await icon.evaluate(n=>n.getBoundingClientRect().width>=32));
    if(name==='home'){
