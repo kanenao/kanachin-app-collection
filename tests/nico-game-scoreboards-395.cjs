@@ -1,0 +1,22 @@
+'use strict';
+const fs=require('fs'),assert=require('assert/strict');
+module.exports=async browser=>{
+ const {GAME_SCORE_ARTICLE395,parseOfficialGameScores395}=await import('../rankings/nico-game-scoreboards.mjs');
+ const now=Date.parse('2026-12-26T01:10:00+09:00'),stamp=new Date(now).toISOString(),card={url:GAME_SCORE_ARTICLE395,title:'『みんなのつりっくま』ニコニコ20周年フィッシング・パーティー',source:'ニコニコ公式イベント一覧',period:'active',start:Date.parse('2026-12-12T00:00:00+09:00'),end:Date.parse('2026-12-28T00:00:00+09:00')};
+ const img='https://blog.nicovideo.jp/wp-content/uploads/2026/12/',labels=['全体累計獲得pt','放送者スコアランキング【中間結果】','視聴者スコアランキング【中間結果】'],images=['100oku_chukan-12.png','465d39a16dbba93bd93309e96fabdfb1.png','51c6f860e4200d3549928fc73537b8a3.png'];
+ const snippet=(day,files)=>labels.map((x,i)=>'<h3 class="is-green"><span>'+x+'</span><small>※'+day+'日時点</small></h3><img src="'+img+files[i]+'" alt="">').join('<hr>');
+ const verified=parseOfficialGameScores395(card,snippet(24,images),now),updated=parseOfficialGameScores395(card,snippet(25,['total-new.png','broadcast-new.png','viewer-new.png']),now);
+ assert.deepEqual(verified.entries.map(x=>[x.kind,x.date]),[['total','2026-12-24'],['broadcast','2026-12-24'],['viewer','2026-12-24']]);assert.equal(updated.entries.length,3);
+ assert.equal(parseOfficialGameScores395({...card,period:'ended'},snippet(24,images),now),null);
+ assert.equal(parseOfficialGameScores395(card,snippet(29,images),now),null);
+ assert.equal(parseOfficialGameScores395(card,snippet(24,images).replaceAll(img,'https://evil.invalid/'),now),null);
+ assert.equal(parseOfficialGameScores395(card,snippet(24,images)+snippet(25,images),now),null);
+ const html=fs.readFileSync('rankings/v23.html','utf8'),nico={status:'ok',home:true,stale:false,fetchedAt:stamp,entries:[{id:'lv123456',userId:'123',name:'配信者',title:'テスト番組',startedAt:new Date(now-600000).toISOString(),visitors:123,comments:55,overallScore:123}]};
+ for(const width of [1480,390,320]){
+  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(now)});let newer=false;
+  await page.route('**/*',r=>{const u=new URL(r.request().url());if(r.request().resourceType()==='media')return r.abort();if(u.pathname==='/rankings/next')return r.fulfill({body:html,contentType:'text/html'});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico,kick:{...nico,entries:[]}}}});if(u.pathname==='/api/nico-event-cards')return r.fulfill({json:{status:'ok',checkedAt:now,cards:[card]}});if(u.pathname==='/api/nico-active-event-rankings')return r.fulfill({json:{status:'ok',checkedAt:now,events:[],scoreboards:[newer?updated:verified]}});if(u.pathname==='/api/nico-gift-events')return r.fulfill({json:{status:'ok',events:[]}});if(u.pathname==='/api/nico-gift-news')return r.fulfill({json:{status:'ok',checkedAt:now,rows:[],events:[]}});if(r.request().resourceType()==='image')return r.fulfill({body:'<svg xmlns="http://www.w3.org/2000/svg"/>',contentType:'image/svg+xml'});return r.fulfill({json:{status:'unavailable'}});});
+  try{await page.goto('https://game.test/rankings/next');const block=page.locator('#currentEventGrid393 .game-scoreboard395');await block.waitFor();assert.match(await block.innerText(),/94,994,750,110 pt/);assert.match(await block.innerText(),/949.9%/);assert.match(await block.innerText(),/牛脂ちゃん\[20\].*2,637,300 pt/s);assert.match(await block.innerText(),/かなb.*3,070,800 pt/s);assert.equal(await block.locator('.game-score-top395 li').count(),6);assert.equal(await block.locator('a[href^="'+img+'"]').count(),3);assert.equal(await page.locator('#currentEventGrid393 [data-active-gift]').count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  newer=true;await page.clock.fastForward(120000);await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('.game-scoreboard395')?.textContent.includes('2026/12/25'));const latest=await block.innerText();assert.doesNotMatch(latest,/94,994,750,110|牛脂ちゃん|かなb/);assert.match(latest,/テキスト順位は未確認/);assert.equal(await block.locator('a[href$="broadcast-new.png"]').count(),1);assert.deepEqual(errors,[]);}finally{await page.close();}
+ }
+ console.log('Official game scoreboards: official dated image links, separately verified broadcaster and viewer top 3, aggregate and source, updated image never repeats old score, 1480/390/320 PASS');
+};

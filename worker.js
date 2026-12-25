@@ -1,3 +1,4 @@
+import {GAME_SCORE_ARTICLE395,parseOfficialGameScores395} from './rankings/nico-game-scoreboards.mjs';
 import {fetchNicoAchievements321,validAchievementUser321,validAchievementPage321} from './rankings/nico-achievements-321.mjs';
 import {relayReporter320,reporterPublic321,sealAgent321,openAgent321} from "./rankings/reporter-home-320.mjs";
 import {ARCHIVE_SCOPES308,validLegacyCursor308,legacyArchivePage308,homeArchiveUrl308} from "./rankings/home-archive-relay.mjs";
@@ -3925,7 +3926,7 @@ function activeEventChanges275(previous,current,now=Date.now()){
 }
 async function activeEventRanks266(request){
  if(request.method!=="GET")return json({status:"error",events:[]},405);
- const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks275");
+ const cache=name=>new Request(new URL("/__cache/"+name,request.url)),key=cache("active-event-ranks395");
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  try{
   const list=await (await publicEventCards257(request)).json();
@@ -3934,13 +3935,13 @@ async function activeEventRanks266(request){
   const discovered=await Promise.all(cards.map(async card=>{
    let direct=activeRankKey266(card);if(direct)return {card,key:direct};
    if(!/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(card.url||""))return null;
-   const lookup=cache("active-event-key266/"+card.url.split("/").at(-1));
-   try{const hit=await caches.default.match(lookup);if(hit){const d=await hit.json();return d.key?{card,key:d.key}:null;}}catch{}
-   let k=null;try{k=activeRankKey266(card,await cfNicoPublicRead121(card.url,2097152));}catch{}
-   try{await caches.default.put(lookup,json({key:k},200,k?"public, max-age=1800":"public, max-age=300"));}catch{}
-   return k?{card,key:k}:null;
+   const game=card.url===GAME_SCORE_ARTICLE395,lookup=cache((game?"active-event-game395/":"active-event-key266/")+card.url.split("/").at(-1));
+   try{const hit=await caches.default.match(lookup);if(hit){const d=await hit.json();return d.key||d.scoreboard?{card,key:d.key,scoreboard:d.scoreboard}:null;}}catch{}
+   let k=null,scoreboard=null;try{const html=await cfNicoPublicRead121(card.url,2097152);k=activeRankKey266(card,html);if(game)scoreboard=parseOfficialGameScores395(card,html);}catch{}
+   try{await caches.default.put(lookup,json({key:k,scoreboard},200,k&&!game?"public, max-age=1800":"public, max-age=300"));}catch{}
+   return k||scoreboard?{card,key:k,scoreboard}:null;
   }));
-  const seen=new Set(),targets=discovered.filter(e=>e&&!seen.has(e.key)&&seen.add(e.key));
+  const scoreboards=discovered.map(e=>e?.scoreboard).filter(Boolean),seen=new Set(),targets=discovered.filter(e=>e?.key&&!seen.has(e.key)&&seen.add(e.key));
   const events=await Promise.all(targets.map(async ({card,key:k})=>{
    const metric=k.includes("-nicoadevent-")?"advertising":"gift",base={key:k,title:card.title,url:card.url,articleUrl163:card.url,officialArticleUrl266:card.url,period:"active",category:metric==="gift"?"gift":"ad-campaign",metric,scoreScope:"event",start:card.start,end:card.end,bannerUrl:card.bannerUrl,source:"ニコニコ公式イベントランキング"};
    const saved=cache("active-event-rows268/"+k);
@@ -3968,7 +3969,7 @@ async function activeEventRanks266(request){
     return {...base,status:"pending",rows:[]};
    }
   }));
-  const result=json({status:"ok",checkedAt:Date.now(),events},200,"public, max-age=50");
+  const result=json({status:"ok",checkedAt:Date.now(),events,scoreboards},200,"public, max-age=50");
   try{await caches.default.put(key,result.clone());}catch{}
   return result;
  }catch{return json({status:"unavailable",events:[]},200,"no-store");}
