@@ -304,7 +304,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    await recentBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
 
 
-   assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,5).map(n=>n.id)),['officialBannerPanel','giftUsageNews338','liveBulletins','extraPanel','ledgerPanel']);
+   assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,6).map(n=>n.id)),['officialBannerPanel','nicoAward369','giftUsageNews338','liveBulletins','extraPanel','ledgerPanel']);
    const locations=await page.evaluate(()=>['officialBannerPanel','liveBulletins','extraPanel','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
    assert.ok(locations[0]<locations[1]&&locations[1]<locations[2]&&locations[2]<locations[3],'Banner, live bulletins, active events and cumulative support must remain in that order');
    assert.equal(await page.locator('#extraRows details[data-active-gift]').count(),2);
