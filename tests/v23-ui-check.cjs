@@ -326,6 +326,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    const verifyAI=async()=>{
     await page.locator('button[data-metric="ai"]').click();
     await page.locator('.auto-reason258').first().waitFor();
+    if(!await page.locator('#aiOverview380').evaluate(n=>n.open))await page.locator('#aiOverview380>summary').click();
     assert.match(await page.locator('#featuredLiveTop').innerText(),/第1位/);
     await page.locator('#deskStatus[data-active="true"]').waitFor({state:'attached'});
     assert.match(await page.locator('#deskStatus').innerText(),/Granite/);
