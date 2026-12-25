@@ -9,6 +9,13 @@ module.exports=async browser=>{
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{const u=new URL(r.request().url());if(r.request().resourceType()==='media')return r.abort();if(u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico,kick}}});if(r.request().resourceType()==='image')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});return r.fulfill({json:{status:'unavailable',rows:[]}});});
   await page.clock.install({time:new Date(now)});await page.goto(base+'/rankings/next');await page.locator('#awardList369 .award-live369').waitFor();
+  const prizes=page.locator('.award-prizes374 li');assert.equal(await prizes.count(),6);
+  assert.deepEqual(await prizes.locator('b').allTextContents(),['最大10組','最大1組','最大3組','最大3組','最大9企画','最大3作品']);
+  assert.match(await prizes.nth(4).innerText(),/最優秀企画賞1企画/);
+  assert.match(await page.locator('.award-time374').innerText(),/12月27日（日）15:30〜/);
+  assert.equal(await page.locator('#nicoAward369 .award-head369 a').first().getAttribute('href'),'https://live.nicovideo.jp/embed/lv351700250');
+  assert.equal(await page.locator('#nicoAward369 .award-head369 a').nth(1).getAttribute('href'),'https://blog.nicovideo.jp/niconews/18418');
+  assert.ok(await page.locator('#nicoAward369 .award-prizes374').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   assert.equal(await page.locator('#awardList369 li').count(),100);assert.equal(await page.locator('#awardList369 .award-live369').count(),1);
   assert.equal(await page.locator('#awardList369 .award-live369').getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
   await page.locator('#rows .award-card369').first().waitFor();assert.equal(await page.locator('#rows .award-card369').count(),1);
