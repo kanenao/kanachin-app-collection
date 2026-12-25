@@ -93,6 +93,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await require('./v23-feed-layout-381.cjs')(browser);
  await require('./event-art-retired-386.cjs')(browser);
  await require('./sidebar-tools-387.cjs')(browser);
+ await require('./ranking-compare-388.cjs')(browser);
  await require('./nico-program-type-362.cjs')(browser);
  await require('./right-rail-354.cjs')(browser);
  await require('./site-watch-347.cjs')(browser);
