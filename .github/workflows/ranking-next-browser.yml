@@ -1,10 +1,10 @@
 name: v0.6.0 ranking browser integration
 on:
   pull_request:
-    paths: ['rankings/next.html', 'rankings/v23.html', 'rankings/creator.html', 'rankings/award-nominations.mjs', 'tests/creator-awards-389.cjs', 'rankings/reviewed-ai.mjs', 'rankings/ai-*.mjs', 'rankings/program-topics.mjs', 'rankings/live-reporter.*', 'rankings/live-reporter-auto-330.html', 'rankings/report-comments.mjs', 'tools/live-report-agent.py', 'tests/ai-*.test.mjs', 'tests/live-report*', 'tests/creator-reference-294.cjs', 'tests/ranking-next-browser.cjs', 'tests/v23-ui-check.cjs', 'tests/v23-summon.cjs', '.github/workflows/ranking-next-browser.yml']
+    paths: ['rankings/next.html', 'rankings/v23.html', 'rankings/creator.html', 'rankings/award-nominations.mjs', 'tests/creator-awards-389.cjs', 'tests/nico-all-events-390.cjs', 'tests/right-rail-354.cjs', 'rankings/reviewed-ai.mjs', 'rankings/ai-*.mjs', 'rankings/program-topics.mjs', 'rankings/live-reporter.*', 'rankings/live-reporter-auto-330.html', 'rankings/report-comments.mjs', 'tools/live-report-agent.py', 'tests/ai-*.test.mjs', 'tests/live-report*', 'tests/creator-reference-294.cjs', 'tests/ranking-next-browser.cjs', 'tests/v23-ui-check.cjs', 'tests/v23-summon.cjs', '.github/workflows/ranking-next-browser.yml']
   push:
     branches: [main]
-    paths: ['rankings/next.html', 'rankings/v23.html', 'rankings/creator.html', 'rankings/award-nominations.mjs', 'tests/creator-awards-389.cjs', 'rankings/reviewed-ai.mjs', 'rankings/ai-*.mjs', 'rankings/program-topics.mjs', 'rankings/live-reporter.*', 'rankings/live-reporter-auto-330.html', 'rankings/report-comments.mjs', 'tools/live-report-agent.py', 'tests/ai-*.test.mjs', 'tests/live-report*', 'tests/creator-reference-294.cjs', 'tests/ranking-next-browser.cjs', 'tests/v23-ui-check.cjs', 'tests/v23-summon.cjs', '.github/workflows/ranking-next-browser.yml']
+    paths: ['rankings/next.html', 'rankings/v23.html', 'rankings/creator.html', 'rankings/award-nominations.mjs', 'tests/creator-awards-389.cjs', 'tests/nico-all-events-390.cjs', 'tests/right-rail-354.cjs', 'rankings/reviewed-ai.mjs', 'rankings/ai-*.mjs', 'rankings/program-topics.mjs', 'rankings/live-reporter.*', 'rankings/live-reporter-auto-330.html', 'rankings/report-comments.mjs', 'tools/live-report-agent.py', 'tests/ai-*.test.mjs', 'tests/live-report*', 'tests/creator-reference-294.cjs', 'tests/ranking-next-browser.cjs', 'tests/v23-ui-check.cjs', 'tests/v23-summon.cjs', '.github/workflows/ranking-next-browser.yml']
 permissions:
   contents: read
 jobs:
