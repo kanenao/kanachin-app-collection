@@ -1,0 +1,27 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+module.exports=async browser=>{
+ const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),base='https://fixture.local';
+ const row=(name,userId,id,more={})=>({home:true,name,userId,id,startedAt:new Date(now-600000).toISOString(),title:'テスト番組',overallScore:100,visitors:20,comments:10,gift:10,advertising:0,...more});
+ const nico={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[row('あーちゃん','123','lv123456'),row('かなた','124','lv123457'),row('かなた','125','lv123458'),row('ラグナ','126','lv123459',{live:false}),row('らびる。','127','lv123460',{held:true}),row('贅肉ちゃん','128','lv123461',{programKind:'official'}),row('対象外','129','lv123462')]};
+ const kick={...nico,entries:[{...row('あーちゃん','777','kickfixture'),viewers:20}]};
+ for(const width of [1480,390,320]){
+  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>{const u=new URL(r.request().url());if(r.request().resourceType()==='media')return r.abort();if(u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico,kick}}});if(r.request().resourceType()==='image')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});return r.fulfill({json:{status:'unavailable',rows:[]}});});
+  await page.clock.install({time:new Date(now)});await page.goto(base+'/rankings/next');await page.locator('#awardList369 .award-live369').waitFor();
+  assert.equal(await page.locator('#awardList369 li').count(),100);assert.equal(await page.locator('#awardList369 .award-live369').count(),1);
+  assert.equal(await page.locator('#awardList369 .award-live369').getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
+  await page.locator('#rows .award-card369').first().waitFor();assert.equal(await page.locator('#rows .award-card369').count(),1);
+  assert.match(await page.locator('#awardStatus369').innerText(),/掲載名一致 1組/);
+  assert.ok(await page.locator('#awardList369').evaluate(n=>n.scrollHeight>n.clientHeight&&n.scrollWidth<=n.clientWidth+1));
+  await page.locator('#awardSearch369').fill('秋やぼ');assert.equal(await page.locator('#awardList369 li').innerText(),'秋やぼ');
+  await page.locator('#awardSearch369').fill('');await page.locator('#awardLiveOnly369').check();assert.equal(await page.locator('#awardList369 li').count(),1);
+  await page.locator('#awardLiveOnly369').uncheck();await page.locator('#rows .award-card369').click();assert.equal(await page.locator('#awardSearch369').inputValue(),'あーちゃん');
+  await page.locator('button[data-platform="kick"]').click();assert.equal(await page.locator('#nicoAward369').isVisible(),false);assert.equal(await page.locator('#rows .award-card369').count(),0);
+  await page.locator('button[data-platform="nico"]').click();assert.equal(await page.locator('#nicoAward369').isVisible(),true);
+  await page.locator('#awardSearch369').fill('');await page.clock.fastForward(181000);await page.locator('button[data-platform="kick"]').click();await page.locator('button[data-platform="nico"]').click();
+  assert.equal(await page.locator('#awardList369 .award-live369').count(),0);assert.equal(await page.locator('#rows .award-card369').count(),0);assert.match(await page.locator('#awardStatus369').innerText(),/最新取得待ち/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width);assert.deepEqual(errors,[]);await page.close();
+ }
+ console.log('Nico awards: 100 names, unique live name match, ambiguous/ended/stale excluded, PC/mobile and Kick separation PASS');
+};
