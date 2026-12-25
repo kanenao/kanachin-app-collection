@@ -110,6 +110,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await require('./admin-budget-browser-314.cjs')(browser);
  await require('./creator-page-292.cjs')(browser);
  await require('./creator-awards-389.cjs')(browser);
+ await require('./creator-award-achievement-391.cjs')(browser);
  await require('./creator-reference-294.cjs')(browser);
  await require('./nico-achievements-browser-321.cjs')(browser);
  await require('./v23-summon.cjs')(browser);

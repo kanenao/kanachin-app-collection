@@ -14,11 +14,11 @@
  .gift-event302{border:1px solid var(--line);border-left:4px solid #b84055;border-radius:8px;padding:10px;margin-bottom:8px;min-width:0;overflow-wrap:anywhere}.gift-event302[data-metric="advertising"]{border-left-color:#2865ae}.gift-head302{display:flex;align-items:center;gap:9px;min-width:0}.gift-head302 img{width:106px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;flex:none;background:#edf3f8}.gift-head302>div{min-width:0}.gift-head302 b{font-size:14px}.gift-event302 .metrics{margin-top:8px}.gift-event302 .badge{display:inline-block;margin-right:5px}.gift-event302 .badge.live{background:#ffeeee;color:#a11f3b}.gift-item302{display:flex;gap:8px;align-items:center;padding:6px;border-bottom:1px solid var(--line);min-width:0}.gift-item302 img{width:38px;height:38px;object-fit:contain;flex:none}.gift-item302 div{overflow-wrap:anywhere;min-width:0}
 @media(max-width:480px){.gift-head302 img{width:82px}.gift-event302{padding:8px}.gift-event302 .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gift-archive-grid306{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}.gift-archive-group306{border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0;background:#fbfcfe}.gift-archive-group306 h3{font-size:14px;margin:0 0 6px;overflow-wrap:anywhere}.gift-archive-group306[data-kind="gift"] h3{color:#a63d57}.gift-archive-group306[data-kind="event"] h3{color:#94600b}.gift-archive-group306[data-kind="support"] h3{color:var(--accent)}.gift-archive-list306{max-height:390px;overflow-y:auto;min-width:0;scrollbar-gutter:stable}.gift-archive-list306:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.gift-archive-group306 .btn{margin-top:7px;font-size:12px;width:100%;white-space:normal}.gift-archive-group306 .chart-source{margin:0 0 5px}.gift-archive-group306 .gift-item302{padding:7px 3px;align-items:flex-start}.gift-archive-group306 .empty{padding:14px 5px}.gift-archive-group306 .gift-item302 b{font-size:13px}.gift-archive-group306 .gift-item302 small{font-size:11px}@media(max-width:800px){.gift-archive-grid306{grid-template-columns:minmax(0,1fr)}.gift-archive-list306{max-height:320px}}
-#creatorAwards389[hidden]{display:none!important}#creatorAwards389{border:1px solid #debc63;background:linear-gradient(135deg,#fffdf1,#fff);padding:14px 18px;margin:0 0 14px;overflow-wrap:anywhere}#creatorAwards389 h2{font-size:16px;margin:0 0 8px;color:#744a04}#creatorAwards389 .award-row389{display:grid;gap:4px;padding:11px 0;border-top:1px solid #ebdcb5}#creatorAwards389 .award-title389{font-weight:800;color:#764a04}#creatorAwards389 .award-status389{font-size:12px;color:#77653e}#creatorAwards389 a{font-size:12px;width:fit-content}#creatorAwards389 .award-detail389{margin:0;font-size:13px}
+#creatorAwards389[hidden]{display:none!important}#creatorAwards389{border:1px solid #debc63;background:linear-gradient(135deg,#fffdf1,#fff);padding:14px 18px;margin:0 0 14px;overflow-wrap:anywhere}#creatorAwards389 h2{font-size:16px;margin:0 0 8px;color:#744a04}#creatorAwards389 .award-row389{display:grid;gap:4px;padding:11px 0;border-top:1px solid #ebdcb5}#creatorAwards389 .award-title389{font-weight:800;color:#764a04}#creatorAwards389 .award-status389{font-size:12px;color:#77653e}#creatorAwards389 a{font-size:12px;width:fit-content}#creatorAwards389 #creatorAwardStatus391{margin:0 0 8px}#creatorAwards389 #creatorAwardRetry391{margin-left:8px;font-size:12px}#creatorAwards389 .award-detail389{margin:0;font-size:13px}
 @media(max-width:480px){#creatorAwards389{padding:12px}#creatorAwards389 h2{font-size:14px}}
 </style></head><body><header><div class="mast"><a class="brand" href="/rankings/next">KANACHIN LIVE RANKING</a><a class="back" href="/rankings/creator-search">🔎 配信者検索</a><a class="back" href="/rankings/next">← ランキングへ戻る</a></div></header>
 <main class="wrap"><section class="panel hero"><div class="avatar" id="avatar" aria-hidden="true">配</div><div class="identity"><span class="platform" id="service">配信者ページ</span><h1 id="name">記録を取得中…</h1><div id="identity" class="muted"></div></div><a class="official" id="official" hidden target="_blank" rel="noopener noreferrer">公式プロフィール ↗</a></section>
-<section class="panel" id="creatorAwards389" hidden aria-labelledby="awardHeading389"><h2 id="awardHeading389">🏆 ニコニコ生放送アワード｜ノミネート履歴</h2><div id="creatorAwardRows389"></div></section>
+<section class="panel" id="creatorAwards389" hidden aria-labelledby="awardHeading389"><h2 id="awardHeading389">🏆 ニコニコ生放送アワード｜ノミネート・受賞履歴</h2><p class="award-status389" id="creatorAwardStatus391" role="status"></p><div id="creatorAwardRows389"></div><a id="creatorAwardOfficial391" target="_blank" rel="noopener noreferrer">ニコニコ公式ユーザー実績 ↗</a> <button id="creatorAwardRetry391" type="button" class="btn" hidden>実績の続きを取得</button></section>
 <section id="archiveRecovery310" class="panel" hidden><div class="section-head"><h2>ランキング取得・保存状況</h2><span class="badge">保存先確認中</span></div><p id="archiveRecoveryText310" class="info" role="status"></p><div id="currentFallback310" class="chart-pad" hidden></div></section>
 <div class="summary" id="summary"></div>
 <div class="creator-tabs" role="tablist" aria-label="配信者の記録">
@@ -74,16 +74,21 @@ const AWARD_NOMINATIONS389=[]; /* AWARD_DATA389 */
 let creatorAwardProfileName389="";
 function awardName389(v){return typeof v==='string'?v.normalize('NFKC').replace(/\uFE0[EF]/g,'').replace(/\s+/g,'').trim():'';}
 function awardSource389(label,value){try{const u=new URL(value);if(u.protocol!=='https:'||!['blog.nicovideo.jp','live.nicovideo.jp','www.nicovideo.jp','ch.nicovideo.jp'].includes(u.hostname)||u.username||u.password||u.port)return null;const a=node('a',label);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';return a;}catch{return null;}}
-function renderCreatorAwards389(name){
+function officialAward391(r){
+ if(typeof r?.key!=='string'||!/^nicolive_liveawards_[a-z0-9_-]+$/i.test(r.key)||typeof r.title!=='string')return null;
+ const m=/^ニコニコ生放送アワード\s*(20\d{2})\s+(.+?)\s*(受賞|入賞|ノミネート|候補)$/.exec(r.title.normalize('NFKC').trim());
+ if(!m)return null;return {year:Number(m[1]),category:m[2].trim(),result:m[3],at:r.at,url:r.url,key:r.key,id:r.id};
+}
+function renderCreatorAwards389(name=creatorAwardProfileName389){
  const panel=$('creatorAwards389'),rows=$('creatorAwardRows389');rows.replaceChildren();panel.hidden=true;
  if(p!=='nico'||!/^u[1-9]\d{0,14}$/.test(id))return;
- const normalized=awardName389(name);
+ const normalized=awardName389(name),items=[],official=[...achievementRowsMap321.values()].map(officialAward391).filter(Boolean);
  for(const year of [...AWARD_NOMINATIONS389].sort((a,b)=>b.year-a.year)){
   if(!Number.isInteger(year.year)||!Array.isArray(year.nominees))continue;
   const exact=year.nominees.filter(n=>n.id===id);
   const same=normalized?year.nominees.filter(n=>awardName389(n.name)===normalized):[];
   const found=exact.length===1?exact[0]:!exact.length&&same.length===1&&!same[0].id?same[0]:null;
-  if(!found)continue;
+  if(!found||official.some(x=>x.year===year.year&&x.result==='ノミネート'))continue;
   const row=node('div',null,'award-row389');
   row.append(node('div','👑「ニコニコ生放送アワード'+year.year+'」👑　ノミネート','award-title389'),
    node('div',found.id===id?'公式ユーザーID一致':'公式掲載名：'+found.name+' ／ 掲載名一致・本人ID未確認','award-status389'));
@@ -91,9 +96,19 @@ function renderCreatorAwards389(name){
   row.append(node('p','ノミネート部門：'+(cats.length?cats.join('・'):'公式詳細発表待ち'),'award-detail389'));
   row.append(node('p','ノミネート理由：'+(typeof found.reason==='string'&&found.reason.trim()?found.reason:'公式詳細発表待ち'),'award-detail389'));
   const source=awardSource389('公式ノミネート発表 ↗',year.source),details=awardSource389('公式部門・理由の発表 ↗',found.detailsSource);if(source)row.append(source);if(details)row.append(details);
-  rows.append(row);
+  items.push({year:year.year,order:0,row});
  }
- panel.hidden=!rows.children.length;
+ const seen=new Set();for(const a of official){const key=[a.year,a.category,a.result].join('|');if(seen.has(key))continue;seen.add(key);
+  const row=node('div',null,'award-row389');row.dataset.officialAward391='true';
+  row.append(node('div','👑「ニコニコ生放送アワード'+a.year+'」👑　'+a.result,'award-title389'),node('p','部門：'+a.category,'award-detail389'),node('div','公式ユーザー実績・本人ID確認済み ／ 獲得日：'+new Date(a.at).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}),'award-status389'));
+  const source=awardSource389('公式発表・受賞番組 ↗',a.url);if(source)row.append(source);
+  items.push({year:a.year,order:1,row});
+ }
+ items.sort((a,b)=>b.year-a.year||b.order-a.order);for(const x of items)rows.append(x.row);
+ panel.hidden=!items.length;
+ $('creatorAwardOfficial391').href='https://www.nicovideo.jp/user/'+id.slice(1)+'/achievement';
+ $('creatorAwardStatus391').textContent=achievementBusy321?'公式実績を取得中…':achievementError321?'公式実績の一部または全体を未取得':achievementLoaded321?(achievementNext321?'公式実績の過去ページを順次確認中':'公式ユーザー実績の公開一覧を確認済み')+(achievementStale321?'（前回取得分）':''):'公式ユーザー実績の取得待ち';
+ $('creatorAwardRetry391').hidden=!achievementError321;
 }
 
 function profile(x){if(!x)return;if(x.name){$('name').textContent=x.name;creatorAwardProfileName389=x.name;renderCreatorAwards389(x.name);document.title=x.name+' ｜ 配信者記録';$('avatar').textContent=Array.from(x.name)[0]||'配';}if(slug(x.slug))handle=x.slug;if(x.official)officialProfile(x.official);let avatar=x.avatar;if(p==='nico'&&id[0]==='u'){const i=Number(id.slice(1));avatar='https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(i/10000)+'/'+i+'.jpg';}if(typeof avatar==='string'&&/^https:\/\/(?:img\.nicoprofile\.nimg\.jp|files\.kick\.com)\/[^\s]+$/.test(avatar)){const img=node('img');img.src=avatar;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(node('span',Array.from(x.name||'配')[0]));$('avatar').replaceChildren(img);}
@@ -333,7 +348,7 @@ function giftEventCard302(r){
  const phase=r.period==='active'?'開催中・参加記録あり':r.period==='ended'?'終了':r.period==='upcoming'?'開催予定':'開催状況未確認';copy.append(node('span',r.metric==='advertising'?'ニコニ広告':'ギフト','badge'),node('span',phase,'badge'+(r.period==='active'?' live':'')),node('br'),title);head.append(copy);box.append(head);
  const grid=node('div',null,'metrics');grid.append(metric(r.latestCurrent?'現在の観測順位':'最終観測順位',fmt(r.rank),'位',date(r.at)),metric('観測ポイント',fmt(r.points),'pt'),metric('最高観測順位',fmt(r.bestRank),'位'),metric('観測最大ポイント',fmt(r.peakPoints),'pt'));if(Number.isSafeInteger(r.finalRank))grid.append(metric('公式確定順位',fmt(r.finalRank),'位',fmt(r.finalPoints)+' pt'));box.append(grid,node('p','観測 '+date(r.firstAt)+' ～ '+date(r.at)+(r.end?' ｜ 開催終了 '+date(r.end):''),'chart-source'));if(r.period==='ended'&&!Number.isSafeInteger(r.finalRank))box.append(node('p','終了済み・公式の最終確定順位は未確認。取得できた観測順位を表示しています。','muted'));if(r.period==='active'&&!r.latestCurrent)box.append(node('p','最新順位は未確認。最後に保存した参加記録を表示しています。','muted'));return box;
 }
-const achievementRowsMap321=new Map(),achievementPages321=new Map();let achievementLoaded321=false,achievementPage321=0,achievementTotal321=0,achievementNext321=false,achievementBusy321=false,achievementError321=false,achievementStale321=false;
+const achievementRowsMap321=new Map(),achievementPages321=new Map();let achievementScanTimer391=0;let achievementLoaded321=false,achievementPage321=0,achievementTotal321=0,achievementNext321=false,achievementBusy321=false,achievementError321=false,achievementStale321=false;
 const achievementLabels321={rank:'受賞・入賞順位',score:'スコア達成',speed:'スピードランキング',supporter:'トップサポーター',participation:'参加記録',other:'その他イベント実績'};
 function achievementRecordLink321(url){return typeof url==='string'&&(/^(?:https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}(?:\.html)?|https:\/\/live\.nicovideo\.jp\/watch\/lv\d{5,15}|https:\/\/koken\.nicovideo\.jp\/campaign\/event\/[a-z0-9_-]{2,110})$/).test(url)?url:null;}
 function renderAchievement321(){
@@ -350,7 +365,7 @@ function renderAchievement321(){
  const seen=[...achievementPages321.values()].reduce((n,v)=>n+v,0);
  if(!ordered.length&&!achievementBusy321)rows.append(node('p',achievementError321?'公式実績を取得できません。未取得は参加実績0件を意味しません。':achievementLoaded321?'取得範囲にイベント実績はありません。':'公式実績を取得しています。','empty'));
  status.textContent=(achievementStale321?'前回取得済み公式実績 ／ ':'')+(achievementLoaded321?'イベント実績 '+fmt(ordered.length)+'件表示 ／ 全実績 '+fmt(seen)+' / '+fmt(achievementTotal321)+'件を確認済み（イベント以外も含む）':'公式実績の取得待ち')+(achievementBusy321?' ／ 取得中…':achievementError321?' ／ 再取得待ち':'')+(achievementLoaded321&&!achievementNext321?' ／ 公開一覧の最終ページまで確認':'');
- $('achievementMore321').hidden=!achievementNext321;$('achievementMore321').disabled=$('achievementRefresh321').disabled=achievementBusy321;
+ $('achievementMore321').hidden=!achievementNext321;$('achievementMore321').disabled=$('achievementRefresh321').disabled=achievementBusy321;renderCreatorAwards389();
 }
 async function loadAchievement321(older=false){
  if(p!=='nico'||!/^u[1-9]\d{0,14}$/.test(id)){renderAchievement321();return;}
@@ -359,8 +374,11 @@ async function loadAchievement321(older=false){
  try{const d=await api('/api/creator-achievements',{platform:'nico',id,page});if(d?.status!=='ok'||d.user!==id||d.page!==page||!Array.isArray(d.rows)||!Number.isSafeInteger(d.officialTotal)||d.officialTotal<0||!Number.isSafeInteger(d.rawCount)||d.rawCount<0||d.rawCount>100)throw Error('public achievement');
   if(!older){achievementRowsMap321.clear();achievementPages321.clear();achievementStale321=false;}for(const r of d.rows.slice(0,100))if(r&&/^\d{1,16}$/.test(r.id||'')&&typeof r.title==='string'&&r.title.length<=240&&Object.hasOwn(achievementLabels321,r.category)&&Number.isSafeInteger(r.at)&&r.at>0&&r.at<=Date.now()+86400000)achievementRowsMap321.set(r.id,r);
   achievementPages321.set(page,d.rawCount);achievementLoaded321=true;achievementPage321=page;achievementTotal321=d.officialTotal;achievementNext321=d.hasNext===true;achievementError321=false;achievementStale321=achievementStale321||d.stale===true;
- }catch{achievementError321=true;}finally{achievementBusy321=false;renderAchievement321();}
+ }catch{achievementError321=true;}finally{achievementBusy321=false;renderAchievement321();if(!achievementError321&&achievementNext321)scheduleAchievementScan391();}
 }
+function scheduleAchievementScan391(){clearTimeout(achievementScanTimer391);if(p!=='nico'||!/^u[1-9]\d{0,14}$/.test(id)||document.hidden||achievementError321)return;achievementScanTimer391=setTimeout(()=>{if(!document.hidden&&!achievementBusy321&&(!achievementLoaded321||achievementNext321))void loadAchievement321(achievementLoaded321);},1500);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!achievementLoaded321||achievementNext321))scheduleAchievementScan391();});
+$('creatorAwardRetry391').onclick=()=>loadAchievement321(achievementLoaded321&&achievementNext321);
 $('achievementMore321').onclick=()=>loadAchievement321(true);$('achievementRefresh321').onclick=()=>loadAchievement321();
 function renderGift302(){
  if(p!=='nico')return;const d=giftData302||{},support=$('giftSupport302'),events=$('giftEvents305'),recent=$('giftRecent302');
@@ -416,5 +434,5 @@ function renderTrend294(host,points,unit,note){
 $('statsMore').onclick=()=>loadRecords(true);$('statsDailyMore').onclick=()=>loadDaily(true);
 $('dailyMore').onclick=()=>loadDaily(true);
 $('more').onclick=()=>loadRecords(true);$('officialMore').onclick=()=>loadOfficial(true);$('archiveMore356').onclick=()=>loadOfficial(true);$('archiveFilter356').onchange=renderOfficialArchive356;
-if(!valid){$('name').textContent='配信者を指定できませんでした';$('records').replaceChildren(node('p','ランキングの配信者名から開いてください。','empty'));$('officialRows').replaceChildren();$('archiveRows356').replaceChildren();$('dailyRows').replaceChildren();}else{document.body.dataset.platform=p;renderCreatorAwards389();$('tab-raid').hidden=p!=='kick';$('tab-gift').hidden=p!=='nico';$('service').textContent=service+' ｜ ランキング専用ページ';$('name').textContent=(p==='kick'&&slug(querySlug)?'@'+querySlug:id.slice(1))+' の配信記録';if(p==='nico')officialProfile(id[0]==='c'?'https://ch.nicovideo.jp/ch'+id.slice(1):'https://www.nicovideo.jp/user/'+id.slice(1));else if(id[0]==='s')handle=id.slice(1);else if(slug(querySlug))handle=querySlug;selectTab294(q.get('tab')||'history');loadDaily();loadRecords().then(()=>loadOfficial());setInterval(()=>{if(!document.hidden&&(!loaded||archiveIncomplete310)){void loadRecords();void loadDaily();if(p==='nico'&&tab294==='gift')void loadGift302();if(p==='kick'&&tab294==='current')void loadInsights294();}},60000);}
+if(!valid){$('name').textContent='配信者を指定できませんでした';$('records').replaceChildren(node('p','ランキングの配信者名から開いてください。','empty'));$('officialRows').replaceChildren();$('archiveRows356').replaceChildren();$('dailyRows').replaceChildren();}else{document.body.dataset.platform=p;renderCreatorAwards389();$('tab-raid').hidden=p!=='kick';$('tab-gift').hidden=p!=='nico';$('service').textContent=service+' ｜ ランキング専用ページ';$('name').textContent=(p==='kick'&&slug(querySlug)?'@'+querySlug:id.slice(1))+' の配信記録';if(p==='nico')officialProfile(id[0]==='c'?'https://ch.nicovideo.jp/ch'+id.slice(1):'https://www.nicovideo.jp/user/'+id.slice(1));else if(id[0]==='s')handle=id.slice(1);else if(slug(querySlug))handle=querySlug;selectTab294(q.get('tab')||'history');if(p==='nico'&&!achievementLoaded321&&!achievementBusy321)scheduleAchievementScan391();loadDaily();loadRecords().then(()=>loadOfficial());setInterval(()=>{if(!document.hidden&&(!loaded||archiveIncomplete310)){void loadRecords();void loadDaily();if(p==='nico'&&tab294==='gift')void loadGift302();if(p==='kick'&&tab294==='current')void loadInsights294();}},60000);}
 </script></body></html>
