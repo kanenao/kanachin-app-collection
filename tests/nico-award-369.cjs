@@ -14,7 +14,7 @@ module.exports=async browser=>{
   await page.locator('#rows .award-card369').first().waitFor();assert.equal(await page.locator('#rows .award-card369').count(),1);
   assert.match(await page.locator('#awardStatus369').innerText(),/掲載名一致 1組/);
   const badge=page.locator('#rows li[data-award-nominee372] .account-line > .award-card369');
-  assert.equal(await badge.count(),1);assert.match(await badge.innerText(),/アワード2026 ノミネート.*掲載名一致・ID未確認/s);
+  assert.equal(await badge.count(),1);assert.equal(await badge.locator('strong').textContent(),'👑「ニコニコ生放送アワード2026」👑　ノミネート');assert.match(await badge.innerText(),/掲載名一致・ID未確認/);
   for(const layout of ['horizontal-full','horizontal-compact','vertical-full','vertical-compact']){
    await page.locator('button[data-card-layout="'+layout+'"]').click();
    assert.ok(await badge.isVisible(),layout+' badge visible');

@@ -4121,7 +4121,7 @@ function awardMatches369(frame,now){
 }
 function awardCard369(r,matches){
  const hit=matches.get(awardName369(r.name));if(hit?.id!==r.id)return null;
- const b=el('button',null,'award-card369'),crown=el('span','👑','award-crown372'),copy=el('span',null,'award-copy372');crown.setAttribute('aria-hidden','true');copy.append(el('strong','アワード2026 ノミネート'),el('small','掲載名一致・ID未確認'));b.append(crown,copy);b.type='button';b.title='ノミネート発表の掲載名と一致。本人IDは未確認。';b.onclick=()=>{by('awardSearch369').value=r.name;by('awardLiveOnly369').checked=false;paintAward369(frames.nico,Date.now());by('nicoAward369').scrollIntoView({block:'start'});};return b;
+ const b=el('button',null,'award-card369'),copy=el('span',null,'award-copy372');copy.append(el('strong','👑「ニコニコ生放送アワード2026」👑　ノミネート'),el('small','掲載名一致・ID未確認'));b.append(copy);b.type='button';b.title='ノミネート発表の掲載名と一致。本人IDは未確認。';b.onclick=()=>{by('awardSearch369').value=r.name;by('awardLiveOnly369').checked=false;paintAward369(frames.nico,Date.now());by('nicoAward369').scrollIntoView({block:'start'});};return b;
 }
 function paintAward369(frame,now){
  const panel=by('nicoAward369');panel.hidden=platform!=='nico';if(panel.hidden)return;
