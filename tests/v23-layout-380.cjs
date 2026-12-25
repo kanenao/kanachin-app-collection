@@ -11,13 +11,13 @@ module.exports=async browser=>{
   try{
    await page.goto('https://layout.test/rankings/next');await page.locator('#rows li').first().waitFor();
    const overview=page.locator('#aiOverview380'),main=page.locator('.wrap>main'),nav=page.locator('#rankingNav380');
-   assert.equal(await overview.evaluate(n=>n.tagName),'SECTION');assert.ok(await overview.locator('#extraPanel').isVisible());
+   assert.equal(await overview.evaluate(n=>n.tagName),'SECTION');assert.equal(await overview.locator('#extraPanel').count(),0);assert.ok(await page.locator('#rankingRightRail384 #extraPanel').isVisible());
    assert.ok(await page.locator('#serverInfo308').isVisible());
    assert.ok(await page.locator('#christmasMusic331').isVisible());
    const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
    assert.ok(await overflow());const m=await main.boundingBox();assert.ok(m.width>= (width>=1200?width*.55:width>=901?width*.6:width*.9),'central ranking sufficiently wide');
    if(width<1200){await page.locator('#navExpand380').click();assert.equal(await page.locator('#navExpand380').getAttribute('aria-expanded'),'true');assert.ok(await nav.locator('[data-metric=listenerGift]').isVisible());assert.ok(await overflow());await page.locator('#navExpand380').click();assert.equal(await page.locator('#navExpand380').getAttribute('aria-expanded'),'false');}
-   {assert.ok(await page.locator('#featuredLiveTop').isVisible());assert.equal(await page.locator('#aiTopNews').isVisible(),false);assert.equal(await page.locator('#aiTopPaper').isVisible(),false);assert.ok(await overview.locator('#extraPanel').isVisible());assert.ok(await overflow());}
+   {assert.ok(await page.locator('#featuredLiveTop').isVisible());assert.equal(await page.locator('#aiTopNews').isVisible(),false);assert.equal(await page.locator('#aiTopPaper').isVisible(),false);assert.equal(await overview.locator('#extraPanel').count(),0);assert.ok(await page.locator('#rankingRightRail384 #extraPanel').isVisible());assert.ok(await overflow());}
    await page.locator('#serverInfo308 .server-storage380 summary').click();assert.ok(await page.locator('#serverArchive308').isVisible());await page.locator('#serverInfo308 .server-storage380 summary').click();
    await page.locator('#musicOptions380 summary').click();assert.ok(await page.locator('#christmasMusicAudio334').isVisible());await page.locator('#musicOptions380 summary').click();
    await page.locator('button[data-platform=kick]').click();await page.locator('#rows').getByText('Kick配信者 0',{exact:true}).waitFor();assert.ok(await page.locator('#kiSide').isVisible());assert.equal(await overview.locator('#extraPanel').count(),0);assert.ok(await overflow());
