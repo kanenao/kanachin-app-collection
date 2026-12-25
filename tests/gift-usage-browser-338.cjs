@@ -43,7 +43,7 @@ module.exports=async function(browser){
    const cap=page.locator('#bulletinLanes [data-bulletin-type="'+type+'"] .bulletin-caption345').first();
    assert.match(await cap.innerText(),/最後まで表示を確認する長いイベント名/);
    assert.ok(await cap.evaluate(n=>{const c=getComputedStyle(n),rect=n.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(n);return c.whiteSpace==='normal'&&c.textOverflow!=='ellipsis'&&c.overflow==='visible'&&[...range.getClientRects()].every(r=>r.left>=rect.left-1&&r.right<=rect.right+1&&r.bottom<=rect.bottom+1);}));
-   const summary=page.locator('#extraRows [data-group="nico|'+keys[type==='event'?0:1]+'"] > summary');
+   const summary=page.locator('#extraRows [data-group="nico|'+keys[type==='event'?0:1]+'"] > h4');
    assert.match(await summary.innerText(),/最後まで表示を確認する長いイベント名/);
    assert.ok(await summary.evaluate(n=>{const c=getComputedStyle(n);return c.whiteSpace==='normal'&&c.textOverflow!=='ellipsis'&&n.scrollWidth<=n.clientWidth+1;}));
   }
