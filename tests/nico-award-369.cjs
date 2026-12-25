@@ -13,6 +13,14 @@ module.exports=async browser=>{
   assert.equal(await page.locator('#awardList369 .award-live369').getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');
   await page.locator('#rows .award-card369').first().waitFor();assert.equal(await page.locator('#rows .award-card369').count(),1);
   assert.match(await page.locator('#awardStatus369').innerText(),/掲載名一致 1組/);
+  const badge=page.locator('#rows li[data-award-nominee372] .account-line > .award-card369');
+  assert.equal(await badge.count(),1);assert.match(await badge.innerText(),/アワード2026 ノミネート.*掲載名一致・ID未確認/s);
+  for(const layout of ['horizontal-full','horizontal-compact','vertical-full','vertical-compact']){
+   await page.locator('button[data-card-layout="'+layout+'"]').click();
+   assert.ok(await badge.isVisible(),layout+' badge visible');
+   assert.ok(await badge.evaluate(n=>{const a=n.closest('li').getBoundingClientRect(),b=n.getBoundingClientRect();return b.width>50&&b.left>=a.left-1&&b.right<=a.right+1;}),layout+' badge fits');
+  }
+  await page.locator('button[data-card-layout="horizontal-full"]').click();
   assert.ok(await page.locator('#awardList369').evaluate(n=>n.scrollHeight>n.clientHeight&&n.scrollWidth<=n.clientWidth+1));
   await page.locator('#awardSearch369').fill('秋やぼ');assert.equal(await page.locator('#awardList369 li').innerText(),'秋やぼ');
   await page.locator('#awardSearch369').fill('');await page.locator('#awardLiveOnly369').check();assert.equal(await page.locator('#awardList369 li').count(),1);
