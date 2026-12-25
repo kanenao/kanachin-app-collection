@@ -1,10 +1,10 @@
 name: Listener gift details validation
 on:
   pull_request:
-    paths: ['rankings/listener-gifts-377.cjs','rankings/build-listener-gifts-377.cjs','tests/listener-details*','live-ranking-updates/v0.5.218.json','.github/workflows/listener-details-377.yml']
+    paths: ['rankings/listener-gifts-377.cjs','rankings/build-listener-gifts-377.cjs','rankings/listener-gifts-378.cjs','rankings/build-listener-gifts-378.cjs','tests/listener-icons-378.cjs','live-ranking-updates/v0.5.219.json','tests/listener-details*','live-ranking-updates/v0.5.218.json','.github/workflows/listener-details-377.yml']
   push:
     branches: [main]
-    paths: ['rankings/listener-gifts-377.cjs','rankings/build-listener-gifts-377.cjs','tests/listener-details*','live-ranking-updates/v0.5.218.json','.github/workflows/listener-details-377.yml']
+    paths: ['rankings/listener-gifts-377.cjs','rankings/build-listener-gifts-377.cjs','rankings/listener-gifts-378.cjs','rankings/build-listener-gifts-378.cjs','tests/listener-icons-378.cjs','live-ranking-updates/v0.5.219.json','tests/listener-details*','live-ranking-updates/v0.5.218.json','.github/workflows/listener-details-377.yml']
 permissions:
   contents: read
 jobs:
@@ -17,10 +17,11 @@ jobs:
         with:
           node-version: '24'
       - run: node tests/listener-details-377.cjs
+      - run: node tests/listener-icons-378.cjs
       - name: Verify reproducible home release and updater tests
         run: |
-          node rankings/build-listener-gifts-377.cjs live-ranking-updates/v0.5.216.json /tmp/listener-release
-          cmp /tmp/listener-release/v0.5.218.json live-ranking-updates/v0.5.218.json
+          node rankings/build-listener-gifts-378.cjs live-ranking-updates/v0.5.216.json /tmp/listener-release
+          cmp /tmp/listener-release/v0.5.219.json live-ranking-updates/v0.5.219.json
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/listener-base.zip
           unzip -q /tmp/listener-base.zip -d /tmp/listener-base
           node - <<'JS'

@@ -20,6 +20,7 @@ export function listenerGiftDetailPublic377(data,page){
  const n=v=>Number.isSafeInteger(v)&&v>=0?v:null,txt=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v)?v:null;
  const unavailable={status:'unavailable',rows:[]};
  if(!data||data.status!=='ok'||data.page!==page||!Array.isArray(data.rows)||data.rows.length>30||[data.total,data.detailed,data.missing].some(v=>n(v)===null)||data.total!==data.detailed+data.missing)return unavailable;
- const rows=data.rows.filter(r=>txt(r.gift,100)&&n(r.count)>0&&n(r.points)!==null).map(r=>({gift:r.gift,recipient:txt(r.recipient,100),title:txt(r.title,250),count:r.count,points:r.points}));
+ const image=v=>typeof v==='string'&&/^https:\/\/(?:ir\.cdn\.nimg\.jp|secure-dcdn\.cdn\.nimg\.jp)\/(?:nicoad\/)?res\/nage\/thumbnail\/[A-Za-z0-9_-]+\.(?:png|jpe?g|webp|gif)(?:\?updatedAt=\d{1,15})?$/i.test(v)?v:null;
+ const rows=data.rows.filter(r=>txt(r.gift,100)&&n(r.count)>0&&n(r.points)!==null).map(r=>({gift:r.gift,recipient:txt(r.recipient,100),title:txt(r.title,250),count:r.count,points:r.points,...(image(r.thumbnail)?{thumbnail:image(r.thumbnail)}:{})}));
  return {status:'ok',page,nextPage:data.nextPage===page+1?page+1:null,total:data.total,detailed:data.detailed,missing:data.missing,rows};
 }
