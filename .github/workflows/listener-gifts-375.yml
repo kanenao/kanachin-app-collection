@@ -1,0 +1,28 @@
+name: Listener gift ranking validation
+on:
+  pull_request:
+    paths: ['rankings/listener-gifts*','rankings/build-listener-gifts-375.cjs','tests/listener-gifts*','live-ranking-updates/v0.5.217.json','.github/workflows/listener-gifts-375.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/listener-gifts*','rankings/build-listener-gifts-375.cjs','tests/listener-gifts*','live-ranking-updates/v0.5.217.json','.github/workflows/listener-gifts-375.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/listener-gifts-375.cjs
+      - name: Verify reproducible home release and updater tests
+        run: |
+          node rankings/build-listener-gifts-375.cjs live-ranking-updates/v0.5.216.json /tmp/listener-release
+          cmp /tmp/listener-release/v0.5.217.json live-ranking-updates/v0.5.217.json
+          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/listener-base.zip
+          unzip -q /tmp/listener-base.zip -d /tmp/listener-base
+          node - <<'JS'
+          const fs=require('fs'),path=require('path'),root='/tmp/listener-base/live-ranking-server-v0.4.7',up=require(root+'/updater.cjs'),m=up.manifest(JSON.parse(fs.readFileSync('/tmp/listener-release/manifest.json'))),raw=fs.readFileSync('/tmp/listener-release/'+m.bundle),files=up.unpack(raw,m),dir=path.join(root,'.updates','v'+m.version);fs.mkdirSync(dir,{recursive:true});for(const [k,v] of Object.entries(files))fs.writeFileSync(path.join(dir,k),v);up.testFiles(dir);
+          JS
