@@ -87,6 +87,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  // Run the longer independent suites after the time-limited lite-page fixtures.
  await require('./gift-usage-browser-338.cjs')(browser);
  await require('./nico-award-369.cjs')(browser);
+ await require('./listener-gifts-browser-375.cjs')(browser);
  await require('./nico-program-type-362.cjs')(browser);
  await require('./right-rail-354.cjs')(browser);
  await require('./site-watch-347.cjs')(browser);
