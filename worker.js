@@ -2909,8 +2909,11 @@ async function enhancedHomeRanking(request,ctx,env){
  try{
   const response=await fetch(HOME_RANKING_ORIGIN+"/api/rankings/compact",{headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
   if(!response.ok||!response.body||!/^application\/json/i.test(response.headers.get("content-type")||"")){await response.body?.cancel();throw Error("home response");}
+  // The compact home snapshot includes accumulated event standings. Allow up to
+  // 4 MiB on this fixed first-party route only; continue returning the bounded
+  // ranking projection and sharing the existing short edge cache.
   const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,raw="";
-  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2097152){await reader.cancel();throw Error("home size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>4*1024*1024){await reader.cancel();throw Error("home size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
   const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok"){result.serverVersion=home.mode;result.serverInfo={version:home.mode,updatedAt:home.updatedAt,nico:{count:result.frames.nico.entries.length,stale:result.frames.nico.stale,fetchedAt:result.frames.nico.fetchedAt},kick:{count:result.frames.kick.entries.length,stale:result.frames.kick.stale,fetchedAt:result.frames.kick.fetchedAt},archiveReady:home.homeArchive308?.ready===true,archiveMigrationComplete:home.homeArchive308?.migrationComplete===true,monitor:publicMonitor312(home.homeArchive308?.monitor312),rankingAcquisition325:safeHomeAcquisition325(home.rankingAcquisition325),compression325:safeHomeCompression325(home.homeArchive308?.compression323),recovery:publicRecoveryStatus315(home.homeArchive308?.recovery315)};}
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
   // Reuse the already-read official home snapshot. Scheduled newsroom refreshes also seed the shared history.
