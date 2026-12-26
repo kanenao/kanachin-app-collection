@@ -2738,11 +2738,9 @@ function watchChatFlowOne353(row){
  const node=el('span',row.body,'watch-chat-moving353');node.dataset.kind353=row.type;node.style.fontSize=size+'px';node.style.top=(5+lane*(size+5))+'px';flow.append(node);node.style.setProperty('--chat-travel353',(width+node.offsetWidth+12)+'px');watchChatLanes353[lane]=now+5500;node.addEventListener('animationend',()=>node.remove(),{once:true});const timer=setTimeout(()=>{watchChatFlowTimers353.delete(timer);node.remove();},7000);watchChatFlowTimers353.add(timer);
 }
 async function watchChatTick353(now){
- const c=watchChat353,s=siteWatchState347,f=s&&frames[s.p],row=(f?.entries||[]).find(r=>r.id===s?.id);
+ const c=watchChat353,s=siteWatchState347;
  if(!c||!s||!siteWatchActive357||document.hidden||c.mode.value==='own'||watchChatRequest353||now<watchChatDue353)return;
- const ranked=row&&validFrame(f,now)&&!staleFrame(f,now)&&!row.held&&row.live!==false;
- const candidate=ranked?(typeof row.startedAt==='number'?row.startedAt:Date.parse(row.startedAt)):null;
- const start=Number.isSafeInteger(candidate)&&candidate>0&&candidate<=now&&!s.autoChat422?String(candidate):'auto';
+ const start='auto'; // verify the selected live session independently of ranking coverage.
  const interval=s.p==='kick'?5000:8000;watchChatDue353=now+interval;
  const ctrl=new AbortController();watchChatRequest353=ctrl;const timer=setTimeout(()=>ctrl.abort(),27000);
  try{
@@ -2812,9 +2810,9 @@ function siteWatchCheckEligibility355(s,frame){
   if(siteWatchCheck355!==ctrl||siteWatchState347!==s||siteWatchFrame347!==frame)return;
   if(d?.id===s.id&&Number.isSafeInteger(d.start)&&d.start>0&&d.start<=Date.now()){s.verifiedStart357=d.start;void watchChatTick353(Date.now());}
   if(d?.id===s.id&&d.status==='restricted'){v.availability.dataset.state355='restricted';v.availabilityText.textContent='公式外部プレイヤーの接続が制限されています'+(d.httpStatus===403?'（403）':'')+'。ユーザー生放送などは公式視聴ページをご利用ください。';clearTimeout(siteWatchTimer347);siteWatchFrame347.remove();siteWatchFrame347=null;watchChatClearFlow353();const fallback=el('div',null,'watch-restricted357');fallback.append(el('strong','ニコニコ公式視聴ページで再生'),el('p','この番組は外部埋め込みが許可されていません。ランキングのコメント欄は公開取得分を引き続き表示します。'));const official=el('a','▶ ニコニコで番組を視聴 ↗','site-watch-primary347');official.href=s.urls.official;official.target='_blank';official.rel='noopener noreferrer';fallback.append(official);v.stage.replaceChildren(fallback);v.start.disabled=false;v.start.textContent='公式プレイヤー再確認';v.status.textContent='外部視聴制限・公式サイトへ案内中';}
-  else if(d?.id===s.id&&d.status==='offered'){v.availability.dataset.state355='offered';v.availabilityText.textContent='公式外部プレイヤーの提供を確認。実際の再生可否はプレイヤー内でご確認ください。';}
-  else{v.availability.dataset.state355='unknown';v.availabilityText.textContent='外部視聴の許可状態は未確認です。映らない場合は公式サイトへ。';}
- }).catch(()=>{if(siteWatchCheck355===ctrl){v.availability.dataset.state355='unknown';v.availabilityText.textContent='接続可否を確認できません。映らない場合は公式サイトへ。';}}).finally(()=>{clearTimeout(timer);if(siteWatchCheck355===ctrl)siteWatchCheck355=null;});
+  else if(d?.id===s.id&&d.status==='offered'){v.availability.dataset.state355='offered';v.availabilityText.textContent='公式外部プレイヤーの提供を確認。実際の再生可否はプレイヤー内でご確認ください。';siteWatchMountFrame422(s,frame);}
+  else{v.availability.dataset.state355='unknown';v.availabilityText.textContent='外部視聴の許可状態は未確認です。公式サイトで視聴できます。';siteWatchUnknown422(s,frame);}
+ }).catch(()=>{if(siteWatchCheck355===ctrl){v.availability.dataset.state355='unknown';v.availabilityText.textContent='接続可否を確認できません。公式サイトで視聴できます。';siteWatchUnknown422(s,frame);}}).finally(()=>{clearTimeout(timer);if(siteWatchCheck355===ctrl)siteWatchCheck355=null;});
 }
 function siteWatchMeta355(r,p,now){
  const v=siteWatch347;if(!v)return;const history=r&&creatorHref292(p,r);v.historyLink.hidden=!history;if(history)v.historyLink.href=history+'&tab=archive';const f=frames[p],verified=r&&validFrame(f,now)&&!staleFrame(f,now)&&!r.held&&r.live!==false,n=r?accountAvatar(r,p):null,avatarKey=n||p;
@@ -2827,10 +2825,21 @@ function siteWatchStart347(){
  const s=siteWatchState347,v=siteWatch347;if(!s||!v)return;siteWatchCloseFrame347();
  if((s.p==='nico'&&s.id==='lv351700250')||/歌枠|カラオケ|歌唱|音楽ライブ|music concert/i.test(s.title||'')){siteWatchActive357=true;const fallback=el('div',null,'watch-restricted357');fallback.append(el('strong','公式視聴ページで再生'),el('p','歌唱・音楽を含む番組は公式視聴ページを開いてください。こちらでは公開コメントを取得します。'));const link=el('a','▶ 公式サイトで視聴 ↗','site-watch-primary347');link.href=s.urls.official;link.target='_blank';link.rel='noopener noreferrer';fallback.append(link);v.stage.replaceChildren(fallback);watchChatFrame353();v.status.textContent='公式視聴ページへの案内・コメント取得中';v.start.disabled=false;return;}
  // Load only in response to the user's click. The embedded provider controls playback.
- const iframe=el('iframe');iframe.id='siteWatchFrame347';iframe.title=(s.p==='nico'?'ニコニコ生放送':'Kick')+' 公式プレイヤー';iframe.src=s.urls.embed;iframe.setAttribute('allow',s.p==='kick'?'autoplay; fullscreen; picture-in-picture':'fullscreen; picture-in-picture');iframe.setAttribute('allowfullscreen','');iframe.referrerPolicy='strict-origin-when-cross-origin';siteWatchFrame347=iframe;siteWatchActive357=true;
- v.stage.replaceChildren(iframe);watchChatFrame353();siteWatchCheckEligibility355(s,iframe);v.start.disabled=true;v.start.textContent='↻ 再接続';v.status.textContent=s.p==='nico'?'ニコニコ公式外部プレイヤーを読み込み中（視聴許可のある番組のみ）':'Kick公式プレイヤーを読み込み中';
+ const iframe=el('iframe');iframe.id='siteWatchFrame347';iframe.title=(s.p==='nico'?'ニコニコ生放送':'Kick')+' 公式プレイヤー';iframe.setAttribute('allow',s.p==='kick'?'autoplay; fullscreen; picture-in-picture':'fullscreen; picture-in-picture');iframe.setAttribute('allowfullscreen','');iframe.referrerPolicy='strict-origin-when-cross-origin';siteWatchFrame347=iframe;siteWatchActive357=true;
+ v.stage.replaceChildren(el('div','公式視聴可否を確認中…','site-watch-placeholder347'));watchChatFrame353();v.start.disabled=true;v.start.textContent='↻ 再接続';v.status.textContent='公式視聴可否を確認中';
+ if(s.p==='nico')siteWatchCheckEligibility355(s,iframe);else siteWatchMountFrame422(s,iframe);
+}
+function siteWatchUnknown422(s,frame){
+ if(siteWatchState347!==s||siteWatchFrame347!==frame)return;
+ frame.remove();siteWatchFrame347=null;const v=siteWatch347;watchChatClearFlow353();
+ const fallback=el('div',null,'watch-restricted357'),official=el('a','▶ 公式視聴ページを開く ↗','site-watch-primary347');official.href=s.urls.official;official.target='_blank';official.rel='noopener noreferrer';fallback.append(el('strong','公式プレイヤーの接続を確認できません'),official,el('p','コメント欄は公開取得分を継続します。再確認もできます。'));v.stage.replaceChildren(fallback);v.status.textContent='外部視聴未確認・公式サイトへ';v.start.disabled=false;v.start.textContent='公式プレイヤー再確認';
+}
+function siteWatchMountFrame422(s,iframe){
+ if(siteWatchState347!==s||siteWatchFrame347!==iframe)return;const v=siteWatch347;
+ v.stage.querySelector('.site-watch-placeholder347')?.remove();v.status.textContent=s.p==='nico'?'公式外部プレイヤーを読み込み中':'Kick公式プレイヤーを読み込み中';
  const status=()=>{if(siteWatchFrame347!==iframe)return;clearTimeout(siteWatchTimer347);v.start.disabled=false;v.status.textContent=s.p==='nico'?'公式外部プレイヤー読み込み完了（映像再生は未確認）。視聴不可の場合は公式サイトへ。':'公式プレイヤー読み込み完了。自動再生を要求済み（初期ミュート）。音声はプレイヤー内でオンにしてください。';};
  iframe.addEventListener('load',status,{once:true});iframe.addEventListener('error',()=>{if(siteWatchFrame347!==iframe)return;clearTimeout(siteWatchTimer347);v.start.disabled=false;v.status.textContent='プレイヤーに接続できません。公式サイトで視聴してください。';},{once:true});
+ iframe.src=s.urls.embed;v.stage.prepend(iframe);
  siteWatchTimer347=setTimeout(()=>{if(siteWatchFrame347===iframe){v.start.disabled=false;v.status.textContent='接続が長引いています。映らない場合は公式サイトで視聴してください。';}},12000);
 }
 function siteWatchOpen347(r,p,only=false){
