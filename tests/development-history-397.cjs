@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const {render}=require('../tools/build-development-history.cjs');
+const {render,japaneseSubject415}=require('../tools/build-development-history.cjs');
 const html=fs.readFileSync('rankings/v23.html','utf8');
 const manifest=JSON.parse(fs.readFileSync('live-ranking-updates/manifest.json','utf8'));
 assert.match(html,/id="developmentHistory397"/);
@@ -9,13 +9,15 @@ assert.match(html,/PR #395<\/a><span>公式イベント・累計支援ランキ�
 for(let version=194;version<=220;version++)assert.ok(html.includes('自宅版 v0.5.'+version+'</b>'),'missing release '+version);
 const sha='a'.repeat(40),old='28cd5baa0bff8981d677adb2f83f3029fa953fb8';
 const log=sha+'\t2026-12-26T09:30:00Z\t改善 <script> (#397)\n'+old+'\t2026-12-26T08:46:46Z\tDuplicate\n'+sha+'\t2026-12-26T09:30:00Z\tDuplicate';
-const built=render(html,log,'0.5.221');
+assert.equal(japaneseSubject415('Accelerate listener gift ranking and retain verified gift authors (#414)','414'),'リスナーギフトランキングの更新短縮・公式確認済み制作者名を追加');
+assert.match(japaneseSubject415('Future unknown fix (#999)','999'),/詳細はPRを参照/);
+const built=render(html,log+'\n'+'b'.repeat(40)+'\t2026-12-26T09:30:00Z\tAccelerate listener gift ranking and retain verified gift authors (#414)','0.5.221');
 assert.match(built,/2026\/12\/26 18:30/);
 assert.match(built,/改善 &lt;script&gt;/);
 assert.match(built,/id="developmentStable397">v0\.5\.221/);
 assert.equal(built.split('data-development-sha="'+sha+'"').length,2);
 assert.equal(built.split('data-development-sha="'+old+'"').length,2);
-assert.equal(render(built,log,'0.5.221'),built);
+assert.match(built,/リスナーギフトランキングの更新短縮/);assert.doesNotMatch(built,/Accelerate listener gift ranking/);assert.equal(render(built,log+'\n'+'b'.repeat(40)+'\t2026-12-26T09:30:00Z\tAccelerate listener gift ranking and retain verified gift authors (#414)','0.5.221'),built);
 assert.match(render(html,'',manifest.version),/PR #396/);
 assert.match(fs.readFileSync('wrangler.jsonc','utf8'),/node tools\/build-development-history.cjs/);
 console.log('Development history: 27 stable versions, static archive, current manifest, JST, recent commits, deduplication, and escaping OK');

@@ -13,6 +13,27 @@ function formatDate(value){
  const jst=new Date(date.getTime()+9*3600000).toISOString().slice(0,16).replace('T',' ');
  return jst.replaceAll('-','/');
 }
+// Public history is written in Japanese. Keep exact PR/commit links and timestamps;
+// unfamiliar English-only subjects are explicitly referred to their original record.
+const subjects415=Object.freeze({
+ 404:'アワードの公式視聴リンクと紅白歌枠合戦2026セットリストを公開',
+ 405:'ニコニコ配信カードに紅白歌枠合戦の出演組・対戦番号を表示',
+ 406:'ニサイチファミリアの確認済みチーム・役割を配信カードに表示',
+ 407:'Kickのチーム別ランキング切替タグを追加',
+ 408:'ニコニコ電子番組表・比較用サムネイル・順位変動・左メニューを改善',
+ 409:'一覧比較の縦横4表示形式と左右独立スクロールを改善',
+ 410:'取得不可・真っ暗な配信サムネイルを公式画像で復旧',
+ 411:'紅白出演者の公式ユーザーリンクとリスナーランキング取得遅延を修正',
+ 412:'アワード特設・紅白出演者アイコン・ニコニコギフト図鑑を公開',
+ 413:'アワード・紅白合同特設とギフト図鑑の制作者名・50音順を追加',
+ 414:'リスナーギフトランキングの更新短縮・公式確認済み制作者名を追加'
+});
+function japaneseSubject415(subject,pr){
+ const text=String(subject).replace(/\s*\(#\d{1,8}\)$/,'').trim();
+ if(pr&&subjects415[pr])return subjects415[pr];
+ if(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(text))return text;
+ return '開発の修正・更新（詳細は'+(pr?'PR':'コミット')+'を参照）';
+}
 function render(html,log,version,complete=true){
  if(!marker.test(html)) throw new Error('development history marker missing');
  // Ignore previously generated markup so rebuilding is idempotent.
@@ -28,7 +49,7 @@ function render(html,log,version,complete=true){
   const pr=/\(#(\d{1,8})\)$/.exec(subject);
   const label=pr?'PR #'+pr[1]:sha.slice(0,7);
   const href=base+(pr?'pull/'+pr[1]:'commit/'+sha);
-  rows.push('<li data-development-sha="'+sha+'"><time datetime="'+escape(at)+'">'+formatDate(at)+'</time> <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a><span>'+escape(subject)+'</span></li>');
+  rows.push('<li data-development-sha="'+sha+'"><time datetime="'+escape(at)+'">'+formatDate(at)+'</time> <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a><span>'+escape(japaneseSubject415(subject,pr?.[1]))+'</span></li>');
  }
  let rendered=html.replace(marker,'<!-- DEVELOPMENT_AUTO_START -->'+rows.join('\n')+'<!-- DEVELOPMENT_AUTO_END -->');
  if(/^\d+\.\d+\.\d+$/.test(version))rendered=rendered.replace(/(<b id="developmentStable397">)v\d+\.\d+\.\d+(<\/b>)/,'$1v'+version+'$2');
@@ -69,4 +90,4 @@ if(require.main===module){
  if(updated!==original)fs.writeFileSync(file,updated);
  console.log('Development history prepared from checkout; stable '+manifest.version);
 }
-module.exports={render,collectHistory401};
+module.exports={render,collectHistory401,japaneseSubject415};
