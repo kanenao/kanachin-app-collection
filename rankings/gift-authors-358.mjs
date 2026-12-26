@@ -41,7 +41,7 @@ export async function giftAuthorRoute358(request,io,now=Date.now()){
  if(request.method!=='GET')return reply({status:'error'},405);
  if(request.headers.get('sec-fetch-site')==='cross-site'||users.length>12||programs.length>4||users.some(x=>!uid(x))||programs.some(x=>!program(x)))return reply({status:'error'},400);
  const get=async(kind,id)=>{
-  const key=new Request(new URL((kind==='profile'?'/__cache/gift-author-359/':'/__cache/gift-author-358/')+kind+'/'+id,u.origin)),ttl=kind==='history'?1800000:86400000;
+  const key=new Request(new URL((kind==='profile'?'/__cache/gift-author-413/':'/__cache/gift-author-358/')+kind+'/'+id,u.origin)),ttl=kind==='history'?1800000:86400000;
   try{const hit=await io.cache.match(key);if(hit){const d=await hit.json();if(d.id===id&&now-d.at>=0&&now-d.at<(d.value===null?300000:ttl))return d.value;}}catch{}
   let value=null;try{value=kind==='history'?giftAuthorsFromHistory358(await io.history(id)):giftAuthorProfile358(await io.profile(id),id);}catch{}
   try{await io.cache.put(key,new Response(JSON.stringify({id,at:now,value}),{headers:{'content-type':'application/json','cache-control':'public, max-age='+((value===null?300000:ttl)/1000)}}));}catch{}
