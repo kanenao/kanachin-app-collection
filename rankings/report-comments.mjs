@@ -26,6 +26,10 @@ export async function reportComments(session,io,{viewer=false}={}){
   const read=async url=>JSON.parse(await io.fetchBounded(url,{headers:{accept:'application/json'}},1048576));
   const channel=await read('https://kick.com/api/v2/channels/'+encodeURIComponent(id));
   const identity=io.kickVerifiedIdentity(channel,{id,startedAt:new Date(start).toISOString()});
+  if(viewer){const data=channel?.data&&typeof channel.data==='object'&&!Array.isArray(channel.data)?channel.data:channel,live=data?.livestream;
+   const actual=io.kickChatTime(live?.start_time??live?.created_at??live?.started_at);
+   if(!live||live.is_live===false||data.is_live===false||!Number.isFinite(actual)||Math.abs(actual-start)>1000)throw Error('stream identity mismatch');
+  }
   const max=3,deadline=Date.now()+7000;let cursor='',last=Infinity,readOk=false;const visited=new Set();
   for(let i=0;i<max;i++){
    if(i&&Date.now()>=deadline)break;
@@ -42,6 +46,7 @@ export async function reportComments(session,io,{viewer=false}={}){
  }else{
   const detail=io.publicNicoDetail(await io.fetchBounded('https://live.nicovideo.jp/watch/'+id),id);
   if(!detail?.statisticsEndpoint)throw Error('no public session');
+  if(viewer&&(!Number.isFinite(Date.parse(detail.startedAt))||Math.abs(Date.parse(detail.startedAt)-start)>1000))throw Error('stream identity mismatch');
   const signal=AbortSignal.timeout(18000),feed=await messageServer(io,detail.statisticsEndpoint,signal);
   await readNicoSample(io,feed,signal,rows,from,to,limit);
  }
