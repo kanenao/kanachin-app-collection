@@ -1,4 +1,5 @@
 'use strict';
+require('./development-history-397.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),{chromium}=require('playwright');
 (async()=>{
  const now=Date.now(),started=now-60000,stamp=new Date(now).toISOString(),entry={id:'lv123456',name:'ニコ試験配信者',title:'試験番組',startedAt:new Date(started).toISOString(),overallScore:42,rankChange:1,nicoConcurrentEstimate:{value:35,at:now},activeEstimate:12,activeEstimateAt:now,gift:10,advertising:20};
