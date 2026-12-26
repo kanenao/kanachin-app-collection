@@ -1329,9 +1329,14 @@ body[data-platform=nico] #aiOverview380 #extraRows{max-height:none!important;hei
 </style><style id="ranking-use408-css">
 @media(min-width:1200px){
  body[data-platform] .wrap>aside.panel{overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
- body[data-platform] #rankingNav380{flex:1 0 auto;min-height:min(300px,42dvh);max-height:clamp(270px,49dvh,540px);overflow-y:auto}
- body[data-platform] #kiNav{flex:0 0 auto;max-height:min(220px,30dvh);overflow:auto;scrollbar-gutter:stable}
+ body[data-platform] #rankingNav380{flex:1 1 auto;min-height:min(300px,42dvh);max-height:clamp(270px,49dvh,540px);overflow-y:auto}
+ body[data-platform] #kiNav{flex:0 1 auto;min-height:min(120px,18dvh);max-height:min(220px,30dvh);overflow:auto;scrollbar-gutter:stable}
  body[data-platform] :is(#nicoStartLeft,#kickStartLeft) .ns-feed{max-height:min(190px,26dvh)}
+}
+/* Tall desktop windows keep independent inner scrolling; shorter windows
+   let the outer sidebar scroll so none of the ranking controls are clipped. */
+@media(min-width:1200px) and (min-height:850px){
+ body[data-platform] .wrap>aside.panel{overflow-y:hidden}
 }
 .compare-who388{grid-template-columns:minmax(0,90px) minmax(0,1fr);align-items:start;gap:7px}
 .compare-identity408{min-width:0;display:grid;gap:3px}
@@ -1341,6 +1346,47 @@ body[data-platform=nico] #aiOverview380 #extraRows{max-height:none!important;hei
 .compare-thumb408 img{width:100%;height:100%;object-fit:cover}
 @media(max-width:650px){.compare-who388{grid-template-columns:minmax(0,1fr)}.compare-thumb408{max-width:140px}}
 .rank-change.keep,.compare-move388.keep{background:#ecf5ee;color:#24633d;border-radius:3px;padding:2px 4px}
+</style><style id="comparison-layout409-css">
+/* Keep comparison rows and images in the DOM: layout switching is CSS-only. */
+body[data-card-layout="horizontal-full"] #rankingCompare388 .compare-who388{grid-template-columns:minmax(0,100px) minmax(0,1fr)}
+body[data-card-layout="horizontal-compact"] #rankingCompare388 .compare-who388{grid-template-columns:minmax(0,68px) minmax(0,1fr);gap:5px}
+body[data-card-layout="horizontal-compact"] #rankingCompare388 td{padding:5px 4px}
+body[data-card-layout="horizontal-compact"] #rankingCompare388 .compare-rank388{font-size:15px}
+body[data-card-layout="horizontal-compact"] #rankingCompare388 .compare-value388{font-size:16px}
+body[data-card-layout^="vertical"] #rankingCompare388 table{display:block;border:0;border-radius:0;overflow:visible}
+body[data-card-layout^="vertical"] #rankingCompare388 caption{display:block}
+body[data-card-layout^="vertical"] #rankingCompare388 thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body[data-card-layout^="vertical"] #rankingCompare388 tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,218px),1fr));gap:8px;align-items:stretch;min-width:0;overflow:visible}
+body[data-card-layout="vertical-compact"] #rankingCompare388 tbody{grid-template-columns:repeat(auto-fill,minmax(min(100%,146px),1fr));gap:6px}
+body[data-card-layout^="vertical"] #rankingCompare388 tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;grid-template-areas:"rank value" "who who" "ref ref";gap:6px;margin:0;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0;background:#fff;align-items:start}
+body[data-card-layout^="vertical"] #rankingCompare388 tr:nth-child(even){background:#f8fafc}
+body[data-card-layout^="vertical"] #rankingCompare388 tr[data-podium388=true]{background:#fffbef;border-color:#e1ce94}
+body[data-card-layout^="vertical"] #rankingCompare388 td{display:block;border:0;padding:0;min-width:0}
+body[data-card-layout^="vertical"] #rankingCompare388 td:nth-child(1){grid-area:rank}
+body[data-card-layout^="vertical"] #rankingCompare388 td:nth-child(2){grid-area:who}
+body[data-card-layout^="vertical"] #rankingCompare388 td:nth-child(3){grid-area:value;text-align:right}
+body[data-card-layout^="vertical"] #rankingCompare388 td:nth-child(4){grid-area:ref;padding-top:5px;border-top:1px solid var(--line)}
+body[data-card-layout^="vertical"] #rankingCompare388 .compare-who388{grid-template-columns:minmax(0,1fr);gap:5px}
+body[data-card-layout^="vertical"] #rankingCompare388 .compare-thumb408{width:100%;max-width:none;aspect-ratio:16/9}
+body[data-card-layout^="vertical"] #rankingCompare388 .compare-identity408>a{font-size:13px;line-height:1.4}
+body[data-card-layout^="vertical"] #rankingCompare388 .compare-identity408 .compare-title388{font-size:12px;overflow-wrap:anywhere}
+body[data-card-layout^="vertical"] #rankingCompare388 .compare-ref388{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+body[data-card-layout^="vertical"] #rankingCompare388 .compare-ref388>span{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:4px 5px;border:1px solid #dce5ed;border-radius:4px;background:#fff;min-width:0}
+body[data-card-layout^="vertical"] #rankingCompare388 :is(.compare-rank388,.compare-unit388,.compare-move388){white-space:normal;overflow-wrap:anywhere}
+body[data-card-layout="vertical-compact"] #rankingCompare388 tr{padding:5px;gap:4px}
+body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-rank388{font-size:14px}
+body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-value388{font-size:15px}
+body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-identity408>a{font-size:12px}
+body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-identity408 .compare-title388{font-size:11px}
+body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-ref388>span{padding:3px}
+@media(max-width:650px){
+ body[data-card-layout="horizontal-full"] #rankingCompare388 .compare-who388{grid-template-columns:minmax(0,64px) minmax(0,1fr);gap:5px}
+ body[data-card-layout="horizontal-compact"] #rankingCompare388 .compare-who388{grid-template-columns:minmax(0,52px) minmax(0,1fr);gap:4px}
+ body[data-card-layout^="horizontal"] #rankingCompare388 .compare-identity408>a{font-size:12px}
+ body[data-card-layout^="horizontal"] #rankingCompare388 .compare-identity408 .compare-title388{font-size:10px}
+ body[data-card-layout^="horizontal"] #rankingCompare388 .compare-rank388{white-space:normal}
+ body[data-card-layout^="vertical"] #rankingCompare388 .compare-detail388{min-height:30px}
+}
 </style></head><body data-platform="nico"><header class="ranking-masthead"><div class="ranking-brand"><div class="brand-service brand-nico"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 9 7 9-7M14 40l-3 4m23-4 3 4"/><rect x="4" y="12" width="40" height="27" rx="6"/><path d="m13 22 6 3-6 3m22-6-6 3 6 3m-15 5h8"/></g></svg><span>ニコニコ<small>生放送</small></span></div><div class="brand-service brand-kick"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 5h10v11L26 5h10v10L25 21l11 9v5H24L15 25v10H5z"/></svg><span>KICK</span></div><div class="brand-wordmark"><span class="brand-kana">KANACHIN <span class="brand-live"><i aria-hidden="true"></i> LIVE</span></span><strong class="brand-title"><span>AI</span> RANKING</strong><small class="brand-subtitle">かなちん独自ランキング</small></div></div><div class="header-clock309"><span>日本時間</span><time id="clock309">—</time></div><div class="header-links"><a href="/" id="topPage308">🏠 トップページへ</a><a href="/rankings/creator-search" id="creatorSearch307">🔎 配信者検索</a><a href="/rankings/admin" id="rankingAdmin313">🔒 管理者専用ページ</a><a href="/api/ranking-page?view=classic">従来のランキングへ</a></div></header>
 <section id="christmasMusic331" aria-label="クリスマス限定BGM" hidden><div class="music-controls331"><strong>🎵 クリスマス限定BGM</strong><button id="christmasMusicStart331" type="button" aria-controls="christmasMusicAudio334">🔊 BGMを再生</button><button id="christmasMusicStop331" type="button" hidden>停止</button><details id="musicOptions380" class="music-options380"><summary>音量・再生操作</summary><audio id="christmasMusicAudio334" controls loop preload="none" aria-label="オリジナルのクリスマスオルゴールBGM"></audio><p>Snow Lantern Waltz · オリジナル・クリスマスオルゴール（約55秒・ループ再生）</p></details></div><p id="christmasMusicStatus333" role="status" aria-live="polite">自動再生の準備中</p></section>
 <section class="server-info308" aria-label="ランキングサーバー情報" id="serverInfo308"><div><strong>サーバー情報</strong> <span id="serverState308" class="server-badge308" role="status">接続確認中</span></div><span id="serverVersion308">バージョン未取得</span><span id="serverNico308">ニコニコ　取得待ち</span><span id="serverKick308">Kick　取得待ち</span><details class="server-storage380"><summary>保存・回収状況</summary><div class="server-storage-content380"><span id="serverArchive308">保存先：確認中</span><span id="serverUpdated308">最終集計：未取得</span><span id="serverRecovery315">停止中履歴の回収：確認中</span></div></details>
@@ -5133,14 +5179,14 @@ let compareWanted388=false,compareSig388='';try{compareWanted388=localStorage.ge
 const compareHost388=el('section');compareHost388.id='rankingCompare388';compareHost388.hidden=true;compareHost388.setAttribute('aria-label','ランキング比較一覧');by('rows').before(compareHost388);
 function setCompare388(value,save=true){compareWanted388=!!value;if(save)try{localStorage.setItem('kanachin-ranking-comparison-388',value?'1':'0')}catch{}requestPaint();}
 by('rankingCompareToggle388').onclick=()=>setCompare388(!compareWanted388);
-for(const b of by('cardLayoutControls').querySelectorAll('[data-card-layout]'))b.addEventListener('click',()=>{if(compareWanted388)setCompare388(false);});
+// Existing layout controls now also style comparison mode; switching orientation must not close it.
 function selectedMeasure388(numeric){if(numeric)return ['AI評価','点 / 100'];if(metric==='ai'||metric==='momentum')return ['総合勢い','点'];if(metric==='hot')return ['順位上昇','位'];if(metric==='gift')return ['番組ギフト','pt'];if(metric==='ad')return ['番組ニコニ広告','pt'];if(metric==='viewers')return ['同時視聴'+(platform==='nico'?'（推定）':''),'人'];if(metric==='active')return ['アクティブ'+(platform==='nico'?'（推定）':'（10分）'),'人'];if(metric==='followers')return ['フォロワー数','人'];return [METRICS[metric]||'選択指標',''];}
 function paintComparison388(items,metrics,numeric,shownMoves,stale){
  const toggle=by('rankingCompareToggle388'),eligible=['ai','momentum','hot','viewers','active','followers','gift','ad'].includes(metric)&&!by('rows').hidden&&!document.body.classList.contains('ki-mode')&&!(rankingPeriod>0&&(periodMetricAvailable(platform,metric)||supportPeriodAvailable(platform,metric)||aiPeriodAvailable(metric)));
  toggle.hidden=!eligible;toggle.setAttribute('aria-pressed',String(eligible&&compareWanted388));toggle.textContent=eligible&&compareWanted388?'カードに戻る':'一覧で比較';
  const active=eligible&&compareWanted388;document.body.dataset.rankingCompare388=String(active);compareHost388.hidden=!active;if(!active)return;
  const [measure,unit]=selectedMeasure388(numeric),sig=JSON.stringify([platform,metric,measure,stale,items.map((x,i)=>[x.r.id,x.r.name,x.r.title,thumbnailUrl(platform,{...x.r,home:frames[platform]?.home===true}),x.v,x.displayRank,x.originalRank,shownMoves.get(metricIdentity(x.r)),compactCardMetrics(metrics[i],platform)])]);if(compareSig388===sig&&compareHost388.children.length)return;compareSig388=sig;
- const note=el('p','現在表示中の '+items.length+' 番組・'+measure+'の順'+(stale?' ／ 前回取得分':'')+'。順位変動は前回の有効な取得順位と比較（—は未比較）。詳細ボタンから配信者カードへ戻れます。','compare-note388'),table=el('table'),caption=el('caption','順位・配信者・'+measure+'・参考指標'),thead=el('thead'),heading=el('tr'),tbody=el('tbody');
+ const note=el('p','現在表示中の '+items.length+' 番組・'+measure+'の順'+(stale?' ／ 前回取得分':'')+'。上の横型・縦型ボタンで表示形式を切り替えられます。順位変動は前回の有効な取得順位と比較（—は未比較）。','compare-note388'),table=el('table'),caption=el('caption','順位・配信者・'+measure+'・参考指標'),thead=el('thead'),heading=el('tr'),tbody=el('tbody');
  for(const label of ['順位 / 変動','配信者・番組名',measure,platform==='nico'?'視聴・コメント等':'視聴・チャット等']){const th=el('th',label);th.scope='col';heading.append(th);}thead.append(heading);table.append(caption,thead,tbody);
  for(const [i,x] of items.entries()){const r=x.r,tr=el('tr'),rank=x.v==null?null:(x.displayRank??x.originalRank),move=shownMoves.get(metricIdentity(r))||'—';tr.dataset.podium388=String(rank!=null&&rank<=3);const tdRank=el('td'),m=el('small',move,'compare-move388 '+(move.startsWith('▲')?'up':move.startsWith('▽')||move.startsWith('▼')?'down':move.startsWith('KEEP')?'keep':''));tdRank.append(el('b',rank==null?'—':fmt(rank)+'位','compare-rank388'),m);if(selectedTeam407()!=='all'&&rank!=null)tdRank.append(el('small','全体 '+x.originalRank+'位','team-overall407'));
   const tdWho=el('td'),who=el('div',null,'compare-who388'),official=(platform==='nico'?'https://live.nicovideo.jp/watch/':'https://kick.com/')+r.id,name=el('a',r.name||r.id),title=el('a',r.title||'番組タイトル未取得','compare-title388');name.href=creatorHref292(platform,r)||official;title.href=official;title.target='_blank';title.rel='noopener noreferrer';
