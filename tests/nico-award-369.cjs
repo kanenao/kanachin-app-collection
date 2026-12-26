@@ -78,7 +78,7 @@ module.exports=async browser=>{
   }
   assert.equal(await page.locator('.point').allTextContents().then(a=>a.reduce((sum,x)=>sum+parseInt(x),0)),39);
   assert.equal(await page.locator('header a.back404').getAttribute('href'),'/rankings/next');
-  assert.equal(await page.locator('header a.print').getAttribute('href'),'https://live.nicovideo.jp/watch/lv351700250');
+  assert.equal(await page.locator('header a.print[href^="https://live.nicovideo.jp/watch/"]').getAttribute('href'),'https://live.nicovideo.jp/watch/lv351700250');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'setlist overflow '+width);
   assert.deepEqual(errors,[]);await page.close();
  }

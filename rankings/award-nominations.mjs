@@ -1,3 +1,5 @@
+import {AWARD_PROFILE_REFERENCES415} from './award-profile-references-415.mjs';
+export {AWARD_PROFILE_REFERENCES415};
 // Official annual nominee history. Keep previous years; append only verified official records.
 // A verified user ID is optional (u123, for example). Name-only matches are explicitly provisional.
 // Optional categories (string array), reason (officially published text), detailsSource (official HTTPS URL).
@@ -163,7 +165,7 @@ export const AWARD_NOMINATIONS389 = [
         "name": "贅肉ちゃん"
       },
       {
-        "name": "駄犬ゆっくり（駄犬ゆっくり）"
+        "name": "駄犬ゆつくり（駄犬ゆっくり）"
       },
       {
         "name": "tako"
@@ -211,7 +213,7 @@ export const AWARD_NOMINATIONS389 = [
         "name": "ネコ型わいん"
       },
       {
-        "name": "ねこぴと（装飾記号省略）"
+        "name": "ねこぴ૮ .  ̫ .｡ა"
       },
       {
         "name": "ねむこ"
@@ -331,10 +333,17 @@ export const AWARD_CATEGORIES412=Object.freeze([
 const esc412=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid412=v=>/^(?:u)?([1-9]\d{0,14})$/.exec(String(v??''))?.[1]||'';
 const source412=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['blog.nicovideo.jp','live.nicovideo.jp','www.nicovideo.jp'].includes(u.hostname)?u.href:null;}catch{return null;}};
-function profile412(name,id,reference){
- const initial=esc412(Array.from(name)[0]||'？'),icon=id?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(id)/10000)+'/'+id+'.jpg">':'';
- const link=id?'https://www.nicovideo.jp/user/'+id:'/rankings/creator-search?platform=nico&amp;q='+encodeURIComponent(name);
- return '<span class="avatar412" aria-hidden="true"><span>'+initial+'</span>'+icon+'</span><div class="nominee-copy412"><a class="nominee-name412" href="'+link+'"'+(id?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc412(name)+'</a><small>'+esc412(reference||(id?'公式本人ID確認済み':'本人ID未確認・配信者検索へ'))+'</small></div>';
+const icon415=(id,raw)=>{try{const u=new URL(raw);if(u.protocol!=='https:'||u.hostname!=='img.nicoprofile.nimg.jp'||u.username||u.password||u.port||u.hash)return '';const valid=u.pathname==='/usericon/defaults/blank.jpg'||new RegExp('^/usericon/\\d+/'+id+'\\.(?:jpg|png)$').test(u.pathname);if(!valid||u.search&&!/^\?\d{1,20}$/.test(u.search))return '';return u.href;}catch{return '';}};
+const officialSearch415=name=>'https://live.nicovideo.jp/search?keyword='+encodeURIComponent(name)+'&amp;status=past';
+function profile412(name,id,reference,ref=null){
+ const initial=esc412(Array.from(name)[0]||'？'),actual=id&&ref&&uid412(ref.id)===id?icon415(id,ref.icon):'',src=id?(actual||'https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(id)/10000)+'/'+id+'.jpg'):'',icon=src?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+esc412(src)+'">':'';
+ const link=id?'https://www.nicovideo.jp/user/'+id:officialSearch415(name),label=reference||(id?'公式本人ID確認済み':'本人ID未確認・ニコ生公式検索へ');
+ const evidence=ref&&source412(ref.source)&&source412(ref.source)!==link?'<small><a class="evidence415" href="'+esc412(source412(ref.source))+'" target="_blank" rel="noopener noreferrer">公式照合元 ↗</a></small>':'';
+ return '<span class="avatar412" aria-hidden="true"><span>'+initial+'</span>'+icon+'</span><div class="nominee-copy412"><a class="nominee-name412" href="'+link+'" target="_blank" rel="noopener noreferrer">'+esc412(name)+'</a><small>'+esc412(label+(actual.includes('/defaults/blank.jpg')?'・公式初期アイコン':''))+'</small>'+evidence+'</div>';
+}
+function candidateProfiles415(list){
+ if(!Array.isArray(list)||!list.length)return '';
+ return '<div class="candidates415"><small>公式プロフィール候補（本人ID未確認）</small>'+list.map(r=>{const id=uid412(r.id);if(!id)return '';const src=icon415(id,r.icon);return '<a class="candidate415" href="https://www.nicovideo.jp/user/'+id+'" target="_blank" rel="noopener noreferrer">'+(src?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+esc412(src)+'">':'')+'<span>'+esc412(r.nickname)+'</span></a>';}).join('')+'</div>';
 }
 export function awardNominationPage412(html,years=AWARD_NOMINATIONS389){
  const record=years.find(x=>x.year===2026);if(!record||!Array.isArray(record.nominees))throw Error('2026 nominee data');
@@ -345,11 +354,12 @@ export function awardNominationPage412(html,years=AWARD_NOMINATIONS389){
   return '<article class="prize412"><span class="number412">'+String(i+1).padStart(2,'0')+'</span><h3>'+esc412(title)+'</h3><b>'+esc412(count)+'</b>'+(items?'<ul class="winner412">'+items+'</ul>':'<p class="waiting412">公式結果の発表待ち</p>')+'</article>';
  }).join('');
  const nominees=rows.map(n=>{
-  const verified=uid412(n.id),ref=!verified?AWARD_PROGRAM_PROFILES412[n.name]:null,id=verified||uid412(ref?.id),categories=Array.isArray(n.categories)?n.categories.filter(c=>typeof c==='string').slice(0,12):[];
-  return '<li class="nominee412" data-name="'+esc412(n.name)+'" data-id="'+esc412(verified)+'" data-category="'+esc412(categories.join('|'))+'">'+profile412(n.name,id,ref?'同日公式番組の掲載名一致・アワードID未確認':null)+'<span class="live412" hidden></span>'+(categories.length?'<div class="tags412">'+categories.map(c=>'<span>'+esc412(c)+'</span>').join('')+'</div>':'')+(typeof n.reason==='string'?'<p class="reason412">'+esc412(n.reason.slice(0,400))+'</p>':'')+'</li>';
+  const verified=uid412(n.id),records=AWARD_PROFILE_REFERENCES415[n.name]||[],ref=verified?records.find(r=>r.id===verified):records.length===1&&!records[0].ambiguous?records[0]:null,id=verified||uid412(ref?.id),label=verified?'公式本人ID確認済み':ref?(ref.kind==='same-event'?'同日公式番組の掲載名一致':ref.kind==='variant'?'公式番組・表記差照合':'公式プロフィール・配信履歴照合')+'・アワードID未確認':records.length?'同名・表記差あり／公式候補から確認':'本人ID未確認・ニコ生公式検索へ',categories=Array.isArray(n.categories)?n.categories.filter(c=>typeof c==='string').slice(0,12):[];
+  return '<li class="nominee412" data-name="'+esc412(n.name)+'" data-id="'+esc412(verified)+'" data-category="'+esc412(categories.join('|'))+'">'+profile412(n.name,id,label,ref)+(!id?candidateProfiles415(records):'')+'<span class="live412" hidden></span>'+(categories.length?'<div class="tags412">'+categories.map(c=>'<span>'+esc412(c)+'</span>').join('')+'</div>':'')+(typeof n.reason==='string'?'<p class="reason412">'+esc412(n.reason.slice(0,400))+'</p>':'')+'</li>';
  }).join('');
  if(!html.includes('<!-- AWARD_PRIZES412 -->')||!html.includes('<!-- AWARD_NOMINEES412 -->'))throw Error('award page markers');
- return html.replace('<!-- AWARD_PRIZES412 -->',()=>categories).replace('<!-- AWARD_NOMINEES412 -->',()=>nominees).replaceAll('AWARD_COUNT412',String(rows.length));
+ const linked=rows.filter(n=>uid412(n.id)||AWARD_PROFILE_REFERENCES415[n.name]?.length===1&&!AWARD_PROFILE_REFERENCES415[n.name][0].ambiguous).length,withCandidates=rows.filter(n=>!uid412(n.id)&&AWARD_PROFILE_REFERENCES415[n.name]?.length&&!(AWARD_PROFILE_REFERENCES415[n.name].length===1&&!AWARD_PROFILE_REFERENCES415[n.name][0].ambiguous)).length;
+ return html.replace('AWARD_PROFILE_COUNT415',String(linked)).replace('AWARD_CANDIDATE_COUNT415',String(withCandidates)).replace('<!-- AWARD_PRIZES412 -->',()=>categories).replace('<!-- AWARD_NOMINEES412 -->',()=>nominees).replaceAll('AWARD_COUNT412',String(rows.length));
 }
 
 
