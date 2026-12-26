@@ -1,3 +1,4 @@
+import {nicoEpg408} from "./rankings/nico-epg-408.mjs";
 import {GAME_SCORE_ARTICLE395,parseOfficialGameScores395} from './rankings/nico-game-scoreboards.mjs';
 import {fetchNicoAchievements321,validAchievementUser321,validAchievementPage321} from './rankings/nico-achievements-321.mjs';
 import {relayReporter320,reporterPublic321,sealAgent321,openAgent321} from "./rankings/reporter-home-320.mjs";
@@ -3177,6 +3178,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
+ if(url.pathname==='/api/nico-epg')return nicoEpg408(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==='/api/viewer-embed-status')return viewerEmbed355(request,{
   cache:caches.default,lookup:id=>publicViewerNicoSession357(id,url.origin),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},

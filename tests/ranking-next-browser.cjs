@@ -89,6 +89,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await require('./gift-usage-browser-338.cjs')(browser);
  await require('./nico-award-369.cjs')(browser);
  await require('./kick-team-filter-407.cjs')(browser);
+ await require('./nico-epg-408.cjs')(browser);
+ await require('./ranking-movement-ui-408.cjs')(browser);
  await require('./listener-gifts-browser-375.cjs')(browser);
  await require('./listener-details-browser-377.cjs')(browser);
  await require('./v23-layout-380.cjs')(browser);
