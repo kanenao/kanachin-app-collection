@@ -1736,6 +1736,42 @@ function restoreSupportPeriod(raw,now){const store=new Map();if(raw?.schema!==1|
  if(points.length&&points.at(-1)[0]===r.at)store.set([r.p,r.m,r.group,r.id].join('|'),{p:r.p,m:r.m,group:r.group,title:safeText(r.title,200)||r.group,id:r.id,name:safeText(r.name,100)||r.id,at:r.at,epoch:r.epoch,count:points.at(-1)[1],unit:r.unit,points});
  }return store;
 }
+// Browser-only precision overlay using official timestamped aggregate counters and home observations.
+// No raw comments, identities, extra queries or persistent browser history. Concurrent figures remain scenario estimates.
+function nicoAudiencePrecision419(row,state,now,frameAt){
+ const count=x=>Number.isSafeInteger(x)&&x>=0,time=x=>typeof x==='number'?x:Date.parse(x||''),fresh=t=>Number.isFinite(t)&&t<=now+30000&&now-t<=180000,clamp=(n,max)=>Math.min(max,Math.max(0,Math.round(n)));
+ const start=time(row.startedAt);if(!/^lv\d{5,15}$/.test(row.id||'')||!Number.isFinite(start)||start>now||row.held||row.stale||row.live===false)return {};
+ const key=row.id+'@'+start;let h=state.get(key);if(!h){h={v:[],c:[],ratios:[]};state.set(key,h);}
+ const append=(arr,t,n,prior)=>{if(!fresh(t)||t<start||!count(n))return;const last=arr.at(-1);if(last&&t<last.t)return;if(last&&(t===last.t&&n!==last.n||n<last.n)){arr.length=0;h.ratios.length=0;}if(!arr.length||t>arr.at(-1).t)arr.push({t,n,prior});while(arr.length>90||arr.length>1&&t-arr[0].t>900000)arr.shift();};
+ const vAt=time(row.visitorsAt),cAt=time(row.commentsAt),cv=row.nicoConcurrentEstimate;
+ const prior=cv&&fresh(cv.at)&&Math.abs(cv.at-vAt)<=60000&&[cv.low,cv.value,cv.high].every(count)&&cv.low<=cv.value&&cv.value<=cv.high?{low:cv.low,value:cv.value,high:cv.high}:null;
+ append(h.v,vAt,row.visitors,prior);append(h.c,cAt,row.comments,null);
+ const segment=(points,endAt,seconds)=>{const end=points.at(-1);if(!end||!fresh(end.t)||Math.abs(end.t-endAt)>30000)return null;const window=Math.min(seconds*1000,end.t-start),target=end.t-window;let i=points.length-1;while(i>0&&points[i].t-points[i-1].t<=120000&&points[i].t>target)i--;const chosen=points.slice(i);let first=chosen[0];if(chosen.length<2||end.t-first.t<60000)return null;
+  if(first.t<target&&chosen[1].t>target){const a=first,b=chosen[1];first={t:target,n:a.n+(b.n-a.n)*(target-a.t)/(b.t-a.t),prior:null};chosen[0]=first;}
+  if(end.n<first.n)return null;return {points:chosen,seconds:(end.t-first.t)/1000,delta:end.n-first.n,at:end.t,window:window/1000};
+ };
+ const out={};const v=segment(h.v,vAt,600);
+ if(v&&v.seconds>=180&&v.points.length>=4){
+  const first=v.points[0],last=v.points.at(-1),cap=last.n,scenario=(minutes,pos)=>{
+   const tau=minutes*60000,decay=Math.exp(-(last.t-first.t)/tau),prior=first.prior,age=Math.max(0,first.t-start);let sum=prior?prior[pos]*decay:age>0?first.n*(-Math.expm1(-age/tau))*tau/age*decay:first.n*decay;
+   for(let i=1;i<v.points.length;i++){const a=v.points[i-1],b=v.points[i],dt=b.t-a.t;if(dt<=0)continue;const age=Math.max(0,last.t-b.t);sum+=(b.n-a.n)*Math.exp(-age/tau)*(-Math.expm1(-dt/tau))*tau/dt;}
+   return clamp(sum,cap);
+  };
+  const value=scenario(5,'value'),low=scenario(3,'low'),high=scenario(10,'high');
+  out.nicoConcurrentEstimate={value,low:Math.min(low,value),high:Math.max(value,high),at:v.at,seconds:Math.round(v.seconds),samples:v.points.length,coverage:Math.round(v.seconds/v.window*100),model:'arrival-cohort-observed-419',confidence:'low',method:'実観測の来場増分・滞在3/5/10分仮定'};
+ }
+ const c=segment(h.c,cAt,600),actualAt=time(Number(row.activitySampleEnd)*1000),actual=count(row.active10m)&&fresh(actualAt)&&actualAt>=start;
+ const shortAt=Number(row.activityRecentEnd)*1000,short=count(row.activeRecent)&&Number.isInteger(row.activityRecentSeconds)&&row.activityRecentSeconds>=30&&row.activityRecentSeconds<=600&&fresh(shortAt);
+ if(actual&&c&&row.active10m>0&&c.seconds>=540&&Math.abs(c.at-actualAt)<=30000&&c.delta>=row.active10m&&!h.ratios.some(x=>x.t===actualAt))h.ratios.push({t:actualAt,r:c.delta/row.active10m});
+ h.ratios=h.ratios.filter(x=>now-x.t<=1800000&&x.r>=1&&x.r<=50).slice(-8);
+ if(!actual&&c&&c.seconds>=120&&c.points.length>=4){
+  const ratios=h.ratios.map(x=>x.r).sort((a,b)=>a-b),ratio=ratios.length>=2?ratios[Math.floor(ratios.length/2)]:3,loRatio=ratios.length>=2?Math.max(1,ratio*.6):1.5,hiRatio=ratios.length>=2?Math.min(50,ratio*1.8):6;
+  const cap=c.points.at(-1).n,projected=Math.min(cap,c.delta*Math.min(600,(c.at-start)/1000)/c.seconds),floor=short&&Math.abs(c.at-shortAt)<=60000?row.activeRecent:0;
+  const calc=x=>Math.min(cap,Math.max(floor,projected>0?1:0,Math.round(projected/x))),value=calc(ratio),low=calc(hiRatio),high=calc(loRatio);
+  out.activeEstimate=value;out.activeEstimateAt=c.at;out.activeEstimateSeconds=Math.round(c.seconds);out.activeEstimateLow419=Math.min(low,value);out.activeEstimateHigh419=Math.max(high,value);out.activeEstimateConfidence=ratios.length>=2&&c.seconds>=540?'medium':'low';out.activeEstimateMethod='直近'+Math.round(c.seconds/60*10)/10+'分の実観測・'+(ratios.length>=2?'同一番組の実測投稿頻度補正':'仮定1.5〜6件/人（中心3件）')+'（推定）';
+ }
+ return out;
+}
 function value(p,m,r,now){
  if(m==='followers')return followerValue(p,r,now);
  if(m==='ai'||m==='momentum')return number(r.overallScore);
@@ -2032,8 +2068,9 @@ function detailMetricData(p,r,stale,frameAt,news,rateSample,now,maxAge=120000){
  const at=v=>{const t=typeof v==='number'?v:Date.parse(v);return Number.isFinite(t)&&t>0&&t<=now?t:null;},snap=at(frameAt),v=nonneg,known=(x)=>stale?null:v(x),cell=(label,value,unit='',stamp=null,note='',previous=stale)=>({label,value,unit,stamp,note,previous}),actual=(label,x,unit,t)=>cell(label,v(x),unit,at(t),at(t)?'取得':'個別取得時刻未確認',stale||!!at(t)&&now-at(t)>120000),snapshot=(label,x,unit)=>cell(label,v(x),unit,snap,'一覧取得時刻',stale);
  const duration=durationClock272(r,frameAt,stale,now,maxAge);
  if(p==='nico'){
+  const fmt=v=>Number.isSafeInteger(v)?v.toLocaleString('ja-JP'):'—';
   const gift=r.nicoGiftEnabled===false?null:v(r.gift),income=stale||gift===null?null:Math.round(gift*.4);
-  return [{title:'視聴・コメント・ギフト',cells:[cell('同時視聴者（推定）',stale?null:value(p,'viewers',r,now),'人',at(r.nicoConcurrentEstimate?.at),'推定',stale),cell('アクティブ（独自推定）',stale?null:value(p,'active',r,now),'人',at(r.activeEstimateAt),'推定',stale),(at(r.visitorsAt)?cell('来場者',v(r.visitors),'',at(r.visitorsAt),r.visitorsSource417==='official'?'公式一覧速報':'個別取得時刻',stale||now-at(r.visitorsAt)>(r.visitorsSource417==='official'?45000:120000)):snapshot('来場者',r.visitors,'')),(at(r.commentsAt)?cell('コメント',v(r.comments),'件',at(r.commentsAt),r.commentsSource417==='official'?'公式一覧速報':'個別取得時刻',stale||now-at(r.commentsAt)>(r.commentsSource417==='official'?45000:120000)):snapshot('コメント',r.comments,'件')),actual('広告（累計）',r.advertising,' pt',r.advertisingAt),actual('ギフト（累計）',gift,' pt',r.giftAt),cell('ギフト収益（試算）',income,'円',at(r.giftAt),'仮40%・実収益ではない',stale),duration]}];
+  return [{title:'視聴・コメント・ギフト',cells:[cell('同時視聴者（推定）',stale?null:value(p,'viewers',r,now),'人',at(r.nicoConcurrentEstimate?.at),r.nicoConcurrentEstimate?'滞在仮定・参考範囲 '+fmt(r.nicoConcurrentEstimate.low)+'〜'+fmt(r.nicoConcurrentEstimate.high)+'人'+(r.nicoConcurrentEstimate.seconds?'・観測 '+Math.round(r.nicoConcurrentEstimate.seconds/60*10)/10+'分':''):'推定',stale),cell(Number.isSafeInteger(r.active10m)&&r.active10m>=0?'アクティブ（10分）':'アクティブ（独自推定）',stale?null:value(p,'active',r,now),'人',Number.isSafeInteger(r.active10m)&&r.active10m>=0?at(Number(r.activitySampleEnd)*1000):at(r.activeEstimateAt),Number.isSafeInteger(r.active10m)&&r.active10m>=0?'10分の実測投稿者数':(r.activeEstimateMethod||'推定')+(Number.isSafeInteger(r.activeEstimateLow419)&&Number.isSafeInteger(r.activeEstimateHigh419)?'・参考範囲 '+fmt(r.activeEstimateLow419)+'〜'+fmt(r.activeEstimateHigh419)+'人':''),stale),(at(r.visitorsAt)?cell('来場者',v(r.visitors),'',at(r.visitorsAt),r.visitorsSource417==='official'?'公式一覧速報':'個別取得時刻',stale||now-at(r.visitorsAt)>(r.visitorsSource417==='official'?45000:120000)):snapshot('来場者',r.visitors,'')),(at(r.commentsAt)?cell('コメント',v(r.comments),'件',at(r.commentsAt),r.commentsSource417==='official'?'公式一覧速報':'個別取得時刻',stale||now-at(r.commentsAt)>(r.commentsSource417==='official'?45000:120000)):snapshot('コメント',r.comments,'件')),actual('広告（累計）',r.advertising,' pt',r.advertisingAt),actual('ギフト（累計）',gift,' pt',r.giftAt),cell('ギフト収益（試算）',income,'円',at(r.giftAt),'仮40%・実収益ではない',stale),duration]}];
  }
  const chatObs=stale?null:kickChat286(r,now),activeObs=stale?null:kickActive286(r,now),sec=chatObs?.sec??null,chatAt=chatObs?.at??null,activeAt=activeObs?.at??null,chat=chatObs?.value??null,active=activeObs?.value??null;
  const uid=x=>/^[1-9]\d{0,14}$/.test(String(x??''))?String(x):null,id=uid(r.channelId),match=x=>id?uid(x.channelId)===id:x.slug===r.id,seen=new Set(),recent={kicks:null,giftSubs:null};
@@ -5288,7 +5325,14 @@ function displayNicoCounts417(frame,now){
   if(out!==r)changed++;return out;
  });return changed?{...frame,entries,nicoCountsMatched417:changed,nicoCountsAt417:nicoCountsState417.at}:frame;
 }
-function nicoCountsStatus417(f,now){const host=by('nicoCountsStatus417');if(!host)return;host.hidden=platform!=='nico';if(host.hidden)return;const matched=f?.nicoCountsMatched417||0,t=f?.nicoCountsAt417;host.textContent=matched?'来場者・コメント公式速報 '+matched+'番組 ／ '+editorialTime(t)+' JST'+(now-t>45000?'（前回取得）':'（15秒更新確認）'):'来場者・コメント：自宅取得分（公式一覧速報確認待ち）';}
+const precisionHistory419=new Map();
+function displayNicoPrecision419(frame,now){
+ if(!validFrame(frame,now)||staleFrame(frame,now))return frame;const ids=new Set(frame.entries.map(r=>r.id+'@'+(typeof r.startedAt==='number'?r.startedAt:Date.parse(r.startedAt))));
+ for(const k of precisionHistory419.keys())if(!ids.has(k))precisionHistory419.delete(k);
+ let changed=false;const entries=frame.entries.map(r=>{let out=r;const actualAt=Number(r.activitySampleEnd)*1000;if(Number.isSafeInteger(r.active10m)&&r.active10m>=0&&(!Number.isFinite(actualAt)||actualAt>now+30000||now-actualAt>180000||actualAt<(typeof r.startedAt==='number'?r.startedAt:Date.parse(r.startedAt)))){out={...r,active10m:null};changed=true;}
+ const result=nicoAudiencePrecision419(out,precisionHistory419,now,frame.fetchedAt);if(Object.keys(result).length){changed=true;return {...out,...result};}return out;});return changed?{...frame,entries}:frame;
+}
+function nicoCountsStatus417(f,now){const host=by('nicoCountsStatus417');if(!host)return;host.hidden=platform!=='nico';if(host.hidden)return;const matched=f?.nicoCountsMatched417||0,t=f?.nicoCountsAt417;host.textContent=matched?'来場者・コメント公式速報 '+matched+'番組 ／ '+editorialTime(t)+' JST'+(now-t>45000?'（前回取得）':'（15秒更新確認）'):'来場者・コメント：自宅取得分（公式一覧速報確認待ち）';if(metric==='viewers'||metric==='active'){const n=f?.entries?.filter(r=>metric==='viewers'?r.nicoConcurrentEstimate?.model==='arrival-cohort-observed-419':Number.isSafeInteger(r.activeEstimateLow419)).length||0;host.textContent+=' ／ '+(metric==='viewers'?'同時視聴は滞在時間仮定による推定':'アクティブは10分実測優先・未取得は推定')+'（直近増分による補正 '+n+'番組）';}}
 setInterval(()=>{if(platform==='nico'&&!document.hidden)void refreshNicoCounts417();},5000);
 function paint(){const now=Date.now();if(document.body.dataset.siteWatchPopout347==='true'&&siteWatchState347){siteWatchRefresh347(now);return;}
  for(const p of ['nico','kick'])observedPrograms.observe(p,frames[p],now);kickViewerHistory.observe(frames.kick,now);
@@ -5299,7 +5343,7 @@ function paint(){const now=Date.now();if(document.body.dataset.siteWatchPopout34
  badgeIndex=platform==='nico'?publicBadgeMembers342(mergedEvents257,frames.nico,now,source?.failed?null:source?.doc,null,activeEventFeed266):new Map();
  badgeKey=JSON.stringify(frames[platform]?.entries?.map(r=>badgeIndex.get(String(r?.userId))));
  nicoProgramEnded362=new Set([...(source?.doc?.eventNews?.endedKeys||[]),...(mergedEvents257?.events||[]).filter(e=>e?.period==='ended'||e.final).map(e=>e.key)]);
- for(const p of ['nico','kick'])observeReviewedAiPeriod(aiPeriodHistory,publicAi,frames[p],p,now);updateSupportHistory(now);updatePeriodHistory(now);updateFollowerHistory(now);sideAvatarIndex=rankingAvatarIndex(frames[platform]?.entries,platform);sideAvatarSig=JSON.stringify([...sideAvatarIndex]);updateViewerSamples(frames.kick,now);const f=platform==='nico'?displayNicoCounts417(frames.nico,now):frames[platform],ok=validFrame(f,now),stale=ok&&staleFrame(f,now),insights=insightsFor258(f,platform,now),numeric=metric==='ai'&&!!insights.total;
+ for(const p of ['nico','kick'])observeReviewedAiPeriod(aiPeriodHistory,publicAi,frames[p],p,now);updateSupportHistory(now);updatePeriodHistory(now);updateFollowerHistory(now);sideAvatarIndex=rankingAvatarIndex(frames[platform]?.entries,platform);sideAvatarSig=JSON.stringify([...sideAvatarIndex]);updateViewerSamples(frames.kick,now);const f=platform==='nico'?displayNicoPrecision419(displayNicoCounts417(frames.nico,now),now):frames[platform],ok=validFrame(f,now),stale=ok&&staleFrame(f,now),insights=insightsFor258(f,platform,now),numeric=metric==='ai'&&!!insights.total;
  paintEmergency316(f,now);
  const deskStatus=by('deskStatus');
  deskStatus.hidden=false;
@@ -5330,7 +5374,7 @@ if(numeric){
  who.append(why);
 }
 const detail=el('details'),detailKey=platform+'|'+r.id;detail.open=openDetails.has(detailKey);detail.addEventListener('toggle',()=>{if(detail.open)openDetails.add(detailKey);else openDetails.delete(detailKey);if(openDetails.size>300)openDetails.delete(openDetails.values().next().value);});detail.append(el('summary','詳細・観測項目'),el('p','総合勢い '+fmt(r.overallScore)+' ／ 採点項目 '+fmt(r.overallUsed)+' / '+fmt(r.overallTotal)));if(platform==='nico')detail.append(el('p','ギフト '+fmt(r.gift)+' pt ／ ニコニ広告 '+fmt(r.advertising)+' pt'));who.append(detail,cardSupportFold365(support[i],r.id,metrics[i]),cardAiFold365(r,reports),favoriteButton(r.id));
-const score=el('div',metric==='hot'?'+'+x.v:fmt(x.v),'score');score.append(el('small',numeric?(x.v==null?'比較データ未取得':'AI評価 / 100点'):metric==='ai'||metric==='momentum'||isExtra(metric)?'勢い（AIではない）':metric==='hot'?'順位上昇':metric==='followers'?(platform==='kick'?'フォロワー数（公式）':'フォロワー数'):platform==='nico'&&['viewers','active'].includes(metric)?'推定値':METRICS[metric]));if(!numeric||x.v!=null){li.dataset.position=String(x.displayRank??x.originalRank);li.dataset.overallPosition363=String(x.originalRank);}li.append(numeric&&x.v==null||tagFilter!=='all'||team407!=='all'?rk:rankWithTrend(rk,r,platform,now,stale),thumb,who,score);list.append(li);}}
+const score=el('div',metric==='hot'?'+'+x.v:fmt(x.v),'score');if(platform==='nico'&&!numeric&&metric==='viewers'&&r.nicoConcurrentEstimate)score.append(el('small','参考 '+fmt(r.nicoConcurrentEstimate.low)+'〜'+fmt(r.nicoConcurrentEstimate.high)+'人','muted'));if(platform==='nico'&&!numeric&&metric==='active'&&!Number.isSafeInteger(r.active10m)&&Number.isSafeInteger(r.activeEstimateLow419)&&Number.isSafeInteger(r.activeEstimateHigh419))score.append(el('small','参考 '+fmt(r.activeEstimateLow419)+'〜'+fmt(r.activeEstimateHigh419)+'人','muted'));score.append(el('small',numeric?(x.v==null?'比較データ未取得':'AI評価 / 100点'):metric==='ai'||metric==='momentum'||isExtra(metric)?'勢い（AIではない）':metric==='hot'?'順位上昇':metric==='followers'?(platform==='kick'?'フォロワー数（公式）':'フォロワー数'):platform==='nico'&&['viewers','active'].includes(metric)?'推定値':METRICS[metric]));if(!numeric||x.v!=null){li.dataset.position=String(x.displayRank??x.originalRank);li.dataset.overallPosition363=String(x.originalRank);}li.append(numeric&&x.v==null||tagFilter!=='all'||team407!=='all'?rk:rankWithTrend(rk,r,platform,now,stale),thumb,who,score);list.append(li);}}
 by('empty').hidden=items.length>0;by('empty').textContent=ok?(allItems.length?'検索条件に一致する配信がありません。':'この指標の比較可能なデータがありません。'):'ランキングデータを取得できません。更新をお試しください。';
 paintAward369(f,now);paintLocalAI(f,now,awardMatches);siteWatchRefresh347(now);paintSummonMarks275(now);positionOfficialEvent396();paintExtra(now);paintEditorial(f,now);paintPeriodRanking(now);metricAges(now);if(!bulletinPaused||by('bulletinTitle').textContent.startsWith(platform==='nico'?'Kick':'ニコニコ'))paintBulletins(now);paintOfficialEventCenter(now);paintSupportRankingCenter(now);paintProgramGuide(now);paintFeaturedLive(now);kickIntel.render(frames.kick?.entries||[],platform);independentFollowers(frames.kick?.entries||[],platform);paintPlatformLegend(platform,metric);paintNicoTiming(frames[platform]?.entries||[],platform,now,frames[platform]?.fetchedAt,validFrame(frames[platform],now)&&!staleFrame(frames[platform],now));paintKickTiming(frames.kick?.entries||[],platform,now,frames.kick?.fetchedAt,validFrame(frames.kick,now)&&!staleFrame(frames.kick,now));updateDurations272(now);paintGiftUsage338();paintListener377();paintRightLive381(now);sidebarTools387();paintComparison388(items,metrics,numeric,shownMoves,stale);paintNicoEventCarousel(by('officialBannerPanel'),()=>({rows:officialBannerData,index:officialBannerIndex}),i=>{officialBannerIndex=i;renderOfficialBanner();}); }
 function paintPeriodRanking(now){
