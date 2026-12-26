@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+module.exports=async browser=>{
+ const worker=fs.readFileSync('worker.js','utf8'),start=worker.indexOf('const HOME_ARCHIVE_PRIMARY308=true;'),end=worker.indexOf('async function legacyArchiveRoute308(',start);
+ const {homeArchiveUrl308}=await import('../rankings/home-archive-relay.mjs');
+ const now=Date.now(),doc={status:'ok',platform:'nico',days:30,sort:'points',page:1,complete:false,checkedAt:now,sourceAt:now,from:now-86400000,observedReceipts:40,observedListeners:7,rows:[{rank:1,name:'公開名テスト',count:3,points:500,detailToken:'a'.repeat(32)}]};
+ let hits=0,timeout=0,resume;const cache=new Map();const gate=new Promise(r=>resume=r);
+ const ctx={URL,Request,Response,URLSearchParams,TextDecoder,Uint8Array,AbortSignal:{timeout:n=>{timeout=n;return undefined;}},HOME_RANKING_ORIGIN:'https://home.fixture',homeArchiveUrl308,json:(d,status=200,cache='no-store')=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json','cache-control':cache}}),caches:{default:{match:async k=>cache.get(k.url)?.clone(),put:async(k,v)=>cache.set(k.url,v.clone())}},fetch:async()=>{hits++;await gate;return new Response(JSON.stringify(doc),{headers:{'content-type':'application/json'}})}};
+ const mod=vm.runInNewContext(worker.slice(start,end)+';({listenerHomeRelay411,listenerRelayTimeout411})',ctx);
+ assert.equal(mod.listenerRelayTimeout411('creator-records'),7000);assert.equal(mod.listenerRelayTimeout411('listener-gifts-detail'),20000);
+ const req=new Request('https://fixture.test/api/listener-gifts'),params=new URLSearchParams({platform:'nico',days:'30',sort:'points',page:'1'});
+ const a=mod.listenerHomeRelay411(req,'listener-gifts',params),b=mod.listenerHomeRelay411(req,'listener-gifts',params);await new Promise(r=>setTimeout(r,0));assert.equal(hits,1);assert.equal(timeout,20000);resume();assert.deepEqual(await (await a).json(),doc);assert.deepEqual(await (await b).json(),doc);
+ assert.deepEqual(await (await mod.listenerHomeRelay411(req,'listener-gifts',params)).json(),doc);assert.equal(hits,1,'cache and identical request shared');
+ const html=fs.readFileSync('rankings/v23.html','utf8'),page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));let calls=0,mode='slow';
+ await page.clock.install({time:new Date(now)});
+ await page.route('**/*',async r=>{const u=new URL(r.request().url());if(u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/listener-gifts'){calls++;if(mode==='slow'){await new Promise(resolve=>setTimeout(resolve,11000));return r.fulfill({json:doc});}if(mode==='fail')return r.fulfill({json:{status:'unavailable',platform:'nico',rows:[]}});return r.fulfill({json:{...doc,checkedAt:now+1000,observedReceipts:41}});}if(r.request().resourceType()==='image')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});return r.fulfill({json:{status:'unavailable',rows:[]}});});
+ await page.goto('https://fixture.test/rankings/next?metric=listenerGift&platform=nico');await page.locator('#listenerStatus377').filter({hasText:'7名・40件'}).waitFor({timeout:24000});assert.equal(calls,1);assert.match(await page.locator('#listenerRows377').innerText(),/公開名テスト/);
+ mode='fail';await page.locator('#listenerRefresh377').click();await page.locator('#listenerStatus377').filter({hasText:'前回取得分'}).waitFor();assert.match(await page.locator('#listenerRows377').innerText(),/公開名テスト/);assert.match(await page.locator('#listenerRows377 .listener-detail-status377').textContent(),/前回取得分/);
+ mode='ok';await page.locator('#refresh').click();await page.locator('#listenerStatus377').filter({hasText:'7名・41件'}).waitFor();assert.match(await page.locator('#listenerRows377').innerText(),/公開名テスト/);assert.equal(await page.locator('#listenerStatus377').innerText(),'公開名付きの保存観測 ／ 7名・41件');
+ assert.deepEqual(errors,[]);await page.close();console.log('Listener aggregation slow relay, single-flight, 11-second response, prior data and recovery PASS');
+};
