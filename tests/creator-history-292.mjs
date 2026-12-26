@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {creatorKey292,creatorObservation292,saveCreatorObservations292,readCreatorRecords292,validCreatorCursor292,matchOfficialRanks299,nicoOfficialHistory292,kickOfficialHistory292,nicoHistoryThumbnail298} from '../rankings/creator-history.mjs';
+import {creatorKey292,creatorObservation292,saveCreatorObservations292,readCreatorRecords292,validCreatorCursor292,matchOfficialRanks299,nicoOfficialHistory292,kickOfficialHistory292,nicoHistoryThumbnail298,kickHistoryThumbnail399} from '../rankings/creator-history.mjs';
 const html=fs.readFileSync('rankings/v23.html','utf8'),a=html.indexOf('const creatorKey292=(()=>'),b=html.indexOf('function accountBlock(',a),front=vm.runInNewContext(html.slice(a,b)+';({creatorKey292,creatorHref292})');
 const now=Date.now(),start=now-600000,at=now-1000,nico={id:'lv123456789',name:'配信者',userId:'123',providerKind:'user',profileUrl:'https://www.nicovideo.jp/user/123',startedAt:new Date(start).toISOString(),visitors:0,comments:20,gift:30,advertising:50},kick={id:'slug',name:'Kick',viewerBroadcasterId288:42,viewerObservationVerified287:true,viewerObservedAt287:at,startedAt:new Date(start).toISOString(),viewers:123};
 for(const [p,r,key] of [['nico',nico,'u123'],['nico',{...nico,channelId:'321',profileUrl:'https://ch.nicovideo.jp/ch321'},'c321'],['kick',kick,'u42'],['kick',{...kick,viewerBroadcasterId288:undefined},'sslug'],['nico',{...nico,profileUrl:'https://www.nicovideo.jp/user/124'},'']]){assert.equal(creatorKey292(p,r),key);assert.equal(front.creatorKey292(p,r),key);}
@@ -38,3 +38,14 @@ assert.equal(limited.reservationRequired,true);assert.equal(limited.loginRequire
 assert.equal(kickOfficialHistory292(kickPage,'u42','slug',now).rows[0].archive.state,'public-vod');
 assert.ok(!JSON.stringify(limited).includes('http'));
 console.log('Official archive availability: actual metadata, expiry overrides OPENED, reservation/login/member constraints, unknown and public VOD passed');
+const thumb399='https://web.kick.com/api/v1/videos/'+vid.id+'/thumbnails/20000.jpeg?cwt=abc_TEST';
+const v399={...vid,thumbnail:{frame_ms:20000,src:thumb399}};
+assert.equal(kickHistoryThumbnail399(v399),thumb399);
+for(const bad of [thumb399.replace(vid.id,'01b29dd7-5a50-7a68-a469-cdb233cd8817'),thumb399.replace('20000.jpeg','20001.jpeg'),thumb399.replace('web.kick.com','web.kick.com.evil.invalid'),thumb399.replace('web.kick.com','evil@web.kick.com'),thumb399+'&redirect=https://evil.invalid',thumb399+'#x','https://files.kick.com/images/user/42/profile_image/a.webp']){
+ assert.equal(kickHistoryThumbnail399({...v399,thumbnail:{frame_ms:20000,src:bad}}),null);
+}
+assert.equal(kickHistoryThumbnail399({...vid,channel:{thumbnail:thumb399}}),null);
+const page399='<html><link rel="canonical" href="https://kick.com/slug/videos"><script>self.__next_f.push('+JSON.stringify([1,query(['Channel','info','slug'],{slug:'slug',id:9,user:{profile_pic:'https://files.kick.com/images/user/42/profile_image/a.webp'}})+query(['WebVideo','lists',9],{data:[v399,{...v399,status:'private'}]})])+')</script></html>';
+assert.equal(kickOfficialHistory292(page399,'u42','slug',now).rows[0].thumbnailUrl,thumb399);
+assert.equal(kickOfficialHistory292(page399,'u42','slug',now).rows.length,1);
+console.log('Kick official VOD thumbnails: verified UUID, frame, exact host, public VOD only, reject other URLs/avatar passed');
