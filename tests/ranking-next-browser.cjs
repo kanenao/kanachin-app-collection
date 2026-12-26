@@ -97,6 +97,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await require('./special-pages-412.cjs')(browser);
  await require('./nico-festival-416.cjs')(browser);
  await require('./nico-live-counts-417.cjs')(browser);
+ await import('./nico-festival-bulletins-418.mjs');
+ await require('./kick-walking-418.cjs')(browser);
  await require('./listener-gifts-browser-375.cjs')(browser);
  await require('./listener-details-browser-377.cjs')(browser);
  await require('./v23-layout-380.cjs')(browser);

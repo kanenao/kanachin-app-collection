@@ -10,7 +10,7 @@ module.exports=async function testV23(browser){
  await import('./ai-desk.test.mjs');
  await import('./live-reporter.test.mjs');
  const html=fs.readFileSync('rankings/v23.html','utf8'),worker=fs.readFileSync('worker.js','utf8');
- assert.ok(worker.includes('rankingAudienceHtml(rankingV23Html,await rankingAnalyticsEnv(env),"next")'));
+ assert.ok(worker.includes('rankingAudienceHtml(festivalPage416(rankingV23Html,festivalFeed416(kouhakuSetlist404),"ranking"),await rankingAnalyticsEnv(env),"next")'));
  assert.doesNotMatch(html,/KANACHIN TV|テレビ中継モード|window\.fetch\s*=|window\.previewRankingWatch|sample_streamer_|id="broadcast|id="independentTvPreviewCard/);
  for(const token of ['ranking-masthead','large-thumb-patch','v9-kick-appearance','NICO_HEADER_MARKS','officialEventCenterFactory','supportRankingCenterFactory','programGuideFactory','featuredLiveFactory','kickIntelligenceFactory','platformLegendFactory','nicoEventCarouselFactory','liveBulletins','savedLedgerPanel','discoveryQuery'])assert.ok(html.includes(token),token);
  const vm=require('node:vm');
