@@ -11,6 +11,14 @@ assert.equal((await viewerComments353(new Request(url.replace(id,'lvxxx')),io,no
 const failed=await viewerComments353(new Request(url),{...io,cache:{match:async()=>null,put:async()=>{}},comments:async()=>{throw Error('rate-limited');}},now);assert.equal((await failed.json()).status,'unavailable');
 console.log('Public viewer comments: exact active session, cache, bounded sanitized text, no write/post, honest failure PASS');
 
-const limitRows=Array.from({length:45},(_,i)=>({at:now-2000+i,body:'コメント '+i}));const io2={...io,cache:{match:async()=>null,put:async()=>{}},comments:async()=>limitRows};const data2=await(await viewerComments353(new Request(url),io2,now)).json();assert.equal(data2.rows.length,30);assert.equal(data2.refreshMs,15000);assert.equal(data2.rows.at(-1).body,'コメント 44');const kickURL=url.replace('platform=nico&id='+id,'platform=kick&id=testslug');const kd=await(await viewerComments353(new Request(kickURL),{...io2,sessions:async()=>[{p:'kick',id:'testslug',start}]},now)).json();assert.equal(kd.refreshMs,10000);
+const limitRows=Array.from({length:45},(_,i)=>({at:now-2000+i,body:'コメント '+i}));const io2={...io,cache:{match:async()=>null,put:async()=>{}},comments:async()=>limitRows};const data2=await(await viewerComments353(new Request(url),io2,now)).json();assert.equal(data2.rows.length,30);assert.equal(data2.refreshMs,8000);assert.equal(data2.rows.at(-1).body,'コメント 44');const kickURL=url.replace('platform=nico&id='+id,'platform=kick&id=testslug');const kd=await(await viewerComments353(new Request(kickURL),{...io2,sessions:async()=>[{p:'kick',id:'testslug',start}]},now)).json();assert.equal(kd.refreshMs,5000);
 const manual=await viewerComments353(new Request(url),{...io2,sessions:async()=>[],lookup:async()=>({p,id,start})},now);assert.equal((await manual.json()).status,'ok');
 const wrong=await viewerComments353(new Request(url),{...io2,sessions:async()=>[],lookup:async()=>({p,id,start:start-1})},now);assert.equal(wrong.status,404);
+
+const autoURL=kickURL.replace(String(start),'auto');let calls422=0,lookups422=0;
+const autoIO={cache:{match:async()=>null,put:async()=>{}},sessions:async()=>{throw Error('home unavailable');},lookup:async(id,p)=>{lookups422++;assert.equal(id,'testslug');assert.equal(p,'kick');return {p,id,start};},comments:async()=>{calls422++;await new Promise(r=>setTimeout(r,15));return limitRows;}};
+const parallel=await Promise.all(Array.from({length:8},()=>viewerComments353(new Request(autoURL),autoIO,now)));
+assert.equal(calls422,1);assert.equal(lookups422,1);for(const r of parallel){const d=await r.json();assert.equal(d.status,'ok');assert.equal(d.start,start);assert.equal(d.refreshMs,5000);}
+const unavailable=await viewerComments353(new Request(autoURL),{...autoIO,lookup:async()=>null},now);assert.equal(unavailable.status,404);
+const throttled=await viewerComments353(new Request(autoURL),{...autoIO,lookup:async()=>{throw Error('rate-limited');}},now);assert.equal((await throttled.json()).refreshMs,45000);
+console.log('On-demand unranked Kick session, concurrent dedup and upstream backoff PASS');
