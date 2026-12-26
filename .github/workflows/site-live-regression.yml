@@ -1,0 +1,51 @@
+name: Site LIVE and summon regression
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'rankings/viewer-embed-355.mjs'
+      - 'rankings/report-comments.mjs'
+      - 'worker.js'
+      - 'tests/site-watch-347.cjs'
+      - 'tests/viewer-comments-353.mjs'
+      - 'tests/v23-summon.cjs'
+      - '.github/workflows/site-live-regression.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'rankings/viewer-embed-355.mjs'
+      - 'rankings/report-comments.mjs'
+      - 'worker.js'
+      - 'tests/site-watch-347.cjs'
+      - 'tests/viewer-comments-353.mjs'
+      - 'tests/v23-summon.cjs'
+      - '.github/workflows/site-live-regression.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/site-live-browser --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/site-live-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Site LIVE and active-player summon tests
+        run: |
+          NODE_PATH=/tmp/site-live-browser/node_modules node - <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try {
+              await require('./tests/site-watch-347.cjs')(browser);
+              await require('./tests/v23-summon.cjs')(browser);
+              await require('./tests/ranking-badges-192.cjs')(browser);
+            } finally { await browser.close(); }
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
