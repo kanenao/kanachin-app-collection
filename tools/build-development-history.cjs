@@ -1,9 +1,11 @@
 'use strict';
-// Runs only in the deployment checkout. No GitHub API or ranking-server queries.
+// Runs only in the deployment checkout. No ranking-server queries or runtime calls.
 const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const marker=/<!-- DEVELOPMENT_AUTO_START -->[\s\S]*?<!-- DEVELOPMENT_AUTO_END -->/;
 const base='https://github.com/kanenao/kanachin-app-collection/';
+const boundary401='28cd5baa0bff8981d677adb2f83f3029fa953fb8';
+const paths401=['rankings','worker.js','live-ranking-updates/manifest.json','tools','tests','docs','wrangler.jsonc','.github/workflows'];
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function formatDate(value){
  const date=new Date(value);
@@ -11,7 +13,7 @@ function formatDate(value){
  const jst=new Date(date.getTime()+9*3600000).toISOString().slice(0,16).replace('T',' ');
  return jst.replaceAll('-','/');
 }
-function render(html,log,version){
+function render(html,log,version,complete=true){
  if(!marker.test(html)) throw new Error('development history marker missing');
  // Ignore previously generated markup so rebuilding is idempotent.
  const saved=html.replace(marker,'');
@@ -30,19 +32,41 @@ function render(html,log,version){
  }
  let rendered=html.replace(marker,'<!-- DEVELOPMENT_AUTO_START -->'+rows.join('\n')+'<!-- DEVELOPMENT_AUTO_END -->');
  if(/^\d+\.\d+\.\d+$/.test(version))rendered=rendered.replace(/(<b id="developmentStable397">)v\d+\.\d+\.\d+(<\/b>)/,'$1v'+version+'$2');
+ const notice=complete?'':'一部のGit履歴を取得できませんでした。保存済みの履歴を表示しています。全開発履歴リンクから確認できます。';
+ rendered=rendered.replace(/(<p id="developmentCoverage401"[^>]*?)\s*hidden(?=>)/,'$1').replace(/<p id="developmentCoverage401"[^>]*>[\s\S]*?<\/p>/,'<p id="developmentCoverage401" class="muted"'+(complete?' hidden':'')+'>'+notice+'</p>');
  return rendered;
+}
+function collectHistory401(directory=root,boundary=boundary401,fetchUrl=base.slice(0,-1)+'.git'){
+ const git=(args,timeout=12000)=>execFileSync('git',args,{cwd:directory,encoding:'utf8',timeout,maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe'],env:{...process.env,GIT_TERMINAL_PROMPT:'0'}});
+ const reached=()=>{try{git(['merge-base','--is-ancestor',boundary,'HEAD']);return true;}catch{return false;}};
+ const shallow=()=>{try{return git(['rev-parse','--is-shallow-repository']).trim()==='true';}catch{return false;}};
+ let complete=reached();
+ if(!complete&&shallow()){
+  try{
+   // Cloudflare's build checkout can be depth=1. Fetch only the deployed commit's ancestors
+   // from the public repository; do not update the checked-out revision or fetch blob contents.
+   const head=git(['rev-parse','HEAD']).trim();if(!/^[a-f0-9]{40}$/.test(head))throw Error('invalid build revision');
+   git(['fetch','--deepen=128','--no-tags','--filter=blob:none',fetchUrl,head],45000);
+   complete=reached();
+   if(!complete&&shallow()){
+    git(['fetch','--unshallow','--no-tags','--filter=blob:none',fetchUrl,head],90000);
+    complete=reached();
+   }
+  }catch{console.warn('Gitの完全な履歴を取得できないため、取得可能な履歴を使用します。');}
+ }
+ const args=['log','--first-parent','--format=%H%x09%cI%x09%s'];
+ // Exact commit boundary, not clock-based truncation. Include every matching revision.
+ if(complete)args.push(boundary+'..HEAD');else args.push('--since=2026-12-26T08:46:46Z','HEAD');
+ try{return {log:git([...args,'--',...paths401],30000),complete};}
+ catch{return {log:'',complete:false};}
 }
 if(require.main===module){
  const file=path.join(root,'rankings/v23.html'),original=fs.readFileSync(file,'utf8');
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'live-ranking-updates/manifest.json'),'utf8'));
- let log='';
- try {
-  log=execFileSync('git',['log','--first-parent','--max-count=100','--since=2026-12-26T08:46:46Z','--format=%H%x09%cI%x09%s','HEAD','--','rankings','worker.js','live-ranking-updates/manifest.json','tools','wrangler.jsonc'],{cwd:root,encoding:'utf8',timeout:10000,stdio:['ignore','pipe','pipe']});
- } catch(e) {
-  console.warn('Git履歴を取得できないため保存済みの履歴を使用します。');
- }
- const updated=render(original,log,manifest.channel==='stable'?manifest.version:'');
+ const {log,complete}=collectHistory401();
+ if(!complete)console.warn('Development history is partial; static archive retained.');
+ const updated=render(original,log,manifest.channel==='stable'?manifest.version:'',complete);
  if(updated!==original)fs.writeFileSync(file,updated);
  console.log('Development history prepared from checkout; stable '+manifest.version);
 }
-module.exports={render};
+module.exports={render,collectHistory401};
