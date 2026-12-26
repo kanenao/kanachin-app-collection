@@ -1257,6 +1257,7 @@ body[data-platform=nico] #aiOverview380 #extraRows{max-height:none!important;hei
 #extraPanel .game-score-top395>li{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(76px,auto);gap:5px;align-items:center;border-top:1px solid #e6e9ed;padding:4px 0;font-size:12px;min-width:0}
 #extraPanel .game-score-top395>li>span{overflow-wrap:anywhere;min-width:0}
 #extraPanel .game-score-top395>li>strong{text-align:right;color:#21679d;font-size:12px;white-space:nowrap}
+#extraPanel .game-score-history397{padding-top:6px;border-top:1px solid #d9c796;margin-top:6px}#extraPanel .game-score-history397 h6{font-size:12px;margin:0 0 6px;color:#815b12}#extraPanel .game-score-history-line397{display:grid;gap:3px;font-size:10px;color:#667986}#extraPanel .game-score-history-links397{display:flex;flex-wrap:wrap;gap:8px}#extraPanel .game-score-history-links397 a{font-size:11px;color:#175ba0;text-decoration:underline}
 #extraPanel .game-score-kind395>a{display:block;font-size:11px;font-weight:750;color:#175ba0;text-decoration:underline;margin:5px 0}
 
 /* 396: restore the original right-rail position without rolling back event data or all-card visibility. */
@@ -3608,21 +3609,29 @@ function nicoOfficialSupportDisplay368(groups,boards){
  });
 }
 // The official blog publishes a separate GAME score table as dated images.
-// The text preview below is verified only for the exact 12/24 snapshot image.
+// Text previews are verified only against the exact dated snapshot images.
 // A later source image is shown as a new official result, without reusing old values.
 const gameScoreArticle395='https://blog.nicovideo.jp/niconews/17825';
-const gameScoreSnapshot395={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
+const gameScorePrevious1224397={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
  {kind:'total',date:'2026-12-24',stage:'aggregate',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/100oku_chukan-12.png'},
  {kind:'broadcast',date:'2026-12-24',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/465d39a16dbba93bd93309e96fabdfb1.png'},
  {kind:'viewer',date:'2026-12-24',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/51c6f860e4200d3549928fc73537b8a3.png'}
 ]};
-const gameScoreText395={total:{points:94994750110,percent:'949.9%'},broadcast:[['牛脂ちゃん[20]',2637300],['ひとえちゃん',2593800],['ゴリアテ',2375400]],viewer:[['かなb',3070800],['TAN',2915100],['たける♡',2842200]]};
+const gameScorePreviousText1224397={total:{points:94994750110,percent:'949.9%'},broadcast:[['牛脂ちゃん[20]',2637300],['ひとえちゃん',2593800],['ゴリアテ',2375400]],viewer:[['かなb',3070800],['TAN',2915100],['たける♡',2842200]]};
+const gameScoreSnapshot395={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
+ {kind:'total',date:'2026-12-25',stage:'aggregate',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/100oku_chukan-13.png'},
+ {kind:'broadcast',date:'2026-12-25',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/15c45fd08ec8486197f099e9bde501ae.png'},
+ {kind:'viewer',date:'2026-12-25',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/82af88470182dc4d407f8a70888f932a.png'}
+]};
+const gameScoreText395={total:{points:102372583840,percent:'1023.7%'},broadcast:[['fumiya',2769300],['牛脂ちゃん[20]',2637300],['ひとえちゃん',2593800]],viewer:[['げst',3103800],['かなb',3070800],['TAN',2915100]]};
+const gameScoreHistory397=[{snapshot:gameScorePrevious1224397,text:gameScorePreviousText1224397}];
 function gameScoreImage395(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='blog.nicovideo.jp'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/(?:niconews\/)?wp-content\/uploads\/20\d{2}\/\d{2}\/[a-z0-9_-]+\.(png|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}}
 function gameScoreData395(now){
  const live=activeEventFeed266,found=live?.status==='ok'&&safeStamp(live.checkedAt,now)&&now-live.checkedAt<=300000&&Array.isArray(live.scoreboards)?live.scoreboards.find(x=>x?.url===gameScoreArticle395&&x.source===gameScoreSnapshot395.source):null;
- const entries=[],seen=new Set();
- for(const e of Array.isArray(found?.entries)?found.entries:gameScoreSnapshot395.entries){if(!['total','broadcast','viewer'].includes(e?.kind)||seen.has(e.kind)||!/^20\d{2}-\d{2}-\d{2}$/.test(e.date||'')||!['aggregate','interim','final'].includes(e.stage)||!gameScoreImage395(e.imageUrl))continue;seen.add(e.kind);entries.push({kind:e.kind,date:e.date,stage:e.stage,imageUrl:e.imageUrl});}
- return entries.length?{entries,dated:!found}:null;
+ const entries=[],seen=new Set(),known=gameScoreSnapshot395.entries;let dated=!found;
+ for(const e of Array.isArray(found?.entries)?found.entries:[]){if(!['total','broadcast','viewer'].includes(e?.kind)||seen.has(e.kind)||!/^20\d{2}-\d{2}-\d{2}$/.test(e.date||'')||!['aggregate','interim','final'].includes(e.stage)||!gameScoreImage395(e.imageUrl))continue;const saved=known.find(x=>x.kind===e.kind);if(saved&&e.date<saved.date)continue;seen.add(e.kind);entries.push({kind:e.kind,date:e.date,stage:e.stage,imageUrl:e.imageUrl});}
+ for(const e of known)if(!seen.has(e.kind)){entries.push({...e});dated=true;}
+ return entries.length?{entries,dated}:null;
 }
 function gameScoreBoard395(data){
  const root=el('section',null,'game-scoreboard395');root.setAttribute('aria-label','つりっくま公式ゲームスコア');root.append(el('h5','🎣 公式ゲームスコア（ギフトptとは別）'));
@@ -3631,14 +3640,21 @@ function gameScoreBoard395(data){
   const e=data.entries.find(x=>x.kind===kind);if(!e)continue;
   const section=el('section',null,'game-score-kind395');section.dataset.gameScoreKind395=kind;
   section.append(el('h6',labels[kind]+(kind==='total'?'':e.stage==='final'?'｜公式結果':'｜中間結果')),el('small',e.date.replaceAll('-','/')+'時点・公式掲載分','game-score-date395'));
-  const prev=gameScoreSnapshot395.entries.find(x=>x.kind===kind),verified=e.date===prev?.date&&e.imageUrl===prev.imageUrl;
-  if(verified&&kind==='total'){section.append(el('strong',gameScoreText395.total.points.toLocaleString('ja-JP')+' pt','game-score-total395'),el('span','達成率 '+gameScoreText395.total.percent,'game-score-date395'));}
-  else if(verified){const list=el('ol',null,'game-score-top395');for(const [i,[name,points]] of gameScoreText395[kind].entries()){const li=el('li');li.append(el('b',String(i+1)+'位'),el('span',name),el('strong',points.toLocaleString('ja-JP')+' pt'));list.append(li);}section.append(list);}
+  const record=[{snapshot:gameScoreSnapshot395,text:gameScoreText395},...gameScoreHistory397].find(x=>x.snapshot.entries.some(prev=>prev.kind===kind&&prev.date===e.date&&prev.imageUrl===e.imageUrl)),verified=record?.text;
+  if(verified&&kind==='total'){section.append(el('strong',verified.total.points.toLocaleString('ja-JP')+' pt','game-score-total395'),el('span','達成率 '+verified.total.percent,'game-score-date395'));}
+  else if(verified){const list=el('ol',null,'game-score-top395');for(const [i,[name,points]] of verified[kind].entries()){const li=el('li');li.append(el('b',String(i+1)+'位'),el('span',name),el('strong',points.toLocaleString('ja-JP')+' pt'));list.append(li);}section.append(list);}
   else section.append(el('p','更新された公式画像を確認できます。テキスト順位は未確認。','muted'));
   const a=el('a',kind==='total'?'公式累計画像を見る ↗':'公式全順位を見る ↗');a.href=e.imageUrl;a.target='_blank';a.rel='noopener noreferrer';section.append(a);
   root.append(section);
  }
  if(data.dated)root.append(el('p','保存済みの公式掲載分です。最新更新は公式ページを確認してください。','game-score-date395'));
+ const latestDate=data.entries.reduce((d,e)=>e.date>d?e.date:d,'');
+ const history=el('section',null,'game-score-history397');history.append(el('h6','過去の公式掲載分'));
+ for(const record of [{snapshot:gameScoreSnapshot395,text:gameScoreText395},...gameScoreHistory397]){const entry=record.snapshot.entries.find(e=>e.kind==='total');if(!entry||entry.date>=latestDate)continue;
+  const line=el('div',null,'game-score-history-line397');line.append(el('small',entry.date.replaceAll('-','/')+'時点'),el('strong',record.text.total.points.toLocaleString('ja-JP')+' pt'));
+  const links=el('div',null,'game-score-history-links397');for(const e of record.snapshot.entries){const a=el('a',e.kind==='total'?'累計':e.kind==='broadcast'?'放送者':'視聴者');a.href=e.imageUrl;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}line.append(links);history.append(line);
+ }
+ if(history.children.length>1)root.append(history);
  return root;
 }
 function nicoAllEventDisplay390(groups,now){
