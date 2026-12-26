@@ -63,6 +63,19 @@ module.exports=async browser=>{
   await page.waitForURL(base+'/rankings/kouhaku-2026-setlist');
   assert.equal(await page.locator('tbody tr').count(),25);
   assert.equal(await page.locator('.song').count(),50);
+  const performers=page.locator('tbody .name a.performer-link411');
+  assert.equal(await performers.count(),50);
+  const links=await page.locator('tbody tr').evaluateAll(rows=>rows.map(r=>['red','white'].map(t=>r.querySelector('.'+t+' .name a').getAttribute('href'))));
+  assert.deepEqual(links,roster.red.map((id,i)=>['https://www.nicovideo.jp/user/'+id,'https://www.nicovideo.jp/user/'+roster.white[i]]));
+  assert.ok(await performers.evaluateAll(a=>a.every(n=>n.target==='_blank'&&n.rel.includes('noopener'))));
+  assert.equal(await page.locator('.mc a.performer-link411').count(),4);
+  assert.equal(await page.locator('#award a.performer-link411').first().getAttribute('href'),'https://www.nicovideo.jp/user/2162499');
+  if(width===1480){
+   const url='https://www.nicovideo.jp/user/129675752';
+   await page.context().route(url,r=>r.fulfill({contentType:'text/html',body:'<title>公式ユーザーページ</title>'}));
+   const [popup]=await Promise.all([page.waitForEvent('popup'),performers.first().click()]);
+   await popup.waitForURL(url);await popup.close();
+  }
   assert.equal(await page.locator('.point').allTextContents().then(a=>a.reduce((sum,x)=>sum+parseInt(x),0)),39);
   assert.equal(await page.locator('header a.back404').getAttribute('href'),'/rankings/next');
   assert.equal(await page.locator('header a.print').getAttribute('href'),'https://live.nicovideo.jp/watch/lv351700250');
