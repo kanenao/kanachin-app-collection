@@ -4,8 +4,8 @@ module.exports=async browser=>{
  const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),base='https://fixture.local',setlist=fs.readFileSync('rankings/kouhaku-2026-setlist.html','utf8');
  assert.match(fs.readFileSync('worker.js','utf8'),/url\.pathname==='\/rankings\/kouhaku-2026-setlist'/);
  const row=(name,userId,id,more={})=>({home:true,name,userId,id,startedAt:new Date(now-600000).toISOString(),title:'テスト番組',overallScore:100,visitors:20,comments:10,gift:10,advertising:0,...more});
- const nico={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[row('あーちゃん','123','lv123456'),row('かなた','124','lv123457'),row('かなた','125','lv123458'),row('ラグナ','126','lv123459',{live:false}),row('らびる。','127','lv123460',{held:true}),row('贅肉ちゃん','128','lv123461',{programKind:'official'}),row('対象外','129','lv123462')]};
- const kick={...nico,entries:[{...row('あーちゃん','777','kickfixture'),viewers:20}]};
+ const nico={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[row('あーちゃん','62093186','lv123456'),row('かなた','124','lv123457'),row('かなた','125','lv123458'),row('ラグナ','126','lv123459',{live:false}),row('らびる。','127','lv123460',{held:true}),row('贅肉ちゃん','128','lv123461',{programKind:'official'}),row('対象外','129','lv123462'),row('改名後の配信者','129675752','lv123463'),row('ぺるしあ','129675753','lv123464'),row('別IDとの矛盾','140281205','lv123465',{publicProfile:{id:'123456'}}),row('公式放送','44262483','lv123466',{programKind:'official'}),row('チャンネル','134441628','lv123467',{channelId:'1234'})]};
+ const kick={...nico,entries:[{...row('あーちゃん','62093186','kickfixture'),viewers:20}]};
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>{const u=new URL(r.request().url());if(r.request().resourceType()==='media')return r.abort();if(u.pathname==='/rankings/kouhaku-2026-setlist')return r.fulfill({contentType:'text/html',body:setlist});if(u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico,kick}}});if(r.request().resourceType()==='image')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});return r.fulfill({json:{status:'unavailable',rows:[]}});});
@@ -25,9 +25,19 @@ module.exports=async browser=>{
   assert.match(await page.locator('#awardStatus369').innerText(),/掲載名一致 1組/);
   const badge=page.locator('#rows li[data-award-nominee372] .account-line > .award-card369');
   assert.equal(await badge.count(),1);assert.equal(await badge.locator('strong').textContent(),'👑「ニコニコ生放送アワード2026」👑　ノミネート');assert.match(await badge.innerText(),/掲載名一致・ID未確認/);
+  const kohaku=page.locator('#rows .kouhaku-card405');
+  assert.equal(await kohaku.count(),2);
+  assert.deepEqual(await kohaku.evaluateAll(a=>a.map(n=>[n.dataset.team,n.dataset.round]).sort()),[['red','1'],['white','16']]);
+  assert.equal(await page.locator('#rows li[data-compare-id388="lv123463"] .kouhaku-card405').getAttribute('href'),'/rankings/kouhaku-2026-setlist');
+  assert.equal(await page.locator('#rows li[data-compare-id388="lv123464"] .kouhaku-card405').count(),0);
+  assert.equal(await page.locator('#rows li[data-compare-id388="lv123465"] .kouhaku-card405').count(),0);
+  assert.equal(await page.locator('#rows li[data-compare-id388="lv123466"] .kouhaku-card405').count(),0);
+  assert.equal(await page.locator('#rows li[data-compare-id388="lv123467"] .kouhaku-card405').count(),0);
+  const roster=JSON.parse(html.match(/const kouhakuRoster405=Object.freeze\((\{[^\n]+\})\);/)[1]);assert.equal(roster.red.length,25);assert.equal(roster.white.length,25);assert.equal(new Set([...roster.red,...roster.white]).size,50);
   for(const layout of ['horizontal-full','horizontal-compact','vertical-full','vertical-compact']){
    await page.locator('button[data-card-layout="'+layout+'"]').click();
    assert.ok(await badge.isVisible(),layout+' badge visible');
+   assert.ok(await kohaku.evaluateAll(a=>a.every(n=>{const b=n.getBoundingClientRect(),c=n.closest('li').getBoundingClientRect();return b.width>50&&b.left>=c.left-1&&b.right<=c.right+1;})),layout+' kouhaku badge fits');
    assert.ok(await badge.evaluate(n=>{const a=n.closest('li').getBoundingClientRect(),b=n.getBoundingClientRect();return b.width>50&&b.left>=a.left-1&&b.right<=a.right+1;}),layout+' badge fits');
   }
   await page.locator('button[data-card-layout="horizontal-full"]').click();
@@ -35,7 +45,7 @@ module.exports=async browser=>{
   await page.locator('#awardSearch369').fill('秋やぼ');assert.equal(await page.locator('#awardList369 li').innerText(),'秋やぼ');
   await page.locator('#awardSearch369').fill('');await page.locator('#awardLiveOnly369').check();assert.equal(await page.locator('#awardList369 li').count(),1);
   await page.locator('#awardLiveOnly369').uncheck();await page.locator('#rows .award-card369').click();assert.equal(await page.locator('#awardSearch369').inputValue(),'あーちゃん');
-  await page.locator('button[data-platform="kick"]').click();assert.equal(await page.locator('#nicoAward369').isVisible(),false);assert.equal(await page.locator('#rows .award-card369').count(),0);
+  await page.locator('button[data-platform="kick"]').click();assert.equal(await page.locator('#nicoAward369').isVisible(),false);assert.equal(await page.locator('#rows .award-card369').count(),0);assert.equal(await kohaku.count(),0);
   await page.locator('button[data-platform="nico"]').click();assert.equal(await page.locator('#nicoAward369').isVisible(),true);
   await page.locator('#awardSearch369').fill('');await page.clock.fastForward(181000);await page.locator('button[data-platform="kick"]').click();await page.locator('button[data-platform="nico"]').click();
   assert.equal(await page.locator('#awardList369 .award-live369').count(),0);assert.equal(await page.locator('#rows .award-card369').count(),0);assert.match(await page.locator('#awardStatus369').innerText(),/最新取得待ち/);
