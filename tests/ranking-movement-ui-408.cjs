@@ -1,0 +1,22 @@
+'use strict';
+const fs=require('fs'),assert=require('node:assert/strict');
+module.exports=async browser=>{
+ const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),start=new Date(now-60000).toISOString();
+ const row=(id,views)=>({id,name:id,title:id+'番組',startedAt:start,overallScore:views,viewers:views,live:true});
+ let kick={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[row('alpha',100),row('beta',90),row('gamma',80)]},nico={...kick,entries:[{...row('test',10),id:'lv123456',userId:'123',nicoConcurrentEstimate:{value:10,at:now}}]};
+ const roster={status:'ok',sources:[{kind:'kickers',source:'https://kickers.tokyo/members',checkedAt:now,teams:{'キッカーズ':['alpha','beta','gamma'],'キッカーズ2':[],'キッカーズ3':[],'キッカーズマネ':[]}}]};
+ const page=await browser.newPage({viewport:{width:1480,height:700}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(now)});
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico,kick}}});if(u.pathname==='/api/kick-team-rosters')return r.fulfill({json:roster});if(u.pathname==='/api/home-ranking-thumbnail'||r.request().resourceType()==='image')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});return r.fulfill({json:{status:'unavailable',rows:[]}});});
+ await page.goto('https://fixture.test/rankings/next');await page.locator('#rows li').first().waitFor();await page.locator('button[data-platform="kick"]').click();await page.locator('button[data-metric="viewers"]').click();await page.locator('[data-team407="キッカーズ"]').filter({hasText:'(3)'}).waitFor();
+ await page.locator('[data-team407="キッカーズ"]').click();assert.equal(await page.locator('#rows .rank-change').first().innerText(),'—');
+ assert.ok(await page.locator('#rankingNav380').evaluate(n=>n.clientHeight>=270));
+ await page.locator('#rankingCompareToggle388').click();await page.locator('.compare-thumb408 img').first().waitFor();assert.equal(await page.locator('.compare-thumb408 img').count(),3);assert.match(await page.locator('.compare-thumb408 img').first().getAttribute('src'),/home-ranking-thumbnail\?service=kick&id=alpha/);
+ kick={...kick,fetchedAt:new Date(now+11000).toISOString(),entries:[row('beta',120),row('alpha',100),row('gamma',80)]};
+ await page.clock.fastForward(12000);await page.locator('#refresh').click();await page.locator('.compare-move388').filter({hasText:'UP 2位→1位'}).waitFor({timeout:15000});assert.match(await page.locator('.compare-move388').nth(1).innerText(),/DOWN 1位→2位/);assert.match(await page.locator('.compare-move388').nth(2).innerText(),/KEEP 3位→3位/);
+ await page.locator('#rankingCompareToggle388').click();assert.match(await page.locator('#rows .rank-change').first().innerText(),/UP/);
+ await page.locator('[data-ki-metric="raw"]').click();assert.match(await page.locator('.ki-viewer-rank-row .ki-movement').first().innerText(),/UP/);
+ kick={...kick,fetchedAt:new Date(now+23000).toISOString()};await page.clock.fastForward(12000);await page.locator('#refresh').click();
+ await page.locator('.ki-viewer-rank-row .ki-movement').first().filter({hasText:'KEEP'}).waitFor({timeout:15000});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);await page.close();
+ console.log('Team movement UP/DOWN/KEEP, comparison thumbnails, left navigation PASS');
+};
