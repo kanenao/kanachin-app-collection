@@ -5421,7 +5421,7 @@ function paintServerInfo308(d){
  nico.textContent=metric('ニコニコ',n);kick.textContent=metric('Kick',k);arch.textContent=info.archiveReady===true?'保存先：自宅サーバー'+(info.archiveMigrationComplete===true?'':'（旧履歴引継ぎ中）'):'保存先：移行・確認中';updated.textContent='最終集計：'+fmtDate(info.updatedAt||d.snapshotAt)+' JST';
 }
 async function request(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('HTTP');return r.json();}
-const requests=new Map(),snapshots=new Map(),attempts=new Map();
+const requests=new Map(),snapshots=new Map(),attempts=new Map(),fallbackBusy420=new Set(),fallbackDue420=new Map();
 let lastAnalysis=0,lastDesk=0,kickHistoryDue287=0,kickHistoryBusy287=false;
 async function loadGrowthOlder289(){const st=kickGrowthArchive289;if(st.busy||!st.cursor||platform!=='kick')return;st.busy=true;try{const d=await request('/api/kick-growth-archive?before='+encodeURIComponent(st.cursor));mergeGrowthArchive289(d,true,Date.now());}catch{st.error=true;}finally{st.busy=false;if(platform==='kick')requestPaint();}}
 async function updateGrowthHead398(now){
@@ -5467,21 +5467,28 @@ async function update(){
   if(old?.tag)headers['if-none-match']=old.tag;
   let d;
   try{
-   const res=await fetch('/api/home-ranking-data'+(single?'?lite='+p:''),{headers,cache:'no-store',signal:AbortSignal.timeout(9000)});
+   const res=await fetch('/api/home-ranking-data'+(single?'?lite='+p:''),{headers,cache:'no-store',signal:AbortSignal.timeout(18000)});
    if(res.status===304)d=old?.d;
-   else if(res.ok){d=await res.json();snapshots.set(key,{d,tag:res.headers.get('etag')});}
+   else if(res.ok){d=await res.json();if(d?.status==='ok')snapshots.set(key,{d,tag:res.headers.get('etag')});else snapshots.delete(key);}
   }catch{}
   homeChecked316=true;homeReachable316=d?.status==='ok';paintServerInfo308(d);
   const missing=[];
   for(const s of single?[p]:['nico','kick']){
    const home=d?.frames?.[s];
    if(validFrame(home,Date.now())&&!staleFrame(home,Date.now())){homeMissing316.delete(s);frames[s]=liveProfile(home,s);}
-   else{homeMissing316.add(s);if(frames[s]?.home===true)frames[s]={...frames[s],stale:true};missing.push(s);}
+   else{homeMissing316.add(s);const prior=frames[s]?.home===true?{...frames[s],stale:true}:frames[s],held=home?.home===true?{...home,stale:true}:home;frames[s]=liveProfile(selectSharedFrame(held,null,prior,Date.now()),s);missing.push(s);}
   }
+  // Don't hold the home refresh lock while the official fallback is loading.
+  // A late fallback must never overwrite a recovered home frame.
   if(missing.length){
-   requestPaint();let b;
-   try{const res=await fetch('/api/ranking-fallback'+(single?'?service='+p:''),{cache:'no-store',signal:AbortSignal.timeout(28000)});if(res.ok)b=await res.json();}catch{}
-   for(const s of missing){const t=Date.now(),backup=b?.[s],old=frames[s];const prior=old?.home===true?{...old,stale:true}:old;const h=d?.frames?.[s],held=h?.home===true?{...h,stale:true}:h;frames[s]=liveProfile(selectSharedFrame(held,backup,prior,t),s);}
+   requestPaint();
+   if(!fallbackBusy420.has(key)&&Date.now()>=(fallbackDue420.get(key)||0)){
+    fallbackBusy420.add(key);fallbackDue420.set(key,Date.now()+30000);
+    void (async()=>{let b;try{const res=await fetch('/api/ranking-fallback'+(single?'?service='+p:''),{cache:'no-store',signal:AbortSignal.timeout(28000)});if(res.ok)b=await res.json();}catch{}
+     finally{fallbackBusy420.delete(key);}
+     for(const s of missing){if(!homeMissing316.has(s))continue;const t=Date.now(),prior=frames[s];frames[s]=liveProfile(selectSharedFrame(null,b?.[s],prior,t),s);}requestPaint();
+    })();
+   }
   }
  }finally{
   if(!watchOnly&&platform==='kick')void updateKickFollowers286(Date.now());requests.delete(key);by('refresh').disabled=requests.has(single?platform:'all');requestPaint();

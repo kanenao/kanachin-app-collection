@@ -5,14 +5,14 @@ const start=worker.indexOf('async function enhancedHomeRanking(request,ctx,env){
 assert.ok(start>=0&&end>start);
 let now=100000,fetches=0,saved=null,success=true,ttl='',gift=5,padding=0;
 const request=new Request('https://example.com/api/home-ranking-data');
-const ctx=vm.createContext({Request,Response,URL,TextDecoder,TextEncoder,crypto:require('node:crypto').webcrypto,AbortSignal,Date:{now:()=>now},HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>saved?.clone(),put:async(key,value)=>{saved=value.clone();ttl=value.headers.get('cache-control');}}},fetch:async()=>{fetches++;return success?new Response(JSON.stringify({mode:'hybrid-v0.5.99',padding:'x'.repeat(padding)}),{headers:{'content-type':'application/json'}}):new Response(null,{status:503});},json:(value,status=200,cache='no-store')=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':cache}}),enhancedHomeFrames:()=>({status:'ok',checkedAt:now,frames:{nico:{entries:[{id:'lv123',gift}]},kick:{}}}),directHomeWebhook:()=>true,cloudflareOwnsKickWebhook:()=>false});
+const ctx=vm.createContext({Request,Response,URL,TextDecoder,TextEncoder,crypto:require('node:crypto').webcrypto,AbortSignal,Date:{now:()=>now,parse:Date.parse},HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>saved?.clone(),put:async(key,value)=>{saved=value.clone();ttl=value.headers.get('cache-control');}}},fetch:async()=>{fetches++;return success?new Response(JSON.stringify({mode:'hybrid-v0.5.99',padding:'x'.repeat(padding)}),{headers:{'content-type':'application/json'}}):new Response(null,{status:503});},json:(value,status=200,cache='no-store')=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':cache}}),enhancedHomeFrames:()=>({status:'ok',checkedAt:now,frames:{nico:{home:true,status:'ok',stale:false,fetchedAt:'1970-01-01T00:01:40.000Z',entries:[{id:'lv123',gift}]},kick:{home:true,status:'ok',stale:false,fetchedAt:'1970-01-01T00:01:40.000Z',entries:[]}}}),directHomeWebhook:()=>true,cloudflareOwnsKickWebhook:()=>false});
 const fn=vm.runInContext(worker.slice(start,end)+'\nenhancedHomeRanking',ctx);
 (async()=>{
  const run=async()=>{const r=await fn(request,null,{});assert.equal(r.headers.get('cache-control'),'no-store');return r.json();};
- assert.equal((await run()).status,'ok');assert.equal(fetches,1);assert.equal(ttl,'public, max-age=8');
+ assert.equal((await run()).status,'ok');assert.equal(fetches,1);assert.equal(ttl,'public, max-age=900');
  now+=7999;assert.equal((await run()).status,'ok');assert.equal(fetches,1);
  now++;assert.equal((await run()).status,'ok');assert.equal(fetches,2);
- success=false;now+=8000;assert.equal((await run()).status,'unavailable');assert.equal(fetches,3);assert.equal(ttl,'public, max-age=3');
+ success=false;now+=8000;assert.equal((await run()).status,'unavailable');assert.equal(fetches,3);assert.equal(ttl,'public, max-age=900');
  now+=2999;assert.equal((await run()).status,'unavailable');assert.equal(fetches,3);
  success=true;now++;assert.equal((await run()).status,'ok');assert.equal(fetches,4);
  now-=1;assert.equal((await run()).status,'ok');assert.equal(fetches,5,'future cache must not be reused');
@@ -21,12 +21,16 @@ const fn=vm.runInContext(worker.slice(start,end)+'\nenhancedHomeRanking',ctx);
  const first=await fn(opt(),null,{}),tag=first.headers.get('etag');assert.equal(first.status,200);assert.match(tag,/^W\/"[a-f0-9]{64}"$/);assert.equal((await first.json()).frames.nico.entries[0].gift,5);
  now+=8000;const unchanged=await fn(opt(tag),null,{});assert.equal(unchanged.status,304);assert.equal(unchanged.headers.get('x-ranking-checked-at'),String(now));assert.equal(await unchanged.text(),'');
  gift=6;now+=8000;const changed=await fn(opt(tag),null,{});assert.equal(changed.status,200);assert.notEqual(changed.headers.get('etag'),tag);assert.equal((await changed.json()).frames.nico.entries[0].gift,6);
- success=false;now+=8000;const offline=await fn(opt(changed.headers.get('etag')),null,{});assert.equal(offline.status,200);assert.equal((await offline.json()).status,'unavailable');assert.equal(offline.headers.get('etag'),null);
+ success=false;now+=8000;const offline=await fn(opt(changed.headers.get('etag')),null,{});assert.equal(offline.status,200);const held=await offline.json();assert.equal(held.status,'stale');assert.equal(held.frames.nico.stale,true);assert.equal(held.frames.nico.entries[0].gift,6);assert.equal(held.frames.nico.fetchedAt,'1970-01-01T00:01:40.000Z');assert.equal(offline.headers.get('etag'),null);
  // Real home snapshots may slightly exceed the former 2 MiB transport cap.
  success=true;padding=2200000;now+=3000;
  const large=await run();assert.equal(large.status,'ok');
  assert.equal(large.frames.nico.entries[0].gift,6);assert.equal(Object.hasOwn(large,'padding'),false);
  padding=4*1024*1024;now+=8000;assert.equal((await run()).status,'unavailable','oversized payload is still rejected');
  padding=0;now+=3000;assert.equal((await run()).status,'ok','recovery after size rejection');
+ // Repeated failures never advance the observation or permit expired frames.
+ success=false;now+=8000;const stale=await (await fn(opt(),null,{})).json();assert.equal(stale.status,'stale');
+ now+=900001;const expired=await (await fn(opt(),null,{})).json();assert.equal(expired.status,'unavailable');assert.deepEqual(expired.frames,{});assert.equal(ttl,'public, max-age=3');
+ success=true;now+=3000;assert.equal((await run()).status,'ok');
  console.log('Fresh shared edge cache, expiry, short failure cache, recovery, conditional transfer and bounded large snapshots passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

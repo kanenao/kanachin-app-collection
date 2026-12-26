@@ -2111,7 +2111,7 @@ async function checkEnhanced(){
  clearTimeout(enhancedTimer);if(document.hidden||enhancedBusy)return;enhancedBusy=true;
  try{
   const headers={"x-ranking-conditional":"1"};if(homeConditional233?.tag)headers["if-none-match"]=homeConditional233.tag;
-  const res=await fetch("/api/home-ranking-data",{cache:"no-store",headers,signal:AbortSignal.timeout(8000)});
+  const res=await fetch("/api/home-ranking-data",{cache:"no-store",headers,signal:AbortSignal.timeout(18000)});
   const now=Date.now(),tag=res.headers?.get?.("etag")||"";let d;
   if(res.status===304){const stamp=res.headers?.get?.("x-ranking-checked-at");if(!homeConditional233||tag!==homeConditional233.tag||!stamp||!/^\d{1,16}$/.test(stamp))throw Error("conditional response");d={...homeConditional233.data,checkedAt:Number(stamp)};}
   else{if(!res.ok)throw Error("status");d=await res.json();}

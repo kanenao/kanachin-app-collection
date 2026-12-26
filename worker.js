@@ -2919,6 +2919,9 @@ async function enhancedHomeRanking(request,ctx,env){
  if(request.method!=="GET")return json({status:"error"},405);
  // Opt-in conditional transfer: legacy applications still receive ordinary JSON.
  async function deliver(data){
+  // Only browser consumers which explicitly opt in may receive held frames.
+  // Scheduled archive/AI readers must continue seeing an unavailable result.
+  if(data.status==='stale'&&request.headers.get("x-ranking-conditional")!=="1")return json({status:'unavailable',frames:{},checkedAt:data.checkedAt});
   const lite=new URL(request.url).searchParams.get('lite');
   if(lite==='nico'||lite==='kick')data=rankingLite(data,lite);
   if(data.status!=="ok"||request.headers.get("x-ranking-conditional")!=="1")return json(data);
@@ -2933,11 +2936,14 @@ async function enhancedHomeRanking(request,ctx,env){
   }catch{return json(data);}
  }
  const key=new Request(new URL("/__cache/home-ranking-data-r232",request.url));
- // Share a short, validated server snapshot across viewers at the same edge. Failures expire quickly.
- try{const cached=await caches.default.match(key);if(cached){const saved=await cached.json(),age=Date.now()-saved?.checkedAt,ttl=saved?.status==="ok"?8000:3000;if(Number.isFinite(age)&&age>=0&&age<ttl&&(saved.status==="ok"||saved.status==="unavailable"))return deliver(saved);}}catch{}
+ // Keep the edge snapshot for at most 15 minutes, but revalidate on the original
+ // 8s/3s cadence. A failed refresh never promotes stored counts to live counts.
+ let previous=null;
+ const retained420=(saved,now)=>{const frames={};for(const p of ['nico','kick']){const f=saved?.frames?.[p],age=now-Date.parse(f?.fetchedAt);if(f?.home===true&&f.status==='ok'&&Array.isArray(f.entries)&&Number.isFinite(age)&&age>=-30000&&age<=900000)frames[p]={...f,stale:true};}return Object.keys(frames).length?{...saved,status:'stale',frames,checkedAt:now}:null;};
+ try{const cached=await caches.default.match(key);if(cached){const saved=await cached.json(),age=Date.now()-saved?.checkedAt,ttl=saved?.status==="ok"?8000:3000;if(Number.isFinite(age)&&age>=0){if(age<ttl){if(saved.status==="ok"||saved.status==="unavailable")return deliver(saved);if(saved.status==="stale"){const held=retained420(saved,Date.now());if(held)return deliver({...held,checkedAt:saved.checkedAt});}}previous=retained420(saved,Date.now());}}}catch{}
  let result={status:"unavailable",frames:{},checkedAt:Date.now()};
  try{
-  const response=await fetch(HOME_RANKING_ORIGIN+"/api/rankings/compact",{headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
+  const response=await fetch(HOME_RANKING_ORIGIN+"/api/rankings/compact",{headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(12000)});
   if(!response.ok||!response.body||!/^application\/json/i.test(response.headers.get("content-type")||"")){await response.body?.cancel();throw Error("home response");}
   // The compact home snapshot includes accumulated event standings. Allow up to
   // 4 MiB on this fixed first-party route only; continue returning the bounded
@@ -2951,7 +2957,10 @@ async function enhancedHomeRanking(request,ctx,env){
   if(ctx?.exports?.RankingLiveHub&&typeof recordCreatorFrames292==='function'&&result.status==='ok')ctx.waitUntil(recordCreatorFrames292(ctx,result.frames).catch(()=>{}));
 
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
- try{await caches.default.put(key,json(result,200,result.status==="ok"?"public, max-age=8":"public, max-age=3"));}catch{}
+ // The last observation retains its actual fetchedAt; checkedAt only records
+ // the failed attempt. Expired/invalid snapshots disappear even during outages.
+ if(result.status!=="ok"&&previous)result=retained420(previous,Date.now())||result;
+ try{await caches.default.put(key,json(result,200,result.status==="unavailable"?"public, max-age=3":"public, max-age=900"));}catch{}
  return deliver(result);
 }
 

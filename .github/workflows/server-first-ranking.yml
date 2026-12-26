@@ -7,6 +7,7 @@ on:
       - 'tests/server-first-ranking-230.cjs'
       - 'tests/platform-live-start-237.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'tests/home-reconnect-420.cjs'
       - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
@@ -18,6 +19,7 @@ on:
       - 'tests/server-first-ranking-230.cjs'
       - 'tests/platform-live-start-237.cjs'
       - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'tests/home-reconnect-420.cjs'
       - 'tests/ranking-admin-health-234.cjs'
       - 'worker.js'
       - '.github/workflows/server-first-ranking.yml'
@@ -35,6 +37,7 @@ jobs:
       - run: node tests/server-first-ranking-230.cjs
       - run: node tests/platform-live-start-237.cjs
       - run: node tests/home-ranking-edge-cache-232.cjs
+      - run: node tests/home-reconnect-420.cjs
       - run: node tests/ranking-admin-health-234.cjs
       - run: node tests/emergency-316.cjs
       - run: node tests/nico-event-banners-317.cjs
