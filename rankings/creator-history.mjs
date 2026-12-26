@@ -132,6 +132,17 @@ function nextQueries292(html,marker){
   try{out.push(JSON.parse(stream.slice(i,end)));}catch{}
  }return out;
 }
+// Official Kick public VOD listing supplies a per-video thumbnail URL, not a channel avatar.
+// Bind the UUID and frame number in the path to the same verified video record.
+export function kickHistoryThumbnail399(row){
+ const program=row?.id,t=row?.thumbnail,raw=t?.src;
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(program||'')||!Number.isSafeInteger(t?.frame_ms)||t.frame_ms<0||typeof raw!=='string'||raw.length>2000)return null;
+ try{const u=new URL(raw);
+  if(u.protocol!=='https:'||u.hostname!=='web.kick.com'||u.username||u.password||u.port||u.hash||u.pathname!=='/api/v1/videos/'+program+'/thumbnails/'+t.frame_ms+'.jpeg')return null;
+  if(u.search&&!/^\?cwt=[A-Za-z0-9_-]{1,1500}$/.test(u.search))return null;
+  return u.href;
+ }catch{return null;}
+}
 export function kickOfficialHistory292(html,id,handle,now=Date.now()){
  if(!validCreator292('kick',id)||!slug(handle)||typeof html!=='string'||html.length>6000000||!/<\/html\s*>\s*$/i.test(html))return null;
  const canonical=[...html.matchAll(/<link\b[^>]*\brel=["']canonical["'][^>]*>/gi)].map(m=>m[0].match(/\bhref=["']([^"']+)["']/i)?.[1]);
@@ -141,6 +152,6 @@ export function kickOfficialHistory292(html,id,handle,now=Date.now()){
  if(id[0]==='u'&&owner!==id.slice(1)||id[0]==='s'&&id.slice(1)!==handle)return null;
  const d=nextQueries292(html,'{"queryKey":["WebVideo","lists",'+ch.id+']').map(q=>q.state?.data?.data).filter(Array.isArray);if(d.length!==1)return null;
  const rows=[];for(const r of d[0].slice(0,100)){const at=stamp(r.start_time),program=r.id;if(r.status!=='public'||r.channel?.id!==ch.id||r.channel?.slug!==handle||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(program||'')||!Number.isSafeInteger(at)||at<=0||at>now||typeof r.is_live!=='boolean')continue;
-  rows.push({program,title:str(r.title),startedAt:at,live:r.is_live,duration:r.is_live?null:count(r.duration),vodViews:r.is_live?null:count(r.viewer_count),archive:{kind:'kick-vod',state:r.is_live?'live':'public-vod',checkedAt:now},url:'https://kick.com/'+handle+'/videos/'+program});}
+  rows.push({program,title:str(r.title),startedAt:at,live:r.is_live,duration:r.is_live?null:count(r.duration),vodViews:r.is_live?null:count(r.viewer_count),thumbnailUrl:kickHistoryThumbnail399(r),archive:{kind:'kick-vod',state:r.is_live?'live':'public-vod',checkedAt:now},url:'https://kick.com/'+handle+'/videos/'+program});}
  return {name:handle,rows,hasNext:false,source:'Kick公式公開VOD一覧（公開中のみ）'};
 }
