@@ -567,7 +567,7 @@ async function update(force=false){
   try{
    const old=snapshotCache.get(k),headers={'x-ranking-conditional':'1'};
    if(old?.tag)headers['if-none-match']=old.tag;
-   const res=await fetch('/api/home-ranking-data'+(mobileLite?'?lite='+p:''),{cache:'no-store',headers,signal:AbortSignal.timeout(8500)});
+   const res=await fetch('/api/home-ranking-data'+(mobileLite?'?lite='+p:''),{cache:'no-store',headers,signal:AbortSignal.timeout(18000)});
    if(res.status===304)d=old?.data;
    else if(res.ok){d=await res.json();snapshotCache.set(k,{data:d,tag:res.headers.get('etag')});}
   }catch{}
