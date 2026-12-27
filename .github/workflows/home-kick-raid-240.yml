@@ -29,7 +29,7 @@ jobs:
           node <<'NODE'
           const fs=require('fs'),path=require('path'),cp=require('child_process');
           const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
-          const raw=fs.readFileSync('live-ranking-updates/v0.5.240.json'),m={version:'0.5.240',sha256:'323ac7607854809b5330e04bbeaf5df09e613bc6a2d601bad6b63fd10aa3a1f1'};
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.240.json'),m={version:'0.5.240',sha256:'470294be8e68b3bffda8fb076ac9c991d7ed41970b43de42f9a0bab792d5c748'};
           const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
           u.testFiles(dir);
