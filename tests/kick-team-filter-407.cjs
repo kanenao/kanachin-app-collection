@@ -2,9 +2,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 module.exports=async browser=>{
  const html=fs.readFileSync('rankings/v23.html','utf8'),base='https://fixture.local',now=Date.now(),stamp=new Date(now).toISOString();
- const row=(id,viewers)=>({id,name:id,title:id+' 番組',startedAt:new Date(now-60000).toISOString(),overallScore:viewers,viewers,activeUsers:1,activeWindowSeconds:600,rankChange:1,live:true});
+ const ids={nonmember:100,first:101,second:102,second2:103,multi:104,expired:105};const row=(id,viewers)=>({id,viewerBroadcasterId288:ids[id],profilePicture:ids[id]?'https://files.kick.com/images/user/'+ids[id]+'/profile_image/conversion/fixture-medium.webp':undefined,name:id,title:id+' 番組',startedAt:new Date(now-60000).toISOString(),overallScore:viewers,viewers,activeUsers:1,activeWindowSeconds:600,rankChange:1,live:true});
  const frame={status:'ok',home:true,stale:false,fetchedAt:stamp};
- const kick={...frame,entries:[row('nonmember',100),row('first',90),row('second',80),row('second2',70),row('multi',60),row('expired',50)]};
+ const legacy=(id,accountId,teams)=>({source:'legacy-home-reference',slug:id,accountId:String(accountId),teams,observedAt:now,membershipCheckedAt:null});
+ const kick={...frame,entries:[{...row('nonmember',100),kickTeamReference538:legacy('nonmember',100,['無法地帯','キッカーズ'])},{...row('first',90),kickTeamReference538:legacy('first',101,['イルカの輪','ユキッカーズ'])},row('second',80),row('second2',70),row('multi',60),{...row('expired',50),kickTeamReference538:legacy('expired',999,['フラワーズ'])}]};
  const nico={...frame,entries:[{...row('nico',30),id:'lv123456',userId:'123',nicoConcurrentEstimate:{value:30,at:now}}]};
  const sources=[
  {kind:'kickers',source:'https://kickers.tokyo/members',teams:{'キッカーズ':['first'],'キッカーズ2':['second','second2'],'キッカーズ3':[],'キッカーズマネ':['multi']}},
@@ -16,7 +17,7 @@ module.exports=async browser=>{
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico,kick}}});if(u.pathname==='/api/kick-team-rosters')return r.fulfill({json:{status:'partial',sources}});if(r.request().resourceType()==='image')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});return r.fulfill({json:{status:'unavailable',rows:[]}});});
+  await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname==='/rankings/creator')return r.fulfill({contentType:'text/html',body:fs.readFileSync('rankings/creator.html','utf8')});if(u.pathname==='/api/creator-records')return r.fulfill({json:{status:'ok',profile:{name:'first',slug:'first'},rows:[{creator:'u101',slug:'first',program:'first',startedAt:now-60000,lastSeen:now,metrics:{viewers:{last:90}}}],nextCursor:null}});if(u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico,kick}}});if(u.pathname==='/api/kick-team-rosters')return r.fulfill({json:{status:'partial',sources}});if(r.request().resourceType()==='image')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});return r.fulfill({json:{status:'unavailable',rows:[]}});});
   await page.clock.install({time:new Date(now)});await page.goto(base+'/rankings/next');
   const filter=page.locator('#kickTeamFilter407'),tag=n=>page.locator('[data-team407="'+n+'"]'),rows=page.locator('#rows>li');
   assert.equal(await filter.isVisible(),false);
@@ -25,6 +26,8 @@ module.exports=async browser=>{
   assert.equal(await filter.isVisible(),true);assert.equal(await page.locator('#kickTeamTags407 button').count(),10);
   assert.match(await tag('スキッパーズ').innerText(),/—/);
   assert.equal(await rows.count(),6);
+  const refTag=tag('ref:イルカの輪');await refTag.waitFor();assert.match(await refTag.innerText(),/参考 1/);assert.equal(await tag('ref:フラワーズ').isVisible(),false);assert.equal(await rows.filter({has:page.locator('a[href="https://kick.com/expired"]')}).locator('.kick-team-badge.reference').count(),0);
+  await refTag.click();assert.equal(await rows.count(),1);assert.equal(await rows.first().getAttribute('data-compare-id388'),'first');assert.match(await rows.first().locator('.kick-team-badge.reference').innerText(),/イルカの輪.*参考/s);assert.match(await rows.first().locator('.kick-team-badge.official').innerText(),/キッカーズ1軍/);assert.equal(await rows.first().locator('.kick-team-avatar538').count(),2);assert.match(await page.locator('#kickTeamStatus407').innerText(),/所属未確認/);
   await tag('キッカーズ2').click();assert.equal(await rows.count(),2);
   assert.deepEqual(await rows.evaluateAll(a=>a.map(r=>[r.dataset.compareId388,r.dataset.position,r.dataset.overallPosition363])),[['second','1','3'],['second2','2','4']]);
   assert.match(await page.locator('#title').innerText(),/キッカーズ2軍/);
@@ -39,6 +42,7 @@ module.exports=async browser=>{
   await page.locator('button[data-platform="kick"]').click();assert.equal(await filter.isVisible(),true);assert.equal(await rows.count(),1);
   assert.ok(await filter.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'filter overflow '+width);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow '+width);assert.deepEqual(errors,[]);
+  await page.goto(base+'/rankings/creator?platform=kick&id=u101&slug=first');const creator=page.locator('#creatorTeams538');await creator.waitFor();assert.match(await creator.locator('[data-official538]').innerText(),/キッカーズ1軍/);assert.match(await creator.locator('[data-ref538]').innerText(),/イルカの輪.*所属未確認/);assert.equal(await creator.locator('img.creator-team-avatar538').count(),2);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
   await page.close();
  }
  console.log('Kick team tags: official rosters, team order, multi-team, unavailable, search, reset, platform switch, desktop/mobile PASS');
