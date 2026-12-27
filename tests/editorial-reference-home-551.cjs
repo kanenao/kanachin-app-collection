@@ -1,7 +1,9 @@
 'use strict';
 const a=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const stage=process.env.EDITORIAL551_STAGE;if(!stage)throw Error('candidate path required');
-const {createDiskFrameHistory168}=require(path.join(stage,'details.cjs')),dir=fs.mkdtempSync(path.join(os.tmpdir(),'editorial551-'));let now=Date.now(),start=now-600000;
+// The integration server owns open SQLite handles. The parent cleans its private fixture after process exit on Windows.
+if(!process.env.EDITORIAL551_FIXTURE_DIR){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'editorial551-'));try{require('node:child_process').execFileSync(process.execPath,[__filename],{stdio:'inherit',env:{...process.env,EDITORIAL551_FIXTURE_DIR:dir}});}finally{fs.rmSync(dir,{recursive:true,force:true});}process.exit(0);}
+const dir=process.env.EDITORIAL551_FIXTURE_DIR,{createDiskFrameHistory168}=require(path.join(stage,'details.cjs'));let now=Date.now(),start=now-600000;
 process.env.RANKING_DATA_DIR=dir;process.env.RANKING_OFFLINE_TEST='1';
 const {createEditorialSummary551}=require(path.join(stage,'image-relay.cjs')),summary551=createEditorialSummary551({clock:()=>now,dir});
 const store=createDiskFrameHistory168({clock:()=>now,dir,minFree:0,imageType:()=> 'image/png'}),row={id:'lv123456',startedAt:start},other={id:'lv123457',startedAt:start},image=(n,sourceKind)=>({type:'image/png',body:Buffer.from([137,80,78,71,n]),sourceKind});
@@ -23,4 +25,4 @@ try{
  a.equal(out.rows[0].editorialThumb551?.start,start);a.equal(out.rows[0].editorialThumb551?.count,3,'existing output contains official summary');
 
  console.log('Exact candidate SQLite official history counts, source filtering, session/restart, cache and preserved data PASS');
-}finally{store.close();fs.rmSync(dir,{recursive:true,force:true});}
+}finally{store.close();}
