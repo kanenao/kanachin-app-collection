@@ -343,21 +343,26 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     }
 
     await page.locator('button[data-metric="aiArticle"]').click();
-    await page.locator('#editorialRows .desk-article').first().waitFor();
-    assert.match(await page.locator('#editorialRows').innerText(),/AI選出/);
+    await page.locator('#editorialRows .observation-card520').first().waitFor();
+    assert.equal(await page.locator('#editorialRows .desk-article,.paper-article').count(),0);
+    assert.match(await page.locator('#editorialRows').innerText(),/許可済み素材の確認待ち/);
     await page.locator('button[data-metric="recommend"]').click();
     await page.locator('#editorialRows .editorial-card').first().waitFor();
+    assert.match(await page.locator('#editorialRows').innerText(),/評価に使用/);
     await page.locator('button[data-metric="aiNews"]').click();
-    await page.locator('#editorialRows .news-report').first().waitFor();
+    await page.locator('#editorialRows .observation-card520').first().waitFor();
+    assert.equal(await page.locator('#editorialRows .news-report').count(),0,'fixture has no verified comparison interval');
     if(await page.locator('button[data-platform="nico"]').getAttribute('aria-pressed')==='true'){
-     if(width<=850)await page.locator('#editorialRows .ai-more button').first().click();
-     assert.equal(await page.locator('#editorialRows .news-report').count(),frame.entries.length);
+     const more=page.locator('#editorialRows .observations520 button').filter({hasText:'観測カードの続きを表示'});
+     if(await more.count())await more.click();
+     assert.equal(await page.locator('#editorialRows .observation-card520').count(),frame.entries.length);
      await page.locator('#discoveryQuery').fill('lv200018');
-     assert.equal(await page.locator('#editorialRows .news-report').count(),1);
+     assert.equal(await page.locator('#editorialRows .observation-card520').count(),1);
      await page.locator('#discoveryQuery').fill('');
     }
     await page.locator('button[data-metric="aiPaper"]').click();
-    await page.locator('#editorialRows .paper-article').first().waitFor();
+    await page.locator('#editorialRows .observation-card520').first().waitFor();
+    assert.equal(await page.locator('#editorialRows .paper-article').count(),0);
     assert.doesNotMatch(await page.locator('#editorialRows').innerText(),/管理者確認済み|1970年/);
     const b=await geometry();console.log('AI newspaper bounds',b);assert.ok(b[0]<=width+1,'paper overflow');
    };
