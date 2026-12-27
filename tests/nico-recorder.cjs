@@ -9,12 +9,12 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nico-local-'));
 const now=Math.floor(Date.now()/1000)*1000,start=now-600000;
 let tick=now,capacity=70,engine,server,programs;
 const c={enabled:true,authorized:true,targets:'all',quality:'worst',limit:3,reserve:20};
-const setup={dir,comments,clock:()=>tick,check:async()=>[],space:()=>capacity};
+const setup={dir,comments,clock:()=>tick,check:async()=>[],headroom:()=>3,space:()=>capacity};
 const id='lv100000';
 const defer=()=>new Promise(r=>setImmediate(r));
 async function test(){
  new Function(html.split('<script>')[1].split('</script>')[0]);
- const archive=require('../live-ranking-updates/v0.5.233.json').files['image-relay.cjs'];
+ const archive=require('../live-ranking-updates/v0.5.234.json').files['image-relay.cjs'];
  const pos=archive.indexOf('const archive446=(()=>{'),end=archive.indexOf('module.exports.archive446=archive446;',pos);
  const index=new Function('require','__dirname',archive.slice(pos,end)+';return archive446;')(require,dir).build({dir,clock:()=>tick});
  const broadcasts=Array.from({length:157},(_,i)=>({id:'lv'+(100000+i),title:'テスト番組 '+i,provider:'配信者',kind:'community',profileKind:'community',profileId:String(i+120),start}));
@@ -26,7 +26,7 @@ async function test(){
   programWatch:{condition:{needLogin:false,...condition}},site:{relive:{webSocketUrl:'wss://a.live2.nicovideo.jp/watch/'+id}}}).replaceAll('"','&quot;')+'"></script>';
  assert(publicLive(watch(),broadcasts[0],comments));
  for(const bad of [watch({isPrivate:true}),watch({status:'ENDED'}),watch({isMemberOnly:true}),watch({isPaid:true}),watch({isEncrypted:true}),watch({nicoliveProgramId:'lv444444'}),watch({beginTime:start}),watch({},{needLogin:true}),watch({},{needTicket:true}),watch({},{canWatch:false})])assert(!publicLive(bad,broadcasts[0],comments));
- for(const params of [{limit:0},{limit:1.2},{authorized:false},{targets:'http://x/'},{targets:'../lv12345'},{reserve:0},{quality:'--output=/tmp'}])assert.throws(()=>config({...c,...params}));
+ for(const params of [{limit:0},{limit:5601},{limit:1.2},{authorized:false},{targets:'http://x/'},{targets:'../lv12345'},{reserve:0},{quality:'--output=/tmp'}])assert.throws(()=>config({...c,...params}));
  assert(allowed(broadcasts[0],config({...c,targets:'user:120'})));
  assert(!allowed(broadcasts[0],config({...c,targets:'ch120'})));
  const started=[],stopped=[],seen=[];
@@ -55,6 +55,25 @@ async function test(){
  await engine.close();capacity=80;
  engine=createEngine({...setup,verify:async()=>false,record,sample});assert.equal(list().settings.enabled,true);
  engine.save({enabled:false});assert.equal(list().settings.enabled,false);
+ // 601 visible live programs, simulated jobs and a full round of comments.
+ await engine.close();
+ const moreIndex=new Function('require','__dirname',archive.slice(pos,end)+';return archive446;')(require,dir).build({dir,clock:()=>tick});
+ moreIndex.observe(Array.from({length:446},(_,i)=>({...broadcasts[0],id:'lv'+(101000+i)})),tick);
+ moreIndex.close();
+ const sampleSet=new Set();let memory=0;
+ engine=createEngine({...setup,verify:async()=>true,record,headroom:()=>memory,
+  sample:async row=>{sampleSet.add(row.id);return [{body:'ok',at:tick,key:'c'.repeat(64)}]}});
+ engine.save({...c,limit:5600});await engine.tick();await defer();
+ assert.equal(list().targets,601);assert.equal(list().recording,0);assert.match(list().warning,/メモリ/);
+ memory=3;
+ for(let i=0;i<315;i++){
+  tick+=3000;
+  if(i%40===0)programs.prepare('UPDATE programs SET lastSeen=? WHERE end IS NULL').run(tick);
+  await engine.tick();await defer();
+  if(i===0){assert.equal(list().recording,3);assert.equal(list().pending,598);}
+ }
+ assert.equal(list().recording,601);assert.equal(list().pending,0);assert.equal(sampleSet.size,601);
+ engine.save({enabled:false});await defer();assert.equal(list().running,0);
  const db=new DatabaseSync(path.join(dir,'nico-local-recording-index-v1.sqlite'));
  const dest=path.join(dir,'nico-local-recording-archive');
  const input=()=>cp.spawn('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc2=size=320x180:rate=12','-f','lavfi','-i','anullsrc=r=44100:cl=mono','-t','5','-g','12','-c:v','libx264','-preset','ultrafast','-c:a','aac','-f','mpegts','pipe:1']);
@@ -87,6 +106,6 @@ async function test(){
  assert.equal(json.clips.length,3);assert(!JSON.stringify(json).includes(dir));
  fs.unlinkSync(file);fs.symlinkSync(path.join(dir,'nico-program-archive-v1.sqlite'),file);
  assert.equal((await req('/video/'+clips[0].key)).status,404);
- console.log('PASS opt-in, 156 live candidates, eligibility, concurrency, stop/retry, low disk, comments, restart, FFmpeg audio+video, ranges, localhost privacy');
+ console.log('PASS opt-in, 156 live candidates + 601 simulated recordings and comment coverage, low-memory pause, eligibility, concurrency, stop/retry, low disk, comments, restart, FFmpeg audio+video, ranges, localhost privacy');
 }
 test().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{server?.close();await engine?.close();programs?.close();fs.rmSync(dir,{recursive:true,force:true});});

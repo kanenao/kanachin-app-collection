@@ -1,7 +1,7 @@
 'use strict';
 // Usage from the repository root: node rankings/build-nico-recorder.cjs <staging directory beneath the unmodified v0.4.7 server>
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const out=path.resolve(process.argv[2]),version='0.5.233';
+const out=path.resolve(process.argv[2]),version='0.5.234';
 const original=fs.readFileSync('live-ranking-updates/v0.5.232.json');
 assert.equal(crypto.createHash('sha256').update(original).digest('hex'),'a5b1c4c69fe50c653ed79c0d344a8101ec23a387b7487086b18feb5c75b2fc54');
 const {files}=JSON.parse(original);
