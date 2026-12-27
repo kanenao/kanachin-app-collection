@@ -1,0 +1,19 @@
+name: Ranking platform address regression
+on:
+  pull_request:
+    paths: ['worker.js','rankings/v23.html','rankings/ranking-platform-route-541.mjs','tests/ranking-platform-route-541.cjs','.github/workflows/ranking-platform-route-541.yml']
+  push:
+    branches: [main]
+    paths: ['worker.js','rankings/v23.html','rankings/ranking-platform-route-541.mjs','tests/ranking-platform-route-541.cjs','.github/workflows/ranking-platform-route-541.yml']
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/ranking541 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/ranking541/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/ranking541/node_modules node tests/ranking-platform-route-541.cjs

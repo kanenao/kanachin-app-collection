@@ -1795,6 +1795,14 @@ body[data-ranking-metric="aiArticle"] #editorialRows{background:transparent;padd
 })();
 </script>
 <script id="ranking-next-core">
+function rankingRoutePlatform541(input){
+ try{const u=new URL(input),m=/^\/rankings\/next\/(niconico|nico|kick)\/?$/.exec(u.pathname),q=u.searchParams.get('platform');return m?(m[1]==='kick'?'kick':'nico'):q==='kick'?'kick':q==='nico'||q==='niconico'?'nico':null;}catch{return null;}
+}
+const rankingPlatformPath541=p=>'/rankings/next/'+(p==='kick'?'kick':'niconico');
+function rankingCanonicalClient541(input){
+ const p=rankingRoutePlatform541(input);
+ return 'https://kanachin-app-collection.kanenao0224.workers.dev'+(p?rankingPlatformPath541(p):'/rankings/next');
+}
 const METRICS={ai:'AI総合',recommend:'AIおすすめ配信',aiArticle:'AI記事',aiNews:'AIニュース速報',aiPaper:'AI新聞',momentum:'総合勢い',hot:'急上昇（総合順位の前回比較）',viewers:'同時視聴',active:'アクティブ',followers:'フォロワー数',gift:'番組ギフトpt',giftUsage:'🎁総ギフト',listenerGift:'🎁総合リスナーが送ったギフトランキング',ad:'番組ニコニ広告pt',revenue:'累計ギフト・収益',adTotal:'累計ニコニ広告',events:'公式イベント',overview:'イベント・収益一覧',programGuide:'電子番組表'};
 const number=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
 const delta=v=>Number.isSafeInteger(v)?v:null;
@@ -2926,7 +2934,7 @@ function crossRanks364(frame,p,now,kind,badges,ended,aiPoints){
 }
 function discoveryFilter(row,p,query,only,keys){return discoveryMatches(row,query)&&(!only||keys.has(favoriteKey(p,row.id)));}
 </script><script id="ranking-next-ui">
-(()=>{const by=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};let platform='nico',metric='ai',frames={},busy=false,lastAttempt=0,lastPaint='',openDetails=new Set(),aiDoc=null,publicAi=null,aiKey='',lastAiPaint='',extraCache=new Map(),extraBusy=new Set(),extraLast=new Map(),extraSig='',editorialSig='',spotlightSig='',bulletinPaused=false,bulletinSig='',bulletinCache=new Map(),bulletinHistory=new Map(),bulletinBusy=new Set(),bulletinLast=new Map(),tvPrevious=new Map(),metricPrevious=new Map(),followerPrevious=new Map(),followerData=new Map(),followerStorageSig='',followerPeriod=24,rankingPeriod=0,periodHistory=new Map(),periodHistorySig='',supportHistory=new Map(),supportHistorySig='',supportPeriod=24,aiPeriodHistory=new Map(),periodMoveHistory=new Map(),sideAvatarIndex=new Map(),sideAvatarSig='',query='',favoritesOnly=false,favorites=new Set();try{favorites=new Set(normalizeFavorites(JSON.parse(localStorage.getItem('kanachin-ranking-favorites-v1')||'[]')));}catch{}
+(()=>{const by=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};let platform=rankingRoutePlatform541(location.href)||'nico',metric='ai',frames={},busy=false,lastAttempt=0,lastPaint='',openDetails=new Set(),aiDoc=null,publicAi=null,aiKey='',lastAiPaint='',extraCache=new Map(),extraBusy=new Set(),extraLast=new Map(),extraSig='',editorialSig='',spotlightSig='',bulletinPaused=false,bulletinSig='',bulletinCache=new Map(),bulletinHistory=new Map(),bulletinBusy=new Set(),bulletinLast=new Map(),tvPrevious=new Map(),metricPrevious=new Map(),followerPrevious=new Map(),followerData=new Map(),followerStorageSig='',followerPeriod=24,rankingPeriod=0,periodHistory=new Map(),periodHistorySig='',supportHistory=new Map(),supportHistorySig='',supportPeriod=24,aiPeriodHistory=new Map(),periodMoveHistory=new Map(),sideAvatarIndex=new Map(),sideAvatarSig='',query='',favoritesOnly=false,favorites=new Set();try{favorites=new Set(normalizeFavorites(JSON.parse(localStorage.getItem('kanachin-ranking-favorites-v1')||'[]')));}catch{}
 try{const raw=localStorage.getItem('kanachin-follower-history-v1');if(raw&&raw.length<=2000000)followerPrevious=restoreFollowerHistory(JSON.parse(raw),Date.now());followerPeriod=normalizeFollowerPeriod(localStorage.getItem('kanachin-follower-period-v1'));}catch{}
 try{const raw=localStorage.getItem('kanachin-period-history-v1');if(raw&&raw.length<=4000000)periodHistory=restorePeriodHistory(JSON.parse(raw),Date.now());rankingPeriod=normalizeRankingPeriod(localStorage.getItem('kanachin-ranking-period-v1'));}catch{}
 try{const raw=localStorage.getItem('kanachin-support-period-v1');if(raw&&raw.length<=3000000)supportHistory=restoreSupportPeriod(JSON.parse(raw),Date.now());supportPeriod=normalizeFollowerPeriod(localStorage.getItem('kanachin-support-period-choice-v1'));}catch{}
@@ -3097,7 +3105,7 @@ function siteWatchCloseFrame347(){
 function siteWatchClose347(){
  const only=document.body.dataset.siteWatchPopout347==='true';siteWatchCloseFrame347();siteWatchState347=null;if(siteWatch347)siteWatch347.panel.hidden=true;
  document.body.removeAttribute('data-site-watch-active347');summonRelocate352();
- if(only){document.body.removeAttribute('data-site-watch-popout347');try{history.replaceState(null,'',location.pathname);}catch{}paint();void update();}
+ if(only){document.body.removeAttribute('data-site-watch-popout347');try{history.replaceState(null,'',rankingPlatformPath541(platform));}catch{}syncRankingCanonical541();paint();void update();}
 }
 let siteWatchCheck355=null;
 function siteWatchAddress355(raw){
@@ -3442,7 +3450,7 @@ const searchByView534=new Map();
 function searchScope534(p,m){return p+'|'+(isEditorial(m)?m:'rank');}
 function rememberSearch534(){searchByView534.set(searchScope534(platform,metric),query);}
 function restoreSearch534(explicit){query=typeof explicit==='string'?explicit:(searchByView534.get(searchScope534(platform,metric))||'');by('discoveryQuery').value=query;}
-function selectMetric534(next,explicit){rememberSearch534();metric=next;restoreSearch534(explicit);}
+function selectMetric534(next,explicit){rememberSearch534();metric=next;restoreSearch534(explicit);rememberMetricRoute541();}
 function openEditorial534(kind,id){selectMetric534(kind,id||'');favoritesOnly=false;by('favoritesOnly').checked=false;paint();by('aiEditorial').scrollIntoView({block:'start'});}
 function openPaper(id){openEditorial534('aiPaper',id);}
 function openArticle534(id){openEditorial534('aiArticle',id);}
@@ -6340,7 +6348,43 @@ async function update(){
   if(!watchOnly&&platform==='kick')void updateKickFollowers286(Date.now());requests.delete(key);by('refresh').disabled=requests.has(single?platform:'all');requestPaint();
  }
 }
-for(const b of document.querySelectorAll('button[data-platform]'))b.addEventListener('click',()=>{rememberSearch534();platform=b.dataset.platform;giftUsagePlatform339=platform;giftUsagePage339=1;giftUsageLimit338=50;giftUsageSort338='count';if(platform==='kick')summonStopV23();if(platform==='kick'&&['gift','ad','adTotal'].includes(metric))metric='ai';restoreSearch534();paint();void update();});
-for(const b of document.querySelectorAll('button[data-metric]'))b.addEventListener('click',()=>{selectMetric534(b.dataset.metric);paint();void update();});by('openRecommend').addEventListener('click',()=>{selectMetric534('recommend');paint();void update();});by('openAiNews').addEventListener('click',()=>{selectMetric534('aiNews');paint();void update();});by('openAiPaper').addEventListener('click',()=>{selectMetric534('aiPaper');paint();void update();});by('discoveryQuery').addEventListener('input',()=>{query=by('discoveryQuery').value;paint();});by('nicoProgramType362').addEventListener('change',()=>{const v=by('nicoProgramType362').value;nicoProgramFilter362=Object.hasOwn(PROGRAM_TYPES362,v)&&(!festivalKinds424.includes(v)||festivalDay424(Date.now()))?v:'all';paint();});by('discoveryClear').addEventListener('click',()=>{nicoProgramFilter362='all';kickTeamFilter407='all';query='';by('discoveryQuery').value='';favoritesOnly=false;by('favoritesOnly').checked=false;paint();});by('favoritesOnly').addEventListener('change',()=>{favoritesOnly=by('favoritesOnly').checked;paint();});by('bulletinPause').addEventListener('click',()=>{bulletinPaused=!bulletinPaused;if(bulletinPaused)summonStopV23();by('bulletinPause').textContent=bulletinPaused?'再開':'一時停止';by('bulletinPause').setAttribute('aria-pressed',String(bulletinPaused));by('bulletinStatus').textContent=bulletinPaused?'表示一時停止中':'再取得中';if(!bulletinPaused){bulletinSig='';paintBulletins(Date.now());void updateBulletins();}});by('allEvents257').onclick=()=>{metric='events';paint();by('title').scrollIntoView({block:'start'});void update();};by('refresh').addEventListener('click',()=>{if(metric==='listenerGift')void loadListener377(true);attempts.clear();deckDue=0;campaignDue259=0;bulletinLast.clear();extraLast.clear();void update();});let importGeneration=0;by('aiCoverage').addEventListener('change',()=>{aiKey=by('aiCoverage').value;paint();});by('aiClear').addEventListener('click',()=>{importGeneration++;aiDoc=null;aiKey='';by('aiFile').value='';by('aiRows').replaceChildren();by('aiCoverage').replaceChildren();delete by('aiCoverage').dataset.sig;by('aiImportStatus').textContent='未読込';paint();});by('aiFile').addEventListener('change',async()=>{const g=++importGeneration,file=by('aiFile').files?.[0];aiDoc=null;aiKey='';by('aiRows').replaceChildren();paint();if(!file)return;try{if(file.size>8*1024*1024)throw Error();const doc=JSON.parse(await file.text());if(g!==importGeneration)return;if(doc?.publication!=='review-required'||!Array.isArray(doc.drafts)||doc.drafts.length>150)throw Error();aiDoc=doc;metric='ai';paint();}catch{if(g===importGeneration){by('aiImportStatus').textContent='読込失敗：AI下書きJSONを確認してください';}}});setInterval(()=>{const now=Date.now(),watchOnly=document.body.dataset.siteWatchPopout347==='true',key=small||watchOnly?platform:'all',interval=watchOnly?30000:small?15000:10000;if(!document.hidden&&!requests.has(key)&&now-(attempts.get(key)||0)>=interval)void update();},1000);setInterval(()=>updateDurations272(),1000);setInterval(()=>{if(syncFestivalProgramOptions424(Date.now()))paint();},1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)summonStopV23();else{updateDurations272();void update();}});summonSetup328();summonSetup328();siteWatchInit347();const listenerInitial377=new URLSearchParams(location.search);if(listenerInitial377.get("metric")==="listenerGift"){platform=listenerInitial377.get("platform")==="kick"?"kick":"nico";metric="listenerGift";}paint();void update();
+function syncRankingCanonical541(){
+ const href=rankingCanonicalClient541(location.href);let link=document.head.querySelector('link[rel="canonical"]');if(!link){link=document.createElement('link');link.rel='canonical';document.head.append(link);}if(link.href!==href)link.href=href;
+}
+function routeWatchOnly541(){return new URLSearchParams(location.search).get('watchOnly')==='1';}
+function rememberMetricRoute541(){
+ if(routeWatchOnly541())return;
+ try{const u=new URL(location.href);if(metric==='listenerGift')u.searchParams.set('metric','listenerGift');else if(u.searchParams.get('metric')==='listenerGift')u.searchParams.delete('metric');
+  history.replaceState({...history.state,rankingMetric541:metric},'',u.pathname+u.search+u.hash);
+ }catch{}syncRankingCanonical541();
+}
+function applyRankingPlatform541(next,write=false,metricOverride=null){
+ if(!['nico','kick'].includes(next))return;
+ const oldPlatform=platform,oldMetric=metric;
+ if(oldPlatform!==next||metricOverride!==null){rememberSearch534();platform=next;giftUsagePlatform339=platform;giftUsagePage339=1;giftUsageLimit338=50;giftUsageSort338='count';
+  if(typeof metricOverride==='string'&&Object.hasOwn(METRICS,metricOverride))metric=metricOverride;
+  if(platform==='kick'){summonStopV23();if(['gift','ad','adTotal'].includes(metric))metric='ai';}
+  restoreSearch534();
+ }
+ if(write&&!routeWatchOnly541()){
+  try{
+   const u=new URL(location.href);u.pathname=rankingPlatformPath541(next);u.searchParams.delete('platform');if(metric==='listenerGift')u.searchParams.set('metric','listenerGift');else if(u.searchParams.get('metric')==='listenerGift')u.searchParams.delete('metric');
+   history.replaceState({...history.state,rankingMetric541:oldMetric},'',location.href);
+   const path=u.pathname+u.search+u.hash;
+   if(path!==location.pathname+location.search+location.hash)history.pushState({rankingMetric541:metric},'',path);else history.replaceState({...history.state,rankingMetric541:metric},'',path);
+  }catch{}
+ }syncRankingCanonical541();paint();void update();
+}
+window.addEventListener('popstate',e=>{
+ if(routeWatchOnly541())return;
+ const next=rankingRoutePlatform541(location.href)||'nico',q=new URLSearchParams(location.search),m=q.get('metric')==='listenerGift'?'listenerGift':typeof e.state?.rankingMetric541==='string'&&Object.hasOwn(METRICS,e.state.rankingMetric541)?e.state.rankingMetric541:'ai';
+ applyRankingPlatform541(next,false,m);
+});
+for(const b of document.querySelectorAll('button[data-platform]')){
+ b.dataset.rankingPath541=rankingPlatformPath541(b.dataset.platform);b.title='共有URL：'+b.dataset.rankingPath541;
+ b.addEventListener('click',()=>applyRankingPlatform541(b.dataset.platform,true));
+}
+
+for(const b of document.querySelectorAll('button[data-metric]'))b.addEventListener('click',()=>{selectMetric534(b.dataset.metric);paint();void update();});by('openRecommend').addEventListener('click',()=>{selectMetric534('recommend');paint();void update();});by('openAiNews').addEventListener('click',()=>{selectMetric534('aiNews');paint();void update();});by('openAiPaper').addEventListener('click',()=>{selectMetric534('aiPaper');paint();void update();});by('discoveryQuery').addEventListener('input',()=>{query=by('discoveryQuery').value;paint();});by('nicoProgramType362').addEventListener('change',()=>{const v=by('nicoProgramType362').value;nicoProgramFilter362=Object.hasOwn(PROGRAM_TYPES362,v)&&(!festivalKinds424.includes(v)||festivalDay424(Date.now()))?v:'all';paint();});by('discoveryClear').addEventListener('click',()=>{nicoProgramFilter362='all';kickTeamFilter407='all';query='';by('discoveryQuery').value='';favoritesOnly=false;by('favoritesOnly').checked=false;paint();});by('favoritesOnly').addEventListener('change',()=>{favoritesOnly=by('favoritesOnly').checked;paint();});by('bulletinPause').addEventListener('click',()=>{bulletinPaused=!bulletinPaused;if(bulletinPaused)summonStopV23();by('bulletinPause').textContent=bulletinPaused?'再開':'一時停止';by('bulletinPause').setAttribute('aria-pressed',String(bulletinPaused));by('bulletinStatus').textContent=bulletinPaused?'表示一時停止中':'再取得中';if(!bulletinPaused){bulletinSig='';paintBulletins(Date.now());void updateBulletins();}});by('allEvents257').onclick=()=>{metric='events';paint();by('title').scrollIntoView({block:'start'});void update();};by('refresh').addEventListener('click',()=>{if(metric==='listenerGift')void loadListener377(true);attempts.clear();deckDue=0;campaignDue259=0;bulletinLast.clear();extraLast.clear();void update();});let importGeneration=0;by('aiCoverage').addEventListener('change',()=>{aiKey=by('aiCoverage').value;paint();});by('aiClear').addEventListener('click',()=>{importGeneration++;aiDoc=null;aiKey='';by('aiFile').value='';by('aiRows').replaceChildren();by('aiCoverage').replaceChildren();delete by('aiCoverage').dataset.sig;by('aiImportStatus').textContent='未読込';paint();});by('aiFile').addEventListener('change',async()=>{const g=++importGeneration,file=by('aiFile').files?.[0];aiDoc=null;aiKey='';by('aiRows').replaceChildren();paint();if(!file)return;try{if(file.size>8*1024*1024)throw Error();const doc=JSON.parse(await file.text());if(g!==importGeneration)return;if(doc?.publication!=='review-required'||!Array.isArray(doc.drafts)||doc.drafts.length>150)throw Error();aiDoc=doc;metric='ai';paint();}catch{if(g===importGeneration){by('aiImportStatus').textContent='読込失敗：AI下書きJSONを確認してください';}}});setInterval(()=>{const now=Date.now(),watchOnly=document.body.dataset.siteWatchPopout347==='true',key=small||watchOnly?platform:'all',interval=watchOnly?30000:small?15000:10000;if(!document.hidden&&!requests.has(key)&&now-(attempts.get(key)||0)>=interval)void update();},1000);setInterval(()=>updateDurations272(),1000);setInterval(()=>{if(syncFestivalProgramOptions424(Date.now()))paint();},1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)summonStopV23();else{updateDurations272();void update();}});summonSetup328();summonSetup328();siteWatchInit347();const listenerInitial377=new URLSearchParams(location.search);if(!routeWatchOnly541()&&listenerInitial377.get("metric")==="listenerGift")metric="listenerGift";giftUsagePlatform339=platform;rememberMetricRoute541();syncRankingCanonical541();paint();void update();
 })();
 </script></body></html>
