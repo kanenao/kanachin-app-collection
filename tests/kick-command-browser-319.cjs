@@ -39,6 +39,21 @@ module.exports=async function(browser){
    await raid.getByText('target',{exact:true}).waitFor({timeout:10000});assert.match(await rail.innerText(),/チャット購読 1\/1番組/);
    assert.equal(await rail.locator('.ki-command-section319').count(),0,'same routes not repeated on right rail');
    assert.equal(await rail.locator('.raid-compact-feed543').count(),1);
+   // Test actual inherited foreground/background pairs, including dark device preference.
+   for(const colorScheme of ['light','dark']){
+    await page.emulateMedia({colorScheme});
+    const contrast=await rail.evaluate(root=>{
+     const rgb=s=>{const n=s.match(/[\\d.]+/g)?.map(Number);return n&&n.length>=3?n:null;};
+     const l=rgb=>rgb.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((r,v,i)=>r+v*[.2126,.7152,.0722][i],0);
+     const background=n=>{while(n){const c=rgb(getComputedStyle(n).backgroundColor);if(c&&c[3]!==0)return c;n=n.parentElement;}return [255,255,255];};
+     const selectors=['.raid-compact-head543 h3','.raid-compact-head543 small','.raid-compact-count543 b','.raid-compact-count543 small','.raid-compact-actions543 button','.raid-compact-coverage543','.raid-compact-fold543>summary','.raid-compact-feed543 .raid-person398','.raid-compact-feed543 .raid-arrow499','.kick-ban-status510 h3','.kick-ban-status510 p','.kick-ban-status510 a','.kick-ban-badge510'];
+     return selectors.flatMap(selector=>[...root.querySelectorAll(selector)].filter(n=>n.getClientRects().length).map(n=>{const fg=rgb(getComputedStyle(n).color),bg=background(n),levels=[l(fg),l(bg)].sort((a,b)=>a-b);return {selector,ratio:(levels[1]+.05)/(levels[0]+.05)};}));
+    });
+    assert.ok(contrast.some(x=>x.selector==='.raid-compact-head543 h3'));
+    assert.deepEqual(contrast.filter(x=>x.ratio<4.5),[],colorScheme+' readable raid rail');
+    assert.ok(await rail.locator('.raid-compact-head543').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'heading overflow');
+   }
+
    await raid.getByText('smalltarget',{exact:true}).waitFor();await raid.getByText('startupconfirmed',{exact:true}).waitFor();
    await raid.getByText('historytarget',{exact:true}).waitFor({timeout:15000});assert.equal(await raid.locator('[data-raid-evidence398="command"]').count(),4);assert.equal(historyCalls,1);
    const route=raid.locator('.raid-command-route507');await route.getByText('identifiedwithoutgrowth',{exact:true}).waitFor();assert.equal(await route.count(),1);assert.match(await route.innerText(),/本人・宛先照合済み.*視聴者増加・実行・移動人数は未確認/s);assert.equal(await route.locator('.ki-gain366').count(),0);assert.equal(await route.getByText('宛先不明',{exact:true}).count(),0);assert.equal(await route.getByText('other',{exact:true}).count(),0);
