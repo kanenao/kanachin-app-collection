@@ -17,17 +17,17 @@ export function normalizeKickBansRecent515(value,now=Date.now()){
 }
 export function createKickBansReference515({fetcher=fetch,clock=Date.now}={}){
  let pending=null,doc=null,due=0;
- const unavailable=()=>({status:'unavailable',source:SOURCE,official:false,checkedAt:clock(),rows:[]});
+ const unavailable=(reason='network',upstreamStatus=null)=>({status:'unavailable',source:SOURCE,official:false,checkedAt:clock(),reason,...(Number.isSafeInteger(upstreamStatus)?{upstreamStatus}:{}),rows:[]});
  async function refresh(){
-  try{
+  let stage='network';try{
    const response=await fetcher(KICKBANS_RECENT515,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{accept:'application/json'}});
-   if(!response.ok){const retry=Number(response.headers.get('retry-after'));due=clock()+Math.max(300000,Number.isFinite(retry)&&retry>0?Math.min(3600000,retry*1000):0);await response.body?.cancel();return unavailable();}
-   if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')||'')||!response.body||Number(response.headers.get('content-length'))>MAX_BYTES){await response.body?.cancel();throw Error('invalid response');}
-   const reader=response.body.getReader(),parts=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>MAX_BYTES){await reader.cancel();throw Error('response too large');}parts.push(value);}}finally{reader.releaseLock();}
+   if(!response.ok){const retry=Number(response.headers.get('retry-after'));due=clock()+Math.max(300000,Number.isFinite(retry)&&retry>0?Math.min(3600000,retry*1000):0);await response.body?.cancel();return unavailable('upstream-http',response.status);}
+   stage='response-type';if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')||'')||!response.body||Number(response.headers.get('content-length'))>MAX_BYTES){await response.body?.cancel();throw Error('invalid response');}
+   stage='response-read';const reader=response.body.getReader(),parts=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>MAX_BYTES){await reader.cancel();throw Error('response too large');}parts.push(value);}}finally{reader.releaseLock();}
    const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
-   const checkedAt=clock(),rows=normalizeKickBansRecent515(JSON.parse(new TextDecoder().decode(bytes)),checkedAt);due=checkedAt+PERIOD;
+   stage='response-validate';const checkedAt=clock(),rows=normalizeKickBansRecent515(JSON.parse(new TextDecoder().decode(bytes)),checkedAt);due=checkedAt+PERIOD;
    return {status:'ok',source:SOURCE,official:false,checkedAt,rows};
-  }catch{due=clock()+300000;return unavailable();}
+  }catch{due=clock()+300000;return unavailable(stage);}
  }
  return {get(){const now=clock();if(pending)return pending;if(doc&&now<due)return Promise.resolve(doc);pending=refresh().then(d=>{doc=d;return d;}).finally(()=>{pending=null;});return pending;}};
 }
