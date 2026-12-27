@@ -16,7 +16,10 @@ export const KOUHAKU_RESULTS416=[
  {round:5,winner:'red',points:1,redPercent:69.6,whitePercent:30.4,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T13:09:25.953+09:00'},
  {round:6,winner:'red',points:1,redPercent:52.2,whitePercent:47.8,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T13:23:28.071+09:00',verifiedThrough:'2026-12-27T13:33:43+09:00'},
  {round:7,winner:'white',points:1,redPercent:44.7,whitePercent:55.3,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T13:37:59.950+09:00'},
- {round:8,winner:'red',points:1,redPercent:55.1,whitePercent:44.9,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T13:49:54.650+09:00'}
+ {round:8,winner:'red',points:1,redPercent:55.1,whitePercent:44.9,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T13:49:54.650+09:00'},
+ {round:9,winner:'red',points:1,redPercent:68.4,whitePercent:31.6,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T14:00:39.209+09:00'},
+ {round:10,winner:'red',points:1,redPercent:59.2,whitePercent:40.8,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T14:13:57.714+09:00'},
+ {round:11,winner:'red',points:1,redPercent:73.1,whitePercent:26.9,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T14:26:08.944+09:00'}
 ];
 export const KOUHAKU_FINAL416=null;
 // Optional confirmed current segment, official text only: kind singing/award/intermission,
