@@ -10,7 +10,8 @@ export const FESTIVAL_COVER416='https://listing-thumbnail.live.nicovideo.jp?imag
 // source official URL, confirmedAt ISO date or millisecond timestamp. Null means not published.
 export const KOUHAKU_RESULTS416=[
  {round:1,winner:'white',points:1,redPercent:25,whitePercent:75,sourceKind:'provided-broadcast-screen',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T12:22:39+09:00'},
- {round:2,winner:'white',points:1,redPercent:43.1,whitePercent:56.9,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T12:32:45.473+09:00'}
+ {round:2,winner:'white',points:1,redPercent:43.1,whitePercent:56.9,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T12:32:45.473+09:00'},
+ {round:3,winner:'red',points:1,redPercent:57.6,whitePercent:42.4,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T12:46:36.701+09:00'}
 ];
 export const KOUHAKU_FINAL416=null;
 // Optional confirmed current segment, official text only: kind singing/award/intermission,
