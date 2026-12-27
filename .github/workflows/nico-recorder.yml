@@ -1,10 +1,10 @@
 name: Nico archive recording and comment playback
 on:
   pull_request:
-    paths: ['rankings/nico-recorder.*', 'rankings/build-nico-recorder.cjs', 'rankings/nico-program-comments-497.cjs', 'rankings/nico-program-archive-446.html', 'tests/nico-recorder*.cjs', 'live-ranking-updates/v0.5.233.json', '.github/workflows/nico-recorder.yml']
+    paths: ['rankings/nico-recorder.*', 'rankings/build-nico-recorder.cjs', 'rankings/nico-program-comments-497.cjs', 'rankings/nico-program-archive-446.html', 'tests/nico-recorder*.cjs', 'live-ranking-updates/v0.5.234.json', '.github/workflows/nico-recorder.yml']
   push:
     branches: [main]
-    paths: ['rankings/nico-recorder.*', 'rankings/build-nico-recorder.cjs', 'rankings/nico-program-comments-497.cjs', 'rankings/nico-program-archive-446.html', 'tests/nico-recorder*.cjs', 'live-ranking-updates/v0.5.233.json', '.github/workflows/nico-recorder.yml']
+    paths: ['rankings/nico-recorder.*', 'rankings/build-nico-recorder.cjs', 'rankings/nico-program-comments-497.cjs', 'rankings/nico-program-archive-446.html', 'tests/nico-recorder*.cjs', 'live-ranking-updates/v0.5.234.json', '.github/workflows/nico-recorder.yml']
 permissions:
   contents: read
 jobs:
@@ -30,9 +30,9 @@ jobs:
           base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > /tmp/archive-seed.zip
           unzip -q /tmp/archive-seed.zip
           base=live-ranking-server-v0.4.7
-          node rankings/build-nico-recorder.cjs "$base/releases/v0.5.233"
-          node "$base/make-update.cjs" 0.5.233 "$base/releases/v0.5.233" /tmp/expected
-          cmp /tmp/expected/v0.5.233.json live-ranking-updates/v0.5.233.json
+          node rankings/build-nico-recorder.cjs "$base/releases/v0.5.234"
+          node "$base/make-update.cjs" 0.5.234 "$base/releases/v0.5.234" /tmp/expected
+          cmp /tmp/expected/v0.5.234.json live-ranking-updates/v0.5.234.json
       - run: npm install --prefix /tmp/check-nico --no-audit --no-fund playwright@1.56.1
       - run: /tmp/check-nico/node_modules/.bin/playwright install --with-deps chromium
       - name: Test local controls and public archive in Chromium

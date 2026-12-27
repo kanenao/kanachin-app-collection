@@ -7,13 +7,21 @@ const {pipeline}=require('node:stream');
 const valid=id=>typeof id==='string'&&/^lv\d{5,15}$/.test(id);
 const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
 const GiB=1024**3;
+const os=require('node:os');
+// The upstream archive checks at most 80 pages of 70 programs.
+const catalogLimit=80*70;
+function freeStarts(){
+ // Allow for unmeasured start-up peaks of the Streamlink / FFmpeg pairs.
+ const spare=os.freemem()-Math.max(1.5*GiB,os.totalmem()*0.1);
+ return Math.max(0,Math.floor(spare/(160*1024**2)));
+}
 const defaults={enabled:false,targets:'all',limit:3,reserve:20,quality:'worst'};
 function config(raw){
  if(raw?.enabled===false)return {...defaults};
  const ids=typeof raw?.targets==='string'?raw.targets.trim().split(/[,\s]+/):[];
  if(raw?.enabled!==true||raw.authorized!==true||!ids.length||ids.length>2000||
     !(ids.length===1&&ids[0]==='all'||ids.every(id=>valid(id)||/^(?:user:|ch)[1-9]\d{0,14}$/.test(id)))||
-    !Number.isInteger(raw.limit)||raw.limit<1||raw.limit>512||
+    !Number.isInteger(raw.limit)||raw.limit<1||raw.limit>catalogLimit||
     !Number.isInteger(raw.reserve)||raw.reserve<5||raw.reserve>100000||
     !['worst','best'].includes(raw.quality))throw Error('設定を確認してください');
  return {enabled:true,authorized:true,targets:[...new Set(ids)].join(','),limit:raw.limit,reserve:raw.reserve,quality:raw.quality};
@@ -114,7 +122,7 @@ function captureVideo({row,quality,dest,db,onBytes,seconds=300,source}){
  return {stop,done,last:()=>last};
 }
 
-function createEngine({dir,comments,clock=Date.now,check=toolsReady,space=freeSpace,record=captureVideo,verify,sample}){
+function createEngine({dir,comments,clock=Date.now,check=toolsReady,space=freeSpace,headroom=freeStarts,record=captureVideo,verify,sample}){
  dir=path.resolve(dir);
  const dest=archiveDirectory(dir),db=indexDB(dir),writer=comments.createNicoComments497(dir,{clock,readSample:sample});
  const jobs=new Map(),polls=new Map();
@@ -157,6 +165,7 @@ function createEngine({dir,comments,clock=Date.now,check=toolsReady,space=freeSp
    const fresh=lookup(row.id);
    if(!fresh||fresh.end||fresh.start!==row.start||!allowed(fresh,settings)||fresh.lastSeen<clock()-300000)return;
    if(space(dest)<=settings.reserve){warning='空き容量が不足しています';return;}
+   if(headroom()<1){warning='空きメモリが少ないため新しい録画を待機中';remember(row,'メモリ待ち',9000);return;}
    job.status='接続中';
    job.video=record({row,quality:settings.quality,dest,db,onBytes:at=>{job.at=at;job.status='録画中';}});
    const result=await job.video.done;
@@ -173,7 +182,12 @@ function createEngine({dir,comments,clock=Date.now,check=toolsReady,space=freeSp
   let slots=12-[...polls.values()].filter(p=>p.busy).length;
   const due=rows.filter(r=>!polls.get(r.id)?.busy&&(polls.get(r.id)?.next||0)<=now);
   due.sort((a,b)=>(polls.get(a.id)?.next||0)-(polls.get(b.id)?.next||0)||Number(jobs.has(b.id))-Number(jobs.has(a.id)));
-  for(const row of due.slice(0,Math.max(0,Math.min(slots,4)))){
+  // Reserve part of each batch for current recordings. Still advance the
+  // oldest waiting programs even when the number of recordings is large.
+  const batch=Math.max(0,Math.min(slots,4));
+  const chosen=new Set(due.filter(r=>jobs.has(r.id)).slice(0,Math.floor(batch/2)));
+  for(const row of due){if(chosen.size>=batch)break;chosen.add(row);}
+  for(const row of chosen){
    const p={busy:true,next:now+18000};
    polls.set(row.id,p);
    p.promise=writer.capture(row).then(ok=>{if(!ok)p.next=clock()+60000;}).catch(()=>{p.next=clock()+60000;}).finally(()=>{p.busy=false;});
@@ -205,8 +219,9 @@ function createEngine({dir,comments,clock=Date.now,check=toolsReady,space=freeSp
    follow(active,now);
    if(!lastCheck||now-lastCheck>300000)await ready();
    if(closing||!settings.enabled||missing.length)return;
-   let slots=Math.min(3,settings.limit-jobs.size);
-   if(slots<=0)return;
+   if(jobs.size>=settings.limit||active.length===0)return;
+   const slots=Math.min(3,settings.limit-jobs.size,headroom());
+   if(slots<=0){warning='空きメモリが少ないため新しい録画を待機中';return;}
    const candidates=active.filter(r=>!jobs.has(r.id)).map(r=>[r,attempt.get(r.id,r.start)]).filter(([,s])=>!s||s.retry<=now);
    candidates.sort((a,b)=>(a[1]?.last||0)-(b[1]?.last||0));
    for(const [row] of candidates.slice(0,slots)){
@@ -229,7 +244,8 @@ function createEngine({dir,comments,clock=Date.now,check=toolsReady,space=freeSp
   const p=catalog(),q=(params.get('q')||'').trim().slice(0,80);
   const page=Number(params.get('page')||0);
   if(!Number.isSafeInteger(page)||page<0||page>1000000)throw Error('page');
-  const summary={settings,capacity:capacity??space(dest),missing,warning,running:jobs.size,
+  const tracked=active.filter(r=>jobs.has(r.id));
+  const summary={settings,pending:active.length-tracked.length,capacity:capacity??space(dest),missing,warning,running:jobs.size,
    recording:[...jobs.values()].filter(j=>j.status==='録画中').length,targets:active.length};
   if(!p)return {...summary,warning:'公式番組一覧の保存待ち',rows:[]};
   const args=[],mode=params.get('mode');let filter=' WHERE 1=1';
