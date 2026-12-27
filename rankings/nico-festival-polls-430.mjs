@@ -57,6 +57,11 @@ export function reanchorFestivalPoll435(prior,known,now){
    else if(now-at>12*60000&&p.cursor>at)p={...p,lastRound:anchor.round,lastResultAt:Math.max(p.lastResultAt,at),blocked:true};
    else p={...p,lastRound:anchor.round,lastResultAt:at,cursor:at,open:null,pending:null,blocked:false};
  }
+ // A verified snapshot of the same completed round may resume an already-anchored
+ // cursor that cannot cross an old segment boundary. Never discard a newer vote.
+ const same=(known||[]).find(r=>r.round===p.lastRound&&r.sourceKind==='official-poll-state'&&Number.isFinite(Date.parse(r.verifiedThrough)));
+ if(same){const at=Date.parse(same.confirmedAt),checkpoint=Date.parse(same.verifiedThrough),verified=Number.isFinite(at)&&checkpoint>=at&&checkpoint-at<12*60000&&checkpoint<=now&&now-checkpoint<12*60000;
+ if(verified&&p.lastResultAt===at&&!p.pending&&!p.open&&(p.cursor<checkpoint||p.blocked))p={...p,cursor:checkpoint,blocked:false,open:null};}
  if(now-p.cursor>12*60000)p={...p,cursor:now-96000,blocked:true,open:null};
  return p;
 }
