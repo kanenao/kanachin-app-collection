@@ -23,6 +23,7 @@ import {festivalPage416} from "./rankings/nico-festival-client-416.mjs";
 import {initialPoll430,scanFestivalPoll430} from './rankings/nico-festival-polls-430.mjs';
 let festivalTextPending418=null,festivalPollPending430=null;
 async function festivalOfficialPoll430(request,now,ctx){
+ try{const ns=ctx?.exports?.RankingLiveHub;if(ns){const hub=ns.get(ns.idFromName('festival-official-poll-20261227'));const resp=await hub.fetch(new Request('https://internal/festival-poll-432'));if(resp.ok){const d=await resp.json();if(Number.isFinite(d?.cursor)&&Array.isArray(d.rounds))return d;}}}catch{}
  const key=new Request(new URL('/__cache/nico-festival-official-poll-430',request.url));let prior=initialPoll430();try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(Number.isFinite(d?.cursor)&&Array.isArray(d.rounds))prior=d;}}catch{}
  if(now<FESTIVAL_START416||now>FESTIVAL_END416+60000||now-(prior.lastAttempt||0)<20000)return prior;
  if(!festivalPollPending430)festivalPollPending430=(async()=>{let next;try{next=await scanFestivalPoll430({fetchBounded,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityFeedUrl},prior,KOUHAKU_RESULTS416,now);}catch{next={...prior,lastAttempt:now,status:'unavailable'};}try{await caches.default.put(key,json(next,200,'public,max-age=86400'));}catch{}return next;})().finally(()=>{festivalPollPending430=null;});
@@ -3295,7 +3296,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/kick-walking-2026'){if(request.method!=='GET')return json({status:'error'},405);return json(walkingFeed418(),200,'public,max-age=20');}
  if(url.pathname==='/api/nico-live-counts'){if(request.method!=='GET')return json({status:'error'},405);return json(await nicoCounts417(request),200,'public,max-age=10');}
  if(url.pathname==='/api/nico-festival-2026-results'){if(request.method!=='GET')return json({status:'error'},405);const now=Date.now();let feed=festivalFeed416(kouhakuSetlist404,now),broadcast=null,officialTextCheckedAt=null,officialTextStatus='scheduled',poll=null;
-  if(now>=FESTIVAL_START416&&now<=FESTIVAL_END416+7200000){const [counts,t,p]=await Promise.all([nicoCounts417(request),festivalOfficialText418(request,now),festivalOfficialPoll430(request,now,ctx)]);poll=p;feed=augmentedFestivalFeed418(Date.now(),t,p);const event=counts?.entries?.find(r=>r.id===feed.id&&Math.abs(r.startedAt-feed.start)<=1000);broadcast=event?{state:'live',checkedAt:event.observedAt,visitors:event.visitors,comments:event.comments,source:counts.source}:t?.broadcast||null;officialTextCheckedAt=t?.checkedAt||null;officialTextStatus=t?.status||'unavailable';}return json({...feed,broadcast,officialTextCheckedAt,officialTextStatus,pollCoverageAt:poll?.cursor||null,pollStatus:poll?.status||'scheduled',unassignedPoll:poll?.pending||null},200,'public,max-age=10');}
+  if(now>=FESTIVAL_START416&&now<=FESTIVAL_END416+7200000){const [counts,t,p]=await Promise.all([nicoCounts417(request),festivalOfficialText418(request,now),festivalOfficialPoll430(request,now,ctx)]);poll=p;feed=augmentedFestivalFeed418(Date.now(),t,p);const event=counts?.entries?.find(r=>r.id===feed.id&&Math.abs(r.startedAt-feed.start)<=1000);broadcast=event?{state:'live',checkedAt:event.observedAt,visitors:event.visitors,comments:event.comments,source:counts.source}:t?.broadcast||null;officialTextCheckedAt=t?.checkedAt||null;officialTextStatus=t?.status||'unavailable';}return json({...feed,broadcast,officialTextCheckedAt,officialTextStatus,pollCoverageAt:poll?.cursor||null,pollStatus:poll?.status||'scheduled',pollLastAttempt:poll?.lastAttempt||null,pollError:poll?.errorStage||null,unassignedPoll:poll?.pending||null},200,'public,max-age=10');}
  if(url.pathname==='/rankings/kouhaku-2026-setlist'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});return new Response(request.method==='HEAD'?null:festivalPage416(kouhakuSetlist404,festivalFeed416(kouhakuSetlist404),'setlist'),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://img.nicoprofile.nimg.jp https://listing-thumbnail.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/rankings/nico-award-2026'||url.pathname==='/rankings/nico-gift-encyclopedia'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});const award=url.pathname.endsWith('2026'),page=award?festivalPage416(combinedFestival413(awardNominationPage412(awardPageHtml412),kouhakuSetlist404),festivalFeed416(kouhakuSetlist404),'special'):nicoGiftEncyclopedia412;return new Response(request.method==='HEAD'?null:page,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://img.nicoprofile.nimg.jp https://ir.cdn.nimg.jp https://secure-dcdn.cdn.nimg.jp https://listing-thumbnail.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/rankings/thumb-history'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:thumbHistoryPage324,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
@@ -3692,8 +3693,19 @@ export class RankingLiveHub extends DurableObject{
   const previous=await this.ctx.storage.getAlarm();
   if(previous===null||previous>at)await this.ctx.storage.setAlarm(at);
  }
+ async festivalTick432(){
+  if(this.festivalBusy432)return;const now=Date.now();if(now<FESTIVAL_START416||now>FESTIVAL_END416+60000)return;
+  this.festivalBusy432=true;
+  try{const prior=await this.ctx.storage.get('festival432-state')||initialPoll430();let next;try{next=await scanFestivalPoll430({fetchBounded,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl},prior,KOUHAKU_RESULTS416,now);}catch(e){next={...prior,lastAttempt:now,status:'unavailable',errorStage:/rate.limit|HTTP 429/i.test(String(e?.message||''))?'制限・休止':'公式メッセージ接続待ち'};}
+   await this.ctx.storage.put('festival432-state',next);
+  }finally{this.festivalBusy432=false;if(Date.now()<FESTIVAL_END416+60000)await this.ctx.storage.setAlarm(Date.now()+30000);}
+ }
  async fetch(request){
   const internal=new URL(request.url);
+  if(internal.hostname==='internal'&&internal.pathname==='/festival-poll-432'&&request.method==='GET'){
+   if(!this.festivalMode432){this.festivalMode432=true;await this.ctx.storage.put('festival432-mode',true);}
+   const prior=await this.ctx.storage.get('festival432-state')||initialPoll430(),now=Date.now();if(now>=FESTIVAL_START416&&now<FESTIVAL_END416+60000&&!this.festivalBusy432&&now-(prior.lastAttempt||0)>=20000){await this.ctx.storage.setAlarm(now+30000);this.ctx.waitUntil(this.festivalTick432());}return Response.json(prior);
+  }
   if(internal.hostname==='internal'&&internal.pathname==='/creator-kick-insights'&&request.method==='GET'){
    const handle=internal.searchParams.get('slug'),raw=internal.searchParams.get('start'),start=raw===null?null:Number(raw),cursor=internal.searchParams.get('before');try{return Response.json(await readCreatorInsights294(this.ctx.storage,handle,start,cursor));}catch{return new Response(null,{status:400});}
   }
@@ -3790,6 +3802,7 @@ export class RankingLiveHub extends DurableObject{
  webSocketClose(ws,code){try{if(code===1006)ws.close();else ws.close(code,"closed");}catch{}}
  webSocketError(ws){try{ws.close(1011,"connection error");}catch{}}
  async alarm(){
+  if(this.festivalMode432===undefined)this.festivalMode432=(await this.ctx.storage.get('festival432-mode'))===true;if(this.festivalMode432){await this.festivalTick432();return;}
   if(this.running)return;
   const idle=!this.clients().length;
   this.running=true;
