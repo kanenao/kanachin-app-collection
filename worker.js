@@ -67,6 +67,7 @@ import {validCreator292,validCreatorCursor292,creatorObservation292,saveCreatorO
 import {kickObservationInput,nextKickObservations,publicKickObservations,saveKickArchive288,migrateKickArchive288,readKickArchive288,validArchiveCursor288,departureRequests288,verifyDepartures288,saveGrowthArchive289,migrateGrowthArchive289,readGrowthArchive289,validGrowthCursor289,recentRaidEvidence290,saveRaidFollowups290} from "./rankings/kick-observations.mjs";
 import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse,legacyTeamReference538} from "./rankings/kick-team-roster.mjs";
+import {creatorCrossResponse552} from "./rankings/creator-cross-links-552.mjs";
 import reportHtml from "./rankings/live-reporter-auto-330.html";
 import { agentRoute, reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
 import {publicEvidence520} from "./rankings/editorial-evidence-520.mjs";
@@ -3335,6 +3336,12 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/kick-viewer-observations"){if(request.method!=="GET")return json({status:"error"},405);const key=new Request(new URL("/__cache/kick-viewer-observations-290",url.origin));try{const cached=await caches.default.match(key);if(cached)return cached;const hub=ctx.exports.RankingLiveHub;const d=await (await hub.get(hub.idFromName("kick-observations-v1")).fetch("https://internal/kick-observations")).json();const response=json(d,200,"public, max-age=15");ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}catch{return json({status:"waiting",tracks:[],events:[]},200,"no-store");}}
  if(url.pathname==="/api/kick-followers")return kickFollowerDailyRelay293(request,ctx);
  if(url.pathname==="/api/kick-team-rosters")return teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json});
+ if(url.pathname==="/api/creator-cross-links")return creatorCrossResponse552(request,{cache:caches.default,json,
+  readCandidates:async()=>{const d=await(await teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json,crossOnly552:true})).json();return d.sources?.[0];},
+  nicoProfile:async id=>{const q=new Request(new URL('/api/nico-public-profiles?ids='+id,request.url));const d=await(await nicoPublicProfiles265(q)).json();return d.profiles?.[0];},
+  kickProfile:async slug=>{const q=new Request(new URL('/api/kick-followers?ids='+slug,request.url));const d=await(await kickFollowersResponse(q,{read:fetchBounded,cache:caches.default,json,needAccountId552:true})).json();return d.profiles?.[0];}
+ });
+
  if(url.pathname==="/api/nico-public-profiles")return nicoPublicProfiles265(request);
  if(url.pathname==="/api/home-ranking-thumbnail")return homeThumbnailResponse(request);
  if(url.pathname==="/api/home-kick-gifts"&&request.method==="GET"){if(!cloudflareOwnsKickWebhook(env))return json({status:"unavailable",reason:"home managed",entries:[]},200,"no-store");try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/home-gift-data");}catch{return json({status:"unavailable",entries:[]},503);}}
