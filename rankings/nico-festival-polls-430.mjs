@@ -33,16 +33,18 @@ export function advanceFestivalPoll430(prior,segments,known,now){
  }
  p.cursor=cursor;p.rounds=[...seen.values()].slice(0,25);p.lastAttempt=now;p.status=cursor>(prior?.cursor??SEED430)?'ok':'waiting';return p;
 }
+export async function readFestivalSegment430(io,seg,signal){let flushed=false,states=0,finished=false;const events=[];try{for await(const chunk of io.activityFrames(seg.url,signal)){if(chunk.has(4)){states++;const e=decodeFestivalPoll430(chunk,io.activityFields);if(e)events.push(e);}if(chunk.has(5)&&Number(chunk.get(5))===0)flushed=true;}finished=true;}catch{}return {...seg,events,complete:flushed&&states>0&&finished};}
 export async function scanFestivalPoll430(io,prior,known,now=Date.now()){
  let p={...initialPoll430(),...prior};if(now>FESTIVAL_END416+60000)return p;
+ const anchor=(known||[]).filter(r=>r.sourceKind==='official-poll-state'&&r.round>p.lastRound&&Number.isFinite(Date.parse(r.confirmedAt))).sort((a,b)=>b.round-a.round)[0];if(anchor){const at=Date.parse(anchor.confirmedAt);p={...p,lastRound:anchor.round,lastResultAt:at,cursor:at,open:null,pending:null,blocked:false};}
  // Ancient gaps cannot safely identify the next round. Continue showing official unassigned votes instead.
  if(now-p.cursor>12*60000)p={...p,cursor:now-96000,blocked:true,open:null};
  const target=Math.min(now-20000,p.cursor+96000);if(target<=p.cursor)return {...p,lastAttempt:now};
  const signal=AbortSignal.timeout(24000),detail=io.publicNicoDetail(await io.fetchBounded(FESTIVAL_WATCH416,{headers:{accept:'text/html'}},1600000),'lv351700250');if(!detail?.statisticsEndpoint)throw Error('public message session unavailable');
  const view=await messageServer(io,detail.statisticsEndpoint,signal),fields=io.activityFields,segments=new Map();
- const ats=[p.cursor+16000,p.cursor+64000].filter(t=>t<=target+16000);
- await Promise.allSettled(ats.map(async at=>{const u=new URL(view.href);u.searchParams.set('at',String(Math.floor(at/1000)));for await(const e of io.activityFrames(u,AbortSignal.any([signal,AbortSignal.timeout(4500)]))){for(const tag of [1,3])if(e.has(tag)){const seg=fields(e.get(tag)),url=io.activityFeedUrl(str(seg.get(3))),start=ms(fields,seg.get(1)),end=ms(fields,seg.get(2));if(url&&Number.isFinite(start)&&Number.isFinite(end)&&end>p.cursor&&start<=target&&end<=now-2000)segments.set(start,{url,start,end});}if(e.has(4))break;}}));
- const candidates=[...segments.values()].sort((a,b)=>a.start-b.start).slice(0,7),complete=[];
- for(let i=0;i<candidates.length&&!signal.aborted;i+=2){await Promise.allSettled(candidates.slice(i,i+2).map(async seg=>{let flushed=false,states=0;const events=[];try{for await(const chunk of io.activityFrames(seg.url,AbortSignal.any([signal,AbortSignal.timeout(6500)]))){if(chunk.has(4)){states++;const e=decodeFestivalPoll430(chunk,fields);if(e)events.push(e);}if(chunk.has(5)&&Number(chunk.get(5))===0){flushed=true;break;}}}catch{}complete.push({...seg,events,complete:flushed&&states>0});}));}
- return advanceFestivalPoll430(p,complete,known,now);
+ const ats=[...new Set([p.cursor+16000,p.cursor+64000].filter(t=>t<=target+16000).concat(now-30000))];
+ await Promise.allSettled(ats.map(async at=>{const u=new URL(view.href);u.searchParams.set('at',String(Math.floor(at/1000)));for await(const e of io.activityFrames(u,AbortSignal.any([signal,AbortSignal.timeout(4500)]))){for(const tag of [1,3])if(e.has(tag)){const seg=fields(e.get(tag)),url=io.activityFeedUrl(str(seg.get(3))),start=ms(fields,seg.get(1)),end=ms(fields,seg.get(2));if(url&&Number.isFinite(start)&&Number.isFinite(end)&&end>p.cursor&&(start<=target||start>=now-100000)&&end<=now-2000)segments.set(start,{url,start,end});}if(e.has(4))break;}}));
+ const all=[...segments.values()].sort((a,b)=>a.start-b.start),head=all.filter(x=>x.start>=now-100000).slice(-3),candidates=[...new Map([...all.slice(0,5),...head].map(x=>[x.start,x])).values()],complete=[];
+ for(let i=0;i<candidates.length&&!signal.aborted;i+=2){await Promise.allSettled(candidates.slice(i,i+2).map(async seg=>{complete.push(await readFestivalSegment430(io,seg,AbortSignal.any([signal,AbortSignal.timeout(6500)])));}));}
+ const next=advanceFestivalPoll430(p,complete,known,now);const unassigned=complete.filter(x=>x.complete&&x.end>next.cursor).flatMap(x=>x.events).filter(e=>e.kind==='result'&&e.at>next.lastResultAt).sort((a,b)=>b.at-a.at)[0];if(unassigned&&(!next.pending||unassigned.at>next.pending.at))next.pending={redPercent:unassigned.redPercent,whitePercent:unassigned.whitePercent,at:unassigned.at,winner:unassigned.winner};return next;
 }
