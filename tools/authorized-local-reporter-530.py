@@ -3,6 +3,7 @@ import argparse
 import importlib.util
 import json
 import math
+import sys
 from pathlib import Path
 import re
 import subprocess as sp
@@ -127,10 +128,20 @@ def analyze(args,agent=None,clock=now_ms,check_model=installed_vision):
     if args.comments:comments=comment_summary(local_path(args.comments,{'.json'},1024*1024),start,end)
     kind='still-image' if still else 'video-audio' if image and pcm else 'video' if image else 'audio'
     return {'schema':1,'kind':'authorized-local-530','p':args.platform,'id':args.program,'start':start,'from':begin,'to':end,'materialKind':kind,'claims':claims,'analysis':{'model':args.vision,'whisper':'local-faster-whisper' if pcm else 'none','frames':1 if still else 4 if image else 0,'audioSeconds':len(pcm)//32000 if pcm else 0,'speechSegments':segments,'doubleChecked':True},'commentSummary':comments}
+def interactive_args():
+    print('許可されたローカル素材だけを解析します。外部配信には接続しません。')
+    if input('素材の解析と記事公開の権利を確認しましたか？ [YES / NO] > ').strip()!='YES':raise SystemExit('中止しました。')
+    result=['--confirm-rights','--file',input('ローカル素材のファイルパス > ').strip().strip('"'),'--platform',input('サービス [nico / kick] > ').strip(),'--program',input('番組ID > ').strip(),'--start',input('番組開始日時 (例 2026-12-27T12:00:00+09:00 または epoch ms) > ').strip(),'--observed-from',input('素材の選択区間の実際の開始日時 > ').strip(),'--offset',input('素材の開始位置(秒/空欄=0) > ').strip() or '0','--vision',input('インストール済みOllamaモデル(空欄=gemma3:4b) > ').strip() or 'gemma3:4b']
+    if input('選択区間の発話を音声解析しますか（歌唱・音楽の解析ではありません） [YES / NO] > ').strip()=='YES':
+        result+=['--speech-only','--whisper-model',input('取得済みfaster-whisperモデルのローカルフォルダー > ').strip().strip('"')]
+    comments=input('許可済みコメントJSON（なければ空欄） > ').strip().strip('"')
+    if comments:result+=['--comments',comments]
+    result+=['--out',input('新規要約JSONの保存パス > ').strip().strip('"')]
+    return result
 def main():
     parser=argparse.ArgumentParser(description='許可済みローカル素材の短い取材要約を作成します。外部URLやストリームには接続しません。')
     parser.add_argument('--file',required=True);parser.add_argument('--platform',choices=['nico','kick'],required=True);parser.add_argument('--program',required=True);parser.add_argument('--start',required=True,help='番組開始日時(JST/epoch ms)');parser.add_argument('--observed-from',required=True,help='選択資料の実際の開始時刻(JST/epoch ms)');parser.add_argument('--offset',type=float,default=0);parser.add_argument('--confirm-rights',action='store_true');parser.add_argument('--speech-only',action='store_true',help='素材の選択区間は発話のみで、音楽・歌詞の解析ではないことを確認');parser.add_argument('--whisper-model');parser.add_argument('--vision',default='gemma3:4b');parser.add_argument('--comments',help='許可済みローカルコメントJSON');parser.add_argument('--out',required=True,help='新規要約JSON（上書きなし）')
-    args=parser.parse_args()
+    args=parser.parse_args(interactive_args() if len(sys.argv)==1 else None)
     try:
         out=Path(args.out).expanduser()
         if '://' in args.out or args.out.startswith(('\\\\','//')) or out.suffix.lower()!='.json' or out.exists():raise ValueError('未使用のローカルJSON出力パスを指定してください')
