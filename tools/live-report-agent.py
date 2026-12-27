@@ -113,21 +113,7 @@ def decode(pipe, timeout=38, seconds=12):
 
 
 def capture(session):
-    args = ['streamlink', '--no-config', '--no-plugin-sideloading', '--loglevel', 'none',
-            '--hls-live-edge', '2', '--stdout', watch(session), 'worst']
-    with sp.Popen(args, stdin=sp.DEVNULL, stdout=sp.PIPE, stderr=sp.DEVNULL) as stream:
-        try:
-            image, audio = decode(stream.stdout,timeout=58,seconds=24)
-            return image, audio, millis()
-        finally:
-            stream.stdout.close()
-            if stream.poll() is None:
-                stream.terminate()
-                try:
-                    stream.wait(3)
-                except sp.TimeoutExpired:
-                    stream.kill()
-                    stream.wait(3)
+    raise CaptureIssue('media-unavailable', '権利確認済みローカル素材の提供待ち。外部配信の映像・音声取得は停止しています。')
 
 
 CLAIM_DENY = re.compile(r'[\x00-\x1f\x7f<>「」『』【】"\'@#:/\\A-Za-z0-9]|氏名|本名|住所|電話|連絡先|個人情報|アカウント|ユーザー名|勤務先|病気|治療|診断|妊娠|死亡|自殺|犯罪|逮捕|容疑|被害|借金|口座|投資|性的|宗教|選挙|児童|未成年|パスワード|認証キー|暗証番号|さん|ちゃん|君|氏|様|配信者|視聴者|男性|女性|本人|家族|友人|同僚|子供|子ども|母親|父親|彼女|彼氏|してください|しろ')
@@ -492,7 +478,7 @@ def http_problem(error):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='許可済みの公開配信を順にAI取材します。')
+    parser = argparse.ArgumentParser(description='公開番組の観測数と取材室接続状況を確認します。外部映像・音声は取得しません。')
     parser.add_argument('--authorized', action='store_true', help='取材・分析・掲載を許可された配信のみを指定したことを確認')
     parser.add_argument('--targets', required=True, help='全件は all ／ 個別は nico:lv123456,kick:channel')
     parser.add_argument('--vision', default='gemma3:4b')
@@ -501,17 +487,11 @@ def main():
     if not args.authorized:
         parser.error('取材対象を確認して --authorized を指定してください。')
     os.environ['PATH'] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get('PATH','')
-    if not all(shutil.which(c) for c in ('streamlink','ffmpeg')):
-        parser.error('Streamlink と FFmpeg を確認してください。')
-    if not re.fullmatch(r'[A-Za-z0-9_.:-]+',args.vision) or 'cloud' in args.vision.lower():
-        parser.error('ローカルの画像対応モデルを指定してください。')
-    import numpy as np
-    from faster_whisper import WhisperModel
     token = (os.environ.get('LIVE_REPORT_AGENT_TOKEN') or getpass.getpass('配信取材室の接続キー (非表示) > ')).strip()
     if not re.fullmatch(r'(?:[a-f0-9]{64}|v2\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{192})', token):
         sys.exit('接続キーの形式が違います。配信取材室で発行した接続キーをコピーしてください。')
     def api(d):
-        d={**d,'agentVersion':'v7'}
+        d={**d,'agentVersion':'v8'}
         # List is read-only. Publishing the same exact observation is idempotent
         # on v209; a transient gateway error must not discard an analyzed article.
         try:
@@ -539,28 +519,19 @@ def main():
             delay = retry_delay(e, streak)
             print(message, '／', round(delay), '秒待機', flush=True)
             time.sleep(delay)
-    asr = WhisperModel(args.whisper, device='cpu', compute_type='int8', cpu_threads=2)
-    def transcribe(pcm):
-        data = np.frombuffer(pcm,dtype='<i2').astype('float32') / 32768.0
-        result, _ = asr.transcribe(data, language='ja', beam_size=5, vad_filter=True, condition_on_previous_text=False)
-        return ''.join(s.text for s in result if getattr(s,'no_speech_prob',1)<=.65 and getattr(s,'avg_logprob',-99)>=-1.2 and getattr(s,'compression_ratio',99)<=2.4).strip()
+    def transcribe(_pcm):
+        return ''
     seen = {}
     last_notice = 'waiting'
     streak = 0
-    print('精密取材 v7（24秒・前後発話の照合と具体映像再判定）を開始。終了は Ctrl+C', flush=True)
+    print('取材室 v8（公開番組の観測状況のみ。映像・音声は許可済みローカル素材待ち）を開始。終了は Ctrl+C', flush=True)
     while True:
         began = time.monotonic()
         delay = 0
         try:
-            sessions = api({'action':'list', 'notice':last_notice})['sessions']
-            if args.targets != 'all':
-                sessions = [s for s in sessions if s['p']+':'+s['id'] in args.targets.split(',')]
-            item = select(sessions, seen, millis())
-            if item:
-                last_notice, result = report(item, api, transcribe, args.vision)
-                print(item['p'], item['id'], result, flush=True)
-            else:
-                last_notice = 'waiting'
+            status = api({'action':'list', 'notice':'waiting'})
+            print('公開番組の観測数：'+str(status.get('observedPrograms','未確認'))+'／外部映像・音声取得なし',flush=True)
+            last_notice = 'waiting'
             streak = 0
         except urllib.error.HTTPError as e:
             last_notice, message = http_problem(e)
