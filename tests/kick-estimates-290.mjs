@@ -16,7 +16,7 @@ assert.equal(est(200,h,[matched],now,ep).anomaly,0);
 assert.equal(est(200,h,[],now,ep.map(x=>[x[0],x[1],0,0])).anomaly,0);
 assert.equal(est(200,h,[],now,ep.map(x=>[x[0],x[1],x[1]/10,x[1]/3|0])).anomaly,0);
 assert.equal(est(200,h,[],now,ep.slice(-4)).anomaly,0);
-assert.equal(summary(h,[],ep,now).samples,h.length);assert.equal(summary(h,[],ep,now).raw.peak,200);assert.equal(summary([],[],[],now).raw.average,null);
+assert.equal(summary(h,[],ep,now).samples,h.length);assert.equal(summary(h,[],ep,now).raw.peak,200);assert.equal(summary([],[],[],now).raw.average,null);const dedup=summary([{at:now-60000,value:100},{at:now-60000,value:100},{at:now-30000,value:200},{at:now-30000,value:400},{at:now,value:300},{at:now-1800001,value:500},{at:now+1,value:999}],[],[],now);assert.equal(dedup.samples,2);assert.equal(dedup.from,now-60000);assert.equal(dedup.to,now);assert.equal(dedup.raw.average,200);assert.equal(dedup.raw.peak,300);assert.equal(dedup.real.average,200);assert.equal(dedup.power.average,200);
 const row={id:'test',startedAt:new Date(start).toISOString(),viewerObservedAt287:now,viewers:100,chatSubscriptionVerified:true,webhookChatWindowSeconds:30,webhookActiveWindowSeconds:600,webhookChatReceived:10,webhookActiveReceived:30,webhookChatSampledAt:new Date(now).toISOString()};
 const f={home:true,status:'ok',stale:false,entries:[row]};
 const q=kickObservationInput(f,now)[0];assert.deepEqual(q.engagement,[now,100,10,30]);
