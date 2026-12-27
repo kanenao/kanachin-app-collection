@@ -2741,10 +2741,11 @@ function simplifiedReports316(frame,p,now){
  }
  return {news,papers,articles};
 }
+function observationTime520(t){return new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+' JST';}
 function factNews520(frame,p,now){
  if(!validFrame(frame,now)||staleFrame(frame,now)||frame.simple316)return [];
  const desk=deskFor(frame,p,now),delta=desk.delta;if(!delta||!Number.isSafeInteger(delta.at)||!Number.isSafeInteger(delta.from)||delta.at-delta.from<60000||delta.at-delta.from>600000||delta.at>now||now-delta.at>360000)return [];
- const rows=[],counts=new Map(),stamp=t=>paperDate(t)+' '+editorialTime(t)+' JST';for(const r of frame.entries)if(validId(p,r?.id))counts.set(r.id,(counts.get(r.id)||0)+1);
+ const rows=[],counts=new Map(),stamp=observationTime520;for(const r of frame.entries)if(validId(p,r?.id))counts.set(r.id,(counts.get(r.id)||0)+1);
  for(const r of frame.entries){
   if(!validId(p,r?.id)||counts.get(r.id)!==1||r.stale||r.held||r.live===false)continue;
   const d=desk.changes.get(r.id),context=paperContext(r,p,frame,now);if(!d||d.start!==context.startedAt||delta.from<d.start)continue;
@@ -2766,7 +2767,7 @@ function programObservations520(frame,p,now){
  for(const r of frame.entries){
   if(!validId(p,r?.id)||counts.get(r.id)!==1||r.stale||r.held||r.live===false)continue;
   const context=paperContext(r,p,frame,now),id=r.id,name=safeText(r.name,150)||id,title=safeText(r.title,250)||'番組名未取得';
-  const facts=pressFacts368(context,p)||'',chat=p==='kick'?kickChat286(r,now):null,active=p==='kick'?kickActive286(r,now):null,when=t=>paperDate(t)+' '+editorialTime(t)+' JST';
+  const facts=pressFacts368(context,p)||'',chat=p==='kick'?kickChat286(r,now):null,active=p==='kick'?kickActive286(r,now):null,when=observationTime520;
   const comment=p==='nico'?(context.comments==null?'コメント累計 未取得':'コメント累計 '+context.comments.toLocaleString('ja-JP')+'件（一覧取得値）'):chat?'コメント '+chat.value.toLocaleString('ja-JP')+'件／'+chat.sec+'秒・'+when(chat.at)+'（'+chat.source+'）':'コメント集計 未取得';
   const activeText=active?'発言者 '+active.value.toLocaleString('ja-JP')+'人／'+active.sec+'秒・'+when(active.at)+'（'+active.source+'）':'';
   rows.push({id,name,title,context,at,facts,comment,activeText,url:p==='nico'?'https://live.nicovideo.jp/watch/'+id:'https://kick.com/'+id});
@@ -2774,8 +2775,9 @@ function programObservations520(frame,p,now){
  return rows;
 }
 function observationCard520(x){
- const box=el('section',null,'observation-card520');box.dataset.observedId520=x.id;const heading=el('h3');heading.append(editorialLink(x,x.name));
- box.append(el('span','番組観測カード・取材記事ではありません','obs-chip520'),heading,el('p',x.title),el('small','一覧取得 '+paperDate(x.at)+' '+editorialTime(x.at)+' JST'),el('p',x.facts||'比較可能な集計数値は未取得'),el('p',x.comment),...(x.activeText?[el('small',x.activeText)]:[]),el('small','映像 未取得 ／ 音声 未取得 ／ コメント本文 未分析','obs-missing520'),editorialLink(x,'公式番組ページ'));
+ const node=(tag,text,cl)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cl)el.className=cl;return el;},link=label=>{const a=node('a',label);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';return a;};
+ const box=node('section',null,'observation-card520');box.dataset.observedId520=x.id;const heading=node('h3');heading.append(link(x.name));
+ box.append(node('span','番組観測カード・取材記事ではありません','obs-chip520'),heading,node('p',x.title),node('small','一覧取得 '+observationTime520(x.at)),node('p',x.facts||'比較可能な集計数値は未取得'),node('p',x.comment),...(x.activeText?[node('small',x.activeText)]:[]),node('small','映像 未取得 ／ 音声 未取得 ／ コメント本文 未分析','obs-missing520'),link('公式番組ページ'));
  return box;
 }
 function discoveryTerms(query){return typeof query==='string'?query.slice(0,100).normalize('NFKC').toLocaleLowerCase('ja-JP').trim().split(/\s+/u).filter(Boolean).slice(0,8):[];}
