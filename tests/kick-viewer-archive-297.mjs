@@ -5,8 +5,8 @@ const now=Date.now(),start=now-600000,track=(id,broadcaster,value,at=now-1000)=>
 const state={schema:1,lastWrite:now,events:[],tracks:[track('alpha',11,101),track('beta',12,101),track('gamma',13,51),track('stale',14,101,now-100000)]};
 await migrateViewerArchive297(storage,state,now);const migration=(await readViewerArchive297(storage,{},now)).rows;assert.ok(migration.length);assert.ok(migration.every(d=>d.kind==='raw'&&d.rows.every(r=>r.real===null&&r.rawRank===null)));
 assert.equal(await saveViewerArchive297(storage,state,now),3);assert.equal(await saveViewerArchive297(storage,state,now),0);
-let d=await readViewerArchive297(storage,{},now);assert.equal(d.rows[0].kind,'rank');assert.deepEqual(d.rows[0].rows.map(r=>[r.rawRank,r.realRank,r.powerRank]),[[1,1,1],[1,1,1],[3,3,3]]);
-assert.ok(d.rows[0].rows.every(r=>r.at===now-1000&&r.raw===r.real&&r.real===r.power));
+let d=await readViewerArchive297(storage,{},now);assert.equal(d.rows[0].kind,'rank');assert.deepEqual(d.rows[0].rows.map(r=>[r.rawRank,r.realRank,r.powerRank]),[[1,undefined,undefined],[1,undefined,undefined],[3,undefined,undefined]]);
+assert.ok(d.rows[0].rows.every(r=>r.at===now-1000&&r.real===null&&r.power===null&&r.model==='persistence-531'));
 const next=now+180000,changed={...state,tracks:[track('alpha',11,200,next-1000),track('beta',12,101,next-1000),track('gamma',13,61,next-1000)]};await saveViewerArchive297(storage,changed,next);
 const query={creator:'u11',start,through:next+1};let own=await readViewerArchive297(storage,query,next+100*86400000);assert.ok(own.rows.some(x=>x.kind==='raw'&&x.raw===100));assert.ok(own.rows.some(x=>x.kind==='rank'&&x.raw===200));assert.ok(own.rows.every(r=>r.id==='alpha'&&r.start===start));assert.equal(own.retention,'no-expiry');
 for(let i=1;i<70;i++){const t=next+i*180000;await saveViewerArchive297(storage,{...state,tracks:[track('alpha',11,500+i,t-1000)]},t);}
