@@ -952,7 +952,7 @@ function publicNicoDetail(html,id){
    const posters=nicoMetaImageValues(html,id,true).map(rankingImageUrl).filter(url=>url&&!brand.has(url)&&!nicoBrandImage(url));
    const screenshotThumbnails=imageCandidates(p.screenshot?.urlSet,p.screenshot?.urls,p.screenshot,p.thumbnail?.screenshot).map(rankingImageUrl).filter(url=>url&&!brand.has(url)&&!nicoBrandImage(url));
    const programThumbnails=[...new Set([...screenshotThumbnails,...posters,...nicoProgramThumbnails(p,data),...imageCandidates(p.thumbnail?.large,p.thumbnail?.middle,p.thumbnail?.small).map(rankingImageUrl).filter(v=>v&&!brand.has(v)&&!nicoBrandImage(v))])].slice(0,12);
-   return {channelOwner:nicoChannelOwner(p,data),providerKind:nicoProviderKind(p,data),programThumbnails,profileUrl:nicoProfile(p),historyOwner:nicoOwnerForHistory(p),name:clean(p.supplier?.name??p.programProvider?.name,80),advertising:v.advertising,gift:v.gift,visitors:count(stats.watchCount??stats.visitorCount??stats.viewers??stats.viewCount??p.watchCount),comments:count(stats.commentCount??stats.comments??p.commentCount),startedAt:time(p.schedule?.beginTime??p.beginTime??p.beginAt??p.startTime??p.startedAt),thumbnailUrl:images[0]||"",thumbnailCandidates:images,statisticsEndpoint:statisticsEndpoint(data,id)};
+   return {channelOwner:nicoChannelOwner(p,data),providerKind:nicoProviderKind(p,data),title:clean(p.title,180),publicViewer:['ON_AIR','ONAIR','LIVE','ON AIR'].includes(status)&&p.isPrivate!==true&&p.isTest!==true&&p.isFollowerOnly!==true,music:/歌枠|歌ってみた|カラオケ|歌唱|音楽|楽曲|演奏|music concert|singing|karaoke/i.test([p.title,...(Array.isArray(p.tags)?p.tags.map(t=>typeof t==='string'?t:t?.text??t?.name??''):[])].join(' ')),programThumbnails,profileUrl:nicoProfile(p),historyOwner:nicoOwnerForHistory(p),name:clean(p.supplier?.name??p.programProvider?.name,80),advertising:v.advertising,gift:v.gift,visitors:count(stats.watchCount??stats.visitorCount??stats.viewers??stats.viewCount??p.watchCount),comments:count(stats.commentCount??stats.comments??p.commentCount),startedAt:time(p.schedule?.beginTime??p.beginTime??p.beginAt??p.startTime??p.startedAt),thumbnailUrl:images[0]||"",thumbnailCandidates:images,statisticsEndpoint:statisticsEndpoint(data,id)};
   }catch{}
  }
  return null;
@@ -3231,10 +3231,10 @@ async function creatorOfficialRoute292(request,ctx){
 // Manual Nico user programme selection: verify only the public programme page, not media.
 async function publicViewerNicoSession357(id,origin){
  if(!/^lv\d{5,15}$/.test(id))return null;
- const key=new Request(new URL('/__cache/viewer-public-session-357/'+id,origin));
+ const key=new Request(new URL('/__cache/viewer-public-session-451/'+id,origin));
  try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<30000)return d.session||null;}}catch{}
  let session=null;try{const detail=publicNicoDetail(await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),id),start=Date.parse(detail?.startedAt);
-  if(detail?.statisticsEndpoint&&Number.isSafeInteger(start)&&start>0&&start<=Date.now())session={p:'nico',id,start};
+  if(detail?.publicViewer&&Number.isSafeInteger(start)&&start>0&&start<=Date.now())session={p:'nico',id,start,title:detail.title,providerKind:detail.providerKind,music:detail.music===true};
  }catch{}
  try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=30'));}catch{}
  return session;
