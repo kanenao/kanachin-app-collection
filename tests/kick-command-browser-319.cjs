@@ -2,6 +2,16 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const doc530=fs.readFileSync('rankings/v23.html','utf8'),start530=doc530.indexOf('function kickCommandSession530('),end530=doc530.indexOf('async function updateKickCommandHistory530(',start530);assert.ok(start530>=0&&end530>start530);const {session530,window530}=new Function(doc530.slice(start530,end530)+';return {session530:kickCommandSession530,window530:kickCommandWindow530};')();
 const moment530=Date.UTC(2026,11,28),cmd530={to:'target',at:moment530},sessionFixture530={id:'target',creator:'u99',start:moment530-600000,lastSeen:moment530+180000,provider:'target'},docFixture530={status:'ok',scope:'observed-kick-programs',records:[sessionFixture530]};assert.deepEqual(session530(cmd530,docFixture530),sessionFixture530);assert.equal(session530(cmd530,{...docFixture530,records:[sessionFixture530,{...sessionFixture530,creator:'u100'}]}),null);const point530=(at,raw)=>({id:'target',creator:'u99',start:sessionFixture530.start,kind:'rank',at:moment530+at,recordedAt:moment530+at,raw});const archiveFixture530={status:'ok',retention:'no-expiry',rows:[point530(-10000,120),point530(10000,150)]};assert.equal(window530(cmd530,sessionFixture530,archiveFixture530,moment530+180000).delta,30);assert.equal(window530(cmd530,sessionFixture530,{...archiveFixture530,rows:[point530(-10000,120),point530(10000,120)]},moment530+180000).delta,0);assert.equal(window530(cmd530,sessionFixture530,{...archiveFixture530,rows:[...archiveFixture530.rows,point530(10000,151)]},moment530+180000),null);assert.equal(window530(cmd530,sessionFixture530,{...archiveFixture530,rows:[point530(-85000,120),point530(85000,150)]},moment530+180000),null);assert.equal(window530(cmd530,sessionFixture530,{...archiveFixture530,rows:[point530(-10000,120),{...point530(10000,150),creator:'u100'}]},moment530+180000),null);
+// A verified route's small same-session gain is recovered even below the general growth top five.
+const from543=doc530.indexOf('function commandTargetGrowth543('),to543=doc530.indexOf('function currentGrowth287(',from543);
+const verified543={id:'a',confirmed:false,targetVerified:true,from:'sender',to:'target',at:moment530},row543={id:'target',startedAt:moment530-600000};
+const make543=(commands,points)=>new Function('kickCommands319','kickViewerHistory','validId',doc530.slice(from543,to543)+';return commandTargetGrowth543;')({rows:new Map(commands.map(x=>[x.id,x]))},{points:()=>points},(p,id)=>typeof id==='string'&&!!id);
+const sample543=[{at:moment530-5000,value:100},{at:moment530+10000,value:102}];
+assert.equal(make543([verified543],sample543)([row543],moment530+30000,[])[0].delta,2);
+assert.equal(make543([{...verified543,targetVerified:false}],sample543)([row543],moment530+30000,[]).length,0);
+assert.equal(make543([verified543],sample543)([{...row543,startedAt:moment530-20000}],moment530+30000,[]).length,0);
+assert.equal(make543([verified543],sample543)([row543],moment530+30000,[{id:'target',start:row543.startedAt,beforeAt:moment530-10000,at:moment530+20000}]).length,0);
+assert.equal(make543([verified543],[{at:moment530-5000,value:100},{at:moment530+10000,value:100}])([row543],moment530+30000,[]).length,0);
 module.exports=async function(browser){
  const now=Date.now(),start=now-600000,cmd={id:'a'.repeat(64),at:now-30000,from:'caster',to:'target',kind:'raid',targetVerified:true,confirmed:false},noTarget={id:'b'.repeat(64),at:now-31000,from:'caster',to:'',kind:'host',targetVerified:false,confirmed:false},older={...cmd,id:'c'.repeat(64),at:now-86400000,from:'older'};
  const surge={kind:'viewer-surge',id:'target',name:'target',start,at:now-20000,beforeAt:now-40000,before:100,after:150,delta:50,confirmed:false,sourceStatus:'unknown'};
@@ -25,21 +35,19 @@ module.exports=async function(browser){
   });
   try{
    await page.goto('https://fixture.local/rankings/next');await page.locator('button[data-platform="kick"]').click();
-   const side=page.locator('#kiSide .ki-command-section319');await side.getByText('caster → target',{exact:true}).waitFor({timeout:10000});assert.match(await side.innerText(),/公式レイドコマンド観測.*実行未確認/s);assert.doesNotMatch(await side.innerText(),/宛先不明/);await side.getByText('チャット購読確認 1/1番組',{exact:true}).waitFor({timeout:10000});assert.match(await side.innerText(),/チャット購読確認 1\/1番組/);assert.ok(await side.locator('[data-command-refresh367]').isVisible());assert.match(await side.innerText(),/同じ観測区間の宛先視聴者増加 \+50人/);
-   const rail=page.locator('#kiSide');
-   await rail.locator('.ki-growth287').getByText('startup',{exact:true}).waitFor();assert.equal(growthCalls,1,'standalone home growth archive is loaded');
-   await side.getByText('同じ観測区間の宛先視聴者増加 +8人（移動人数ではありません）',{exact:true}).waitFor();
-   assert.equal(await side.locator('.command-row367').filter({hasText:'other'}).count(),0,'competing commands must not appear as raid evidence');
-   const raid=rail.locator('.ki-raid-feed284'),growth=rail.locator('.ki-growth287');
+   const rail=page.locator('#kiSide'), raid=rail.locator('.raid-compact-feed543'),growth=rail.locator('.ki-growth287');
+   await raid.getByText('target',{exact:true}).waitFor({timeout:10000});assert.match(await rail.innerText(),/チャット購読 1\/1番組/);
+   assert.equal(await rail.locator('.ki-command-section319').count(),0,'same routes not repeated on right rail');
+   assert.equal(await rail.locator('.raid-compact-feed543').count(),1);
    await raid.getByText('smalltarget',{exact:true}).waitFor();await raid.getByText('startupconfirmed',{exact:true}).waitFor();
-   await side.getByText(/公式同枠の保存観測 100→150人/).waitFor({timeout:15000});await raid.getByText('historytarget',{exact:true}).waitFor();assert.equal(await raid.locator('[data-raid-evidence398="command"]').count(),4);assert.equal(historyCalls,1);const route=rail.locator('.raid-command-route507');await route.getByText('identifiedwithoutgrowth',{exact:true}).waitFor();assert.equal(await route.count(),1);assert.match(await route.innerText(),/本人・宛先照合済み.*視聴者増加・実行・移動人数は未確認/s);assert.equal(await route.locator('.ki-gain366').count(),0);assert.equal(await route.getByText('宛先不明',{exact:true}).count(),0);assert.equal(await route.getByText('other',{exact:true}).count(),0);
-   assert.equal(await raid.getByText('startup',{exact:true}).count(),0);
-   assert.equal(await raid.getByText('other',{exact:true}).count(),0);
-   assert.equal(await growth.getByText('smalltarget',{exact:true}).count(),0);
-   assert.equal(await growth.getByText('other',{exact:true}).count(),1);
-   assert.match(await growth.innerText(),/配信開始後5分以内の増加/);
-   await rail.getByRole('button',{name:'速報を更新',exact:true}).click();await page.waitForTimeout(250);assert.equal(growthCalls,1,'manual raid refresh does not repeatedly fetch the growth archive');
-   await side.getByRole('button',{name:'過去のコマンド観測'}).click();await side.getByText('older → target',{exact:true}).waitFor();
+   await raid.getByText('historytarget',{exact:true}).waitFor({timeout:15000});assert.equal(await raid.locator('[data-raid-evidence398="command"]').count(),4);assert.equal(historyCalls,1);
+   const route=raid.locator('.raid-command-route507');await route.getByText('identifiedwithoutgrowth',{exact:true}).waitFor();assert.equal(await route.count(),1);assert.match(await route.innerText(),/本人・宛先照合済み.*視聴者増加・実行・移動人数は未確認/s);assert.equal(await route.locator('.ki-gain366').count(),0);assert.equal(await route.getByText('宛先不明',{exact:true}).count(),0);assert.equal(await route.getByText('other',{exact:true}).count(),0);
+   assert.equal(await raid.getByText('startup',{exact:true}).count(),0);assert.equal(await raid.getByText('other',{exact:true}).count(),0);
+   assert.equal(await rail.locator('[data-side-key354="raid-growth543"]').getAttribute('open'),null);await rail.locator('[data-side-key354="raid-growth543"] > summary').click();
+   await growth.getByText('startup',{exact:true}).waitFor();assert.equal(growthCalls,1,'standalone home growth archive is loaded');assert.equal(await growth.getByText('smalltarget',{exact:true}).count(),0);assert.equal(await growth.getByText('other',{exact:true}).count(),1);assert.match(await growth.innerText(),/配信開始後5分以内の増加/);
+   assert.ok(await rail.locator('.kick-ban-status510').isVisible());await rail.getByRole('button',{name:'速報を更新',exact:true}).click();await page.waitForTimeout(250);assert.equal(growthCalls,1,'manual raid refresh does not repeatedly fetch the growth archive');assert.notEqual(await rail.locator('[data-side-key354="raid-growth543"]').getAttribute('open'),null,'fold state stays open');
+   await rail.locator('[data-side-key354="raid-saved543"] > summary').click();await rail.getByRole('button',{name:'過去のコマンド観測'}).click();await raid.getByText('older',{exact:true}).waitFor();
+   await rail.getByRole('button',{name:'全履歴・グラフ'}).click();const side=page.locator('#kiCenter .ki-command-section319');await side.getByText('caster → target',{exact:true}).waitFor();assert.match(await side.innerText(),/公式レイドコマンド観測.*実行未確認/s);assert.doesNotMatch(await side.innerText(),/宛先不明/);assert.match(await side.innerText(),/チャット購読確認 1\/1番組/);assert.ok(await side.locator('[data-command-refresh367]').isVisible());assert.match(await side.innerText(),/同じ観測区間の宛先視聴者増加 \+50人/);assert.match(await side.innerText(),/同じ観測区間の宛先視聴者増加 \+8人/);assert.equal(await side.locator('.command-row367').filter({hasText:'other'}).count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.goto('https://fixture.local/rankings/creator?platform=kick&id=u101&slug=caster');await page.locator('#tab-raid').click();
    const host=page.locator('#raidRows');await host.getByText('caster → target',{exact:true}).waitFor();assert.match(await host.innerText(),/実行未確認/);assert.doesNotMatch(await host.innerText(),/宛先不明/);assert.match(await host.innerText(),/配信開始後5分以内の増加/);await host.getByRole('button',{name:'過去のコマンド観測'}).click();await host.getByText('older → target',{exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);

@@ -479,7 +479,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.match(await detail293.innerText(),/カテゴリ：パチンコ/);assert.match(await detail293.innerText(),/開始.*終了.*日本時間/);
    await page.locator('button[data-metric="momentum"]').click();
 
-   assert.match(await page.locator('#kiSide').innerText(),/レイド実行・移動人数は公式APIで確認できません/);
+   await page.locator('#kiSide [data-side-key354="raid-saved543"] > summary').click();await page.locator('#kiSide [data-side-key354="raid-growth543"] > summary').click();assert.match(await page.locator('#kiSide').innerText(),/レイド実行・移動人数は公式APIで確認できません/);
 
    assert.equal(await page.locator('#followerMovementRows').getAttribute('data-ledger-three281'),null);
    assert.equal(await page.locator('#giftMovementRows').getAttribute('data-ledger-three281'),null);

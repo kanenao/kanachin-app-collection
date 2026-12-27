@@ -1,0 +1,22 @@
+name: Kick compact verified raid routes
+on:
+  pull_request:
+    paths: ['rankings/v23.html','rankings/creator.html','tests/kick-command-browser-319.cjs','.github/workflows/kick-raid-compact-543.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','rankings/creator.html','tests/kick-command-browser-319.cjs','.github/workflows/kick-raid-compact-543.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/kick-command-browser-319.cjs
+      - run: npm install --prefix /tmp/kick-raid --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/kick-raid/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/kick-raid/node_modules node -e "const run=require('./tests/kick-command-browser-319.cjs'); (async()=>{const b=await require('playwright').chromium.launch({headless:true});try{await run(b)}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})"
