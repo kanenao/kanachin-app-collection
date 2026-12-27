@@ -3337,7 +3337,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/kick-followers")return kickFollowerDailyRelay293(request,ctx);
  if(url.pathname==="/api/kick-team-rosters")return teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==="/api/creator-cross-links")return creatorCrossResponse552(request,{cache:caches.default,json,
-  readCandidates:async()=>{const d=await(await teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json,crossOnly552:true})).json();return d.sources?.[0];},
+  readCandidates:async()=>{const d=await(await teamRosterResponse(request,{read:fetchBounded,cache:caches.default,json,crossOnly552:true})).json();return d.sources||[];},
   nicoProfile:async id=>{const q=new Request(new URL('/api/nico-public-profiles?ids='+id,request.url));const d=await(await nicoPublicProfiles265(q)).json();return d.profiles?.[0];},
   kickProfile:async slug=>{const q=new Request(new URL('/api/kick-followers?ids='+slug,request.url));const d=await(await kickFollowersResponse(q,{read:fetchBounded,cache:caches.default,json,needAccountId552:true})).json();return d.profiles?.[0];}
  });
