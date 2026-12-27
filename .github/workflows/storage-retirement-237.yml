@@ -23,9 +23,9 @@ jobs:
       - name: Validate the exact release with the original updater
         shell: bash
         run: |
-          base64 -d live-ranking-updates/validation/v0.4.7.zip.b64 > base237.zip
+          node -e "const fs=require('fs'); fs.writeFileSync('base237.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
           echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base237.zip' | sha256sum -c
-          unzip -q base237.zip
+          if [ "$RUNNER_OS" = "Windows" ]; then tar.exe -xf base237.zip; else unzip -q base237.zip; fi
           node <<'NODE'
           const fs=require('fs'),path=require('path');
           const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
