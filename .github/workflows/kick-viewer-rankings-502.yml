@@ -1,10 +1,10 @@
 name: Kick independent viewer rankings regression
 on:
   pull_request:
-    paths: ['rankings/v23.html','rankings/kick-estimates-shared.mjs','rankings/kick-viewer-archive.mjs','rankings/creator-insights.mjs','rankings/creator.html','tests/kick-estimates-290.mjs','tests/kick-viewer-archive-297.mjs','tests/creator-daily-293.mjs','tests/creator-insights-294.mjs','tests/kick-viewer-ranking-browser-502.cjs','rankings/kickbans-reference-515.mjs','tests/kickbans-reference-515.mjs','worker.js','.github/workflows/kick-viewer-rankings-502.yml']
+    paths: ['rankings/v23.html','rankings/kick-estimates-shared.mjs','rankings/kick-viewer-archive.mjs','rankings/creator-insights.mjs','rankings/creator.html','tests/kick-estimates-290.mjs','tests/kick-observations-287.mjs','tests/kick-viewer-archive-297.mjs','tests/creator-daily-293.mjs','tests/creator-insights-294.mjs','tests/kick-viewer-ranking-browser-502.cjs','rankings/kickbans-reference-515.mjs','tests/kickbans-reference-515.mjs','worker.js','.github/workflows/kick-viewer-rankings-502.yml']
   push:
     branches: [main]
-    paths: ['rankings/v23.html','rankings/kick-estimates-shared.mjs','rankings/kick-viewer-archive.mjs','rankings/creator-insights.mjs','rankings/creator.html','tests/kick-estimates-290.mjs','tests/kick-viewer-archive-297.mjs','tests/creator-daily-293.mjs','tests/creator-insights-294.mjs','tests/kick-viewer-ranking-browser-502.cjs','rankings/kickbans-reference-515.mjs','tests/kickbans-reference-515.mjs','worker.js','.github/workflows/kick-viewer-rankings-502.yml']
+    paths: ['rankings/v23.html','rankings/kick-estimates-shared.mjs','rankings/kick-viewer-archive.mjs','rankings/creator-insights.mjs','rankings/creator.html','tests/kick-estimates-290.mjs','tests/kick-observations-287.mjs','tests/kick-viewer-archive-297.mjs','tests/creator-daily-293.mjs','tests/creator-insights-294.mjs','tests/kick-viewer-ranking-browser-502.cjs','rankings/kickbans-reference-515.mjs','tests/kickbans-reference-515.mjs','worker.js','.github/workflows/kick-viewer-rankings-502.yml']
 jobs:
   browser:
     runs-on: ubuntu-24.04
@@ -16,6 +16,7 @@ jobs:
           node-version: 22
       - run: node tests/kickbans-reference-515.mjs
       - run: node tests/kick-estimates-290.mjs
+      - run: node tests/kick-observations-287.mjs
       - run: node tests/kick-viewer-archive-297.mjs
       - run: node tests/creator-daily-293.mjs
       - run: node tests/creator-insights-294.mjs
