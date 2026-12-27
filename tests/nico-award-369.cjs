@@ -33,10 +33,11 @@ module.exports=async browser=>{
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123465"] .kouhaku-card405').count(),0);
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123466"] .kouhaku-card405').count(),0);
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123467"] .kouhaku-card405').count(),0);
+  await page.locator('button[data-metric="momentum"]').click();
   const sel=page.locator('#nicoProgramType362');assert.deepEqual(await sel.locator('option').allTextContents(),['全番組','ユーザー生','公式番組','チャンネル','ギフトイベント','種別未確認','🏆 アワード','🔴⚪ 紅白']);
   await sel.selectOption('award-2026');assert.deepEqual(await page.locator('#rows>li').evaluateAll(ns=>ns.map(n=>n.dataset.compareId388)),['lv123456']);assert.match(await page.locator('#discoveryStatus').innerText(),/掲載名一致・ID未確認/);
   await sel.selectOption('kouhaku-2026');assert.deepEqual((await page.locator('#rows>li').evaluateAll(ns=>ns.map(n=>n.dataset.compareId388))).sort(),['lv123446','lv123456']);assert.deepEqual(await page.locator('#rows>li').evaluateAll(ns=>ns.map(n=>n.dataset.position)),['1','2']);assert.match(await page.locator('#discoveryStatus').innerText(),/公式出演者ID一致/);
-  await sel.selectOption('all');assert.equal(await kohaku.count(),2);
+  await sel.selectOption('all');await page.locator('button[data-metric="ai"]').click();assert.equal(await kohaku.count(),2);
   const roster=JSON.parse(html.match(/const kouhakuRoster405=Object.freeze\((\{[^\n]+\})\);/)[1]);assert.equal(roster.red.length,25);assert.equal(roster.white.length,25);assert.equal(new Set([...roster.red,...roster.white]).size,50);
   const familia=page.locator('#rows .nico-familia-badge406');
   assert.equal(await familia.count(),3);
