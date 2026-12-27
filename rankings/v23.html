@@ -5119,8 +5119,21 @@ const kickIntel=(function kickIntelligenceFactory(){
   const kickBansState515={doc:null,busy:false,due:0,error:false};
   async function updateKickBans515(now=Date.now()){
    const st=kickBansState515;if(current!=='kick'||document.hidden||st.busy||now<st.due)return;st.busy=true;st.due=now+120000;
-   try{const d=await request('/api/kickbans-reference');if(d?.status!=='ok'||d.source!=='KickBans'||d.official!==false||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>now+60000||!Array.isArray(d.rows)||d.rows.length>10)throw Error('invalid external reports');const seen=new Set();
-    const rows=d.rows.filter(x=>x&&typeof x.slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(x.slug)&&['ban-report','unban-report'].includes(x.type)&&Number.isSafeInteger(x.reportedAt)&&x.reportedAt<=now+60000&&x.reportedAt>=now-30*86400000&&!seen.has(x.slug+'|'+x.type+'|'+x.reportedAt)&&seen.add(x.slug+'|'+x.type+'|'+x.reportedAt));if(rows.length!==d.rows.length)throw Error('invalid external row');st.doc={...d,rows};st.error=false;
+   try{const response=await fetch('/api/kickbans-reference',{cache:'no-store',signal:AbortSignal.timeout(10000)});let d=await response.json(),direct=false;
+    // The source's public website uses this same anonymous CORS-enabled endpoint.
+    // A network failure at our server is distinct from an upstream HTTP denial:
+    // never retry via the browser on 403/429, invalid data, or another HTTP failure.
+    if(!response.ok&&d?.status==='unavailable'&&d.source==='KickBans'&&d.official===false&&d.reason==='network'){
+     const r=await fetch('https://api.kickbans.app/actions/recent',{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{accept:'application/json'}});
+     if(!r.ok||!/^application\/json(?:;|$)/i.test(r.headers.get('content-type')||'')||!r.body||Number(r.headers.get('content-length'))>16384)throw Error('external response');
+     const reader=r.body.getReader(),parts=[];let n=0;try{for(;;){const q=await reader.read();if(q.done)break;n+=q.value.length;if(n>16384){await reader.cancel();throw Error('external size');}parts.push(q.value);}}finally{reader.releaseLock();}
+     const bytes=new Uint8Array(n);let off=0;for(const part of parts){bytes.set(part,off);off+=part.length;}const raw=JSON.parse(new TextDecoder().decode(bytes)),checkedAt=Date.now(),items=[],keys=new Set();
+     if(!Array.isArray(raw)||raw.length>30)throw Error('external list');
+     for(const x of raw){if(!x||typeof x.slug!=='string'||!/^[a-zA-Z0-9_-]{1,40}$/.test(x.slug)||!['BAN','UNBAN'].includes(x.type)||typeof x.createdAt!=='string'||!/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(x.createdAt))continue;const iso=x.createdAt.replace(' ','T')+'.000Z',at=Date.parse(iso),slug=x.slug.toLowerCase(),key=slug+'|'+x.type+'|'+at;if(!Number.isSafeInteger(at)||at>checkedAt+60000||at<checkedAt-30*86400000||new Date(at).toISOString()!==iso||keys.has(key))continue;keys.add(key);items.push({slug,type:x.type==='BAN'?'ban-report':'unban-report',reportedAt:at});}
+     if(raw.length&&!items.length)throw Error('no valid report');d={status:'ok',source:'KickBans',official:false,checkedAt,rows:items.sort((a,b)=>b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,10)};direct=true;
+    }else if(!response.ok)throw Error('external source unavailable');
+    if(d?.status!=='ok'||d.source!=='KickBans'||d.official!==false||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>now+60000||!Array.isArray(d.rows)||d.rows.length>10)throw Error('invalid external reports');const seen=new Set();
+    const rows=d.rows.filter(x=>x&&typeof x.slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(x.slug)&&['ban-report','unban-report'].includes(x.type)&&Number.isSafeInteger(x.reportedAt)&&x.reportedAt<=now+60000&&x.reportedAt>=now-30*86400000&&!seen.has(x.slug+'|'+x.type+'|'+x.reportedAt)&&seen.add(x.slug+'|'+x.type+'|'+x.reportedAt));if(rows.length!==d.rows.length)throw Error('invalid external row');st.doc={...d,rows,direct};st.error=false;
    }catch{st.doc=null;st.error=true;st.due=Date.now()+300000;}finally{st.busy=false;if(current==='kick')requestPaint();}
   }
   function kickBansPanel515(){
@@ -5128,7 +5141,7 @@ const kickIntel=(function kickIntelligenceFactory(){
    root.append(node('h4','KickBans｜外部のBAN・解除報告'),node('p','非公式の外部報告（世界の最新10件）。Kick運営による停止・復帰の確定情報ではありません。理由や現在の状態は判定しません。'));
    const source=node('a','出典：KickBans（最新報告を見る ↗）','kickbans-source515');source.href='https://kickbans.app/';source.target='_blank';source.rel='noopener noreferrer';root.append(source);
    const doc=st.doc,fmtTime=t=>new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hourCycle:'h23'});
-   root.append(node('small',doc?'外部取得 '+fmtTime(doc.checkedAt)+' JST ／ 約2分ごとに更新・保存なし':st.error?'外部報告を取得できません（公式の停止件数は不明）':'外部報告を取得中…'));
+   root.append(node('small',doc?'外部取得 '+fmtTime(doc.checkedAt)+' JST ／ 約2分ごとに更新・保存なし'+(doc.direct?'（ブラウザで公開APIを取得）':''):st.error?'外部報告を取得できません（公式の停止件数は不明）':'外部報告を取得中…'));
    const list=node('div',null,'kickbans-list515');for(const x of doc?.rows||[]){const row=node('div',null,'kickbans-row515');row.dataset.type515=x.type;row.dataset.sideKey354=x.slug+'|'+x.type+'|'+x.reportedAt;const head=node('div',null,'kickbans-row-head515'),a=node('a',x.slug);a.href='https://kickbans.app/user/'+encodeURIComponent(x.slug);a.target='_blank';a.rel='noopener noreferrer';head.append(a,node('span',x.type==='ban-report'?'BAN報告・公式未確認':'解除報告・公式未確認','kickbans-type515'));row.append(head,node('small',fmtTime(x.reportedAt)+' JST（KickBansの報告時刻）'));list.append(row);}
    if(doc&&!doc.rows.length)list.append(node('p','外部の最新報告は取得できていません。'));root.append(list);return root;
   }
