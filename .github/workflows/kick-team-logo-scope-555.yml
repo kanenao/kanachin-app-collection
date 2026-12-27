@@ -1,0 +1,22 @@
+name: Kick team logo scope browser regression
+on:
+  pull_request:
+    paths: ['rankings/v23.html','rankings/creator.html','tests/kick-team-logo-scope-555.cjs','tests/kick-team-filter-407.cjs','.github/workflows/kick-team-logo-scope-555.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','rankings/creator.html','tests/kick-team-logo-scope-555.cjs','tests/kick-team-filter-407.cjs','.github/workflows/kick-team-logo-scope-555.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/kick-team-logo-scope-555.cjs --model-only
+      - run: npm install --prefix /tmp/kick-team-logo --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/kick-team-logo/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/kick-team-logo/node_modules node tests/kick-team-logo-scope-555.cjs
