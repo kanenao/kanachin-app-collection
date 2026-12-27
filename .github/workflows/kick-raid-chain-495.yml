@@ -7,7 +7,7 @@ on:
     paths: ['rankings/v23.html','tests/kick-raid-chain-browser-495.cjs','.github/workflows/kick-raid-chain-495.yml']
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
