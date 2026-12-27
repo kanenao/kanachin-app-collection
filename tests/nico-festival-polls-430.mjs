@@ -38,3 +38,11 @@ outcome475={status:'waiting',errorStage:'制限・休止'};await hub475.festival
 error475=new Error('HTTP 429');await hub475.festivalTick432();assert.equal(delay475,60000);
 error475=new Error('temporary unavailable');await hub475.festivalTick432();assert.equal(delay475,30000);
 console.log('Festival background interval and rate-limit backoff PASS');
+
+{
+const {KOUHAKU_RESULTS416,festivalFeed416}=await import('../rankings/nico-festival-results-416.mjs');
+const fixedAt=Date.parse('2026-12-27T18:34:00+09:00'),row24=KOUHAKU_RESULTS416.find(x=>x.round===24),row25=KOUHAKU_RESULTS416.find(x=>x.round===25),old23={...row24,round:23,confirmedAt:Date.parse(row24.confirmedAt)},old24={...row25,round:24,points:2,confirmedAt:Date.parse(row25.confirmedAt)},oldState={...initialPoll430(),lastRound:24,lastResultAt:old24.confirmedAt,cursor:fixedAt-10000,rounds:[old23,old24],blocked:false,pending:null};
+const corrected=reanchorFestivalPoll435(oldState,KOUHAKU_RESULTS416,fixedAt);assert.equal(corrected.lastRound,25);assert.equal(corrected.cursor,oldState.cursor);assert.equal(corrected.blocked,false);assert.equal(corrected.rounds.length,0);
+const correctedFeed=festivalFeed416('',fixedAt,{rounds:[...KOUHAKU_RESULTS416,old23,old24]});assert.equal(correctedFeed.results.find(x=>x.round===23),undefined);assert.equal(correctedFeed.results.find(x=>x.round===24).whitePercent,51.8);assert.equal(correctedFeed.results.find(x=>x.round===25).redPercent,58.4);assert.deepEqual(correctedFeed.sum,{redPoints:23,whitePoints:14,scoredRounds:24});assert.equal(correctedFeed.nextRound,null);assert.equal(correctedFeed.officialFinal,null);console.log('Numbered official screenshots: last two rounds corrected, no duplicate vote or invented missing round PASS');
+
+}

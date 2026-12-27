@@ -52,8 +52,8 @@ export function reanchorFestivalPoll435(prior,known,now){
  if(anchor){const at=Date.parse(anchor.confirmedAt);
    // An old confirmation can update the score, but must not discard current coverage or later captured votes.
    const verifiedThrough=Date.parse(anchor.verifiedThrough),checkpoint=Number.isFinite(verifiedThrough)&&verifiedThrough>=at&&verifiedThrough-at<12*60000&&p.cursor>=verifiedThrough&&now-verifiedThrough<12*60000;
-   const matchedLive=p.lastResultAt===at&&p.pending?.at===at&&p.pending.redPercent===anchor.redPercent&&p.pending.whitePercent===anchor.whitePercent&&p.cursor>=at&&now-p.cursor<120000&&(p.cursor-at<12*60000||checkpoint);
-   if(matchedLive)p={...p,lastRound:anchor.round,blocked:false,pending:null};
+   const matching=p.pending?.at===at?p.pending:(p.rounds||[]).find(r=>r.confirmedAt===at&&r.redPercent===anchor.redPercent&&r.whitePercent===anchor.whitePercent);const matchedLive=p.lastResultAt===at&&matching?.redPercent===anchor.redPercent&&matching?.whitePercent===anchor.whitePercent&&p.cursor>=at&&now-p.cursor<120000&&(p.cursor-at<12*60000||checkpoint);
+   if(matchedLive)p={...p,lastRound:anchor.round,blocked:false,pending:null,rounds:(p.rounds||[]).filter(row=>!(known||[]).some(r=>r.sourceKind==='official-poll-state'&&r.round!==row.round&&Date.parse(r.confirmedAt)===row.confirmedAt&&r.redPercent===row.redPercent&&r.whitePercent===row.whitePercent))};
    else if(now-at>12*60000&&p.cursor>at)p={...p,lastRound:anchor.round,lastResultAt:Math.max(p.lastResultAt,at),blocked:true};
    else p={...p,lastRound:anchor.round,lastResultAt:at,cursor:at,open:null,pending:null,blocked:false};
  }
