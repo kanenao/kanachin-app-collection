@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {makeAuthorizedReport530} from '../rankings/authorized-local-material-530.mjs';
+import {publicEvidence520} from '../rankings/editorial-evidence-520.mjs';
+import {reportStore,reportRoute,agentRoute} from '../rankings/live-reporter.mjs';
+const now=Date.now(),start=now-600000,from=now-25000,to=now-1000;
+const draft={schema:1,kind:'authorized-local-530',p:'nico',id:'lv123456',start,from,to,materialKind:'video-audio',claims:{video:'まな板で野菜を小さく刻む',audio:'野菜を小さく切る理由を説明'},analysis:{model:'gemma3:4b',whisper:'local-faster-whisper',frames:4,audioSeconds:24,speechSegments:2,doubleChecked:true},commentSummary:{source:'authorized-local-comments-v1',n:10,from:now-30000,to:now-2000,counts:{cheer:5,question:3,thanks:1}}};
+const article=makeAuthorizedReport530(draft,now);assert.ok(article);assert.ok(publicEvidence520(article,now));assert.deepEqual(article.coverage,['video','audio','comments']);assert.match(article.paper,/応援表現 5件/);assert.match(article.paper,/質問表現 3件/);assert.match(article.paper,/24秒/);
+for(const bad of [{...draft,claims:{video:'個人情報を発表している'}},{...draft,rawAudio:'secret'},{...draft,commentSummary:{...draft.commentSummary,counts:{cheer:11}}},{...draft,analysis:{...draft.analysis,doubleChecked:false}},{...draft,analysis:{...draft.analysis,frames:1}},{...draft,to:now+1},{...draft,from:from+1}])assert.equal(makeAuthorizedReport530(bad,now),null);
+const still={...draft,from:to,materialKind:'still-image',claims:{image:'まな板の上に刻んだ野菜が並ぶ'},analysis:{model:'gemma3:4b',whisper:'none',frames:1,audioSeconds:0,speechSegments:0,doubleChecked:true},commentSummary:null};
+const pic=makeAuthorizedReport530(still,now);assert.ok(publicEvidence520(pic,now));assert.equal(pic.precision,'local-still-v1');assert.deepEqual(pic.coverage,['image']);assert.match(pic.paper,/静止画1枚/);assert.match(pic.paper,/時間的推移は判断できません/);
+assert.equal(publicEvidence520({...pic,frames:4},now),false);
+const storage=new Map();storage.put=(k,v)=>storage.set(k,structuredClone(v));const st=(action,payload)=>reportStore(storage,action,payload,now);
+assert.equal((await st('authorized-local-import',{draft,confirmed:true})).error,'input');assert.equal((await st('authorized-local-import',{draft,confirmed:true,rightsConfirmed:true})).published,true);assert.equal((await st('authorized-local-import',{draft,confirmed:true,rightsConfirmed:true})).published,false);
+assert.equal((await st('read',{})).length,1);
+const req=(body,origin='https://fixture.local')=>new Request('https://fixture.local/admin/live-reporter',{method:'POST',headers:{origin,'content-type':'application/json','x-live-reporter':'1'},body:JSON.stringify(body)});
+const io={authorized:async()=>true,reply:(b,s,h)=>new Response(b,{status:s,headers:h}),store:st,list:async()=>[{p:'nico',id:'lv123456',start}]};
+const body={action:'authorized-local-import',draft:still,confirmed:true,rightsConfirmed:true};
+assert.equal((await reportRoute(req(body),{...io,authorized:async()=>false})).status,401);assert.equal((await reportRoute(req(body,'https://other.test'),io)).status,403);assert.equal((await reportRoute(req({...body,rightsConfirmed:false}),io)).status,400);assert.equal((await reportRoute(req(body),{...io,list:async()=>[]})).status,409);
+assert.equal((await reportRoute(req(body),io)).status,200);
+const src=fs.readFileSync('rankings/v23.html','utf8').split('<script id="ranking-next-core">')[1].split('</script>')[0],render=new Function(src+';return (d,f,t)=>{liveDesk=d;return journalismItems(null,f,"nico",t)};')();
+const frame={status:'ok',home:true,fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',startedAt:start,name:'検証',title:'テスト',visitors:10}]};
+for(const a of [article,pic]){const shown=render({reports:[a]},frame,now);assert.equal(shown.contentPapers.length,1);assert.equal(shown.papers.length,1);assert.equal(shown.papers[0].still530,a.precision==='local-still-v1');assert.match(shown.papers[0].body,/管理者が利用・掲載の権限/);}
+assert.equal(render({reports:[{...pic,rightsVerified:false}]},frame,now).papers.length,0);
+const token='a'.repeat(64),agentReq=action=>new Request('https://fixture.local/api/live-reporter-agent',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({action})});
+for(const action of ['comments','report'])assert.equal((await agentRoute(agentReq(action),{...io,agentToken:token,store:async()=>({ok:true})})).status,409);
+console.log('Authorized local media: consent, exact session, quality, no raw upload, image/audio distinction, old external routes denied PASS');
