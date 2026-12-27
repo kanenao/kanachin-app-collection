@@ -1553,11 +1553,6 @@ body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-ref388>spa
 .kick-ban-badge510{justify-self:start;padding:3px 6px;background:#fff1d8;border-radius:5px;color:#845719;font-size:11px}
 .kick-ban-status510 .kick-ban-empty510{background:#fff;border:1px solid #e8d5b6;padding:7px;border-radius:6px;font-weight:700;color:#664721}
 .kick-ban-links510{display:flex;flex-wrap:wrap;gap:5px 8px;font-size:11px}
-</style><style id="kick-ban-reference514">
-.kick-ban-reference514{display:grid;gap:5px;border:1px solid #cad7e5;background:#f7fafc;border-radius:7px;padding:8px;min-width:0}
-.kick-ban-reference514 h4{font-size:12px;color:#334e6b;margin:0}
-.kick-ban-reference514 p,.kick-ban-reference514 small{font-size:11px;line-height:1.55;color:#526477;margin:0}
-.kick-ban-reference514 .kick-ban-ref-link514{display:inline-flex;justify-content:center;align-items:center;min-height:33px;border:1px solid #b7c7dc;border-radius:6px;padding:5px;background:#fff;font-weight:700;text-decoration:none;font-size:11px;overflow-wrap:anywhere}
 </style><style id="kickbans-external-report515">
 .kickbans-report515{display:grid;gap:6px;min-width:0;padding:9px;border:1px solid #c9d9ec;border-radius:8px;background:#f5f9ff}
 .kickbans-report515 h4{font-size:14px;line-height:1.4;margin:0;color:#284b76}
@@ -5304,11 +5299,7 @@ const kickIntel=(function kickIntelligenceFactory(){
    const sources=node('div',null,'kick-ban-links510');
    for(const [label,url] of [['Kick公式API仕様','https://api.kick.com/swagger/doc.yaml'],['Kick公式イベント仕様','https://github.com/KickEngineering/KickDevDocs/blob/main/events/event-types.md'],['Kick公式の停止・復帰案内','https://help.kick.com/en/articles/15063615-suspension-and-ban-appeals-process']]){const a=node('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';sources.append(a);}
    section.append(sources,node('small','公式仕様確認：2026年12月27日 JST（アカウント個別の停止確認時刻ではありません）'),kickBansPanel515());
-   // User-supplied reference is a nonofficial, combined stop/delete detection page. Link only; never mirror names or counts.
-   const ref=node('aside',null,'kick-ban-reference514');ref.dataset.banReference514='external-unverified';
-   ref.append(node('h4','外部の停止・削除検知（公式未確認）'),node('small','出典：ショボンKICKランキング（非公式）'),node('p','参考ページには検知・解除と経過日が掲載されていますが、BANと自発的なアカウント削除を区別していません。個別のKick公式停止根拠も未確認です。'),node('small','外部の参考情報は公式BAN速報・保存履歴には含めず、氏名・件数は転載しません。最新の外部観測は出典ページでご確認ください。'));
-   const link=node('a','外部参考ページを開く ↗','kick-ban-ref-link514');link.href='https://shobon-ranking.com/jp/rank/realtime';link.target='_blank';link.rel='noopener noreferrer';ref.append(link);
-   ref.append(node('small','資料確認：2026年12月28日 JST（外部の検知時刻・BAN確認時刻ではありません）'));section.append(ref);return section;
+   return section;
   }
   function raidStatus(){return node('p','本人コマンドと照合済み宛先・視聴者増加が一致した観測だけを速報に表示。配信開始直後・送信元不明・根拠不一致の増加は通常増加欄へ。レイド実行・移動人数は公式APIで確認できません。','raid-status499');}
   function raidNavigation499(){
