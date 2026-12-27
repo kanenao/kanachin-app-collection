@@ -305,7 +305,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    await recentBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
 
 
-   assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,6).map(n=>n.id)),['officialBannerPanel','extraPanel','nicoAward369','giftUsageNews338','liveBulletins','ledgerPanel']);
+   assert.deepEqual(await page.locator('.side > section:visible').evaluateAll(nodes=>nodes.slice(0,5).map(n=>n.id)),['officialBannerPanel','extraPanel','giftUsageNews338','liveBulletins','ledgerPanel']);
+   assert.equal(await page.locator('#nicoAward369').count(),0);
    const locations=await page.evaluate(()=>['officialBannerPanel','extraPanel','liveBulletins','ledgerPanel'].map(id=>document.getElementById(id).getBoundingClientRect().top));
    assert.ok(locations[0]<locations[1]&&locations[1]<locations[2]&&locations[2]<locations[3],'Nico official rankings must be directly below the banner, and live bulletins remain before cumulative ledger');
    assert.equal(await page.locator('#aiOverview380 #extraPanel').count(),0);
