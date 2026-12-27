@@ -23,7 +23,8 @@ const frames={nico:frame('nico'),kick:frame('kick')},core=html.split('<script id
    await page.goto(base+'/rankings/next?platform=kick');await platform('kick');await page.locator('button[data-platform="kick"]').click();assert.equal(at(),'/rankings/next/kick');
    await page.goto(base+'/rankings/next/niconico?platform=kick');await platform('nico');
    await page.goto(base+'/rankings/next?platform=kick&metric=listenerGift');await platform('kick');assert.equal(await page.locator('body').getAttribute('data-ranking-metric'),'listenerGift');await page.locator('button[data-platform="nico"]').click();await platform('nico');assert.equal(at(),'/rankings/next/niconico?metric=listenerGift');await page.reload();await platform('nico');assert.equal(await page.locator('body').getAttribute('data-ranking-metric'),'listenerGift');
-   await metric('ai');assert.equal(at(),'/rankings/next/niconico');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
+   await metric('ai');assert.equal(at(),'/rankings/next/niconico');
+   await page.goto(base+'/rankings/next?watchPlatform=kick&watchId=kickroute0&watchOnly=1');await platform('kick');assert.equal(new URL(page.url()).searchParams.get('watchOnly'),'1');await page.waitForFunction(()=>document.body.dataset.siteWatchPopout347==='true');await page.getByRole('button',{name:'サイト内視聴を閉じる'}).click();await platform('kick');assert.equal(at(),'/rankings/next/kick');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
    console.log('Direct platform addresses, legacy query, path precedence, mobile request, back/forward and reload',width,'PASS');
   }finally{await page.close();}
  }}finally{await browser.close();}
