@@ -2313,7 +2313,7 @@ function enhancedHomeFrames(d,now=Date.now()){
     }
    }
    row.creatorRecordEligible292=!r.stale&&!r.held&&r.live!==false;
-   if(row.creatorRecordEligible292&&d[kind+'Stale']===false){const thumb=safeEditorialThumb551(r.editorialThumb551,Date.parse(row.startedAt),now);if(thumb)row.editorialThumb551=thumb;}
+   if(r.editorialThumb551&&row.creatorRecordEligible292&&d[kind+'Stale']===false){const thumb=safeEditorialThumb551(r.editorialThumb551,Date.parse(row.startedAt),now);if(thumb)row.editorialThumb551=thumb;}
    if(type==='kick'&&!r.stale&&!r.held&&r.live!==false&&d.kickStale===false&&now-at<=180000){
     const matches=[...(Array.isArray(r.kickEventMatches155)?r.kickEventMatches155:[]),...(Array.isArray(r.kickLiveEvents)?r.kickLiveEvents:[])].slice(0,10);
     const event=matches.find(e=>typeof e?.title==='string'&&/^https:\/\/kick\.com\/events\/[a-z0-9_-]{1,180}$/i.test(e.url||'')&&Number.isFinite(e.expiresAt)&&e.expiresAt>now&&e.expiresAt<=now+180000);
