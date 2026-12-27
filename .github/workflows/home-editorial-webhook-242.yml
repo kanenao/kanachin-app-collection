@@ -33,6 +33,9 @@ jobs:
           const raw=fs.readFileSync('live-ranking-updates/v0.5.242.json'),m={version:'0.5.242',sha256:'004894c5c607983f021b09df51a0f213bcfd9c82fbfa110dcddc48e4668468c5'};
           const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          // Surface updater's subprocess failure without altering its acceptance test.
+          const data=fs.mkdtempSync(path.join(require('os').tmpdir(),'ranking-242-debug-'));
+          try{const env={...process.env,RANKING_OFFLINE_TEST:'1',RANKING_DATA_DIR:data};delete env.KICK_CLIENT_ID;delete env.KICK_CLIENT_SECRET;cp.execFileSync(process.execPath,[path.join(dir,'test.cjs')],{cwd:dir,env,stdio:'inherit',timeout:20000});}finally{fs.rmSync(data,{recursive:true,force:true});}
           u.testFiles(dir);
           cp.execFileSync(process.execPath,['tests/kick-command-319.cjs'],{stdio:'inherit',env:{...process.env,KICK319_STAGE:dir}});
           cp.execFileSync(process.execPath,['tests/editorial-reference-home-551.cjs'],{stdio:'inherit',env:{...process.env,EDITORIAL551_STAGE:dir}});
