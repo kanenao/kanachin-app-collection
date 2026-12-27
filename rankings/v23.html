@@ -2752,7 +2752,7 @@ function liveReports(frame,p,now){
    thumbnail:null,creatorRow:{id:r.id,userId:r.userId,channelId:r.channelId,providerKind:r.providerKind,profileUrl:r.profileUrl||r.publicProfile?.url,viewerBroadcasterId288:r.viewerBroadcasterId288},evidence,
    newsReason:(still530?'管理者が権利確認済みのローカル静止画1枚をAIで照合。時間的な変化や番組内容全体は未確認。':precise?'具体的な映像・発話の記述をAIで照合した短区間の取材。観測後の配信内容は未確認。':'短区間の分類結果。具体的な話題は未確認。')+(!required.includes('comments')?' コメント本文は未分析。':adjacent?' 許可済みコメントの表現数を集計（厳密な同時性は未確認）。':' 同じ時間帯の公開コメントを分析。')+(approved?'管理者が原稿を確認しました。':'自動分類に基づく非公式の要約です。誤認識の可能性があります。')};
   const observedContext=pressContext368(context,p,item.at),newsBody=[item.news,observedContext].filter(Boolean).join('\n'),paperBody=[item.paper,observedContext].filter(Boolean).join('\n\n');
-  rows.push({news:{...article,body:newsBody},paper:{...article,body:paperBody}});
+  rows.push({news:{...article,body:newsBody},paper:{...article,body:paperBody,contentBody534:item.paper}});
  }
  return rows.sort((a,b)=>Number(b.news.precise)-Number(a.news.precise)||b.news.at-a.news.at);
 }
@@ -2847,8 +2847,8 @@ function factNews520(frame,p,now){
 }
 function journalismItems(doc,frame,p,now){
  const unique=new Map();for(const x of liveReports(frame,p,now))if(!unique.has(x.paper.id))unique.set(x.paper.id,x);
- const articles=[...unique.values()].map(x=>({...x.paper,articleDetail534:true})).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
- const media=[...unique.values()].map(x=>({...x.news,articleLink534:true,body:'権利と原稿を確認した取材記事が公開されました。具体的な取材本文・観測範囲はAI記事でご覧ください。'}));
+ const articles=[...unique.values()].map(x=>({...x.paper,body:x.paper.contentBody534,articleDetail534:true})).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+ const media=[...unique.values()].map(x=>({...x.news,headline:x.news.name+'　確認済みAI記事を公開',articleLink534:true,body:'権利と原稿を確認した取材記事が公開されました。具体的な取材本文・観測範囲はAI記事でご覧ください。'}));
  // Independent channels: numeric newspaper is not a copy of the detailed content article.
  const facts=factNews520(frame,p,now),papers=facts.map(x=>({...x,body:x.paperParagraphs528.join('\n\n'),thumbnail:x.paperThumbnail528,paperFact528:true})).sort((a,b)=>b.at-a.at||(b.priority522||0)-(a.priority522||0)||a.id.localeCompare(b.id));
  return {news:[...media,...facts.filter(x=>!unique.has(x.id))],papers,articles};
