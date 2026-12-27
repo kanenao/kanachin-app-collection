@@ -1,0 +1,36 @@
+name: Home viewer estimate 0.5.239 candidate
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v0.5.239.json','tests/home-viewer-239.cjs','.github/workflows/home-viewer-239.yml','live-ranking-updates/manifest.json']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v0.5.239.json','tests/home-viewer-239.cjs','.github/workflows/home-viewer-239.yml','live-ranking-updates/manifest.json']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/home-viewer-239.cjs && node tests/authorized-local-home-530.cjs && node tests/storage-retirement-237.cjs
+      - name: Validate exact v0.5.239 candidate using original updater
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'); fs.writeFileSync('base239.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base239.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base239.zip' -DestinationPath '.' -Force"; else unzip -q base239.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.239.json'),m={version:'0.5.239',sha256:'2eb5d0acab6e2a40130f5028aa9b9bd20bd282e96f394bc7980f59b35b67abd9'};
+          const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          NODE
