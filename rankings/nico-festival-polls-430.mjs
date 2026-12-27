@@ -34,11 +34,20 @@ export function advanceFestivalPoll430(prior,segments,known,now){
  p.cursor=cursor;p.rounds=[...seen.values()].slice(0,25);p.lastAttempt=now;p.status=cursor>(prior?.cursor??SEED430)?'ok':'waiting';return p;
 }
 export async function readFestivalSegment430(io,seg,signal){let flushed=false,states=0,finished=false;const events=[];try{for await(const chunk of io.activityFrames(seg.url,signal)){if(chunk.has(4)){states++;const e=decodeFestivalPoll430(chunk,io.activityFields);if(e)events.push(e);}if(chunk.has(5)&&Number(chunk.get(5))===0)flushed=true;}finished=true;}catch{}return {...seg,events,complete:flushed&&states>0&&finished};}
+export function reanchorFestivalPoll435(prior,known,now){
+ let p={...initialPoll430(),...prior};
+ const anchor=(known||[]).filter(r=>r.sourceKind==='official-poll-state'&&r.round>p.lastRound&&Number.isFinite(Date.parse(r.confirmedAt))).sort((a,b)=>b.round-a.round)[0];
+ if(anchor){const at=Date.parse(anchor.confirmedAt);
+   // An old confirmation can update the score, but must not discard current coverage or later captured votes.
+   if(now-at>12*60000&&p.cursor>at)p={...p,lastRound:anchor.round,lastResultAt:Math.max(p.lastResultAt,at),blocked:true};
+   else p={...p,lastRound:anchor.round,lastResultAt:at,cursor:at,open:null,pending:null,blocked:false};
+ }
+ if(now-p.cursor>12*60000)p={...p,cursor:now-96000,blocked:true,open:null};
+ return p;
+}
 export async function scanFestivalPoll430(io,prior,known,now=Date.now()){
  let p={...initialPoll430(),...prior};if(now>FESTIVAL_END416+60000)return p;
- const anchor=(known||[]).filter(r=>r.sourceKind==='official-poll-state'&&r.round>p.lastRound&&Number.isFinite(Date.parse(r.confirmedAt))).sort((a,b)=>b.round-a.round)[0];if(anchor){const at=Date.parse(anchor.confirmedAt);p={...p,lastRound:anchor.round,lastResultAt:at,cursor:at,open:null,pending:null,blocked:false};}
- // Ancient gaps cannot safely identify the next round. Continue showing official unassigned votes instead.
- if(now-p.cursor>12*60000)p={...p,cursor:now-96000,blocked:true,open:null};
+ p=reanchorFestivalPoll435(p,known,now);
  const target=Math.min(now-20000,p.cursor+96000);if(target<=p.cursor)return {...p,lastAttempt:now};
  const signal=AbortSignal.timeout(24000),detail=io.publicNicoDetail(await io.fetchBounded(FESTIVAL_WATCH416,{headers:{accept:'text/html'}},1600000),'lv351700250');if(!detail?.statisticsEndpoint)throw Error('public message session unavailable');
  const view=await messageServer(io,detail.statisticsEndpoint,signal),fields=io.activityFields,segments=new Map(),snapshots=new Map();
