@@ -53,7 +53,7 @@ export async function reportComments(session,io,{viewer=false}={}){
  return recentComments(rows,Math.max(from,start),to,{limit,viewer});
  }catch(e){rateError(e);throw e;}
 }
-async function messageServer(io,endpoint,signal){
+export async function messageServer(io,endpoint,signal){
  const response=await io.nicoFetchNoRedirect(endpoint,{headers:{Upgrade:'websocket',Origin:'https://live.nicovideo.jp'},signal});
  const ws=response.webSocket;
  if(!ws){await response.body?.cancel();if(response.status===429)throw Error('rate-limited');throw Error('comment feed unavailable');}
