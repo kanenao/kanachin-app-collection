@@ -1,0 +1,20 @@
+name: Editorial evidence quality regression
+on:
+  pull_request:
+    paths: ['rankings/v23.html','rankings/live-reporter.mjs','rankings/editorial-evidence-520.mjs','tests/editorial-evidence-browser-520.cjs','tests/live-reporter.test.mjs','.github/workflows/editorial-evidence-520.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','rankings/live-reporter.mjs','rankings/editorial-evidence-520.mjs','tests/editorial-evidence-browser-520.cjs','tests/live-reporter.test.mjs','.github/workflows/editorial-evidence-520.yml']
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/live-reporter.test.mjs && node tests/live-reporter-delete-337.mjs
+      - run: npm install --prefix /tmp/editorial520 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/editorial520/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/editorial520/node_modules node tests/editorial-evidence-browser-520.cjs
