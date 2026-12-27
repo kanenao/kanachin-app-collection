@@ -129,6 +129,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   const fixtureOffset=Date.parse('2026-12-29T12:00:00+09:00')-Date.now(),fixtureNow=()=>Date.now()+fixtureOffset;
   await page.clock.install({time:new Date(fixtureNow())});
   const now=fixtureNow(),stamp=new Date(now).toISOString(),startedAt=new Date(now-600000).toISOString();
+  // Parse profile evidence using the same simulated observation time as the live fixtures.
+  const verified=profileParse(profilePage(user),'36867326',now),missing=profileParse(profilePage({isPremium:false,sns:[{type:'twitter',url:'https://evil.example/user'},{type:'youtube',url:'https://youtube.com/watch?v=bad'}],userChannel:null}),'36867326',now);
   const row={home:true,userId:'36867326',id:'lv123456',overallScore:980,name:'配信者A',title:'テスト番組',visitors:950,comments:641,advertising:300,gift:300,startedAt,followers:998,followersAt:now,nicoProfile157:{id:'36867326',legend159:true,achievement:'累計来場者 20,000,000 達成'}};
   const frame={home:true,fetchedAt:stamp,stale:false,status:'ok',entries:[row,...Array.from({length:19},(_,i)=>({...row,id:'lv'+(200000+i),name:'配信者B'+i,userId:String(2000+i),overallScore:900-i,comments:500-i,visitors:600-i,nicoProfile157:null}))]};
   row.publicProfile={...verified,profileCheckedAt:now,checkedAt:now};frame.entries[1].publicProfile=undefined;frame.entries[1].nicoProfile157={id:'2000',legend159:false,achievement:'ニコニコ生放送 累計来場者数 90,000 達成'};frame.entries[2].publicProfile={...missing,id:'2001',profileCheckedAt:now,checkedAt:now};frame.entries[2].channelId='123';frame.entries[2].providerKind='channel';
