@@ -31,6 +31,8 @@ export async function viewerComments353(request,io,now=Date.now()){
   d={...d,status:'ok',refreshMs,rows:rows.sort((a,b)=>a.at-b.at),source:'配信元公開コメントの取得分（全件・時刻同期ではない）'};
  }catch(e){if(e?.message==='rate-limited'){d.source='配信元の取得制限中';d.refreshMs=45000;}}
  d.checkedAt=Math.max(now,Date.now());
+ // Reuse this existing, verified sample; only a bounded aggregate leaves the request.
+ try{io.recordEvidence?.(d);}catch{}
  try{await io.cache.put(key,response(d,200,'public, max-age='+Math.ceil(d.refreshMs/1000)));}catch{}
  return d;})();pending422.set(key.url,work);
  try{const d=await work;return response(d,d.code===404?404:200);}finally{if(pending422.get(key.url)===work)pending422.delete(key.url);}
