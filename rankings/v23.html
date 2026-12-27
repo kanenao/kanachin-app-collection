@@ -4040,13 +4040,19 @@ const gameScorePrevious1224397={url:gameScoreArticle395,source:'ニコニコ公�
  {kind:'viewer',date:'2026-12-24',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/51c6f860e4200d3549928fc73537b8a3.png'}
 ]};
 const gameScorePreviousText1224397={total:{points:94994750110,percent:'949.9%'},broadcast:[['牛脂ちゃん[20]',2637300],['ひとえちゃん',2593800],['ゴリアテ',2375400]],viewer:[['かなb',3070800],['TAN',2915100],['たける♡',2842200]]};
-const gameScoreSnapshot395={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
+const gameScorePrevious1225476={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
  {kind:'total',date:'2026-12-25',stage:'aggregate',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/100oku_chukan-13.png'},
  {kind:'broadcast',date:'2026-12-25',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/15c45fd08ec8486197f099e9bde501ae.png'},
  {kind:'viewer',date:'2026-12-25',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/82af88470182dc4d407f8a70888f932a.png'}
 ]};
-const gameScoreText395={total:{points:102372583840,percent:'1023.7%'},broadcast:[['fumiya',2769300],['牛脂ちゃん[20]',2637300],['ひとえちゃん',2593800]],viewer:[['げst',3103800],['かなb',3070800],['TAN',2915100]]};
-const gameScoreHistory397=[{snapshot:gameScorePrevious1224397,text:gameScorePreviousText1224397}];
+const gameScorePreviousText1225476={total:{points:102372583840,percent:'1023.7%'},broadcast:[['fumiya',2769300],['牛脂ちゃん[20]',2637300],['ひとえちゃん',2593800]],viewer:[['げst',3103800],['かなb',3070800],['TAN',2915100]]};
+const gameScoreSnapshot395={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
+ {kind:'total',date:'2026-12-26',stage:'aggregate',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/100oku_chukan-14.png'},
+ {kind:'broadcast',date:'2026-12-26',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/0eb564a801bd7f7152fcf7d84f5d49d5.png'},
+ {kind:'viewer',date:'2026-12-26',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/cba7570232874007681e478e3253f270.png'}
+]};
+const gameScoreText395={total:{points:161598743390,percent:'1616.0%'},broadcast:[['fumiya',3485400],['ミュート（弐号機）さん',2759400],['牛脂ちゃん[20]',2637300]],viewer:[['hakuba',3452100],['ゲスト',3317400],['下間頼廉（しもつまらいれん）',3270000]]};
+const gameScoreHistory397=[{snapshot:gameScorePrevious1225476,text:gameScorePreviousText1225476},{snapshot:gameScorePrevious1224397,text:gameScorePreviousText1224397}];
 function gameScoreImage395(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='blog.nicovideo.jp'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/(?:niconews\/)?wp-content\/uploads\/20\d{2}\/\d{2}\/[a-z0-9_-]+\.(png|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}}
 function gameScoreData395(now){
  const live=activeEventFeed266,found=live?.status==='ok'&&safeStamp(live.checkedAt,now)&&now-live.checkedAt<=300000&&Array.isArray(live.scoreboards)?live.scoreboards.find(x=>x?.url===gameScoreArticle395&&x.source===gameScoreSnapshot395.source):null;
