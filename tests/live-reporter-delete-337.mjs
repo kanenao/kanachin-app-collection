@@ -15,7 +15,7 @@ assert.equal((await route({...remove,confirmed:false})).status,400);
 assert.equal((await route({...remove,at:a.at-1})).status,409);
 const rows=await (await route({action:'article-list'})).json();assert.equal(rows.rows.length,2);
 assert.equal((await route(remove)).status,200);
-assert.deepEqual((await store('read')).map(x=>x.id),[b.id]);
+assert.deepEqual(await store('read'),[]);assert.deepEqual((await store('article-list',{})).rows.map(x=>x.id),[b.id]);
 assert(!storage.get('reports-v1').chronology335.some(x=>x.key.includes(a.id)));
 assert.equal((await store('local-article',{item:a})).error,'expired');
 assert((await store('local-article',{item:item(a.id,now+1000)},now+1000)).published);
