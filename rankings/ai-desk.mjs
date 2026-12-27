@@ -1,4 +1,5 @@
 import { topicBatch, titleStamp } from './program-topics.mjs';
+import {actualChat525,appendTrends525,trends525} from './ai-trends-525.mjs';
 // One newsroom for both service feeds. Never accept caller-provided prompts or data.
 const platforms = ['nico','kick'];
 const model = '@cf/ibm-granite/granite-4.0-h-micro';
@@ -30,7 +31,7 @@ export function sampleDesk(primary,backup,now){
     (!r.chatPartial && secs>0 && num(r.chatCounts?.[secs])!=null?r.chatCounts[secs]*10/secs:null);
    const A=nico?num(r.active10m):!r.activePartial&&r.activeWindowSeconds===600?num(r.activeUsers):null;
    const G=num(nico?r.gift:r.kicksGift), S=num(nico?r.advertising:r.giftedSubscriptions);
-   rows.push({id:r.id,start,V,C,A,G,S,comments,title:typeof r.title==='string'?r.title.slice(0,250):''});
+   rows.push({id:r.id,start,V,C,A,G,S,comments,...(!nico?{chat:actualChat525(r,at,start)}:{}),title:typeof r.title==='string'?r.title.slice(0,250):''});
   }
   const clean=rows.filter(x=>!dup.has(x.id));
   if(clean.length)data[p]={at,home:f.home===true,rows:clean};
@@ -127,7 +128,7 @@ export async function dispatchDesk(storage,action,payload,now=Date.now()){
  if(action==='observe'){
   const data=payload.data;
   if(!data || !Object.keys(data).length)return {};
-  const prev=await storage.get('sample'),changes=compareDesk(data,prev);
+  const prev=await storage.get('sample'),changes=compareDesk(data,prev),history=appendTrends525(await storage.get('trend-history-525'),data,now),trends=trends525(history,data,now);
   const old=await storage.get('publication');
   const plans=old?.plans||{},states={...(old?.states||{})};
   const roster=platforms.flatMap(p=>(data[p]?.rows||[]).map(r=>({p,id:r.id,start:r.start,sig:r.sig})));
@@ -135,11 +136,11 @@ export async function dispatchDesk(storage,action,payload,now=Date.now()){
   const known=new Map((old?.topics||[]).filter(t=>ageOK(t.at,now,360*minute)).map(t=>[topicKey(t),t]));
   const topics=roster.map(t=>known.get(topicKey(t))).filter(Boolean);
   const missing=roster.filter(t=>t.sig&&!known.has(topicKey(t)));
-  const pub={status:'ok',at:now,plans,changes,topics,states,state:old?.state||'waiting'};
+  const pub={status:'ok',at:now,plans,changes,trends,topics,states,state:old?.state||'waiting'};
   const day=Math.floor(now/86400000);
   const b=await storage.get('budget')||{};
   const count=b.day===day?b.count:0;
-  const write={publication:pub,sample:data};
+  const write={publication:pub,sample:data,'trend-history-525':history};
   const candidates=candidatesDesk(data,changes);
   // Each service gets an independent model response. One malformed or missing
   // response cannot suppress the other service. Charge the existing shared
