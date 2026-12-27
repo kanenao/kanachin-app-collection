@@ -25,3 +25,16 @@ const opened461=decodeAwardPoll461(awardChunk(1,[['企画A',0],['企画B',0],['�
 
 const confirmed462=officialAwardPollResults462({});assert.equal(confirmed462.length,1);assert.equal(confirmed462[0].choices.length,9);assert.equal(Math.round(confirmed462[0].choices.reduce((n,x)=>n+x.percent,0)*10),1000);assert.equal(confirmed462[0].top[0],'tako おまる まめ。のバンジーコラボ');assert.equal(officialAwardPollResults462({awardPolls:[confirmed462[0]]}).length,1);
 const sameCheckpoint472={...latestAnchor,round:17,confirmedAt:'2026-12-27T17:02:30.180+09:00',verifiedThrough:'2026-12-27T17:09:43+09:00'},at472=Date.parse(sameCheckpoint472.confirmedAt),cp472=Date.parse(sameCheckpoint472.verifiedThrough),waiting472={...p,lastRound:17,lastResultAt:at472,cursor:at472+820,status:'waiting',blocked:false,open:null,pending:null};const recovered472=reanchorFestivalPoll435(waiting472,[sameCheckpoint472],cp472+120000);assert.equal(recovered472.cursor,cp472);assert.equal(recovered472.blocked,false);assert.equal(reanchorFestivalPoll435({...waiting472,open:{kind:'open',at:at472+1000}},[sameCheckpoint472],cp472+120000).cursor,waiting472.cursor);assert.equal(reanchorFestivalPoll435({...waiting472,pending:{at:at472+1000}},[sameCheckpoint472],cp472+120000).cursor,waiting472.cursor);console.log('Verified same-round snapshot resumes stalled cursor without discarding later open/pending vote PASS');
+
+const {readFileSync}=await import('node:fs');
+const worker475=readFileSync(new URL('../worker.js',import.meta.url),'utf8'),start475=worker475.indexOf('async festivalTick432(){'),end475=worker475.indexOf(' async fetch(request){',start475);
+assert.ok(start475>=0&&end475>start475);
+const now475=Date.parse('2026-12-27T17:45:00+09:00');let outcome475={status:'ok'},error475=null,delay475,stored475;
+const build475=new Function('Date','FESTIVAL_START416','FESTIVAL_END416','scanFestivalPoll430','initialPoll430','KOUHAKU_RESULTS416','fetchBounded','publicNicoDetail','nicoFetchNoRedirect','watchStartRequest','activityFields','activityFrames','activityBytes','activityFeedUrl','return class {'+worker475.slice(start475,end475)+'}'),blank475=()=>{};
+const Hub475=build475({now:()=>now475},now475-10000,now475+100000,async()=>{if(error475)throw error475;return {...outcome475};},()=>({}),[],blank475,blank475,blank475,blank475,blank475,blank475,blank475,blank475);
+const hub475=new Hub475();hub475.ctx={storage:{get:async()=>({}),put:async(k,v)=>{stored475=v;},setAlarm:async(t)=>{delay475=t-now475;}}};
+await hub475.festivalTick432();assert.equal(delay475,20000);assert.equal(hub475.festivalBusy432,false);
+outcome475={status:'waiting',errorStage:'制限・休止'};await hub475.festivalTick432();assert.equal(delay475,30000);assert.equal(stored475.errorStage,undefined);
+error475=new Error('HTTP 429');await hub475.festivalTick432();assert.equal(delay475,60000);
+error475=new Error('temporary unavailable');await hub475.festivalTick432();assert.equal(delay475,30000);
+console.log('Festival background interval and rate-limit backoff PASS');
