@@ -1,0 +1,18 @@
+name: Nico authorized local recording import regression
+on:
+  pull_request:
+    paths: ['rankings/nico-local-recordings-498.cjs','tests/nico-local-recordings-498.cjs','live-ranking-updates/v0.5.232.json','live-ranking-updates/manifest.json','.github/workflows/nico-local-recordings-498.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/nico-local-recordings-498.cjs','tests/nico-local-recordings-498.cjs','live-ranking-updates/v0.5.232.json','live-ranking-updates/manifest.json','.github/workflows/nico-local-recordings-498.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/nico-local-recordings-498.cjs
