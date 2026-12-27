@@ -10,6 +10,7 @@ on:
       - 'tests/populated-dashboard-100.cjs'
       - 'tests/compact-list-273.cjs'
       - 'tests/thumb-history-324.cjs'
+      - 'tests/home-load-priority-228.cjs'
 permissions:
   contents: read
 jobs:
@@ -23,6 +24,9 @@ jobs:
           node-version: '22.16.0'
       - name: Validate lossless Windows archive compression policy
         run: node tests/disk-compression-323.cjs
+      - name: Validate home load priority and critical acquisition continuity
+        if: ${{ hashFiles('tests/home-load-priority-228.cjs') != '' }}
+        run: node tests/home-load-priority-228.cjs
       - name: Validate local ranking archive
         run: node tests/home-archive-309.cjs
       - name: Validate downtime recovery

@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const bundle=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.228.json','utf8'));
+const source=bundle.files['live-stats.cjs'],start=source.indexOf('function schedule(name,fn,...args){let last=0;'),end=source.indexOf('}");',start);
+assert.ok(start>=0&&end>start);
+const jobs={niconico:{running:false},kick:{running:false}},snapshot={niconicoStale:false,kickStale:false},mod={exports:{busy228:false}},calls={},tracked=[];let now=100000;
+const schedule=vm.runInNewContext(source.slice(start,end+1)+';schedule',{module:mod,jobs,snapshot,Date:{now:()=>now},scheduleBase191:(name,fn)=>{calls[name]=fn;},getRankAcquisition325:()=>({run:(name,fn,...params)=>{tracked.push(name);return fn(...params);}}),homeError191:()=>{}});
+(async()=>{let work=0;for(const name of ['warm-images','thumb-nico','thumb-kick','nico-public-profiles','niconico','kick','bridge','detail-nico','nico-live-statistics','kick-fast-chat','nico-gift-events'])schedule(name,async()=>{work++;return 10000;});
+assert.equal(await calls['warm-images'](),10000);now+=2000;mod.exports.busy228=true;assert.equal(await calls['warm-images'](),20000);assert.equal(work,1);for(const name of ['niconico','kick','bridge','detail-nico','nico-live-statistics','kick-fast-chat','nico-gift-events'])assert.equal(await calls[name](),10000);assert.deepEqual(tracked,['niconico','kick','bridge']);
+now+=60000;assert.equal(await calls['warm-images'](),10000);jobs.niconico.running=true;now+=60000;assert.equal(await calls['warm-images'](),20000);assert.equal(await calls['thumb-nico'](),20000);jobs.niconico.running=false;mod.exports.busy228=false;assert.equal(await calls['warm-images'](),10000);snapshot.niconicoStale=true;now+=1000;assert.equal(await calls['warm-images'](),20000);snapshot.niconicoStale=false;assert.equal(await calls['warm-images'](),10000);console.log('Home load priority: rank/bridge/chat/gift continuity, bounded background defer and recovery PASS');
+})().catch(e=>{console.error(e);process.exitCode=1;});
