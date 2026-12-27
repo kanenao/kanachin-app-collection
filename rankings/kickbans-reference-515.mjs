@@ -1,6 +1,10 @@
 // KickBans is an independent public report source, never an official Kick suspension signal.
 export const KICKBANS_RECENT515='https://api.kickbans.app/actions/recent';
 const SOURCE='KickBans',PERIOD=120000,MAX_BYTES=16384;
+export function kickBansProfileIcon521(raw,id){
+ if(!/^[1-9]\d{0,14}$/.test(id||'')||typeof raw!=='string'||raw.length>512)return null;
+ try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname==='files.kick.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&new RegExp('^/images/user/'+id+'/profile_image/(?:conversion/)?[a-zA-Z0-9_-]{1,160}\\.(?:webp|png|jpe?g)$','i').test(u.pathname)?u.href:null;}catch{return null;}
+}
 export function normalizeKickBansRecent515(value,now=Date.now()){
  if(!Array.isArray(value)||value.length>30)throw Error('invalid list');
  const rows=[],seen=new Set();
@@ -10,7 +14,8 @@ export function normalizeKickBansRecent515(value,now=Date.now()){
   const iso=item.createdAt.replace(' ','T')+'.000Z',at=Date.parse(iso);
   if(!Number.isSafeInteger(at)||at>now+60000||at<now-30*86400000||new Date(at).toISOString()!==iso)continue;
   const slug=item.slug.toLowerCase(),key=slug+'|'+item.type+'|'+at;if(seen.has(key))continue;seen.add(key);
-  rows.push({slug,type:item.type==='BAN'?'ban-report':'unban-report',reportedAt:at});
+  const accountId=/^[1-9]\d{0,14}$/.test(String(item.userId??''))?String(item.userId):null,profileIcon=kickBansProfileIcon521(item.profilePicture,accountId);
+  rows.push({slug,type:item.type==='BAN'?'ban-report':'unban-report',reportedAt:at,...(accountId?{accountId}:{}),...(profileIcon?{profileIcon}:{})});
  }
  if(value.length&&!rows.length)throw Error('no valid public reports');
  return rows.sort((a,b)=>b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,10);
