@@ -1,0 +1,22 @@
+name: Nico program archive comments regression
+on:
+  pull_request:
+    paths: ['rankings/nico-program-archive-446.html','rankings/nico-program-comments-497.cjs','live-ranking-updates/v0.5.231.json','live-ranking-updates/manifest.json','tests/nico-program-comments-497.cjs','tests/nico-program-archive-browser-497.cjs','.github/workflows/nico-program-comments-497.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/nico-program-archive-446.html','rankings/nico-program-comments-497.cjs','live-ranking-updates/v0.5.231.json','live-ranking-updates/manifest.json','tests/nico-program-comments-497.cjs','tests/nico-program-archive-browser-497.cjs','.github/workflows/nico-program-comments-497.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/nico-program-comments-497.cjs
+      - run: npm install --prefix /tmp/nico-program-archive --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/nico-program-archive/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/nico-program-archive/node_modules node tests/nico-program-archive-browser-497.cjs
