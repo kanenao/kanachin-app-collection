@@ -56,52 +56,24 @@ const io={authorized:async()=>true,reply:(body,status,headers)=>new Response(bod
 const send=(data,overrides={},origin='https://example.org')=>reportRoute(new Request(endpoint,{method:'POST',body:JSON.stringify(data),headers:{'content-type':'application/json','x-live-reporter':'1',origin}}),{...io,...overrides});
 assert.equal((await send(sample,{authorized:async()=>false})).status,401);
 assert.equal((await send(sample,{},'https://other.example')).status,403);
-assert.equal((await send({...sample,consent:false})).status,400);
-assert.equal((await send({...sample,wav:'X'})).status,400);
+assert.equal((await send({...sample,consent:false})).status,409);
+assert.equal((await send({...sample,wav:'X'})).status,409);
 assert.equal((await send({...sample,start:start+1})).status,409);
 assert.equal(calls,0);
-const result=await (await send(sample)).json();
-assert.equal(calls,2);assert.equal(result.published,true);assert.equal(result.draft.paper,raw.paper);
-assert.equal((await send(sample)).status,429);
-assert.doesNotMatch(JSON.stringify([...storage.values()]),/private transcript|テスト本文|いいね|ルールを説明|UklGR|\/9j\//);
-const doc={status:'ok',reports:await store('read')};
+const response=await send(sample);assert.equal(response.status,409);assert.equal((await response.json()).error,'authorized-local-material-required');assert.equal(calls,0);
+const legacy=composeReport(scope,raw).auto;assert(legacy);assert((await store('local-article',{item:legacy})).published);assert.deepEqual(await store('read'),[]);const management=await store('article-list',{});assert.equal(management.rows.length,1);assert.equal(management.rows[0].public,false);
 const core=fs.readFileSync('rankings/v23.html','utf8').split('<script id="ranking-next-core">')[1].split('</script>')[0];
 const reports=vm.runInNewContext(core+';((d,f,t)=>{liveDesk=d;return journalismItems(null,f,"nico",t);})',{URL,Date});
-const shown=reports(doc,frame,now);
-assert.equal(shown.news[0].media,true);assert.match(shown.papers[0].body,/ゲーム画面/);assert.equal(shown.papers[0].evidence.length,3);
-const staleReports=reports(doc,{...frame,stale:true},now).papers;
-assert.equal(staleReports.length,1);assert.notEqual(staleReports[0].media,true);assert.match(staleReports[0].body,/現在の配信状態・順位は未確認/);assert.match(staleReports[0].body,/映像・音声・コメント本文は未分析/);
-assert.equal(reports(doc,{...frame,entries:[{...frame.entries[0],startedAt:start+1}]},now).papers.some(x=>x.media),false);
-const approval={...show,...result.draft,action:'approve',confirmed:true,at:now};
-assert.equal((await (await send({...approval,at:now-1})).json()).error,'expired');
-assert.equal((await (await send(approval)).json()).published,true);
-assert.equal((await store('read'))[0].paper,raw.paper);
-assert.equal((await reportStore(storage,'read',{},now+300001)).length,0);
+const doc={status:'ok',reports:[legacy],changes:{nico:{home:true,from:now-60000,at:now,rows:[{id:show.id,start,V:30,comments:15,G:null,S:null}]}}};
+const shown=reports(doc,frame,now);assert.equal(shown.news.length,1);assert.equal(shown.news[0].fact520,true);assert.match(shown.news[0].body,/コメント累計 \+15件/);assert.equal(shown.papers.length,0);assert.equal(reports(doc,{...frame,stale:true},now).news.length,0);assert.equal(reports({...doc,changes:{}},frame,now).news.length,0);
+const approval={...show,...raw,action:'approve',confirmed:true,at:now};assert.equal((await send(approval)).status,409);
+const {publicEvidence520}=await import('../rankings/editorial-evidence-520.mjs');
+const verified={...legacy,mediaSource:'authorized-local-material-v1',rightsVerified:true,approved:true,approvedAt:now,precision:'local-v2',precisionSources:['video'],sampleMs:24000,headline:'映像｜緑色の紙を折り組み立てる',news:'緑色の紙を折り、部品を組み立てる短い映像の観測。',paper:'許可済み素材の観測では紙を折って部品を組み立てました。',expires:now+1800000};
+assert(publicEvidence520(verified,now));assert(!publicEvidence520({...verified,rightsVerified:false},now));assert(!publicEvidence520({...verified,headline:'ゲーム画面が映っている'},now));assert(!publicEvidence520({...verified,intervals:{video:{from:now-50000,to:now}}},now));assert(!publicEvidence520(legacy,now));
 await send({...show,action:'remove'});assert.deepEqual(await store('read'),[]);
-console.log('Live reporter passed: verified sessions, public chat, private capture, automatic summaries, review, expiry, removal');
-
-// Automatic local capture uses a revocable, publication-only device credential.
-const {agentRoute}=await import('../rankings/live-reporter.mjs');
-const issued=await (await send({action:'agent-issue'})).json();
-assert.match(issued.token,/^[a-f0-9]{64}$/);
-assert.ok(!JSON.stringify([...storage.values()]).includes(issued.token));
-const runner=async (data,token=issued.token)=>agentRoute(new Request('https://example.org/api/live-reporter-agent',{
- method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(data)
-}),io);
-assert.equal((await runner({action:'list'},'0'.repeat(64))).status,401);
-assert.deepEqual((await (await runner({action:'list'})).json()).sessions,[{id:show.id,p:show.p,start}]);
-const req={p:show.p,id:show.id,start,to:now+1};
-assert.equal((await runner({...req,action:'report',codes:raw})).status,409);
-assert.deepEqual((await (await runner({...req,action:'comments'})).json()).texts,['いいね']);
-assert.equal((await runner({...req,action:'comments'})).status,429);
-assert.equal((await runner({...req,action:'report',codes:{...raw,scene:'untrusted text'}})).status,409);
-assert.ok((await (await runner({...req,action:'report',codes:raw})).json()).published);
-const autoItems=await store('read');
-assert.equal(autoItems.length,1);
-assert.match(autoItems[0].model,/Ollama/);
-assert.equal(autoItems[0].approved,false);
-assert.doesNotMatch(JSON.stringify([...storage.values()]),/untrusted text|いいね|ルールを説明|private transcript/);
-const replay=await runner({...req,action:'report',codes:raw});assert.equal(replay.status,200);assert.equal((await replay.json()).replayed,true);
-await send({action:'agent-revoke'});
-assert.equal((await runner({action:'list'})).status,401);
-console.log('Automatic operator connection, session-bound comments, classification-only publication and revoke passed');
+// Legacy runners authenticate but receive no outside-media capture targets or raw text.
+const {agentRoute}=await import('../rankings/live-reporter.mjs');const issued=await (await send({action:'agent-issue'})).json();assert.match(issued.token,/^[a-f0-9]{64}$/);
+const runner=async (data,token=issued.token)=>agentRoute(new Request('https://example.org/api/live-reporter-agent',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(data)}),io);
+assert.equal((await runner({action:'list'},'0'.repeat(64))).status,401);const listed=await (await runner({action:'list'})).json();assert.deepEqual(listed.sessions,[]);assert.equal(listed.observedPrograms,1);assert.equal(listed.mediaStatus,'authorized-local-material-required');
+for(const action of ['report','comments'])assert.equal((await runner({...show,action,to:now,codes:raw})).status,409);assert.equal(calls,0);await send({action:'agent-revoke'});assert.equal((await runner({action:'list'})).status,401);
+console.log('Editorial evidence: legacy private, observed changes only, authorized-material gate, no outside media or raw comment calls PASS');
