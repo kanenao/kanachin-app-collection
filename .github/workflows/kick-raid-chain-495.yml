@@ -1,0 +1,19 @@
+name: Kick raid chain candidate regression
+on:
+  pull_request:
+    paths: ['rankings/v23.html','tests/kick-raid-chain-browser-495.cjs','.github/workflows/kick-raid-chain-495.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','tests/kick-raid-chain-browser-495.cjs','.github/workflows/kick-raid-chain-495.yml']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/raid-chain --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/raid-chain/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/raid-chain/node_modules node tests/kick-raid-chain-browser-495.cjs
