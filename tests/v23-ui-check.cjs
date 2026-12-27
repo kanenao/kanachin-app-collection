@@ -124,13 +124,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
   page.setDefaultTimeout(6000);
   page.on('pageerror',err=>{errors.push(err.message);console.log('Stack',String(err.stack).slice(0,600));});
-  // Keep general AI-recommendation coverage outside the real 12/27-only special.
-  // All synthetic observations and browser time use a shared advancing fixture clock.
-  const fixtureOffset=Date.parse('2026-12-29T12:00:00+09:00')-Date.now(),fixtureNow=()=>Date.now()+fixtureOffset;
-  await page.clock.install({time:new Date(fixtureNow())});
-  const now=fixtureNow(),stamp=new Date(now).toISOString(),startedAt=new Date(now-600000).toISOString();
-  // Parse profile evidence using the same simulated observation time as the live fixtures.
-  const verified=profileParse(profilePage(user),'36867326',now),missing=profileParse(profilePage({isPremium:false,sns:[{type:'twitter',url:'https://evil.example/user'},{type:'youtube',url:'https://youtube.com/watch?v=bad'}],userChannel:null}),'36867326',now);
+  const now=Date.now(),stamp=new Date(now).toISOString(),startedAt=new Date(now-600000).toISOString();
   const row={home:true,userId:'36867326',id:'lv123456',overallScore:980,name:'配信者A',title:'テスト番組',visitors:950,comments:641,advertising:300,gift:300,startedAt,followers:998,followersAt:now,nicoProfile157:{id:'36867326',legend159:true,achievement:'累計来場者 20,000,000 達成'}};
   const frame={home:true,fetchedAt:stamp,stale:false,status:'ok',entries:[row,...Array.from({length:19},(_,i)=>({...row,id:'lv'+(200000+i),name:'配信者B'+i,userId:String(2000+i),overallScore:900-i,comments:500-i,visitors:600-i,nicoProfile157:null}))]};
   row.publicProfile={...verified,profileCheckedAt:now,checkedAt:now};frame.entries[1].publicProfile=undefined;frame.entries[1].nicoProfile157={id:'2000',legend159:false,achievement:'ニコニコ生放送 累計来場者数 90,000 達成'};frame.entries[2].publicProfile={...missing,id:'2001',profileCheckedAt:now,checkedAt:now};frame.entries[2].channelId='123';frame.entries[2].providerKind='channel';
@@ -176,7 +170,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    if(path==='/api/kick-growth-archive'){const at=growthAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{...growthRow,id:'growth-older',name:'4日前の増加記録',start:at-60000,beforeAt:at-15000,at}],nextCursor:null}});}
    if(path==='/api/kick-raid-archive'&&new URL(route.request().url()).searchParams.has('before')){const at=raidAt-86400000;return route.fulfill({json:{status:'ok',retention:'no-expiry',rows:[{key:'kick-raid-archive-288:'+at+':older-receiver:'+(at-100000),id:'older-receiver',name:'さらに古い保存記録',start:at-100000,at,before:30,after:70,delta:40,kind:'viewer-surge',confirmed:false,sourceStatus:'unknown'}],nextCursor:null}});}
    if(path==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});
-   if(path==='/api/nico-public-profiles'){const ids=new URL(route.request().url()).searchParams.get('ids').split(',');return route.fulfill({json:{status:'ok',profiles:ids.includes('2000')?[{...verified,id:'2000',url:'https://www.nicovideo.jp/user/2000',profileCheckedAt:fixtureNow(),checkedAt:fixtureNow()}]:[]}});}
+   if(path==='/api/nico-public-profiles'){const ids=new URL(route.request().url()).searchParams.get('ids').split(',');return route.fulfill({json:{status:'ok',profiles:ids.includes('2000')?[{...verified,id:'2000',url:'https://www.nicovideo.jp/user/2000',profileCheckedAt:Date.now(),checkedAt:Date.now()}]:[]}});}
    if(route.request().resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="68"><rect width="120" height="68" fill="teal"/></svg>'});
    return route.fulfill({json:data[path]||{status:'unavailable',rows:[]}});
   });
@@ -278,7 +272,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    await page.locator('button[data-metric="ai"]').click();
    assert.deepEqual(await ledgerBoards.evaluateAll(ns=>ns.map(n=>n.scrollTop)),ledgerScroll);
    await page.evaluate(()=>{const ids=['#ledgerRows [data-board]','#savedLedgerRows [data-saved-ledger]','#extraRows [data-active-support] [data-board]','#followerMovementRows','#giftMovementRows'];window.right354=ids.flatMap(q=>[...document.querySelectorAll(q)]).map(n=>({n,row:n.children[0],avatar:n.children[0]?.querySelector('img')?.naturalWidth>0?n.children[0].querySelector('img'):null}));});
-   ledgerRows[0].points+=100;data['/api/nico-gift-news'].checkedAt=fixtureNow();await page.locator('#refresh').click();await page.waitForTimeout(300);
+   ledgerRows[0].points+=100;data['/api/nico-gift-news'].checkedAt=Date.now();await page.locator('#refresh').click();await page.waitForTimeout(300);
    const preserved354=await page.evaluate(()=>window.right354.map(x=>({id:x.n.id||x.n.dataset.board||x.n.dataset.savedLedger,n:x.n.isConnected,row:!x.row||x.row.isConnected,avatar:!x.avatar||x.avatar.isConnected})));assert.ok(preserved354.length>=5&&preserved354.every(x=>x.n&&x.row&&x.avatar),JSON.stringify(preserved354));
    ledgerRows[0].points-=100;
    await ledgerBoards.evaluateAll(ns=>ns.forEach(n=>{n.scrollTop=0;}));
@@ -405,8 +399,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.ok(saved.some(x=>x.id==='lv987654'));assert.ok(saved.some(x=>x.id==='lv123456'));
 
    // A new real observation must be picked up automatically, without page reload.
-   frame.entries.push({...row,id:'lv987653',userId:'987653',name:'新着の配信者283',title:'新着番組283',publicProfile:null,startedAt:new Date(fixtureNow()-1000).toISOString()});
-   frame.fetchedAt=new Date(fixtureNow()).toISOString();
+   frame.entries.push({...row,id:'lv987653',userId:'987653',name:'新着の配信者283',title:'新着番組283',publicProfile:null,startedAt:new Date(Date.now()-1000).toISOString()});
+   frame.fetchedAt=new Date().toISOString();
    await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv987653',null,{timeout:40000});
    assert.equal(await start.first().locator('.ns-name').innerText(),'新着の配信者283');
    assert.equal(await start.first().locator('.ns-title').innerText(),'新着番組283');
@@ -422,8 +416,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     assert.equal(await articles.count(),21);
     const ids=()=>articles.evaluateAll(nodes=>nodes.map(n=>n.querySelector('a[href*="/watch/lv"]')?.href.split('/').pop()).sort());
     assert.deepEqual(await ids(),frame.entries.map(r=>r.id).sort());
-    frame.entries.push({...row,id:'lv987652',userId:'987652',name:'追加番組の配信者',title:'自動更新時の追加番組',publicProfile:null,startedAt:new Date(fixtureNow()-1000).toISOString()});
-    frame.fetchedAt=new Date(fixtureNow()).toISOString();
+    frame.entries.push({...row,id:'lv987652',userId:'987652',name:'追加番組の配信者',title:'自動更新時の追加番組',publicProfile:null,startedAt:new Date(Date.now()-1000).toISOString()});
+    frame.fetchedAt=new Date().toISOString();
     await page.locator('#refresh').click();
     await articles.nth(21).waitFor();
     assert.equal(await articles.count(),22);
@@ -431,13 +425,13 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     assert.equal(await page.locator('#editorialRows .ai-more').count(),0);
     frame.entries.pop();
    }
-   frame.entries.pop();frame.fetchedAt=new Date(fixtureNow()).toISOString();
+   frame.entries.pop();frame.fetchedAt=new Date().toISOString();
    await page.locator('#refresh').click();
    await page.waitForFunction(()=>document.querySelector('#nicoStartLeft .ns-row')?.dataset.program==='lv123456',null,{timeout:40000});
 
    await page.locator('button[data-metric="momentum"]').click();
    // New official fixture sample at the time of switching, rather than an expired 45s chat sample from the Nico test.
-   kick.fetchedAt=new Date(fixtureNow()).toISOString();kick.entries[0].webhookChatSampledAt=kick.fetchedAt;
+   kick.fetchedAt=new Date().toISOString();kick.entries[0].webhookChatSampledAt=kick.fetchedAt;
    await page.locator('button[data-platform="kick"]').click();
    await page.locator('#rows .kick-verified-badge').first().waitFor();
    // #295: a nested vertical Kick menu used to stretch all horizontal mobile tabs to ~400px.
@@ -486,7 +480,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
 
    await verifyClock();
    await page.waitForTimeout(8200);
-   kick.fetchedAt=new Date(fixtureNow()).toISOString();kick.entries[0].viewers=303;kick.entries[1].startedAt=new Date(fixtureNow()-1000).toISOString();
+   kick.fetchedAt=new Date().toISOString();kick.entries[0].viewers=303;kick.entries[1].startedAt=new Date(Date.now()-1000).toISOString();
    await page.locator('#refresh').click();
    await page.waitForFunction(()=>document.querySelector('#rows').innerText.includes('303'));
    const liveCandidate=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'204人'}).first();await liveCandidate.waitFor();assert.match(await liveCandidate.innerText(),/レイド未確認/);assert.equal(await kickStart.first().getAttribute('href'),'https://kick.com/kicksecond');assert.equal(await kickStart.first().locator('.ns-new').innerText(),'NEW');
@@ -547,7 +541,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await page.locator('#officialBannerRows img').count(),0,'never use a participant image as a banner');
    assert.equal(await page.locator('#officialBannerPanel').isVisible(),true);
    assert.match(await page.locator('#officialBannerStatus').innerText(),/取得待ち/);
-   const campaignNow354=fixtureNow();data['/api/nico-campaign-details']={status:'ok',checkedAt:campaignNow354,items:[{key:events[0].key,start:campaignNow354-50000,end:campaignNow354+80000,bannerUrl:photo}]};
+   const campaignNow354=Date.now();data['/api/nico-campaign-details']={status:'ok',checkedAt:campaignNow354,items:[{key:events[0].key,start:campaignNow354-50000,end:campaignNow354+80000,bannerUrl:photo}]};
    await page.locator('#refresh').click();
    await page.locator('#extraRows [data-active-gift]').first().waitFor();
    assert.equal(await page.locator('#extraRows [data-recent-gift]').count(),0);
@@ -559,12 +553,12 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await page.locator('#officialBannerRows img').getAttribute('src'),photo);
    assert.doesNotMatch(await page.locator('#officialBannerRows').innerText(),/参加者の配信画像/);
    console.log('Unknown periods, no participant fallback, official banner recovery passed',width);
-   const vtuber={key:'202612-giftevent-ccvtuber',title:'VTuber配信チャレンジ',category:'gift',metric:'gift',period:'active',source:'ニコニコ公式イベントランキング',url:'https://blog.nicovideo.jp/niconews/16422',articleUrl163:'https://blog.nicovideo.jp/niconews/16422',status:'ok',fetchedAt:fixtureNow(),totalCount:1,rows:[{rank:1,userId:'36867326',name:'配信者A',points:59030}]};
+   const vtuber={key:'202612-giftevent-ccvtuber',title:'VTuber配信チャレンジ',category:'gift',metric:'gift',period:'active',source:'ニコニコ公式イベントランキング',url:'https://blog.nicovideo.jp/niconews/16422',articleUrl163:'https://blog.nicovideo.jp/niconews/16422',status:'ok',fetchedAt:Date.now(),totalCount:1,rows:[{rank:1,userId:'36867326',name:'配信者A',points:59030}]};
    const ads={...vtuber,key:'202612-nicoadevent-newyear',title:'年またぎニコニ広告',category:'ad-campaign',metric:'advertising',url:'https://blog.nicovideo.jp/niconews/17735',articleUrl163:'https://blog.nicovideo.jp/niconews/17735',rows:[{...vtuber.rows[0],points:1353400}]};
-   ads.changes=[{key:ads.key,metric:'advertising',period:'active',source:'ニコニコ公式イベントランキング',userId:'36867326',name:'配信者A',rank:1,previousRank:2,points:1353400,priorPoints:1353000,deltaPoints:400,priorAt:fixtureNow()-60000,at:fixtureNow()-1000}];
+   ads.changes=[{key:ads.key,metric:'advertising',period:'active',source:'ニコニコ公式イベントランキング',userId:'36867326',name:'配信者A',rank:1,previousRank:2,points:1353400,priorPoints:1353000,deltaPoints:400,priorAt:Date.now()-60000,at:Date.now()-1000}];
 
-   data['/api/nico-active-event-rankings']={status:'ok',checkedAt:fixtureNow(),events:[vtuber,ads]};
-   data['/api/nico-event-cards']={status:'ok',checkedAt:fixtureNow(),cards:[{source:'ニコニコ公式イベント一覧',period:'active',title:vtuber.title,url:vtuber.url,bannerUrl:photo}]};
+   data['/api/nico-active-event-rankings']={status:'ok',checkedAt:Date.now(),events:[vtuber,ads]};
+   data['/api/nico-event-cards']={status:'ok',checkedAt:Date.now(),cards:[{source:'ニコニコ公式イベント一覧',period:'active',title:vtuber.title,url:vtuber.url,bannerUrl:photo}]};
    await page.reload();
    const directGift=page.locator('#extraRows [data-group="nico|202612-giftevent-ccvtuber"]');
    await directGift.waitFor();assert.match(await directGift.innerText(),/59,030 pt/);
@@ -581,7 +575,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    console.log('Active event direct standings and central selection passed',width);
    const allGifts=Array.from({length:9},(_,i)=>({...vtuber,key:'202612-giftevent-all'+i,title:'開催中 '+i,url:'https://blog.nicovideo.jp/niconews/'+(100000+i),rows:i===8?[]:vtuber.rows,status:i===8?'pending':'ok'}));
    const allAds=Array.from({length:7},(_,i)=>({...ads,key:'202612-nicoadevent-all'+i,title:'広告開催中 '+i,url:'https://blog.nicovideo.jp/niconews/'+(200000+i),rows:i===6?[]:ads.rows,status:i===6?'pending':'ok'}));
-   data['/api/nico-active-event-rankings']={status:'ok',checkedAt:fixtureNow(),events:[...allGifts,...allAds,ads]};
+   data['/api/nico-active-event-rankings']={status:'ok',checkedAt:Date.now(),events:[...allGifts,...allAds,ads]};
    await page.reload();await page.waitForFunction(()=>document.querySelectorAll('#extraRows [data-active-gift][data-group*=giftevent-all]').length===9);
    assert.equal(await page.locator('#extraRows [data-active-gift][data-group*="giftevent-all"]').count(),9);assert.equal(await page.locator('#extraRows [data-active-gift][data-group*="giftevent-all"]:visible').count(),9);
    assert.match(await page.locator('#extraRows [data-group="nico|202612-giftevent-all8"]').innerText(),/順位未取得/);
