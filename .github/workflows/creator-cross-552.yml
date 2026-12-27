@@ -1,0 +1,22 @@
+name: Creator cross-platform public links
+on:
+  pull_request:
+    paths: ['rankings/creator.html','rankings/creator-cross-links-552.mjs','rankings/kick-team-roster.mjs','rankings/kick-followers.mjs','tests/creator-cross-552.mjs','tests/creator-cross-browser-552.cjs','.github/workflows/creator-cross-552.yml','worker.js']
+  push:
+    branches: [main]
+    paths: ['rankings/creator.html','rankings/creator-cross-links-552.mjs','rankings/kick-team-roster.mjs','rankings/kick-followers.mjs','tests/creator-cross-552.mjs','tests/creator-cross-browser-552.cjs','.github/workflows/creator-cross-552.yml','worker.js']
+permissions:
+  contents: read
+jobs:
+  cross:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/creator-cross-552.mjs && node tests/kick-followers-286.mjs
+      - run: npm install --prefix /tmp/creator-cross --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/creator-cross/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/creator-cross/node_modules node tests/creator-cross-browser-552.cjs
