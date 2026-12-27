@@ -20,13 +20,14 @@ export function editorialCommentSample551(d,now=Date.now()){
  return {p:d.p,id:d.id,start:d.start,n:rows.length,from:Math.min(...rows.map(x=>x.at)),to:Math.max(...rows.map(x=>x.at)),at:d.checkedAt,counts:safe,source:'public-comment-expression-sample-v1'};
 }
 export function validateEditorialComment551(x,now=Date.now()){
- if(!x||x.source!=='public-comment-expression-sample-v1'||!session(x.p,x.id)||!int(x.start,1,now)||!int(x.n,8,30)||!int(x.from,x.start,now)||!int(x.to,x.from,now)||!int(x.at,x.to,now+5000)||now-x.at>180000||x.at-x.from>95000||!x.counts||Array.isArray(x.counts)||typeof x.counts!=='object'||Object.keys(x.counts).some(k=>!Object.hasOwn(LABELS,k)||!int(x.counts[k],3,x.n)))return null;
+ const webhook=x?.source==='official-kick-webhook-expression-v1';
+ if(!x||(!webhook&&x.source!=='public-comment-expression-sample-v1')||(webhook&&x.p!=='kick')||!session(x.p,x.id)||!int(x.start,1,now)||!int(x.n,8,webhook?100:30)||!int(x.from,x.start,now)||!int(x.to,x.from,now)||!int(x.at,x.to,now+5000)||now-x.at>180000||x.at-x.from>(webhook?90000:95000)||!x.counts||Array.isArray(x.counts)||typeof x.counts!=='object'||Object.keys(x.counts).some(k=>!Object.hasOwn(LABELS,k)||!int(x.counts[k],3,x.n)))return null;
  return {p:x.p,id:x.id,start:x.start,n:x.n,from:x.from,to:x.to,at:x.at,counts:Object.fromEntries(Object.entries(x.counts)),source:x.source};
 }
 export function editorialCommentMemory551(clock=Date.now){
  const map=new Map();
  const trim=now=>{for(const [k,v] of map)if(!validateEditorialComment551(v,now))map.delete(k);while(map.size>150)map.delete(map.keys().next().value);};
- return {record(raw){const now=clock(),x=validateEditorialComment551(raw,now);if(!x)return false;trim(now);const key=x.p+'|'+x.id+'|'+x.start,old=map.get(key);if(old&&old.at>=x.at)return false;map.delete(key);map.set(key,x);trim(now);return true;},read(){trim(clock());return [...map.values()];}};
+ return {record(raw){const now=clock(),x=validateEditorialComment551(raw,now);if(!x||x.source!=='public-comment-expression-sample-v1')return false;trim(now);const key=x.p+'|'+x.id+'|'+x.start,old=map.get(key);if(old&&old.at>=x.at)return false;map.delete(key);map.set(key,x);trim(now);return true;},read(){trim(clock());return [...map.values()];}};
 }
 export function safeEditorialThumb551(raw,start,now=Date.now()){
  if(!raw||raw.source!=='official-saved-static-v1'||raw.start!==start||!int(start,1,now)||!int(raw.at,start,now+5000)||now-raw.at>180000||!int(raw.count,0,1000000))return null;

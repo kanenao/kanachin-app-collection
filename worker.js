@@ -74,7 +74,7 @@ import {publicEvidence520} from "./rankings/editorial-evidence-520.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
 import { giftAuthorRoute358, giftAuthorProfilePage359,giftAuthorProfile358 } from "./rankings/gift-authors-358.mjs";
 import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
-import { editorialCommentSample551, editorialCommentMemory551, safeEditorialThumb551 } from './rankings/editorial-references-551.mjs';
+import { editorialCommentSample551, editorialCommentMemory551, safeEditorialThumb551, validateEditorialComment551 } from './rankings/editorial-references-551.mjs';
 import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
@@ -2315,6 +2315,7 @@ function enhancedHomeFrames(d,now=Date.now()){
    }
    row.creatorRecordEligible292=!r.stale&&!r.held&&r.live!==false;
    if(r.editorialThumb551&&row.creatorRecordEligible292&&d[kind+'Stale']===false){const thumb=safeEditorialThumb551(r.editorialThumb551,Date.parse(row.startedAt),now);if(thumb)row.editorialThumb551=thumb;}
+   if(type==='kick'&&r.editorialWebhook552&&row.creatorRecordEligible292&&d.kickStale===false){const sample=validateEditorialComment551(r.editorialWebhook552,now);if(sample?.source==='official-kick-webhook-expression-v1'&&sample.id===row.id&&sample.start===Date.parse(row.startedAt)&&sample.to<=at)row.editorialWebhook552=sample;}
    if(type==='kick'&&!r.stale&&!r.held&&r.live!==false&&d.kickStale===false&&now-at<=180000){
     const matches=[...(Array.isArray(r.kickEventMatches155)?r.kickEventMatches155:[]),...(Array.isArray(r.kickLiveEvents)?r.kickLiveEvents:[])].slice(0,10);
     const event=matches.find(e=>typeof e?.title==='string'&&/^https:\/\/kick\.com\/events\/[a-z0-9_-]{1,180}$/i.test(e.url||'')&&Number.isFinite(e.expiresAt)&&e.expiresAt>now&&e.expiresAt<=now+180000);
@@ -2893,7 +2894,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
- const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292 editorialThumb551'.split(' ');
+ const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292 editorialThumb551 editorialWebhook552'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,...(frame.nicoRecentFallback221===true?{nicoRecentFallback221:true}:{}),entries}}};
 }
