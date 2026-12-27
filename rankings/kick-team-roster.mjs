@@ -73,6 +73,16 @@ export function asukkersCrossCandidates552(html){
  return out.filter(a=>out.filter(v=>v.nicoId===a.nicoId).length===1&&out.filter(v=>v.kickSlug===a.kickSlug).length===1&&out.filter(v=>v.x===a.x).length===1);
 }
 
+// The official YUKICKERS member file publishes structured account fields, not inferred names.
+export function yukickersCrossCandidates552(script){
+ if(typeof script!=='string'||script.length>300000)return [];
+ const raw=script.match(/^\s*window\.YUKICKERS_MEMBERS\s*=\s*(\[[\s\S]*\])\s*;\s*$/)?.[1];if(!raw)return [];
+ try{const list=JSON.parse(raw);if(!Array.isArray(list)||list.length>80)return [];
+ const out=list.filter(r=>r?.showInList===true&&r.isAdmin!==true).map(r=>({nicoId:String(r.niconico??''),kickSlug:slug(r.kick),x:typeof r.twitter==='string'?r.twitter.replace(/^@/,'').toLowerCase():''})).filter(r=>/^[1-9]\d{0,14}$/.test(r.nicoId)&&r.kickSlug&&/^[a-z0-9_]{1,15}$/.test(r.x)&&!/^(?:home|search|explore|intent|share|settings|messages)$/i.test(r.x));
+ return out.filter(a=>out.filter(v=>v.nicoId===a.nicoId).length===1&&out.filter(v=>v.kickSlug===a.kickSlug).length===1&&out.filter(v=>v.x===a.x).length===1);
+ }catch{return [];}
+}
+
 export function teamScriptPath(kind,html){
  if(kind==='kickers'){
   const tags=[...html.matchAll(/<script\b[^>]*\bsrc=["'](\/assets\/index-[a-zA-Z0-9_-]{1,80}\.js)["']/g)].map(x=>x[1]);return tags.length===1?'https://kickers.tokyo'+tags[0]:null;
@@ -97,7 +107,7 @@ export function legacyTeamReference538(r,fetchedAt,now=Date.now()){
  return {source:'legacy-home-reference',slug:r.id,accountId:uid,observedAt:fetchedAt,teams:names,membershipCheckedAt:null};
 }
 // Public official member card links checked 2026-12-28 JST. These are only candidates until both platform profiles confirm the same X account.
-const CROSS_CANDIDATES_SEED552={checkedAt:1798395330000,items:[{"nicoId":"11908507","kickSlug":"himawari_sunflower","x":"himawari2570"},{"nicoId":"126140623","kickSlug":"komako2525","x":"mogmogsinaikoma"},{"nicoId":"137350430","kickSlug":"karuki","x":"kartki1113"},{"nicoId":"96058168","kickSlug":"robert2525","x":"ltvzwiv6ibwymn7"}]};
+const CROSS_CANDIDATES_SEED552={asukkers:{checkedAt:1798395330000,items:[{"nicoId":"11908507","kickSlug":"himawari_sunflower","x":"himawari2570"},{"nicoId":"126140623","kickSlug":"komako2525","x":"mogmogsinaikoma"},{"nicoId":"137350430","kickSlug":"karuki","x":"kartki1113"},{"nicoId":"96058168","kickSlug":"robert2525","x":"ltvzwiv6ibwymn7"}]},yukickers:{checkedAt:1798395840000,items:[{nicoId:"61407180",kickSlug:"toromi2525",x:"toromin2525"},{nicoId:"387778",kickSlug:"muramako",x:"muramako_2525"}]}};
 const pending=new Map();
 export async function teamRosterResponse(request,{read,cache,json,now=Date.now(),crossOnly552=false}){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
@@ -108,9 +118,9 @@ export async function teamRosterResponse(request,{read,cache,json,now=Date.now()
   let old;try{const hit=await cache.match(key);if(hit)old=await hit.json();}catch{}
   const seed=INITIAL_ROSTERS[kind];
   // An internal creator lookup reuses the existing roster refresh/cache. A legacy cached roster may lack expanded link metadata.
-  if(crossOnly552&&kind==='asukkers'){
+  if(crossOnly552&&CROSS_CANDIDATES_SEED552[kind]){const links=CROSS_CANDIDATES_SEED552[kind];
    if(usable(old)&&Array.isArray(old.crossCandidates552))return old;
-   if(usable(seed)&&now>=CROSS_CANDIDATES_SEED552.checkedAt&&now-CROSS_CANDIDATES_SEED552.checkedAt<WEEK)return {...seed,crossCandidates552:CROSS_CANDIDATES_SEED552.items,crossCheckedAt552:CROSS_CANDIDATES_SEED552.checkedAt};
+   if(usable(seed)&&now>=links.checkedAt&&now-links.checkedAt<WEEK)return {...seed,crossCandidates552:links.items,crossCheckedAt552:links.checkedAt};
   }else if(usable(old)&&(!usable(seed)||old.checkedAt>=seed.checkedAt))return old;
   if(!crossOnly552&&usable(seed)){try{await cache.put(key,json(seed,200,'public, max-age='+Math.max(1,Math.floor((seed.checkedAt+WEEK-now)/1000))));}catch{}return seed;}
   if(old?.retryAt>now)return null;
@@ -118,10 +128,10 @@ export async function teamRosterResponse(request,{read,cache,json,now=Date.now()
   const promise=(async()=>{try{
    const html=await read(source.url,{headers:{accept:'text/html'}},6000000),scriptUrl=teamScriptPath(kind,html),script=scriptUrl?await read(scriptUrl,{headers:{accept:'application/javascript,text/javascript'}},3000000):'';
    const teams=parseTeamRoster(kind,html,script);if(!teams)throw Error('unverified roster');
-   const result={checkedAt:now,teams,...(kind==='asukkers'?{crossCandidates552:asukkersCrossCandidates552(html),crossCheckedAt552:now}:{})};try{await cache.put(key,json(result,200,'public, max-age=604800'));}catch{}return result;
+   const result={checkedAt:now,teams,...(kind==='asukkers'?{crossCandidates552:asukkersCrossCandidates552(html),crossCheckedAt552:now}:kind==='yukickers'?{crossCandidates552:yukickersCrossCandidates552(script),crossCheckedAt552:now}:{})};try{await cache.put(key,json(result,200,'public, max-age=604800'));}catch{}return result;
   }catch{try{await cache.put(key,json({retryAt:now+3600000},200,'public, max-age=3600'));}catch{}return null;}finally{pending.delete(kind);}})();
   pending.set(kind,promise);return promise;
  }
- const result=await Promise.all((crossOnly552?['asukkers']:Object.keys(TEAM_SOURCES)).map(async kind=>{const data=await one(kind);return data?{kind,source:TEAM_SOURCES[kind].url,checkedAt:data.checkedAt,teams:data.teams,...(crossOnly552?{crossCandidates552:data.crossCandidates552||[],crossCheckedAt552:data.crossCheckedAt552||0}:{})}:null;}));
+ const result=await Promise.all((crossOnly552?Object.keys(CROSS_CANDIDATES_SEED552):Object.keys(TEAM_SOURCES)).map(async kind=>{const data=await one(kind);return data?{kind,source:TEAM_SOURCES[kind].url,checkedAt:data.checkedAt,teams:data.teams,...(crossOnly552?{crossCandidates552:data.crossCandidates552||[],crossCheckedAt552:data.crossCheckedAt552||0}:{})}:null;}));
  return json({status:result.every(Boolean)?'ok':result.some(Boolean)?'partial':'unavailable',sources:result.filter(Boolean)},200,'public, max-age=300');
 }
