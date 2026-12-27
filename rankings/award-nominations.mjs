@@ -336,6 +336,12 @@ const uid412=v=>/^(?:u)?([1-9]\d{0,14})$/.exec(String(v??''))?.[1]||'';
 const source412=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['blog.nicovideo.jp','live.nicovideo.jp','www.nicovideo.jp'].includes(u.hostname)?u.href:null;}catch{return null;}};
 const icon415=(id,raw)=>{try{const u=new URL(raw);if(u.protocol!=='https:'||u.hostname!=='img.nicoprofile.nimg.jp'||u.username||u.password||u.port||u.hash)return '';const valid=u.pathname==='/usericon/defaults/blank.jpg'||new RegExp('^/usericon/\\d+/'+id+'\\.(?:jpg|png)$').test(u.pathname);if(!valid||u.search&&!/^\?\d{1,20}$/.test(u.search))return '';return u.href;}catch{return '';}};
 const officialSearch415=name=>'https://live.nicovideo.jp/search?keyword='+encodeURIComponent(name)+'&amp;status=past';
+export function awardWinnerProfile460(w){
+ const official=uid412(w?.id),refs=AWARD_PROFILE_REFERENCES415[w?.name]||[],ref=official?refs.find(r=>uid412(r.id)===official):refs.length===1&&!refs[0].ambiguous?refs[0]:null,id=official||uid412(ref?.id);
+ if(!id)return refs.length?{kind:'ambiguous',label:'同名・表記差の候補あり（本人未確認）'}:null;
+ const icon=icon415(id,ref?.icon)||'https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(id)/10000)+'/'+id+'.jpg';
+ return {id,icon,kind:official?'official':'profile-reference',label:official?'公式受賞者ID確認済み':'公式プロフィール照合・アワードID未確認',source:ref&&source412(ref.source)||null};
+}
 function profile412(name,id,reference,ref=null){
  const initial=esc412(Array.from(name)[0]||'？'),actual=id&&ref&&uid412(ref.id)===id?icon415(id,ref.icon):'',src=id?(actual||'https://img.nicoprofile.nimg.jp/usericon/'+Math.floor(Number(id)/10000)+'/'+id+'.jpg'):'',icon=src?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+esc412(src)+'">':'';
  const link=id?'https://www.nicovideo.jp/user/'+id:officialSearch415(name),label=reference||(id?'公式本人ID確認済み':'本人ID未確認・ニコ生公式検索へ');
@@ -351,7 +357,7 @@ export function awardNominationPage412(html,years=AWARD_NOMINATIONS389){
  const rows=record.nominees.filter(n=>typeof n.name==='string'&&n.name.length>0&&n.name.length<=160),results=Array.isArray(record.results)?record.results:[];
  const categories=AWARD_CATEGORIES412.map(([title,count],i)=>{
   const winners=results.filter(x=>x?.category===title&&typeof x.name==='string'&&source412(x.source));
-  const items=winners.map(x=>'<li>'+profile412(x.name,uid412(x.id),'公式受賞発表')+'<a class="winner-source412" href="'+esc412(source412(x.source))+'" target="_blank" rel="noopener noreferrer">公式結果 ↗</a>'+(typeof x.reason==='string'?'<p>'+esc412(x.reason.slice(0,400))+'</p>':'')+'</li>').join('');
+  const items=winners.map(x=>{const p=awardWinnerProfile460(x),ref=p?.id?(AWARD_PROFILE_REFERENCES415[x.name]||[]).find(r=>uid412(r.id)===p.id):null;return '<li>'+profile412(x.name,p?.id||'',p?.label||'公式受賞発表・本人ID未確認',ref)+'<a class="winner-source412" href="'+esc412(source412(x.source))+'" target="_blank" rel="noopener noreferrer">公式結果 ↗</a>'+(typeof x.reason==='string'?'<p>'+esc412(x.reason.slice(0,400))+'</p>':'')+'</li>';}).join('');
   return '<article class="prize412"><span class="number412">'+String(i+1).padStart(2,'0')+'</span><h3>'+esc412(title)+'</h3><b>'+esc412(count)+'</b>'+(items?'<ul class="winner412">'+items+'</ul>':'<p class="waiting412">公式結果の発表待ち</p>')+'</article>';
  }).join('');
  const nominees=rows.map(n=>{
