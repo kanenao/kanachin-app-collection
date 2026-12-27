@@ -1536,6 +1536,17 @@ body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-ref388>spa
 #kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-viewer-selected{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;line-height:1.25}
 #kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-viewer-selected small{overflow-wrap:anywhere;white-space:normal}
 @media(max-width:480px){#kiCenter .ki-viewer-list502 .ki-viewer-rank-row{grid-template-columns:43px minmax(0,1fr) minmax(54px,26%);gap:5px;padding:8px 5px}#kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-move-label506{font-size:9px}#kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-move-detail506{font-size:9px}#kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-rank{font-size:17px}}
+</style><style id="kick-raid-command-routes507">
+.raid-route-group507{display:grid;gap:7px;margin:8px 0;min-width:0}
+.raid-route-group507>h5{margin:2px 0;font-size:12px;line-height:1.45;color:#28513a}
+.raid-route-group507.command-only>h5{color:#334e7a}
+.raid-command-route507{display:grid;gap:7px;border:1px solid #c8d8ed;border-left:4px solid #557ab9;border-radius:8px;background:#f6f9ff;padding:8px!important;min-width:0;overflow-wrap:anywhere;font-size:12px}
+.raid-command-route507 .ki-time{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;color:#475569}
+.raid-command-route507 .raid-direction499{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:4px;align-items:center}
+.raid-command-route507 .raid-endpoint499{background:#fff;border:1px solid #e2e8f0;padding:4px}
+.raid-command-route507 .raid-endpoint499 .raid-person398{font-size:13px;font-weight:750;overflow-wrap:anywhere}
+.raid-command-route507 .raid-route-note507{font-size:11px;line-height:1.5;color:#435575;padding:5px 6px;background:#eaf0f9;border-radius:5px}
+.raid-route-group507 .ki-raid-feed284{max-height:330px;overflow-y:auto;overscroll-behavior-y:contain}
 </style></head><body data-platform="nico"><header class="ranking-masthead"><div class="ranking-brand"><div class="brand-service brand-nico"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 9 7 9-7M14 40l-3 4m23-4 3 4"/><rect x="4" y="12" width="40" height="27" rx="6"/><path d="m13 22 6 3-6 3m22-6-6 3 6 3m-15 5h8"/></g></svg><span>ニコニコ<small>生放送</small></span></div><div class="brand-service brand-kick"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 5h10v11L26 5h10v10L25 21l11 9v5H24L15 25v10H5z"/></svg><span>KICK</span></div><div class="brand-wordmark"><span class="brand-kana">KANACHIN <span class="brand-live"><i aria-hidden="true"></i> LIVE</span></span><strong class="brand-title"><span>AI</span> RANKING</strong><small class="brand-subtitle">かなちん独自ランキング</small></div></div><div class="header-clock309"><span>日本時間</span><time id="clock309">—</time></div><div class="header-links"><a href="/" id="topPage308">🏠 トップページへ</a><a href="/rankings/creator-search" id="creatorSearch307">🔎 配信者検索</a><a href="/rankings/admin" id="rankingAdmin313">🔒 管理者専用ページ</a><a href="/api/ranking-page?view=classic">従来のランキングへ</a></div></header>
 <section id="christmasMusic331" aria-label="クリスマス限定BGM" hidden><div class="music-controls331"><strong>🎵 クリスマス限定BGM</strong><button id="christmasMusicStart331" type="button" aria-controls="christmasMusicAudio334">🔊 BGMを再生</button><button id="christmasMusicStop331" type="button" hidden>停止</button><details id="musicOptions380" class="music-options380"><summary>音量・再生操作</summary><audio id="christmasMusicAudio334" controls loop preload="none" aria-label="オリジナルのクリスマスオルゴールBGM"></audio><p>Snow Lantern Waltz · オリジナル・クリスマスオルゴール（約55秒・ループ再生）</p></details></div><p id="christmasMusicStatus333" role="status" aria-live="polite">自動再生の準備中</p></section>
 <section class="server-info308" aria-label="ランキングサーバー情報" id="serverInfo308"><div><strong>サーバー情報</strong> <span id="serverState308" class="server-badge308" role="status">接続確認中</span></div><span id="serverVersion308">バージョン未取得</span><span id="serverNico308">ニコニコ　取得待ち</span><span id="serverKick308">Kick　取得待ち</span><details class="server-storage380"><summary>保存・回収状況</summary><div class="server-storage-content380"><span id="serverArchive308">保存先：確認中</span><span id="serverUpdated308">最終集計：未取得</span><span id="serverRecovery315">停止中履歴の回収：確認中</span></div></details>
@@ -5114,13 +5125,32 @@ const kickIntel=(function kickIntelligenceFactory(){
    root.append(node('small',st.error?'取得失敗・前回保存分':st.checkedAt?'最新保存照会 '+time(st.checkedAt)+' JST':'保存履歴確認中'));
    const refresh=btn(st.busy?'確認中…':'速報を更新',()=>{void updateRaidArchive288(Date.now(),false,true);});refresh.disabled=st.busy;root.append(refresh);return root;
   }
+  // A signed broadcaster command identifies the requested route, but not whether the
+  // platform executed it or moved any viewers. Keep such routes visible separately.
+  function commandOnlyRoutes507(){
+   return [...kickCommands319.rows.values()].filter(e=>e.confirmed===false&&e.targetVerified===true&&validId('kick',e.from)&&validId('kick',e.to)&&e.from!==e.to&&!raidEvidence398.byCommand.has(e.id)).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+  }
+  function commandRouteRow507(e){
+   const root=node('div',null,'ki-raid-candidate284 raid-command-route507');root.dataset.sideKey354='command-only507:'+e.id;root.dataset.commandRoute507=e.id;
+   const head=node('small',new Date(e.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hourCycle:'h23'})+' JST','ki-time');head.append(node('span',e.kind==='host'?'HOST コマンド':'RAID コマンド','raid-evidence398 command'));
+   const from=latestRows.find(r=>r.id===e.from),to=latestRows.find(r=>r.id===e.to),line=node('div',null,'raid-direction499');
+   line.append(raidEndpoint499('送信元本人',e.from,from?.name||e.from,null),node('span','⇢','raid-arrow499'),raidEndpoint499('照合済み宛先',e.to,to?.name||e.to,null));
+   root.append(head,line,node('small','本人・宛先照合済み ／ 視聴者増加・実行・移動人数は未確認','raid-route-note507'));return root;
+  }
   function raidFeed398(candidates){
    const root=node('section',null,'raid-filter-section398');root.dataset.sideKey354='raid-filter-section398';root.append(node('h4','⚡ レイド経路速報（本人コマンド照合）'));
-   root.append(node('small','本人コマンド・宛先・増加の一意照合のみ｜実行未確認'));
-   const rows=candidates.filter(x=>raidEvidenceKind398(x)==='command');
-   const feed=node('div',null,'ki-raid-feed284');feed.tabIndex=0;feed.setAttribute('aria-label','本人・宛先を照合したレイド関連観測');feed.style.cssText='max-height:330px;overflow-y:auto;overscroll-behavior-y:contain';for(const x of rows)feed.append(candidateRow(x));
-   if(!rows.length)feed.append(node('p',kickRaidArchive288.loaded?'本人・宛先・増加の一致した観測なし':'保存履歴を取得中'));
-   configureThree282(feed,rows.length,true);root.append(feed);return root;
+   root.append(node('small','本人と宛先を照合できた経路のみ。実行・実際の移動人数は未確認。'));
+   const rows=candidates.filter(x=>raidEvidenceKind398(x)==='command'),only=commandOnlyRoutes507(),commandState=kickCommands319;
+   const group=node('section',null,'raid-route-group507');group.dataset.sideKey354='matched-growth507';group.append(node('h5','視聴者増加まで照合済み '+rows.length+'件'));
+   const feed=node('div',null,'ki-raid-feed284');feed.tabIndex=0;feed.setAttribute('aria-label','本人・宛先・増加を照合したレイド関連観測');for(const x of rows)feed.append(candidateRow(x));
+   if(!rows.length)feed.append(node('p',kickRaidArchive288.loaded&&commandState.loaded?'増加まで照合した観測なし':'保存履歴を取得中'));
+   configureThree282(feed,rows.length,true);group.append(feed);root.append(group);
+   const commandGroup=node('section',null,'raid-route-group507 command-only');commandGroup.dataset.sideKey354='command-only507';commandGroup.append(node('h5','本人・宛先照合済み（増加未確認） '+(commandState.loaded?only.length+'件':'取得中')));
+   const commandFeed=node('div',null,'ki-raid-feed284');commandFeed.tabIndex=0;commandFeed.setAttribute('aria-label','本人・宛先照合済みコマンド・増加未確認');for(const e of only)commandFeed.append(commandRouteRow507(e));
+   if(!only.length)commandFeed.append(node('p',commandState.error?'取得失敗・再確認待ち':commandState.loaded?'該当するコマンド観測なし':'コマンド観測を取得中'));
+   configureThree282(commandFeed,only.length,true);commandGroup.append(commandFeed);root.append(commandGroup);
+   if(commandState.checkedAt)root.append(node('small','コマンド最新照会 '+time(commandState.checkedAt)+' JST'));
+   return root;
   }
   // Build directed candidate paths only from timestamped, same-session observations.
   // With multiple possible preceding raids, keep alternatives visible: no assertion of shared viewers.
