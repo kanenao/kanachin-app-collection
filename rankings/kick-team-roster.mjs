@@ -64,6 +64,17 @@ export function teamScriptPath(kind,html){
 // INITIAL_ROSTERS is a timestamped, reproducible snapshot from the five source URLs above.
 // It seeds the first week and avoids fetching these same member pages for every visitor.
 export const INITIAL_ROSTERS={"kickers":{"checkedAt":1797949956085,"teams":{"キッカーズ":["220ninimaru","hashimotokun78","hoshishibuya","minaminomao","ottan25","teamtemaki","toro72","yokoyamamidori","zingisukan2525","zokkunzokkun"],"キッカーズ2":["cululfx","kofunaba_kent","neji_kouchou","orehareowakiga","shimitchan2525","sinyacho","unikun52","yamaoka0405"],"キッカーズ3":["akane_kick","dodonchan","dojou2525","goinkyo","hamu198","ikesuka","koiwaiking","mikan666","sinzi_jimny","tanaka2026","tomii1016"],"キッカーズマネ":["kanata_2525","mikeneko","naoki213"]}},"yukickers":{"checkedAt":1797949956086,"teams":{"ユキッカーズ":["04miki05","doku_m","inosisi0909","magamari0x0","muramako","nabo66","nemuko_1111","nodazourip","onetaro2016","oomayu","persiagg","pino","ponchan_2525","sigusigu0714","toromi2525","weipatakahashi","yami8311","yossan_kuroyuki","yuki_0121"]}},"asukkers":{"checkedAt":1797949956087,"teams":{"アスッカーズ":["akinashama","akirametai_hime","aladdin_2525","butib","chippoiwatashi","dekamomochan","dokaxyz_yuu","fujishima300ps","himawari_sunflower","itou3","karuki","kase10_4","komako2525","lcare7","marinyan","mocch","naoshima331","ninpo20","ooki2525","piyoko17","robert2525","ryochan09","sekishingo0226","sherikofu25","tajimahalkobayashi","tsuyama_n","ydyd_tan"]}},"rhap":{"checkedAt":1797949956088,"teams":{"ラプッカーズ":["4848camel","amuna_dayon","hoimiso_rapzatu","kakaku252525","kariko2525","tachibanabyakuya","xxmaronchanxx"]}},"skippers":{"checkedAt":1797949956098,"teams":{"スキッパーズ":["herajo","hikaru0303","hirokick0712","komachik1221k","kunidepp2525","nobuheadchef","sera_0209","tjajianking2222"],"スキッパーズ2":["4848camel","bunamayu","daichan05","kotti_oide","miyachantv","tagamidesu","takuyan","tsukineko","xkaosux7"]}}};
+
+export const LEGACY_REFERENCE_TEAMS538=Object.freeze(['神聖キラッカーズ','神聖キラッカーズ2','本流キラッカーズ','無法地帯','イルカの輪','てぃあーず','フラワーズ']);
+// Only carry the old ranking's own already-observed account-bound reference label.
+// It is not a team roster, current membership or a new third-party retrieval.
+export function legacyTeamReference538(r,fetchedAt,now=Date.now()){
+ if(!r||typeof r.id!=='string'||slug(r.id)!==r.id||r.kickTeamSource!=='参考掲載情報（公式未確認）'||r.held||r.stale||r.live===false||!Number.isSafeInteger(fetchedAt)||fetchedAt>now+30000||now-fetchedAt>180000)return null;
+ const uid=String(r.kickBroadcasterId??'');if(!/^[1-9]\d{0,14}$/.test(uid)||r.kickOfficialId!=null&&String(r.kickOfficialId)!==uid)return null;
+ if(!Array.isArray(r.kickTeams)||r.kickTeams.length>16)return null;
+ const names=[...new Set(r.kickTeams.filter(v=>LEGACY_REFERENCE_TEAMS538.includes(v)))];if(!names.length)return null;
+ return {source:'legacy-home-reference',slug:r.id,accountId:uid,observedAt:fetchedAt,teams:names,membershipCheckedAt:null};
+}
 const pending=new Map();
 export async function teamRosterResponse(request,{read,cache,json,now=Date.now()}){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
