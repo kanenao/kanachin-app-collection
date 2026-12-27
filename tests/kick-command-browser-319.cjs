@@ -5,7 +5,7 @@ module.exports=async function(browser){
  const surge={kind:'viewer-surge',id:'target',name:'target',start,at:now-20000,beforeAt:now-40000,before:100,after:150,delta:50,confirmed:false,sourceStatus:'unknown'};
  const smallCommand={...cmd,id:'d'.repeat(64),to:'smalltarget'},conflicting={...cmd,id:'e'.repeat(64),to:'other'},competing={...cmd,id:'f'.repeat(64),to:'other',from:'another'};
  const smallGrowth={...surge,kind:'viewer-growth',id:'smalltarget',name:'smalltarget',before:200,after:208,delta:8},other={...surge,id:'other',name:'other',sourceStatus:'correlated',senderCandidate:{id:'different',name:'different',before:100,after:50,drop:50}};
- const startup={...surge,id:'startup',name:'startup',start:now-50000};const startupVerified={...startup,id:'startupconfirmed',name:'startupconfirmed'};const startupCmd={...cmd,id:'9'.repeat(64),to:'startupconfirmed'};const commands={status:'ok',rows:[cmd,noTarget,smallCommand,conflicting,competing,startupCmd],nextCursor:'fixture-old',retention:'no-expiry'};
+ const startup={...surge,id:'startup',name:'startup',start:now-50000};const startupVerified={...startup,id:'startupconfirmed',name:'startupconfirmed'};const startupCmd={...cmd,id:'9'.repeat(64),to:'startupconfirmed'};const routeOnly={...cmd,id:'8'.repeat(64),to:'identifiedwithoutgrowth'};const commands={status:'ok',rows:[cmd,noTarget,smallCommand,conflicting,competing,startupCmd,routeOnly],nextCursor:'fixture-old',retention:'no-expiry'};
  for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];let growthCalls=0;page.on('pageerror',e=>errors.push(e.message));
   const live={status:'ok',home:true,fetchedAt:new Date(now).toISOString(),stale:false,entries:[{id:'caster',name:'caster',title:'live',kickOfficialId:101,viewers:42,chatSubscriptionVerified:true,startedAt:new Date(start).toISOString()}]};
@@ -28,7 +28,7 @@ module.exports=async function(browser){
    assert.equal(await side.locator('.command-row367').filter({hasText:'other'}).count(),0,'competing commands must not appear as raid evidence');
    const raid=rail.locator('.ki-raid-feed284'),growth=rail.locator('.ki-growth287');
    await raid.getByText('smalltarget',{exact:true}).waitFor();await raid.getByText('startupconfirmed',{exact:true}).waitFor();
-   assert.equal(await raid.locator('[data-raid-evidence398="command"]').count(),3);
+   assert.equal(await raid.locator('[data-raid-evidence398="command"]').count(),3);const route=rail.locator('.raid-command-route507');await route.getByText('identifiedwithoutgrowth',{exact:true}).waitFor();assert.equal(await route.count(),1);assert.match(await route.innerText(),/本人・宛先照合済み.*視聴者増加・実行・移動人数は未確認/s);assert.equal(await route.locator('.ki-gain366').count(),0);assert.equal(await route.getByText('宛先不明',{exact:true}).count(),0);assert.equal(await route.getByText('other',{exact:true}).count(),0);
    assert.equal(await raid.getByText('startup',{exact:true}).count(),0);
    assert.equal(await raid.getByText('other',{exact:true}).count(),0);
    assert.equal(await growth.getByText('smalltarget',{exact:true}).count(),0);
