@@ -2949,11 +2949,11 @@ function editorialReferenceLines551(ref){
  return [c?'公開コメント '+c.n+'件を匿名表現分類（複数分類あり）／ '+observationTime520(c.from)+' ～ '+observationTime520(c.to)+'。'+(labels.length?labels.join(' ／ ')+'。':'分類基準に達する表現なし。')+' 全コメント・配信内の事実は未確認。':'公開コメントの匿名表現集計は取得待ち（既存取得サンプル8件以上のみ）。',
  t?t.count?'公式保存静止画 '+t.count.toLocaleString('ja-JP')+'枚 ／ '+observationTime520(t.firstAt)+' ～ '+observationTime520(t.lastAt)+'。保存画像の時点のみ参照、映像内容・場面変化は未解析。':'同一番組の公式保存静止画 0枚（メタデータ確認済み）。':'同一番組の公式保存静止画履歴は照合待ち。'];
 }
-function editorialReferenceBox551(x,p=platform){
- const box=el('section',null,'editorial-reference551');box.append(el('h3','コメント・配信サムネイル履歴の参照'));
- for(const line of editorialReferenceLines551(x.references551))box.append(el('p',line));
+function editorialReferenceBox551(x,p=pFromObservation551(x)){
+ const node=(tag,text,cl)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cl)n.className=cl;return n;},box=node('section',null,'editorial-reference551');box.append(node('h3','コメント・配信サムネイル履歴の参照'));
+ for(const line of editorialReferenceLines551(x.references551))box.append(node('p',line));
  if(x.references551?.thumbnail?.count>0&&Number.isSafeInteger(x.context?.startedAt)){
-  const a=el('a','同一番組の保存サムネイル履歴を見る ↗');a.href='/rankings/thumb-history?platform='+(p==='nico'?'niconico':'kick')+'&id='+encodeURIComponent(x.id)+'&start='+x.context.startedAt;a.target='_blank';a.rel='noopener noreferrer';box.append(a);
+  const a=node('a','同一番組の保存サムネイル履歴を見る ↗');a.href='/rankings/thumb-history?platform='+(p==='nico'?'niconico':'kick')+'&id='+encodeURIComponent(x.id)+'&start='+x.context.startedAt;a.target='_blank';a.rel='noopener noreferrer';box.append(a);
  }return box;
 }
 // Live editorial detail: one entry per unique fresh program, no new collection or recording.
@@ -2973,10 +2973,10 @@ function realtimeEditorial549(frame,p,now,significant=[]){
  return {observed,articles,briefs};
 }
 function pFromObservation551(x){return /^lv\d{5,15}$/.test(x.id)&&x.url?.startsWith('https://live.nicovideo.jp/')?'nico':'kick';}
-function observationCard520(x){
+function observationCard520(x,onOpen){
  const node=(tag,text,cl)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cl)el.className=cl;return el;},link=label=>{const a=node('a',label);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';return a;};
  const box=node('section',null,'observation-card520');box.dataset.observedId520=x.id;const heading=node('h3');heading.append(link(x.name));
- box.append(node('span','番組観測カード・取材記事ではありません','obs-chip520'),heading,node('p',x.title),node('small','一覧取得 '+observationTime520(x.at)),node('strong',x.status549||'観測状況確認待ち','obs-status549'),node('p',x.facts||'比較可能な集計数値は未取得'),node('p',x.comment),...(x.activeText?[node('small',x.activeText)]:[]),node('small',comparisonText522(x.comparison),'obs-comparison522'),...(x.comparison?[node('p',x.comparison.facts.map(comparisonDetail522).join(' ／ '))]:[]),node('small','複数時点の傾向','obs-chip520'),...(x.trends525?.length?x.trends525.map(t=>node('p',t,'obs-comparison522')):[node('small','3回以上の同一番組・同一取得系統の観測待ち')]),node('small',x.references551?.comment?'映像 未取得 ／ 音声 未取得 ／ コメント本文の転載なし・表現集計のみ':'映像 未取得 ／ 音声 未取得 ／ コメント本文 未分析','obs-missing520'),node('small',x.mediaRights549||'映像・音声：利用条件未確認','obs-missing520'),link('公式番組ページ'));box.append(editorialReferenceBox551(x,pFromObservation551(x)));const detail=node('button','AI記事・番組観測詳細を見る','refresh');detail.type='button';detail.onclick=()=>openArticle534(x.id);box.append(detail);
+ box.append(node('span','番組観測カード・取材記事ではありません','obs-chip520'),heading,node('p',x.title),node('small','一覧取得 '+observationTime520(x.at)),node('strong',x.status549||'観測状況確認待ち','obs-status549'),node('p',x.facts||'比較可能な集計数値は未取得'),node('p',x.comment),...(x.activeText?[node('small',x.activeText)]:[]),node('small',comparisonText522(x.comparison),'obs-comparison522'),...(x.comparison?[node('p',x.comparison.facts.map(comparisonDetail522).join(' ／ '))]:[]),node('small','複数時点の傾向','obs-chip520'),...(x.trends525?.length?x.trends525.map(t=>node('p',t,'obs-comparison522')):[node('small','3回以上の同一番組・同一取得系統の観測待ち')]),node('small',x.references551?.comment?'映像 未取得 ／ 音声 未取得 ／ コメント本文の転載なし・表現集計のみ':'映像 未取得 ／ 音声 未取得 ／ コメント本文 未分析','obs-missing520'),node('small',x.mediaRights549||'映像・音声：利用条件未確認','obs-missing520'),link('公式番組ページ'));box.append(editorialReferenceBox551(x,pFromObservation551(x)));const detail=node('button','AI記事・番組観測詳細を見る','refresh');detail.type='button';detail.onclick=()=>onOpen?.(x.id);box.append(detail);
  return box;
 }
 function discoveryTerms(query){return typeof query==='string'?query.slice(0,100).normalize('NFKC').toLocaleLowerCase('ja-JP').trim().split(/\s+/u).filter(Boolean).slice(0,8):[];}
@@ -3671,7 +3671,7 @@ function paintEditorial(f,now){
   if(!filtered.articles.length)host.append(el('p',metric==='aiNews'?'比較期間と変化を確認できる速報は取得待ちです。':metric==='aiPaper'?(query?'条件に一致する新聞記事はありません。':'リアルタイムの公開観測データ取得待ちです。比較可能な変化は確認次第紙面に掲載します。'):query?'条件に一致するAI記事はありません。':'AI記事はリアルタイムの公開観測データ取得待ちです。許可済み追加取材は別枠です。','empty'));
   if(metric!=='aiNews')return;
   const panel=el('section',null,'observations520');panel.append(el('h2','全取得番組・更新状況（速報とは別）'),el('p','公開データの取得範囲 '+observations.length+'番組・検索結果 '+observed.length+'番組。変化なし・小変動・未比較も表示。取得済み数値とコメント集計のみ。映像・音声・コメント本文の取材結果ではありません。','muted'));
-  for(const x of observed.slice(0,editorialCount))panel.append(observationCard520(x));
+  for(const x of observed.slice(0,editorialCount))panel.append(observationCard520(x,openArticle534));
   if(!observed.length)panel.append(el('p','該当する最新観測は未取得です。','empty'));
   if(observed.length>editorialCount){const more=el('button','観測カードの続きを表示（'+Math.min(editorialCount,observed.length)+'/'+observed.length+'）','refresh');more.type='button';more.onclick=()=>{editorialCount+=20;paint();};panel.append(more);}host.append(panel);
  }else if(!data.total)host.append(el('p','比較できる最新の配信データを取得できていません。','empty'));else if(!filtered.recommendations.length)host.append(el('p','検索条件に一致する配信がありません。','empty'));
