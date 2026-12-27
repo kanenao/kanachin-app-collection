@@ -1,0 +1,38 @@
+name: Home editorial references 0.5.241 candidate
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v0.5.241.json','tests/editorial-reference-home-551.cjs','.github/workflows/home-editorial-references-241.yml','live-ranking-updates/manifest.json']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v0.5.241.json','tests/editorial-reference-home-551.cjs','.github/workflows/home-editorial-references-241.yml','live-ranking-updates/manifest.json']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/home-viewer-239.cjs && node tests/authorized-local-home-530.cjs && node tests/storage-retirement-237.cjs
+      - name: Validate exact v0.5.241 candidate using original updater
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'); fs.writeFileSync('base241.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base241.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base241.zip' -DestinationPath '.' -Force"; else unzip -q base241.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path'),cp=require('child_process');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.241.json'),m={version:'0.5.241',sha256:'5c3081d51eca6308c32db7ab91ea83f92b66fcddad21dd3ff405c56846504149'};
+          const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          cp.execFileSync(process.execPath,['tests/kick-command-319.cjs'],{stdio:'inherit',env:{...process.env,KICK319_STAGE:dir}});
+          cp.execFileSync(process.execPath,['tests/editorial-reference-home-551.cjs'],{stdio:'inherit',env:{...process.env,EDITORIAL551_STAGE:dir}});
+          NODE
