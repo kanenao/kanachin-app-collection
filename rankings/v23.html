@@ -4993,7 +4993,7 @@ const kickIntel=(function kickIntelligenceFactory(){
    n.dataset.raidEvidence398=kind;n.dataset.raidKind366=normal?'growth':'candidate';top.append(tag);
    const gain=node('b','+'+fmt(x.delta)+'人','ki-gain366'),obs=node('div',null,'raid-observation499');
    if(!normal){
-    const sender=kind==='command'?{id:command.command.from}:kind==='paired'?source:null;
+    const sender=kind==='command'?raidCommandSource503(x):kind==='paired'?source:null;
     const detail=kind==='conflict'?'移動元を断定できません':kind==='command'?('本人の宛先照合済み'+(match?'・−'+fmt(source.drop)+'人（実測減少）':'')):match?'−'+fmt(source.drop)+'人（実測減少）':endedMatch?'終了時の最終観測 '+fmt(source.lastViewers)+'人':null;
     line.append(raidEndpoint499('送信元候補',sender?.id,sender?.name||(!sender?(kind==='conflict'?'根拠不一致':x.sourceStatus==='ambiguous'?'候補複数・不明':'不明'):null),detail),node('span',sender?'⇢':'·','raid-arrow499'));
    }
