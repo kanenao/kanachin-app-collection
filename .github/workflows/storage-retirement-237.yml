@@ -1,0 +1,36 @@
+name: Home storage retirement 237
+on:
+  pull_request:
+    paths: ['tools/retire-storage-237.cjs','tests/storage-retirement-237.cjs','live-ranking-updates/v0.5.237.json','.github/workflows/storage-retirement-237.yml']
+  push:
+    branches: [main]
+    paths: ['tools/retire-storage-237.cjs','tests/storage-retirement-237.cjs','live-ranking-updates/v0.5.237.json','.github/workflows/storage-retirement-237.yml']
+permissions:
+  contents: read
+jobs:
+  scoped-migration:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/storage-retirement-237.cjs
+      - name: Validate the exact release with the original updater
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'); fs.writeFileSync('base237.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base237.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base237.zip' -DestinationPath '.' -Force"; else unzip -q base237.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.237.json'),m={version:'0.5.237',sha256:'b059cbee2704e4b622b4152c60f983253e0687d7df66c390a8f952db25bced9f'};
+          const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          NODE
