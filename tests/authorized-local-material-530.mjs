@@ -20,7 +20,7 @@ assert.equal((await reportRoute(req(body),{...io,authorized:async()=>false})).st
 assert.equal((await reportRoute(req(body),io)).status,200);
 const src=fs.readFileSync('rankings/v23.html','utf8').split('<script id="ranking-next-core">')[1].split('</script>')[0],render=new Function(src+';return (d,f,t)=>{liveDesk=d;return journalismItems(null,f,"nico",t)};')();
 const frame={status:'ok',home:true,fetchedAt:new Date(now).toISOString(),entries:[{id:'lv123456',startedAt:start,name:'検証',title:'テスト',visitors:10}]};
-for(const a of [article,pic]){const shown=render({reports:[a]},frame,now);assert.equal(shown.contentPapers.length,1);assert.equal(shown.papers.length,1);assert.equal(shown.papers[0].still530,a.precision==='local-still-v1');assert.match(shown.papers[0].body,/管理者が利用・掲載の権限/);}
+for(const a of [article,pic]){const shown=render({reports:[a]},frame,now);assert.equal(shown.articles.length,1);assert.equal(shown.papers.length,0);assert.equal(shown.articles[0].still530,a.precision==='local-still-v1');assert.match(shown.articles[0].body,/管理者が利用・掲載の権限/);assert.equal(shown.news[0].articleLink534,true);assert.doesNotMatch(shown.news[0].body,/野菜/);}
 assert.equal(render({reports:[{...pic,rightsVerified:false}]},frame,now).papers.length,0);
 const token='a'.repeat(64),agentReq=action=>new Request('https://fixture.local/api/live-reporter-agent',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({action})});
 for(const action of ['comments','report'])assert.equal((await agentRoute(agentReq(action),{...io,agentToken:token,store:async()=>({ok:true})})).status,409);

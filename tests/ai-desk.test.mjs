@@ -88,7 +88,7 @@ for(const p of ['nico','kick']){
  assert.match(item.reason,/1\.15/);
  assert.ok(item.articleDetail.length);
  assert.equal(api.journalismItems(null,f,p,now).news.length,0,'small variations do not become breaking news');
- assert.equal(api.journalismItems(null,f,p,now).papers.length,0,'no article without authorized material');
+ assert.equal(api.journalismItems(null,f,p,now).papers.length,0,'no newspaper without meaningful comparison');assert.equal(api.journalismItems(null,f,p,now).articles.length,0,'no article without authorized material');
  assert.equal(api.programObservations520(f,p,now).length,f.entries.length);
  const restarted=structuredClone(f);
  restarted.entries.find(r=>r.id===item.id).startedAt=new Date(now-minute).toISOString();

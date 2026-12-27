@@ -344,8 +344,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     }
 
     await page.locator('button[data-metric="aiArticle"]').click();
-    await page.locator('#editorialRows .observation-card520').first().waitFor();
-    assert.equal(await page.locator('#editorialRows .desk-article,.paper-article').count(),0);
+    await page.locator('#editorialRows .content-masthead534').waitFor();
+    assert.equal(await page.locator('#editorialRows .desk-article,.paper-article,.observation-card520').count(),0);
     assert.match(await page.locator('#editorialRows').innerText(),/許可済み素材の確認待ち/);
     await page.locator('button[data-metric="recommend"]').click();
     await page.locator('#editorialRows .editorial-card').first().waitFor();
@@ -362,8 +362,8 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
      await page.locator('#discoveryQuery').fill('');
     }
     await page.locator('button[data-metric="aiPaper"]').click();
-    await page.locator('#editorialRows .observation-card520').first().waitFor();
-    assert.equal(await page.locator('#editorialRows .paper-article').count(),0);
+    await page.locator('#editorialRows .paper-masthead').waitFor();
+    assert.equal(await page.locator('#editorialRows .paper-article,.content-article534,.observation-card520').count(),0);
     assert.doesNotMatch(await page.locator('#editorialRows').innerText(),/管理者確認済み|1970年/);
     const b=await geometry();console.log('AI newspaper bounds',b);assert.ok(b[0]<=width+1,'paper overflow');
    };
@@ -415,7 +415,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await start.count(),21);
    if(width===1480){
     // Keep the expanded observation-card list as the live roster grows.
-    await page.locator('button[data-metric="aiArticle"]').click();
+    await page.locator('button[data-metric="aiNews"]').click();
     await page.locator('#editorialRows .observations520 button').filter({hasText:'観測カードの続きを表示'}).click();
     const articles=page.locator('#editorialRows .observation-card520');
     await articles.nth(20).waitFor();
