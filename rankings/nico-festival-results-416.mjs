@@ -28,7 +28,7 @@ export const KOUHAKU_RESULTS416=[
 export const KOUHAKU_FINAL416=null;
 // Optional confirmed current segment, official text only: kind singing/award/intermission,
 // round, team, performer, song, category, recipient, source, confirmedAt, optional endsAt.
-export const FESTIVAL_CURRENT416={kind:'award',category:'急上昇賞',recipient:'おにん／なかにし／なるち☺︎',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T15:43:59+09:00',sourceKind:'provided-broadcast-screen'};
+export const FESTIVAL_CURRENT416={kind:'award',category:'急上昇賞',recipient:'おにん／なかにし／なるち☺︎',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T15:43:00+09:00',sourceKind:'official-storyboard-screen',frameId:'6c35b68deca462d940e62ff177e4878d'};
 const validSource=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(['blog.nicovideo.jp','live.nicovideo.jp','site.live.nicovideo.jp','www.nicovideo.jp'].includes(u.hostname)||['x.com','twitter.com'].includes(u.hostname)&&/^\/nicolive_PR\/status\/\d+$/i.test(u.pathname))?u.href:null;}catch{return null;}};
 const stamp=v=>Number.isFinite(v)?v:typeof v==='string'?Date.parse(v):NaN;
 const text=(v,max=140)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v)?v.trim():null;
