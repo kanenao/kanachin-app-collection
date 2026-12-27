@@ -30,7 +30,7 @@ jobs:
           node <<'NODE'
           const fs=require('fs'),path=require('path'),cp=require('child_process');
           const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
-          const raw=fs.readFileSync('live-ranking-updates/v0.5.242.json'),m={version:'0.5.242',sha256:'004894c5c607983f021b09df51a0f213bcfd9c82fbfa110dcddc48e4668468c5'};
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.242.json'),m={version:'0.5.242',sha256:'47b8f93ed2453efda51a0db63a21c606d68c789a70e0453aa5ff82efebb93bfe'};
           const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
           for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
           // Surface updater's subprocess failure without altering its acceptance test.
