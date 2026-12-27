@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const a=fs.readFileSync('rankings/v23.html','utf8'),b=fs.readFileSync('rankings/creator.html','utf8'),extract=s=>s.slice(s.indexOf('function kickTripleRows540('),s.indexOf('function createKickTriple540('));assert.equal(extract(a),extract(b));const normalize=vm.runInNewContext(extract(a)+';kickTripleRows540');
+const now=Date.now(),start=now-3600000,slug='viewer',creator='u42',r=(dt,raw,real,power,model='persistence-531')=>({id:slug,creator,start,kind:'rank',at:now-dt,recordedAt:now-dt+1000,raw,real,power,model});
+const data=[r(300000,90,88,80,'legacy'),r(240000,100,90,80),r(180000,110,null,null),r(120000,120,100,95),r(60000,130,115,105),{...r(60000,130,116,106),recordedAt:now-59000+1},{...r(50000,999,999,999),creator:'u43'},{...r(40000,998,998,998),start:start-1},r(35000,100,101,110),r(30000,200,100,80),r(30000,201,101,80)];
+const list=normalize(data,creator,slug,start,now,30);assert.equal(list.length,6);assert.deepEqual([...list.map(v=>[v.raw,v.real,v.power])].map(v=>[...v]),[[90,null,null],[100,90,80],[110,null,null],[120,100,95],[130,116,106],[100,null,null]]);
+const newestMissing={...r(60000,130,null,null),recordedAt:now-58000};assert.equal(normalize([...data,newestMissing],creator,slug,start,now,30).find(v=>v.raw===130).real,null);
+const wrongModel={...r(50000,99,90,80),model:null};assert.equal(normalize([wrongModel],creator,slug,start,now,30)[0].power,null);
+assert.equal(normalize([r(1200000,90,80,70)],creator,slug,start,now,10).length,0);
+assert.equal(normalize([r(1200000,90,80,70)],creator,slug,start,now,30).length,1);
+console.log('Three graphs use identical exact-session normalization, latest verified model, old and missing estimates excluded, conflicts and time windows PASS');

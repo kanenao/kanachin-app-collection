@@ -1,0 +1,22 @@
+name: Kick three saved viewer graphs
+on:
+  pull_request:
+    paths: ['rankings/v23.html','rankings/creator.html','tests/kick-graph-540.mjs','tests/kick-graph-browser-540.cjs','.github/workflows/kick-graph-540.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','rankings/creator.html','tests/kick-graph-540.mjs','tests/kick-graph-browser-540.cjs','.github/workflows/kick-graph-540.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/kick-graph-540.mjs
+      - run: npm install --prefix /tmp/kick-graph --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/kick-graph/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/kick-graph/node_modules node tests/kick-graph-browser-540.cjs
