@@ -1,0 +1,22 @@
+name: Kick program archive regression
+on:
+  pull_request:
+    paths: ['rankings/v23.html','rankings/kick-program-archive-496.*','worker.js','live-ranking-updates/v0.5.230.json','live-ranking-updates/manifest.json','tests/kick-program-archive-496.cjs','tests/kick-program-archive-browser-496.cjs','.github/workflows/kick-program-archive-496.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','rankings/kick-program-archive-496.*','worker.js','live-ranking-updates/v0.5.230.json','live-ranking-updates/manifest.json','tests/kick-program-archive-496.cjs','tests/kick-program-archive-browser-496.cjs','.github/workflows/kick-program-archive-496.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/kick-program-archive-496.cjs
+      - run: npm install --prefix /tmp/kick-program-archive --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/kick-program-archive/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/kick-program-archive/node_modules node tests/kick-program-archive-browser-496.cjs
