@@ -343,21 +343,26 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     }
 
     await page.locator('button[data-metric="aiArticle"]').click();
-    await page.locator('#editorialRows .desk-article').first().waitFor();
-    assert.match(await page.locator('#editorialRows').innerText(),/AI選出/);
+    await page.locator('#editorialRows .observation-card520').first().waitFor();
+    assert.equal(await page.locator('#editorialRows .desk-article,.paper-article').count(),0);
+    assert.match(await page.locator('#editorialRows').innerText(),/許可済み素材の確認待ち/);
     await page.locator('button[data-metric="recommend"]').click();
     await page.locator('#editorialRows .editorial-card').first().waitFor();
+    assert.match(await page.locator('#editorialRows').innerText(),/評価に使用/);
     await page.locator('button[data-metric="aiNews"]').click();
-    await page.locator('#editorialRows .news-report').first().waitFor();
+    await page.locator('#editorialRows .observation-card520').first().waitFor();
+    assert.equal(await page.locator('#editorialRows .news-report').count(),0,'fixture has no verified comparison interval');
     if(await page.locator('button[data-platform="nico"]').getAttribute('aria-pressed')==='true'){
-     if(width<=850)await page.locator('#editorialRows .ai-more button').first().click();
-     assert.equal(await page.locator('#editorialRows .news-report').count(),frame.entries.length);
+     const more=page.locator('#editorialRows .observations520 button').filter({hasText:'観測カードの続きを表示'});
+     if(await more.count())await more.click();
+     assert.equal(await page.locator('#editorialRows .observation-card520').count(),frame.entries.length);
      await page.locator('#discoveryQuery').fill('lv200018');
-     assert.equal(await page.locator('#editorialRows .news-report').count(),1);
+     assert.equal(await page.locator('#editorialRows .observation-card520').count(),1);
      await page.locator('#discoveryQuery').fill('');
     }
     await page.locator('button[data-metric="aiPaper"]').click();
-    await page.locator('#editorialRows .paper-article').first().waitFor();
+    await page.locator('#editorialRows .observation-card520').first().waitFor();
+    assert.equal(await page.locator('#editorialRows .paper-article').count(),0);
     assert.doesNotMatch(await page.locator('#editorialRows').innerText(),/管理者確認済み|1970年/);
     const b=await geometry();console.log('AI newspaper bounds',b);assert.ok(b[0]<=width+1,'paper overflow');
    };
@@ -408,11 +413,10 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await start.first().locator('.ns-new').innerText(),'NEW');
    assert.equal(await start.count(),21);
    if(width===1480){
-    // Keep the user's explicit all-program choice when the roster grows.
+    // Keep the expanded observation-card list as the live roster grows.
     await page.locator('button[data-metric="aiArticle"]').click();
-    await page.locator('#editorialRows .ai-more').getByText('全件表示',{exact:true}).click();
-    // A reviewed article replaces its automatic counterpart in the same list.
-    const articles=page.locator('#editorialRows .editorial-list > article');
+    await page.locator('#editorialRows .observations520 button').filter({hasText:'観測カードの続きを表示'}).click();
+    const articles=page.locator('#editorialRows .observation-card520');
     await articles.nth(20).waitFor();
     assert.equal(await articles.count(),21);
     const ids=()=>articles.evaluateAll(nodes=>nodes.map(n=>n.querySelector('a[href*="/watch/lv"]')?.href.split('/').pop()).sort());
@@ -423,7 +427,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     await articles.nth(21).waitFor();
     assert.equal(await articles.count(),22);
     assert.deepEqual(await ids(),frame.entries.map(r=>r.id).sort());
-    assert.equal(await page.locator('#editorialRows .ai-more').count(),0);
+    assert.equal(await page.locator('#editorialRows .observations520 button').filter({hasText:'観測カードの続きを表示'}).count(),0);
     frame.entries.pop();
    }
    frame.entries.pop();frame.fetchedAt=new Date().toISOString();
@@ -488,7 +492,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    // Shared event is present without a previous page visit; the estimates are honest provisional or observation-based.
    assert.match(await page.locator('#kiSide').innerText(),/共有観測テスト/);
    const savedRaid288=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'保存済み受信先'}).first();await savedRaid288.waitFor();assert.match(await savedRaid288.innerText(),/保存済み送信元候補.*⇢.*保存済み受信先/s);assert.match(await savedRaid288.innerText(),/レイド実行未確認/);
-   assert.doesNotMatch(await savedRaid288.innerText(),/提供資料の参考値/);assert.equal(await page.locator('#kiSide a[href*="shobon-ranking.com"]').count(),0);
+   assert.doesNotMatch(await savedRaid288.innerText(),/提供資料の参考値/);assert.equal(await page.locator('#kiSide .ki-raid-feed284 a[href*="shobon-ranking.com"]').count(),0,'external BAN-reference links must not appear as raid evidence');
    const savedGrowth=page.locator('#kiSide .ki-growth287').getByText('3日前の増加記録',{exact:true});await savedGrowth.waitFor();await page.locator('#kiSide [data-growth-older289]').click();await page.locator('#kiSide .ki-growth287').getByText('4日前の増加記録',{exact:true}).waitFor();assert.ok(await savedGrowth.count());
    await page.locator('#kiSide [data-raid-older288]').click();const older=page.locator('#kiSide .ki-growth287 .raid-card499').filter({hasText:'さらに古い保存記録'});await older.waitFor();assert.match(await older.innerText(),/実測増加/);assert.equal(await page.locator('#kiSide .ki-raid-feed284').getByText('さらに古い保存記録',{exact:true}).count(),0);assert.ok(await savedRaid288.count());
    await page.locator('[data-ki-metric=raidIn]').click();assert.match(await page.locator('#kiCenter').innerText(),/受信先候補/);await page.locator('[data-ki-metric=raidOut]').click();assert.match(await page.locator('#kiCenter').innerText(),/送信元候補/);await page.locator('button[data-metric=ai]').click();

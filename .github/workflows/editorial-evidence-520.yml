@@ -1,10 +1,10 @@
 name: Editorial evidence quality regression
 on:
   pull_request:
-    paths: ['rankings/v23.html','rankings/live-reporter.mjs','rankings/editorial-evidence-520.mjs','tests/editorial-evidence-browser-520.cjs','tests/live-reporter.test.mjs','tests/ai-desk.test.mjs','.github/workflows/editorial-evidence-520.yml']
+    paths: ['rankings/v23.html','rankings/live-reporter.mjs','rankings/editorial-evidence-520.mjs','tests/editorial-evidence-browser-520.cjs','tests/live-reporter.test.mjs','tests/ai-desk.test.mjs','tests/v23-ui-check.cjs','.github/workflows/editorial-evidence-520.yml']
   push:
     branches: [main]
-    paths: ['rankings/v23.html','rankings/live-reporter.mjs','rankings/editorial-evidence-520.mjs','tests/editorial-evidence-browser-520.cjs','tests/live-reporter.test.mjs','tests/ai-desk.test.mjs','.github/workflows/editorial-evidence-520.yml']
+    paths: ['rankings/v23.html','rankings/live-reporter.mjs','rankings/editorial-evidence-520.mjs','tests/editorial-evidence-browser-520.cjs','tests/live-reporter.test.mjs','tests/ai-desk.test.mjs','tests/v23-ui-check.cjs','.github/workflows/editorial-evidence-520.yml']
 jobs:
   browser:
     runs-on: ubuntu-24.04
