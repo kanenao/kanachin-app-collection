@@ -69,6 +69,7 @@ import {kickFollowersResponse} from "./rankings/kick-followers.mjs";
 import {teamRosterResponse} from "./rankings/kick-team-roster.mjs";
 import reportHtml from "./rankings/live-reporter-auto-330.html";
 import { agentRoute, reportRoute, reportStore, reportSessions } from "./rankings/live-reporter.mjs";
+import {publicEvidence520} from "./rankings/editorial-evidence-520.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
 import { giftAuthorRoute358, giftAuthorProfilePage359,giftAuthorProfile358 } from "./rankings/gift-authors-358.mjs";
 import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
@@ -3077,7 +3078,7 @@ async function liveDeskResponse(request,env,ctx){
  ]);
  const [home,desk]=await Promise.all([homePromise,deskPromise]);
  if(!home.rows&&!desk)return json({status:'unavailable',reportStorage:'unavailable',reportError:home.error},503,'no-store');
- const d={...(desk||{status:'waiting',plans:{},changes:{}}),reports:home.rows||[],reportStorage:home.rows?'home':'unavailable',...(home.error?{reportError:home.error}:{})};
+ const d={...(desk||{status:'waiting',plans:{},changes:{}}),reports:(home.rows||[]).filter(x=>publicEvidence520(x,Date.now())),reportStorage:home.rows?'home':'unavailable',...(home.error?{reportError:home.error}:{})};
  if(desk&&url.hostname==="kanachin-app-collection.kanenao0224.workers.dev"&&(!d.at||Date.now()-d.at>240000))try{ctx.waitUntil(refreshLiveDesk(env,ctx).catch(()=>{}));}catch{}
  const response=json(d,200,"public, max-age=15");
  try{ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));}catch{}
