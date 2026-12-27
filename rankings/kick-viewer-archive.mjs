@@ -17,7 +17,7 @@ function rowsAt(state,now,evidence){
   if(!slug(t.id)||!ts(t.start)||!Array.isArray(p)||!ts(p[0])||p[0]<t.start||p[0]>now||now-p[0]>90000||!count(p[1]))continue;
   const h=t.points.filter(q=>Array.isArray(q)&&ts(q[0])&&q[0]>=t.start&&q[0]<=now&&count(q[1])).map(([at,value])=>({at,value}));
   const est=estimateKick287(p[1],h,evidence.filter(e=>e.id===t.id&&e.start===t.start),now,t.engagement||[]);
-  rows.push({...identity(t),at:p[0],raw:p[1],real:est.real,power:est.power,quality:est.quality,anomaly:est.anomaly,surge:est.surge});
+  rows.push({...identity(t),at:p[0],raw:p[1],real:est.real,power:est.power,quality:est.quality,anomaly:est.anomaly,surge:est.surge,model:est.model});
  }
  for(const k of ['raw','real','power']){
   const sorted=rows.filter(r=>count(r[k])).sort((a,b)=>b[k]-a[k]||a.id.localeCompare(b.id));
@@ -43,7 +43,7 @@ export async function saveViewerArchive297(storage,state,now=Date.now()){
  if(!ts(now))return 0;
  const rows=rowsAt(state,now,await recentRaidEvidence290(storage,state,now));if(!rows.length)return 0;
  const key=PREFIX+pad(now)+':rank';if(await storage.get(key))return 0;
- await storage.put({[key]:{recordedAt:now,kind:'rank',rows}});return rows.length;
+ await storage.put({[key]:{recordedAt:now,kind:'rank',model:'persistence-531',rows}});return rows.length;
 }
 export function validViewerQuery297({creator=null,start=null,through=null,before=null}={}){
  if(before!==null&&!validViewerArchiveCursor297(before))return false;

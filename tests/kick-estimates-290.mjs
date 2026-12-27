@@ -5,18 +5,25 @@ import {kickObservationInput,nextKickObservations,publicKickObservations,recentR
 const html=fs.readFileSync('rankings/v23.html','utf8'),startSrc=html.indexOf('function isKickSurge287('),endSrc=html.indexOf('const kickViewerHistory=',startSrc),{estimateKick287:est,kickSummary290:summary}=vm.runInNewContext(html.slice(startSrc,endSrc)+';({estimateKick287,kickSummary290})');
 const now=Date.now(),start=now-20*60000;
 const unknown={id:'test',start,at:now-30000,before:100,delta:100};const matched={...unknown,sourceStatus:'correlated',senderCandidate:{drop:80}};
-assert.equal(est(200,[],[unknown],now).power,200);assert.equal(est(200,[],[matched],now).power,120);assert.equal(est(200,[],[matched],now).real,200);
-assert.equal(est(100,[],[matched],now).power,100);assert.equal(est(200,[],[{...matched,at:now-10800000}],now).power,200);
-assert.equal(est(200,[],[{...matched,at:now+100}],now).power,200);
-// Actual comparison needs multiple measured windows; low chat alone never deducts.
+// No fabricated copy of the official number and no estimates/rankings without sufficient independent observation.
+assert.equal(est(200,[],[unknown],now).real,null);assert.equal(est(200,[],[matched],now).power,null);assert.equal(est(null,[],[],now).power,null);
+const quiet=[-600,-540,-480,-420,-360,-300,-240,-180,-120,-60,0].map(s=>[now+s*1000,100,0,0]),qh=quiet.map(x=>({at:x[0],value:x[1]}));
+assert.equal(est(100,qh,[],now,quiet).real,100);assert.equal(est(100,qh,[],now,quiet).power,100);assert.match(est(100,qh,[],now,quiet).reason,/同値/);assert.equal(est(100,qh,[],now,quiet).anomaly,0);
 const ep=[-600,-540,-480,-420,-360].map(s=>[now+s*1000,100,10,30]).concat([-300,-240,-180,-120,-60,0].map(s=>[now+s*1000,200,10,30]));
 const h=ep.map(x=>({at:x[0],value:x[1]}));
-const e=est(200,h,[],now,ep);assert.equal(e.anomaly,30);assert.equal(e.real,170);assert.equal(e.power,170);assert.match(e.reason,/BOT未確認/);
-assert.equal(est(200,h,[matched],now,ep).anomaly,0);
+const e=est(200,h,[],now,ep);assert.equal(e.anomaly,30);assert.equal(e.real,170);assert.equal(e.power,100);assert.match(e.reason,/BOT未確認/);assert.equal(e.model,'persistence-531');
+assert.equal(est(200,h,[matched],now,ep).anomaly,0);assert.equal(est(200,h,[matched],now,ep).surge,80);assert.equal(est(200,h,[unknown],now,ep).surge,0);
+assert.equal(est(200,h,[{...matched,at:now-10800000}],now,ep).surge,0);assert.equal(est(200,h,[{...matched,at:now+100}],now,ep).surge,0);
 assert.equal(est(200,h,[],now,ep.map(x=>[x[0],x[1],0,0])).anomaly,0);
 assert.equal(est(200,h,[],now,ep.map(x=>[x[0],x[1],x[1]/10,x[1]/3|0])).anomaly,0);
 assert.equal(est(200,h,[],now,ep.slice(-4)).anomaly,0);
-assert.equal(summary(h,[],ep,now).samples,h.length);assert.equal(summary(h,[],ep,now).raw.peak,200);assert.equal(summary([],[],[],now).raw.average,null);const dedup=summary([{at:now-60000,value:100},{at:now-60000,value:100},{at:now-30000,value:200},{at:now-30000,value:400},{at:now,value:300},{at:now-1800001,value:500},{at:now+1,value:999}],[],[],now);assert.equal(dedup.samples,2);assert.equal(dedup.from,now-60000);assert.equal(dedup.to,now);assert.equal(dedup.raw.average,200);assert.equal(dedup.raw.peak,300);assert.equal(dedup.real.average,200);assert.equal(dedup.power.average,200);
+assert.equal(est(200,h,[],now,ep.slice(-2)).real,null);
+assert.equal(est(200,h,[],now,ep.map(x=>[x[0],x[1]+1,x[2],x[3]])).real,null);
+assert.ok(est(200,h,[],now,ep.map(x=>[x[0]-1000,x[1],x[2],x[3]])).real!==null);
+assert.equal(est(200,h.slice(-4),[],now,ep.slice(-4)).power,null);
+const growth=[100,105,110,115,120,130,145,160,175,190,205].map((v,i)=>[now-(10-i)*60000,v,i+5,i+30]),gh=growth.map(([at,value])=>({at,value})),g=est(205,gh,[],now,growth);assert.equal(g.real,168);assert.equal(g.power,113);assert.ok(g.power<g.real&&g.real<205);
+assert.equal(summary(h,[],ep,now).samples,h.length);assert.equal(summary(h,[],ep,now).raw.peak,200);assert.equal(summary([],[],[],now).raw.average,null);
+const dedup=summary([{at:now-60000,value:100},{at:now-60000,value:100},{at:now-30000,value:200},{at:now-30000,value:400},{at:now,value:300},{at:now-1800001,value:500},{at:now+1,value:999}],[],[],now);assert.equal(dedup.samples,2);assert.equal(dedup.from,now-60000);assert.equal(dedup.to,now);assert.equal(dedup.raw.average,200);assert.equal(dedup.raw.peak,300);assert.equal(dedup.real.average,null);assert.equal(dedup.power.average,null);
 const row={id:'test',startedAt:new Date(start).toISOString(),viewerObservedAt287:now,viewers:100,chatSubscriptionVerified:true,webhookChatWindowSeconds:30,webhookActiveWindowSeconds:600,webhookChatReceived:10,webhookActiveReceived:30,webhookChatSampledAt:new Date(now).toISOString()};
 const f={home:true,status:'ok',stale:false,entries:[row]};
 const q=kickObservationInput(f,now)[0];assert.deepEqual(q.engagement,[now,100,10,30]);
