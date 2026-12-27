@@ -1,0 +1,45 @@
+'use strict';
+const fs=require('node:fs'),os=require('node:os'),p=require('node:path'),assert=require('node:assert/strict');
+const {DatabaseSync}=require('node:sqlite');
+const {migrate}=require('../tools/retire-storage-237.cjs');
+const {files}=require('../live-ranking-updates/v0.5.237.json');
+assert.ok(files['image-relay.cjs'].includes(fs.readFileSync('tools/retire-storage-237.cjs','utf8').replaceAll('\r\n','\n')));
+assert(!files['image-relay.cjs'].includes("schedule('nico-program-archive'"));
+assert(!files['image-relay.cjs'].includes("schedule('nico-private-console'"));
+assert(!files['image-relay.cjs'].includes("schedule('nico-program-comments'"));
+assert(!files['image-relay.cjs'].includes("schedule('nico-local-recording-import'"));
+assert.ok(files['image-relay.cjs'].includes("schedule('nico-channel-stills'"));
+assert.ok(files['image-relay.cjs'].includes('kickArchive496.list(u.searchParams)'));
+const root=fs.realpathSync.native(fs.mkdtempSync(p.join(os.tmpdir(),'storage237-'))),dir=p.join(root,'data');
+const state=p.join(root,'.updates'),archive=p.join(dir,'nico-local-recording-archive'),inbox=p.join(dir,'nico-authorized-recording-inbox');
+const active=v=>fs.writeFileSync(p.join(state,'active.json'),JSON.stringify({version:v}));
+const record='lv1234567_'+('a'.repeat(24)),movie=p.join(archive,record+'_000000.mp4'),copy=p.join(archive,record+'.mkv'),partial=copy+'.partial-abcdef012345';
+const owned=[movie,copy,partial],keep=[p.join(inbox,'lv1234567.mp4'),p.join(archive,'personal.mp4'),p.join(dir,'thumbnail-history-v2.sqlite'),p.join(dir,'ranking-public-archive-v1.sqlite'),p.join(dir,'nico-gift-lifetime-v1.sqlite')];
+const matched=async()=>'kane-nao.tail7d733c.ts.net.';
+(async()=>{
+ for(const x of [dir,state,archive,inbox])fs.mkdirSync(x);
+ for(const x of [...owned,...keep])fs.writeFileSync(x,'unrelated content');
+ for(const [file,tables] of [['nico-program-archive-v1.sqlite',['programs','archive_status']],['nico-program-comments-v1.sqlite',['comments','comment_capture']],['nico-local-recording-index-v1.sqlite',['recordings','capture_preferences']]]){
+  const name=p.join(dir,file),db=new DatabaseSync(name);
+  for(const table of tables)db.exec('CREATE TABLE '+table+'(id TEXT PRIMARY KEY)');
+  db.close();owned.push(name);
+ }
+ active('0.5.235');assert.equal(await migrate(root,dir,matched),false);
+ active('0.5.237');
+ for(const name of [null,'','kane-nao','other.tail7d733c.ts.net.','kane-nao.tail7d733c.ts.net.example.'])assert.equal(await migrate(root,dir,async()=>name),false);
+ await assert.rejects(migrate(root,dir,async()=>{throw Error('no identity')}));
+ const outside=p.join(root,'other');fs.mkdirSync(outside);
+ const link=p.join(dir,'linked');fs.symlinkSync(outside,link,'junction');
+ await assert.rejects(migrate(root,link,matched));
+ const extra=p.join(archive,record+'_000002.mp4');fs.linkSync(keep[0],extra);
+ await assert.rejects(migrate(root,dir,matched));fs.unlinkSync(extra);
+ const original=owned.at(-1);fs.renameSync(original,original+'.bak');
+ new DatabaseSync(original).close();const wrong=new DatabaseSync(original);wrong.exec('CREATE TABLE other_data(name)');wrong.close();
+ await assert.rejects(migrate(root,dir,matched));fs.unlinkSync(original);fs.renameSync(original+'.bak',original);
+ assert.ok(owned.every(x=>fs.existsSync(x)));
+ assert.equal(await migrate(root,dir,matched),true);
+ assert.ok(owned.every(x=>!fs.existsSync(x)));
+ for(const x of keep)assert.equal(fs.readFileSync(x,'utf8'),'unrelated content');
+ fs.writeFileSync(movie,'new');assert.equal(await migrate(root,dir,matched),true);assert.ok(fs.existsSync(movie));
+ console.log('PASS matched home only, active version, no link traversal, schema guards, one run, retained sources, Kick and thumbnail data');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(root,{recursive:true,force:true}));
