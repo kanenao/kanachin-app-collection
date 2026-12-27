@@ -22,7 +22,7 @@ try{
  await assert.rejects(relayReporter320(origin,'wrong-synthetic-secret','read',{}));
  assert.equal((await reportRoute(request({action:'agent-issue'}),{...io,authorized:async()=>false})).status,401);
  const issued=await(await device({action:'agent-issue'})).json();assert.match(issued.token,/^[a-f0-9]{64}$/);
- assert.deepEqual(await(await run(issued.token)).json(),{sessions:[]});
+ assert.deepEqual(await(await run(issued.token)).json(),{sessions:[],observedPrograms:0,mediaStatus:'authorized-local-material-required'});
  const body=JSON.stringify({action:'read',payload:{}}),at=String(Date.now()),nonce=crypto.randomUUID(),signature=await reporterSignature320(secret,body,at,nonce);
  const signed=()=>fetch(origin+reporterPath320,{method:'POST',headers:{'content-type':'application/json','x-report-time':at,'x-report-nonce':nonce,'x-report-signature':signature},body});
  assert.equal((await signed()).status,200);assert.equal((await signed()).status,409);

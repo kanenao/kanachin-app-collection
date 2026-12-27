@@ -1,3 +1,4 @@
+import {publicEvidence520} from './editorial-evidence-520.mjs';
 // Private capture and publication for the signed-in ranking operator.
 // Media, transcripts, chat text and unreviewed model prose never enter DO storage.
 const ttl=300000;
@@ -111,13 +112,13 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
  const state=(await storage.get('reports-v1'))||{items:[],pending:[],count:0};
  const valid=x=>x.expires>now&&x.at<=now+5000;
  state.items=state.items.filter(valid);state.pending=state.pending.filter(valid);
- if(action==='read')return state.items;
+ if(action==='read')return state.items.filter(x=>publicEvidence520(x,now));
  // Operator-only management inventory includes surviving precise history, even after public expiry.
  const removed337=Object.fromEntries(Object.entries(state.removed337||{}).filter(([k,v])=>Number.isSafeInteger(v)&&now-v<300000&&v<=now+5000));
  const blocked337=(item,at=item.at)=>Number.isSafeInteger(at)&&at<=(removed337[key(item)]||0);
  if(action==='article-list'){
   const rows=new Map();
-  for(const r of state.items)rows.set(key(r),{p:r.p,id:r.id,start:r.start,at:r.at,headline:r.headline,news:r.news,public:true,samples:r.chronology335?.length||0});
+  for(const r of state.items)rows.set(key(r),{p:r.p,id:r.id,start:r.start,at:r.at,headline:r.headline,news:r.news,public:publicEvidence520(r,now),samples:r.chronology335?.length||0});
   for(const h of state.chronology335||[]){
    if(!Number.isSafeInteger(h.at)||h.at<=now-chronologyDays335||!Array.isArray(h.samples)||!h.samples.length||rows.has(h.key))continue;
    const [p,id,start]=String(h.key).split('|'),last=h.samples.at(-1);
@@ -216,19 +217,7 @@ export async function reportRoute(request,io){
  if(!['sample','approve'].includes(d.action))return json({error:'input'},400);
  const live=async()=> (await io.list()).some(r=>key(r)===key(d));
  if(!await live())return json({error:'ended'},409);
- if(d.action==='approve')return json(await io.store('approve',d));
- if(!validMedia(d,Date.now())||d.consent!==true)return json({error:'media'},400);
- if(!io.ai?.run)return json({error:'unavailable'},503);
- const quota=await io.store('reserve',{});
- if(quota.error)return json(quota,429);
- let result;
- try{result=await inferReport(io.ai,d,io.comments);}
- catch{return json({error:'model'},502);}
- if(!await live())return json({error:'ended'},409);
- const {meta,auto,...review}=result;
- const saved=await io.store('save',{meta,auto:d.automatic===true?auto:null,lease:quota.lease});
- if(saved.error)return json(saved,409);
- return json({...review,meta,published:saved.published,left:quota.left});
+ return json({error:'authorized-local-material-required'},409);
 }
 // Local runner credential grants exactly the three operations here, never admin login.
 const deviceId=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),v=>v.toString(16).padStart(2,'0')).join('');
@@ -271,7 +260,7 @@ function deviceTelemetry330(s,now){
   stage:['list','comments','report'].includes(s?.stage)?s.stage:null,notice:deviceNotices330.has(s?.notice)?s.notice:null,noticeAt:at(s?.noticeAt),
   attempts:n(s?.attempts),noComments:n(s?.noComments),commentSamples:n(s?.commentSamples),lastCommentAt:at(s?.lastCommentAt),lastCommentCount:n(s?.lastCommentCount),
   lastProgram:s?.lastProgram&&['nico','kick'].includes(s.lastProgram.p)&&validId(s.lastProgram.p,s.lastProgram.id)?s.lastProgram:null,
-  agentVersion:['v5','v6','v7'].includes(s?.agentVersion)?s.agentVersion:null,precisePublished:n(s?.precisePublished),lastPreciseAt:at(s?.lastPreciseAt),
+  agentVersion:['v5','v6','v7','v8'].includes(s?.agentVersion)?s.agentVersion:null,precisePublished:n(s?.precisePublished),lastPreciseAt:at(s?.lastPreciseAt),
   lastPublishedAt:at(s?.lastPublishedAt),published:n(s?.published),lastResult:['published','retained','expired','input','no-comments','comment-unavailable','comments','busy'].includes(s?.lastResult)?s.lastResult:null,lastResultAt:at(s?.lastResultAt)};
 }
 async function deviceStore(storage,action,payload,now){
@@ -288,7 +277,7 @@ async function deviceStore(storage,action,payload,now){
  if(action==='device-check'){
   const stage=['list','comments','report'].includes(payload.stage)?payload.stage:null,notice=deviceNotices330.has(payload.notice)?payload.notice:null;
   let dirty=false;
-  if(['v5','v6','v7'].includes(payload.agentVersion)&&state.agentVersion!==payload.agentVersion){state.agentVersion=payload.agentVersion;dirty=true;}
+  if(['v5','v6','v7','v8'].includes(payload.agentVersion)&&state.agentVersion!==payload.agentVersion){state.agentVersion=payload.agentVersion;dirty=true;}
   if(!state.lastSeen||now-state.lastSeen>=20000||stage&&stage!==state.stage){state.lastSeen=now;if(stage)state.stage=stage;dirty=true;}
   if(notice&&notice!==state.notice){state.notice=notice;state.noticeAt=now;dirty=true;}
   if(payload.reserve){
@@ -313,7 +302,7 @@ async function deviceStore(storage,action,payload,now){
    return {published:state.lastCompleted336.published&&items.some(r=>key(r)===key(payload)&&r.at===payload.to),replayed:true};
   }
   if(!pending||pending.to!==payload.to||pending.key!==key(payload)||!okTime(pending.to,now,180000)){mark('expired');await storage.put(id,state);return {error:'expired'};}
-  state.lastSeen=now;state.stage='report';if(['v5','v6','v7'].includes(payload.agentVersion))state.agentVersion=payload.agentVersion;
+  state.lastSeen=now;state.stage='report';if(['v5','v6','v7','v8'].includes(payload.agentVersion))state.agentVersion=payload.agentVersion;
   const session={p:payload.p,id:payload.id,start:payload.start,from:pending.to-(pending.sampleMs===24000?24000:12000),to:pending.to};
   const comments=pending.times.map(at=>({at}));
   const raw=payload.codes||{},detail=precisionDetails332(raw,pending),precise=Object.keys(detail).length>0,codes=precise?{...raw,chat:hintCount332(pending,raw.chat)?raw.chat:'unknown'}:raw,made=composeReport({...session,comments,speech:true},codes);
@@ -343,26 +332,10 @@ export async function agentRoute(request,io){
  const hash=await deviceId(token);
  const d=await readReportBody(request);
  if(!['list','comments','report'].includes(d?.action))return json({error:'input'},400);
- // The exact authenticated pending record already binds the official session and
- // observation timestamp. Avoid a second ranking fetch and relay before publication.
- if(d.action==='report'){
-  if(!['nico','kick'].includes(d.p)||!validId(d.p,d.id)||!Number.isSafeInteger(d.start)||d.start<=0||d.to-12000<d.start||!okTime(d.to,Date.now(),180000))return json({error:'ended'},409);
-  const result=await io.store('device-publish',{hash,p:d.p,id:d.id,start:d.start,to:d.to,codes:d.codes,agentVersion:d.agentVersion});
-  return json(result,result.error==='auth'?401:result.error?409:200);
- }
- const check=await io.store('device-check',{hash,reserve:d.action==='comments',stage:d.action,notice:d.notice,agentVersion:d.agentVersion});
+ const check=await io.store('device-check',{hash,reserve:false,stage:'list',notice:d.notice,agentVersion:d.agentVersion});
  if(check.error)return json(check,check.error==='auth'?401:429);
+ if(d.action!=='list')return json({error:'authorized-local-material-required'},409);
  const sessions=await io.list();
- if(d.action==='list')return json({sessions:sessions.map(({id,p,start})=>({id,p,start}))});
- const session=sessions.find(x=>x.p===d.p&&x.id===d.id&&x.start===d.start);
- const sampleMs=d.sampleMs===24000?24000:12000;
- if(!session||d.to-(d.action==='comments'?sampleMs:12000)<session.start||!okTime(d.to,Date.now(),d.action==='report'?180000:45000))return json({error:'ended'},409);
- if(d.action==='comments'){
-  const adjacent=d.window==='adjacent',from=Math.max(session.start,d.to-(adjacent?45000:12000));
-  let rows,commentUnavailable=false;try{rows=await io.comments({...session,from,to:d.to});}catch(e){if(e?.message==='rate-limited')return json({error:'busy'},429);if(!adjacent)return json({error:'unavailable'},502);rows=[];commentUnavailable=true;}
-  const saved=await io.store('device-pending',{hash,meta:{key:key(session),to:d.to,times:rows.map(x=>x.at),...(adjacent&&sampleMs===24000?{sampleMs}:{}),...(adjacent?{window:'adjacent',commentUnavailable,commentHints:commentHints332(rows)}:{})}});
-  if(!saved.ok)return json({error:'auth'},401);
-  return json({texts:rows.map(x=>x.body),...(commentUnavailable?{commentUnavailable:true}:{})});
- }
- return json({error:'input'},400);
+ // Legacy runners see no capture targets. No outside media, raw comments or model requests.
+ return json({sessions:[],observedPrograms:sessions.length,mediaStatus:'authorized-local-material-required'});
 }
