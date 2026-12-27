@@ -141,7 +141,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
   raidSaved.reference={kind:'provided-public-reference',source:'提供資料',sender:'archive-sender',senderName:'保存済み送信元候補',reportedAt:'01:59 JST',reportedCount:140,confirmed:false,url:'https://shobon-ranking.com/jp/graph?tab=raidchain'};
   const growthAt=now-3*86400000,growthKey='kick-growth-archive-289:'+String(Math.floor(growthAt/15000)*15000);
   const growthRow={kind:'viewer-growth',confirmed:false,id:'growth-old',name:'3日前の増加記録',start:growthAt-60000,beforeAt:growthAt-15000,at:growthAt,before:10,after:15,delta:5};
-  data['/api/kick-raid-archive']={status:'ok',retention:'no-expiry',rows:[raidSaved],nextCursor:raidKey,growth:{status:'ok',retention:'no-expiry',rows:[growthRow],nextCursor:growthKey}};
+  data['/api/kick-raid-archive']={status:'ok',retention:'no-expiry',rows:[raidSaved],nextCursor:raidKey,commands319:{status:'ok',retention:'no-expiry',rows:[{id:'7'.repeat(64),at:raidAt-5000,from:'archive-sender',to:'archive-receiver',kind:'raid',targetVerified:true,confirmed:false}],nextCursor:null},growth:{status:'ok',retention:'no-expiry',rows:[growthRow],nextCursor:growthKey}};
 
   data['/api/kick-viewer-rank-archive']={status:'ok',retention:'no-expiry',rows:[{recordedAt:now,kind:'rank',rows:[{id:'kicktest',creator:'skicktest',name:'Kick配信者',start:Date.parse(startedAt),at:now,raw:99,real:95,power:87,rawRank:1,realRank:2,powerRank:3}]}],nextCursor:null};
   data['/api/kick-viewer-observations']={status:'ok',observedAt:now,tracks:[{id:'kicksecond',start:Date.parse(startedAt),points:[[now-120000,40],[now-60000,45],[now-1000,55]]}],events:[{id:'earlier-stream',name:'共有観測テスト',start:now-500000,at:now-10000,before:20,after:45,delta:25}]};
@@ -472,7 +472,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.match(await detail293.innerText(),/カテゴリ：パチンコ/);assert.match(await detail293.innerText(),/開始.*終了.*日本時間/);
    await page.locator('button[data-metric="momentum"]').click();
 
-   assert.match(await page.locator('#kiSide').innerText(),/公式APIではレイド通知を取得できません/);
+   assert.match(await page.locator('#kiSide').innerText(),/レイド実行・移動人数は公式APIで確認できません/);
 
    assert.equal(await page.locator('#followerMovementRows').getAttribute('data-ledger-three281'),null);
    assert.equal(await page.locator('#giftMovementRows').getAttribute('data-ledger-three281'),null);
@@ -483,13 +483,13 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    kick.fetchedAt=new Date().toISOString();kick.entries[0].viewers=303;kick.entries[1].startedAt=new Date(Date.now()-1000).toISOString();
    await page.locator('#refresh').click();
    await page.waitForFunction(()=>document.querySelector('#rows').innerText.includes('303'));
-   const liveCandidate=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'204人'}).first();await liveCandidate.waitFor();assert.match(await liveCandidate.innerText(),/レイド未確認/);assert.equal(await kickStart.first().getAttribute('href'),'https://kick.com/kicksecond');assert.equal(await kickStart.first().locator('.ns-new').innerText(),'NEW');
+   const liveCandidate=page.locator('#kiSide .ki-growth287 .raid-card499').filter({hasText:'204人'}).first();await liveCandidate.waitFor();assert.match(await liveCandidate.innerText(),/実測増加/);assert.equal(await kickStart.first().getAttribute('href'),'https://kick.com/kicksecond');assert.equal(await kickStart.first().locator('.ns-new').innerText(),'NEW');
    // Shared event is present without a previous page visit; the estimates are honest provisional or observation-based.
    assert.match(await page.locator('#kiSide').innerText(),/共有観測テスト/);
-   const savedRaid288=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'保存済み受信先'}).first();await savedRaid288.waitFor();assert.match(await savedRaid288.innerText(),/保存済み送信元候補.*→.*保存済み受信先/s);assert.match(await savedRaid288.innerText(),/レイド未確認/);
-   assert.match(await savedRaid288.innerText(),/提供資料の参考値/);assert.equal(await page.locator('#kiSide a[href*="shobon-ranking.com"]').count(),0);
+   const savedRaid288=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'保存済み受信先'}).first();await savedRaid288.waitFor();assert.match(await savedRaid288.innerText(),/保存済み送信元候補.*⇢.*保存済み受信先/s);assert.match(await savedRaid288.innerText(),/レイド実行未確認/);
+   assert.doesNotMatch(await savedRaid288.innerText(),/提供資料の参考値/);assert.equal(await page.locator('#kiSide a[href*="shobon-ranking.com"]').count(),0);
    const savedGrowth=page.locator('#kiSide .ki-growth287').getByText('3日前の増加記録',{exact:true});await savedGrowth.waitFor();await page.locator('#kiSide [data-growth-older289]').click();await page.locator('#kiSide .ki-growth287').getByText('4日前の増加記録',{exact:true}).waitFor();assert.ok(await savedGrowth.count());
-   await page.locator('#kiSide [data-raid-older288]').click();const older=page.locator('#kiSide .ki-raid-candidate284').filter({hasText:'さらに古い保存記録'});await older.waitFor();assert.match(await older.innerText(),/送信元不明/);assert.ok(await savedRaid288.count());
+   await page.locator('#kiSide [data-raid-older288]').click();const older=page.locator('#kiSide .ki-growth287 .raid-card499').filter({hasText:'さらに古い保存記録'});await older.waitFor();assert.match(await older.innerText(),/実測増加/);assert.equal(await page.locator('#kiSide .ki-raid-feed284').getByText('さらに古い保存記録',{exact:true}).count(),0);assert.ok(await savedRaid288.count());
    await page.locator('[data-ki-metric=raidIn]').click();assert.match(await page.locator('#kiCenter').innerText(),/受信先候補/);await page.locator('[data-ki-metric=raidOut]').click();assert.match(await page.locator('#kiCenter').innerText(),/送信元候補/);await page.locator('button[data-metric=ai]').click();
 
    for(const m of ['real','power']){await page.locator('[data-ki-metric="'+m+'"]').click();const line=page.locator('#kiCenter .ki-viewer-rank-row[data-id="kicktest"]');await line.waitFor();assert.notEqual(await line.getAttribute('data-rank'),'unknown');assert.ok(Number(await line.getAttribute('data-value'))>=0);}
