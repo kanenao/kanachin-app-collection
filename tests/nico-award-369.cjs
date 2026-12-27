@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 module.exports=async browser=>{
- const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),base='https://fixture.local',setlist=fs.readFileSync('rankings/kouhaku-2026-setlist.html','utf8');
+ const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.parse('2026-12-27T11:30:00+09:00'),base='https://fixture.local',setlist=fs.readFileSync('rankings/kouhaku-2026-setlist.html','utf8');
  assert.match(fs.readFileSync('worker.js','utf8'),/url\.pathname==='\/rankings\/kouhaku-2026-setlist'/);
  const row=(name,userId,id,more={})=>({home:true,name,userId,id,startedAt:new Date(now-600000).toISOString(),title:'テスト番組',overallScore:100,visitors:20,comments:10,gift:10,advertising:0,...more});
  const nico={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[row('あーちゃん','62093186','lv123456'),row('改名後の配信者','129675752','lv123446'),row('にさい','119219698','lv123440'),row('大仏','142531139','lv123441'),row('ユーリー','141891120','lv123442'),row('ユーリー（旧）','133008478','lv123443'),row('にさい（同名別人）','119219699','lv123444'),row('矛盾アカウント','38207525','lv123445',{publicProfile:{id:'123456'}}),row('かなた','124','lv123457'),row('かなた','125','lv123458'),row('ラグナ','126','lv123459',{live:false}),row('らびる。','127','lv123460',{held:true}),row('贅肉ちゃん','128','lv123461',{programKind:'official'}),row('対象外','129','lv123462'),row('ぺるしあ','129675753','lv123464'),row('別IDとの矛盾','140281205','lv123465',{publicProfile:{id:'123456'}}),row('公式放送','44262483','lv123466',{programKind:'official'}),row('チャンネル','134441628','lv123467',{channelId:'1234'})]};
@@ -33,6 +33,10 @@ module.exports=async browser=>{
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123465"] .kouhaku-card405').count(),0);
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123466"] .kouhaku-card405').count(),0);
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123467"] .kouhaku-card405').count(),0);
+  const sel=page.locator('#nicoProgramType362');assert.deepEqual(await sel.locator('option').allTextContents(),['全番組','ユーザー生','公式番組','チャンネル','ギフトイベント','種別未確認','🏆 アワード','🔴⚪ 紅白']);
+  await sel.selectOption('award-2026');assert.deepEqual(await page.locator('#rows>li').evaluateAll(ns=>ns.map(n=>n.dataset.compareId388)),['lv123456']);assert.match(await page.locator('#discoveryStatus').innerText(),/掲載名一致・ID未確認/);
+  await sel.selectOption('kouhaku-2026');assert.deepEqual((await page.locator('#rows>li').evaluateAll(ns=>ns.map(n=>n.dataset.compareId388))).sort(),['lv123446','lv123456']);assert.deepEqual(await page.locator('#rows>li').evaluateAll(ns=>ns.map(n=>n.dataset.position)),['1','2']);assert.match(await page.locator('#discoveryStatus').innerText(),/公式出演者ID一致/);
+  await sel.selectOption('all');assert.equal(await kohaku.count(),2);
   const roster=JSON.parse(html.match(/const kouhakuRoster405=Object.freeze\((\{[^\n]+\})\);/)[1]);assert.equal(roster.red.length,25);assert.equal(roster.white.length,25);assert.equal(new Set([...roster.red,...roster.white]).size,50);
   const familia=page.locator('#rows .nico-familia-badge406');
   assert.equal(await familia.count(),3);
@@ -59,6 +63,7 @@ module.exports=async browser=>{
   await page.locator('#awardSearch369').fill('');await page.clock.fastForward(181000);await page.locator('button[data-platform="kick"]').click();await page.locator('button[data-platform="nico"]').click();
   assert.equal(await page.locator('#awardList369 .award-live369').count(),0);assert.equal(await page.locator('#rows .award-card369').count(),0);assert.match(await page.locator('#awardStatus369').innerText(),/最新取得待ち/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width);assert.deepEqual(errors,[]);
+  await sel.selectOption('award-2026');await page.clock.setSystemTime(new Date('2026-12-27T23:59:50+09:00'));await page.clock.fastForward(12000);assert.equal(await sel.inputValue(),'all');assert.equal(await sel.locator('option[value="award-2026"],option[value="kouhaku-2026"]').count(),0);
   await page.locator('#kouhakuSetlist404').click();
   await page.waitForURL(base+'/rankings/kouhaku-2026-setlist');
   assert.equal(await page.locator('tbody tr').count(),25);
