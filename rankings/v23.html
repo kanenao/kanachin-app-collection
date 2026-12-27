@@ -1515,7 +1515,17 @@ body[data-card-layout="vertical-compact"] #rankingCompare388 .compare-ref388>spa
 @media(max-width:480px){#kiCenter .ki-viewer-list502 .ki-viewer-rank-row{grid-template-columns:43px minmax(0,1fr) minmax(54px,26%);gap:5px;padding:8px 5px}#kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-move-label506{font-size:9px}#kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-move-detail506{font-size:9px}#kiCenter .ki-viewer-list502 .ki-viewer-rank-row .ki-rank{font-size:17px}}
 </style><style id="kick-raid-command-routes507">
 #kiSide .raid-compact543{min-width:0;display:grid;gap:8px;overflow-wrap:anywhere;padding:3px}
-#kiSide .raid-compact-head543 h3{margin:0;font-size:16px;color:#14532d;line-height:1.35}#kiSide .raid-compact-head543 small{display:block;color:#475569;font-size:11px;margin-top:3px}
+/* Local raid heading must never inherit the site's dark global header. Keep this
+   panel's readable light surfaces in either device color scheme. */
+#kiSide .raid-compact-head543{display:grid;gap:3px;min-width:0;padding:9px 10px;border:1px solid #b9d7c3;border-left:4px solid #17653b;border-radius:7px;background:#eaf6ee;color:#103c24}
+#kiSide .raid-compact-head543 h3{margin:0;font-size:16px;color:#103c24;line-height:1.4;overflow-wrap:anywhere}#kiSide .raid-compact-head543 small{display:block;color:#334155;font-size:12px;line-height:1.5;margin:0}
+body[data-platform=kick] #kiSide{color-scheme:light;color:#263749;background:#fff}
+#kiSide .raid-compact-actions543 button,#kiSide .raid-compact-fold543 button{background:#fff;color:#174d32;border-color:#91bba2;font-weight:650}
+#kiSide .raid-compact543 :is(.raid-arrow499,.raid-avatar-fallback499){color:#355b4b}
+#kiSide .raid-compact-feed543>p,#kiSide .ki-growth287>p{color:#334155}
+#kiSide .raid-compact543 a{color:#174d32;text-decoration:underline;text-underline-offset:2px}
+#kiSide .kick-ban-status510 a{color:#294d76;text-decoration:underline;text-underline-offset:2px}
+#kiSide .raid-compact543 :is(button,summary,a):focus-visible,#kiSide .kick-ban-status510 :is(button,summary,a):focus-visible{outline:3px solid #85520b;outline-offset:2px}
 #kiSide .raid-compact-count543{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#kiSide .raid-compact-count543>div{display:grid;gap:3px;background:#f3f8f4;border:1px solid #d6e7da;border-radius:7px;padding:7px;min-width:0}#kiSide .raid-compact-count543 b{font-size:19px;color:#165c32}#kiSide .raid-compact-count543 small{font-size:11px;color:#475569}
 #kiSide .raid-compact-actions543{display:flex;gap:5px;flex-wrap:wrap;margin:0}#kiSide .raid-compact-actions543 button{flex:1 1 110px;min-width:0;min-height:32px;font-size:11px}
 #kiSide .raid-compact-feed543{display:grid;gap:6px;align-content:start;min-width:0;overflow-y:auto;max-height:460px;overscroll-behavior-y:contain}
@@ -5580,7 +5590,7 @@ const kickIntel=(function kickIntelligenceFactory(){
   }
   function compactRaidSide543(candidates,growth){
    const root=node('section',null,'raid-compact543');root.dataset.sideKey354='raid-compact543';
-   const header=node('header',null,'raid-compact-head543');header.append(node('h3','⚡ Kick｜レイド経路速報'),node('small','本人・宛先確認済みのみ ／ 実行は未確認'));root.append(header);
+   const header=node('div',null,'raid-compact-head543');header.append(node('h3','⚡ Kick｜レイド経路速報'),node('small','本人・宛先確認済みのみ ／ 実行は未確認'));root.append(header);
    const only=commandOnlyRoutes507(),st=kickRaidArchive288,cs=kickCommands319,rows=candidates.filter(x=>raidEvidenceKind398(x)==='command'),count=node('div',null,'raid-compact-count543');
    for(const [label,value] of [['増加観測あり',st.loaded&&cs.loaded?rows.length:null],['経路のみ',cs.loaded?only.length:null]]){const cell=node('div');cell.append(node('b',value===null?'—':fmt(value)+'件'),node('small',label));count.append(cell);}root.append(count);
    const tools=node('div',null,'ki-toolbar raid-compact-actions543');const refresh=btn(st.busy?'取得中…':'速報を更新',()=>void updateRaidArchive288(Date.now(),false,true));refresh.disabled=st.busy;tools.append(refresh,btn('全履歴・グラフ',()=>select('raid')));root.append(tools);
