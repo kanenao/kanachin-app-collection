@@ -413,11 +413,10 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await start.first().locator('.ns-new').innerText(),'NEW');
    assert.equal(await start.count(),21);
    if(width===1480){
-    // Keep the user's explicit all-program choice when the roster grows.
+    // Keep the expanded observation-card list as the live roster grows.
     await page.locator('button[data-metric="aiArticle"]').click();
-    await page.locator('#editorialRows .ai-more').getByText('全件表示',{exact:true}).click();
-    // A reviewed article replaces its automatic counterpart in the same list.
-    const articles=page.locator('#editorialRows .editorial-list > article');
+    await page.locator('#editorialRows .observations520 button').filter({hasText:'観測カードの続きを表示'}).click();
+    const articles=page.locator('#editorialRows .observation-card520');
     await articles.nth(20).waitFor();
     assert.equal(await articles.count(),21);
     const ids=()=>articles.evaluateAll(nodes=>nodes.map(n=>n.querySelector('a[href*="/watch/lv"]')?.href.split('/').pop()).sort());
@@ -428,7 +427,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
     await articles.nth(21).waitFor();
     assert.equal(await articles.count(),22);
     assert.deepEqual(await ids(),frame.entries.map(r=>r.id).sort());
-    assert.equal(await page.locator('#editorialRows .ai-more').count(),0);
+    assert.equal(await page.locator('#editorialRows .observations520 button').filter({hasText:'観測カードの続きを表示'}).count(),0);
     frame.entries.pop();
    }
    frame.entries.pop();frame.fetchedAt=new Date().toISOString();
