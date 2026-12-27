@@ -5316,7 +5316,7 @@ const kickIntel=(function kickIntelligenceFactory(){
     line.append(raidEndpoint499('送信元候補',sender?.id,sender?.name||(!sender?(kind==='conflict'?'根拠不一致':x.sourceStatus==='ambiguous'?'候補複数・不明':'不明'):null),detail),node('span',sender?'⇢':'·','raid-arrow499'));
    }
    line.append(raidEndpoint499(normal?'増加観測先':'受信先候補',x.id,x.name,fmt(x.before)+' → '+fmt(x.after)+'人'));
-   obs.append(gain,node('small',normal?'実測増加':'実測増加・レイド実行未確認','ki-unconfirmed366'));n.append(top,line,obs);
+   obs.append(gain,node('small',normal?'実測増加':'実測増加・レイド実行未確認','ki-unconfirmed366'));n.append(top,line,obs);if(x.archivedCommandWindow530)n.append(node('small','公式同枠の保存観測で本人コマンド前後を再照合（実行は未確認）','raid-command-window530'));
    const detailBox=node('details',null,'raid-details501'),detailKey=(normal?'growth|':'raid|')+raidArchiveKey288(x);detailBox.open=raidDetailsOpen501.has(detailKey);detailBox.append(node('summary','観測の詳細・15／30分後'));detailBox.addEventListener('toggle',()=>{if(detailBox.open){raidDetailsOpen501.add(detailKey);if(raidDetailsOpen501.size>250)raidDetailsOpen501.delete(raidDetailsOpen501.values().next().value);}else raidDetailsOpen501.delete(detailKey);});
    if(command&&!normal)detailBox.append(node('small',command.conflict?'本人コマンドの送信元と視聴者減少・終了候補が不一致。移動元は断定できません。':'本人の宛先照合済み '+command.command.kind.toUpperCase()+' コマンド観測 '+time(command.command.at)+' JST。実行・移動人数は未確認。'));
    if(match)detailBox.append(node('small','同時減少の照合：'+fmt(source.before)+' → '+fmt(source.after)+'人。実際の移動は未確認。'));
@@ -5441,7 +5441,7 @@ const kickIntel=(function kickIntelligenceFactory(){
    const head=node('small',new Date(e.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hourCycle:'h23'})+' JST','ki-time');head.append(node('span',e.kind==='host'?'HOST コマンド':'RAID コマンド','raid-evidence398 command'));
    const from=latestRows.find(r=>r.id===e.from),to=latestRows.find(r=>r.id===e.to),line=node('div',null,'raid-direction499');
    line.append(raidEndpoint499('送信元本人',e.from,from?.name||e.from,null),node('span','⇢','raid-arrow499'),raidEndpoint499('照合済み宛先',e.to,to?.name||e.to,null));
-   root.append(head,line,node('small','本人・宛先照合済み ／ 視聴者増加・実行・移動人数は未確認','raid-route-note507'));const archived=knownCommandWindow530(e);if(archived)root.append(node('small','公式同枠の保存観測 '+fmt(archived.before)+'→'+fmt(archived.after)+'人（'+(archived.delta>0?'+':'')+fmt(archived.delta)+'人）／ 実行・移動人数未確認','raid-command-window530'));return root;
+   const archived=knownCommandWindow530(e);root.append(head,line,node('small',archived?'本人・宛先照合済み ／ 増加との照合条件未一致・実行・移動人数未確認':'本人・宛先照合済み ／ 視聴者増加・実行・移動人数は未確認','raid-route-note507'));if(archived)root.append(node('small','公式同枠の保存観測 '+fmt(archived.before)+'→'+fmt(archived.after)+'人（'+(archived.delta>0?'+':'')+fmt(archived.delta)+'人）／ 実行・移動人数未確認','raid-command-window530'));return root;
   }
   function raidFeed398(candidates){
    const root=node('section',null,'raid-filter-section398');root.dataset.sideKey354='raid-filter-section398';root.append(node('h4','⚡ レイド経路速報（本人コマンド照合）'));
@@ -5451,7 +5451,7 @@ const kickIntel=(function kickIntelligenceFactory(){
    const feed=node('div',null,'ki-raid-feed284');feed.tabIndex=0;feed.setAttribute('aria-label','本人・宛先・増加を照合したレイド関連観測');for(const x of rows)feed.append(candidateRow(x));
    if(!rows.length)feed.append(node('p',kickRaidArchive288.loaded&&commandState.loaded?'増加まで照合した観測なし':'保存履歴を取得中'));
    configureThree282(feed,rows.length,true);group.append(feed);root.append(group);
-   const commandGroup=node('section',null,'raid-route-group507 command-only');commandGroup.dataset.sideKey354='command-only507';commandGroup.append(node('h5','本人・宛先照合済み（増加未確認） '+(commandState.loaded?only.length+'件':'取得中')));
+   const commandGroup=node('section',null,'raid-route-group507 command-only');commandGroup.dataset.sideKey354='command-only507';commandGroup.append(node('h5','本人・宛先照合済み（増加条件未一致／未確認） '+(commandState.loaded?only.length+'件':'取得中')));
    const commandFeed=node('div',null,'ki-raid-feed284');commandFeed.tabIndex=0;commandFeed.setAttribute('aria-label','本人・宛先照合済みコマンド・増加未確認');for(const e of only)commandFeed.append(commandRouteRow507(e));
    if(!only.length)commandFeed.append(node('p',commandState.error?'取得失敗・再確認待ち':commandState.loaded?'該当するコマンド観測なし':'コマンド観測を取得中'));
    configureThree282(commandFeed,only.length,true);commandGroup.append(commandFeed);root.append(commandGroup);
