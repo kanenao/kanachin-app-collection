@@ -496,7 +496,7 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    // The graph renders actual distinct observations.
 
    await page.locator('[data-ki-metric="raw"]').click();
-   await page.locator('[data-viewer-archive297]').click();const saved297=page.locator('#kick-rank-archive297');await saved297.getByText('99人').waitFor();assert.match(await saved297.innerText(),/99人.*1位.*95人.*2位.*87人.*3位/s);assert.ok(await saved297.evaluate(n=>n.scrollWidth<=n.clientWidth+1));await saved297.getByRole('button',{name:'閉じる ×'}).click();await saved297.waitFor({state:'detached'});
+   await page.locator('[data-viewer-archive297]').click();const saved297=page.locator('#kick-rank-archive297');await saved297.getByText('87人').waitFor();assert.equal(await saved297.getByText('99人',{exact:true}).count(),0);await saved297.getByLabel('保存履歴の指標').selectOption('all');await saved297.getByText('99人').waitFor();assert.match(await saved297.innerText(),/99人.*1位.*95人.*2位.*87人.*3位/s);assert.ok(await saved297.evaluate(n=>n.scrollWidth<=n.clientWidth+1));await saved297.getByRole('button',{name:'閉じる ×'}).click();await saved297.waitFor({state:'detached'});
    await page.locator('#kiCenter').getByRole('button',{name:'視聴者推移・AI分析'}).first().click();
    assert.match(await page.locator('.ki-dialog').innerText(),/同時視聴者の観測推移/);
    assert.match(await page.locator('.ki-dialog').innerText(),/現在の推定・観測平均・最大/);assert.match(await page.locator('.ki-dialog').innerText(),/レイド候補補正/);assert.match(await page.locator('.ki-dialog').innerText(),/この配信のレイド受送信候補・保存履歴/);
