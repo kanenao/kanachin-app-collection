@@ -1,10 +1,10 @@
 name: AI editorial separation regression
 on:
   pull_request:
-    paths: ['rankings/v23.html','tests/ai-editorial-separation-534.cjs','tests/editorial-evidence-browser-520.cjs','tests/authorized-local-material-530.mjs','.github/workflows/ai-editorial-separation-534.yml']
+    paths: ['rankings/v23.html','worker.js','rankings/viewer-comments-353.mjs','rankings/editorial-references-551.mjs','tests/editorial-references-551.mjs','tests/ai-editorial-separation-534.cjs','tests/editorial-evidence-browser-520.cjs','tests/authorized-local-material-530.mjs','.github/workflows/ai-editorial-separation-534.yml']
   push:
     branches: [main]
-    paths: ['rankings/v23.html','tests/ai-editorial-separation-534.cjs','tests/editorial-evidence-browser-520.cjs','tests/authorized-local-material-530.mjs','.github/workflows/ai-editorial-separation-534.yml']
+    paths: ['rankings/v23.html','worker.js','rankings/viewer-comments-353.mjs','rankings/editorial-references-551.mjs','tests/editorial-references-551.mjs','tests/ai-editorial-separation-534.cjs','tests/editorial-evidence-browser-520.cjs','tests/authorized-local-material-530.mjs','.github/workflows/ai-editorial-separation-534.yml']
 jobs:
   separation:
     runs-on: ubuntu-24.04
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tests/authorized-local-material-530.mjs && node tests/live-reporter.test.mjs && node tests/ai-desk.test.mjs
+      - run: node --input-type=module --check < worker.js && node tests/editorial-references-551.mjs && node tests/authorized-local-material-530.mjs && node tests/live-reporter.test.mjs && node tests/ai-desk.test.mjs
       - run: npm install --prefix /tmp/editorial534 --no-audit --no-fund playwright@1.56.1
       - run: /tmp/editorial534/node_modules/.bin/playwright install --with-deps chromium
       - run: NODE_PATH=/tmp/editorial534/node_modules node tests/ai-editorial-separation-534.cjs
