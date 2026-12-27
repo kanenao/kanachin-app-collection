@@ -2802,7 +2802,7 @@ function comparisonDetail522(f){
  return f.text+'（1分換算 '+(f.rate>0?'+':f.rate<0?'−':'')+fmt(Math.abs(f.rate))+f.unit+'／分'+(f.compared>=2?'、変化幅 '+f.rank+'/'+f.compared+'位':'、他番組との比較不可')+'）';
 }
 function factNews520(frame,p,now){
- const comparisons=comparison522(frame,p,now),trends=trendMap525(frame,p,now),rows=[],stamp=observationTime520;
+ const comparisons=comparison522(frame,p,now),trends=trendMap525(frame,p,now),rows=[];
  for(const r of frame?.entries||[]){
   const row=comparisons.get(r?.id);if(!row)continue;
   // A threshold applies per minute, not per arbitrary snapshot interval. Small
@@ -5967,6 +5967,7 @@ const who=el('div',null,'who'),link=el('a',r.title||'番組タイトル未取得
 if(numeric){
  const info=autoValue258.get(r),why=el('details',null,'auto-reason258');
  if(info.genre)who.append(el('span','番組名AI　'+info.genre,'topic-genre'));
+ if(info.trends525?.length)who.append(el('p',info.trends525[0],'obs-comparison522'));
  why.append(el('summary','評価の根拠'),el('p',info.reason),el('p',coverageText522(info.coverage522),'obs-comparison522'),...(info.trends525?.length?info.trends525.map(t=>el('p',t,'obs-comparison522')):[el('small','複数時点の傾向：観測待ち','muted')]),el('small','比較できた指標の相対順位から重みを学習。未取得は除外し、同点は配信ID順。モデルは'+info.model+' ／ '+editorialTime(info.at)+' 観測'));
  who.append(why);
 }
