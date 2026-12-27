@@ -3,6 +3,11 @@ export const WALK_START418=Date.parse('2026-12-31T12:00:00+09:00');
 export const WALK_END418=Date.parse('2027-01-01T23:59:00+09:00');
 export const WALK_SOURCE418='https://x.com/kubotayokoyama/status/2133457929227653199';
 export const WALK_CHANNEL418='https://kick.com/yokoyamamidori';
+export const WALK_TEAM439='https://kickers.tokyo/news/122';
+export const WALK_MAP439='https://www.google.com/maps/d/u/0/viewer?mid=1vevFvXzY5U4nRgMpe7zN_O9WgAtzjWU&ll=37.19729780652206%2C138.88204410000006&z=10';
+export const WALK_ROUTE439=Object.freeze(['越後湯沢駅','六日町駅','小出駅','長岡駅']);
+// Official organizer list: other participants are added only after an explicit public confirmation.
+export const WALK_PARTICIPANTS439=Object.freeze([{name:'横山緑',slug:'yokoyamamidori',role:'主催',source:WALK_TEAM439}]);
 // Updates require an explicit public statement by the organizer or official team.
 // { stage: started|walking|rest|arrived|finished|canceled|stopped, area: broad public municipality or null,
 // summary: short verified event status, source: official post URL, reportedAt: ISO date,
@@ -16,5 +21,5 @@ const label={started:'開始確認',walking:'移動中の公表',rest:'休憩の
 export function walkingFeed418(now=Date.now(),updates=WALK_UPDATES418){
  const rows=[],seen=new Set();for(const r of Array.isArray(updates)?updates:[]){const source=validSource418(r?.source),reportedAt=ts(r?.reportedAt),confirmedAt=ts(r?.confirmedAt),stage=r?.stage,summary=typeof r?.summary==='string'?r.summary.trim():'';if(!source||!stages.has(stage)||!Number.isFinite(reportedAt)||!Number.isFinite(confirmedAt)||reportedAt>now+30000||confirmedAt>now+30000||confirmedAt<reportedAt||reportedAt<Date.parse('2026-12-17T00:00:00+09:00')||!summary||summary.length>180||/[\x00-\x1f\x7f]/u.test(summary)||seen.has(source+'|'+reportedAt+'|'+stage))continue;seen.add(source+'|'+reportedAt+'|'+stage);rows.push({stage,label:label[stage],area:areas.has(r.area)?r.area:null,summary,source,reportedAt,confirmedAt});}
  rows.sort((a,b)=>b.reportedAt-a.reportedAt||b.confirmedAt-a.confirmedAt);const latest=rows[0]??null;let state=now<WALK_START418?'開催予定':now>WALK_END418?'予定期間終了・公式結果未確認':'予定期間中・公式進行確認待ち';if(latest)state=latest.label;
- return {status:'ok',title:'地獄の極寒ニートウォーキング',start:WALK_START418,end:WALK_END418,state,source:WALK_SOURCE418,channel:WALK_CHANNEL418,latest,updates:rows.slice(0,60),totalUpdates:rows.length};
+ return {status:'ok',title:'地獄の極寒ニートウォーキング',start:WALK_START418,end:WALK_END418,state,source:WALK_SOURCE418,channel:WALK_CHANNEL418,teamSource:WALK_TEAM439,map:WALK_MAP439,route:WALK_ROUTE439,participants:WALK_PARTICIPANTS439,participantStatus:'その他の参加配信者は正式発表待ち',latest,updates:rows.slice(0,60),totalUpdates:rows.length};
 }
