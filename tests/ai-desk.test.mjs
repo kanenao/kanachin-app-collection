@@ -61,7 +61,7 @@ const next=await dispatchDesk(storage,'reserve',null,now+7*minute);
 assert.deepEqual(await dispatchDesk(storage,'observe',{...next,enabled:true,data},next.lease),{});
 assert.equal(storage.get('publication').state,'limit');
 const src=fs.readFileSync('rankings/v23.html','utf8').split('<script id="ranking-next-core">')[1].split('</script>')[0];
-const api=vm.runInNewContext(src+';({apply:d=>liveDesk=d,insightsFor258,aiEditorial,journalismItems})',{URL,Date});
+const api=vm.runInNewContext(src+';({apply:d=>liveDesk=d,insightsFor258,aiEditorial,journalismItems,programObservations520})',{URL,Date});
 for(const p of ['nico','kick']){
  const f=frames[p];
  api.apply(null);
@@ -87,8 +87,9 @@ for(const p of ['nico','kick']){
  assert.ok(online.articles.some(a=>a.points!==offline.articles.find(b=>a.id===b.id).points));
  assert.match(item.reason,/1\.15/);
  assert.ok(item.articleDetail.length);
- assert.equal(api.journalismItems(null,f,p,now).news[0].id,item.id);
- assert.equal(api.journalismItems(null,f,p,now).papers[0].id,item.id);
+ assert.equal(api.journalismItems(null,f,p,now).news.length,0,'small variations do not become breaking news');
+ assert.equal(api.journalismItems(null,f,p,now).papers.length,0,'no article without authorized material');
+ assert.equal(api.programObservations520(f,p,now).length,f.entries.length);
  const restarted=structuredClone(f);
  restarted.entries.find(r=>r.id===item.id).startedAt=new Date(now-minute).toISOString();
  assert.equal(api.insightsFor258(restarted,p,now).edited,null);
@@ -143,6 +144,8 @@ for(const p of ['nico','kick']){
   assert.equal(new Set(list.map(x=>x.id)).size,n);
   assert.equal(list.at(-1).genre,'ゲーム');
  }
+ assert.equal(api.journalismItems(null,f,p,now+1000).papers.length,0);
+ assert.equal(api.programObservations520(f,p,now+1000).length,n);
  assert.equal(v.scored,n);
  assert.equal(v.titleCount,n);
  const renamed=structuredClone(f);
@@ -152,9 +155,9 @@ for(const p of ['nico','kick']){
  sparse.entries.push({id:p==='nico'?'lv9999999':'empty',startedAt:start,title:'未取得',live:true});
  const extra=api.insightsFor258(sparse,p,now+1000);
  assert.equal(extra.total,n+1);assert.equal(extra.scored,n);
- assert.equal(extra.articles.at(-1).points,undefined);
+ assert.equal(extra.articles.at(-1).points,undefined);assert.equal(extra.articles.at(-1).coverage522.used,0);
 }
-console.log('Every live program included: 100 Nico, 50 Kick, all five AI views, missing data and changed titles');
+console.log('Every live program included: 100 Nico, 50 Kick, numeric scores/observations, no fabricated articles, missing data and changed titles');
 
 // Model failures are isolated; selection retry never spends more than the daily cap.
 const failureStore=new Map();
