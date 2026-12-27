@@ -1,4 +1,5 @@
 import {publicEvidence520} from './editorial-evidence-520.mjs';
+import {makeAuthorizedReport530} from './authorized-local-material-530.mjs';
 // Private capture and publication for the signed-in ranking operator.
 // Media, transcripts, chat text and unreviewed model prose never enter DO storage.
 const ttl=300000;
@@ -150,6 +151,13 @@ export async function reportStore(storage,action,payload={},now=Date.now()){
  const replace=item=>{
   state.items=[item,...state.items.filter(x=>key(x)!==key(item))].slice(0,150);
  };
+ if(action==='authorized-local-import'){
+  if(payload.confirmed!==true||payload.rightsConfirmed!==true)return {error:'input'};
+  const item=makeAuthorizedReport530(payload.draft,now);
+  if(!item||!publicEvidence520(item,now)||blocked337(item)||item.at<=(state.cancelled||0))return {error:'input'};
+  if(state.items.some(x=>key(x)===key(item)&&x.at>=item.at))return {published:false,reason:'retained'};
+  replace(keepChronology335(state,item,now));await storage.put('reports-v1',state);return {published:true};
+ }
  if(action==='local-article'){
   const item=payload.item;
   if(!valid(item)||blocked337(item)||item.at<=(state.cancelled||0))return {error:'expired'};
@@ -202,6 +210,12 @@ export async function reportRoute(request,io){
  if(request.method!=='POST'||url.pathname!=='/admin/live-reporter')return json({error:'method'},405);
  if(request.headers.get('origin')!==url.origin||request.headers.get('x-live-reporter')!=='1'||!/^application\/json\b/i.test(request.headers.get('content-type')||''))return json({error:'origin'},403);
  const d=await readReportBody(request);
+ if(d?.action==='authorized-local-import'){
+  const item=d.confirmed===true&&d.rightsConfirmed===true?makeAuthorizedReport530(d.draft,Date.now()):null;
+  if(!item||!publicEvidence520(item,Date.now()))return json({error:'input'},400);
+  const live=(await io.list()).filter(r=>key(r)===key(item));if(live.length!==1)return json({error:'ended'},409);
+  const result=await io.store('authorized-local-import',{draft:d.draft,confirmed:true,rightsConfirmed:true});return json(result,result.error==='input'?400:result.error?409:200);
+ }
  if(d?.action==='article-list')return json(await io.store('article-list',{}));
  if(d?.action==='article-remove'){
   const result=await io.store('article-remove',d);return json(result,result.error==='input'?400:result.error?409:200);
