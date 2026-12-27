@@ -73,6 +73,7 @@ import {publicEvidence520} from "./rankings/editorial-evidence-520.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
 import { giftAuthorRoute358, giftAuthorProfilePage359,giftAuthorProfile358 } from "./rankings/gift-authors-358.mjs";
 import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
+import { editorialCommentSample551, editorialCommentMemory551, safeEditorialThumb551 } from './rankings/editorial-references-551.mjs';
 import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
@@ -2312,6 +2313,7 @@ function enhancedHomeFrames(d,now=Date.now()){
     }
    }
    row.creatorRecordEligible292=!r.stale&&!r.held&&r.live!==false;
+   if(row.creatorRecordEligible292&&d[kind+'Stale']===false){const thumb=safeEditorialThumb551(r.editorialThumb551,Date.parse(row.startedAt),now);if(thumb)row.editorialThumb551=thumb;}
    if(type==='kick'&&!r.stale&&!r.held&&r.live!==false&&d.kickStale===false&&now-at<=180000){
     const matches=[...(Array.isArray(r.kickEventMatches155)?r.kickEventMatches155:[]),...(Array.isArray(r.kickLiveEvents)?r.kickLiveEvents:[])].slice(0,10);
     const event=matches.find(e=>typeof e?.title==='string'&&/^https:\/\/kick\.com\/events\/[a-z0-9_-]{1,180}$/i.test(e.url||'')&&Number.isFinite(e.expiresAt)&&e.expiresAt>now&&e.expiresAt<=now+180000);
@@ -2890,7 +2892,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
- const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292'.split(' ');
+ const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292 editorialThumb551'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,...(frame.nicoRecentFallback221===true?{nicoRecentFallback221:true}:{}),entries}}};
 }
@@ -3003,6 +3005,8 @@ function publicRecoveryStatus315(raw){
  const count=k=>Number.isSafeInteger(raw[k])&&raw[k]>=0?raw[k]:null;
  return {status:raw.status,pending:count('pending'),checked:count('checked'),receipts:count('receipts'),totals:count('totals'),programs:count('programs'),partial:count('partial'),unavailable:count('unavailable'),pausedForLive:raw.pausedForLive===true};
 }
+const editorialCommentDue551=new Map();
+function recordViewerEditorial551(ctx,d){try{const now=Date.now(),sample=editorialCommentSample551(d,now);if(!sample)return;const key=sample.p+'|'+sample.id+'|'+sample.start;if((editorialCommentDue551.get(key)||0)>now)return;for(const [k,v] of editorialCommentDue551)if(v<=now)editorialCommentDue551.delete(k);if(editorialCommentDue551.size>=150)return;editorialCommentDue551.set(key,now+60000);ctx.waitUntil(deskHub(ctx).fetch('https://internal/editorial-comment-551',{method:'POST',body:JSON.stringify(sample)}).catch(()=>{}));}catch{}}
 function deskHub(ctx){
  const ns=ctx.exports.RankingLiveHub;
  return ns.get(ns.idFromName("live-ai-desk-v1"));
@@ -3272,7 +3276,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   metadata:async id=>JSON.parse(await fetchBounded('https://live2.nicovideo.jp/api/v2/programs/'+id+'/external.json?websocket=v2&cache_busting='+Date.now(),{headers:{accept:'application/json','X-Referer':new URL('/rankings/next',request.url).href,origin:'https://ext.live.nicovideo.jp'}},65536))
  });
  if(url.pathname==='/api/viewer-comments')return viewerComments353(request,{
-  cache:caches.default,lookup:(id,p)=>p==='kick'?publicViewerKickSession422(id,url.origin):publicViewerNicoSession357(id,url.origin),
+  cache:caches.default,recordEvidence:d=>recordViewerEditorial551(ctx,d),lookup:(id,p)=>p==='kick'?publicViewerKickSession422(id,url.origin):publicViewerNicoSession357(id,url.origin),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
   comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl},{viewer:true})
  });
@@ -3770,13 +3774,17 @@ export class RankingLiveHub extends DurableObject{
  const q={creator:internal.searchParams.get("creator"),start:internal.searchParams.has("start")?Number(internal.searchParams.get("start")):null,through:internal.searchParams.has("through")?Number(internal.searchParams.get("through")):null,before:internal.searchParams.get("before")};if(!validViewerQuery297(q))return new Response(null,{status:400});return Response.json(await readViewerArchive297(this.ctx.storage,q));}
   if(internal.hostname==="internal"&&internal.pathname==="/kick-observations"){const key="kick-observations-287";if(request.method==="GET"){const state=await this.ctx.storage.get(key),d=publicKickObservations(state);d.evidence=await recentRaidEvidence290(this.ctx.storage,state);return Response.json(d);}if(request.method!=="POST")return new Response(null,{status:405});const payload=await request.json();const checks=await this.ctx.storage.transaction(async txn=>{const old=await txn.get(key),next=nextKickObservations(old,payload);await migrateKickArchive288(txn,old);await migrateGrowthArchive289(txn,old);await migrateViewerArchive297(txn,old);if(next.changed){await saveKickArchive288(txn,next.newEvents);await saveGrowthArchive289(txn,next.growthEvents);await saveRaidFollowups290(txn,next.followups);await saveViewerArchive297(txn,next.state,next.state.lastWrite);await txn.put(key,next.state);return departureRequests288(next.newEvents);}return [];});return Response.json({checks});}
   if(internal.hostname==="internal"&&internal.pathname==="/kick-raid-departures"&&request.method==="POST"){const payload=await request.json();const updated=await this.ctx.storage.transaction(txn=>verifyDepartures288(txn,payload));return Response.json({updated});}
+  if(internal.hostname==='internal'&&internal.pathname==='/editorial-comment-551'&&request.method==='POST'){
+   let raw;try{const text=await request.text();if(text.length>2048)return new Response(null,{status:400});raw=JSON.parse(text);}catch{return new Response(null,{status:400});}
+   this.editorialComment551??=editorialCommentMemory551();this.editorialComment551.record(raw);return new Response(null,{status:204});
+  }
   if(internal.hostname==="internal"&&internal.pathname.startsWith("/desk-")){
    const action=internal.pathname.slice(6);
    const payload=request.method==="POST"?await request.json():null;
    if(action!=="read"&&!payload)return new Response(null,{status:405});
    if(action.startsWith('report-'))return Response.json(await reportStore(this.ctx.storage,action.slice(7),payload));
    const result=await dispatchDesk(this.ctx.storage,action,payload);
-   if(action==='read')result.reports=await reportStore(this.ctx.storage,'read');
+   if(action==='read'){result.reports=await reportStore(this.ctx.storage,'read');result.commentEvidence551=this.editorialComment551?.read()||[];}
    return Response.json(result);
   }
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-data"&&request.method==="GET")return json(await hybridGiftState122(this),200,"no-store");
