@@ -3710,16 +3710,16 @@ export class RankingLiveHub extends DurableObject{
  }
  async festivalTick432(){
   if(this.festivalBusy432)return;const now=Date.now();if(now<FESTIVAL_START416||now>FESTIVAL_END416+60000)return;
-  this.festivalBusy432=true;
+  this.festivalBusy432=true;let delay432=30000;
   try{const prior=await this.ctx.storage.get('festival432-state')||initialPoll430();let next;try{next=await scanFestivalPoll430({fetchBounded,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl},prior,KOUHAKU_RESULTS416,now);}catch(e){next={...prior,lastAttempt:now,status:'unavailable',errorStage:/rate.limit|HTTP 429/i.test(String(e?.message||''))?'制限・休止':'公式メッセージ接続待ち'};}
-   await this.ctx.storage.put('festival432-state',next);
-  }finally{this.festivalBusy432=false;if(Date.now()<FESTIVAL_END416+60000)await this.ctx.storage.setAlarm(Date.now()+30000);}
+   if(next.status==='ok'||next.status==='waiting')delete next.errorStage;await this.ctx.storage.put('festival432-state',next);delay432=next.status==='unavailable'&&next.errorStage==='制限・休止'?60000:next.status==='ok'?20000:30000;
+  }finally{try{if(Date.now()<FESTIVAL_END416+60000)await this.ctx.storage.setAlarm(Date.now()+delay432);}finally{this.festivalBusy432=false;}}
  }
  async fetch(request){
   const internal=new URL(request.url);
   if(internal.hostname==='internal'&&internal.pathname==='/festival-poll-432'&&request.method==='GET'){
    if(!this.festivalMode432){this.festivalMode432=true;await this.ctx.storage.put('festival432-mode',true);}
-   const prior=await this.ctx.storage.get('festival432-state')||initialPoll430(),now=Date.now();if(now>=FESTIVAL_START416&&now<FESTIVAL_END416+60000&&!this.festivalBusy432&&now-(prior.lastAttempt||0)>=20000){await this.ctx.storage.setAlarm(now+30000);this.ctx.waitUntil(this.festivalTick432());}return Response.json(prior);
+   const prior=await this.ctx.storage.get('festival432-state')||initialPoll430(),now=Date.now();if(now>=FESTIVAL_START416&&now<FESTIVAL_END416+60000&&!this.festivalBusy432&&now-(prior.lastAttempt||0)>=(prior.status==='unavailable'&&prior.errorStage==='制限・休止'?60000:20000)){await this.ctx.storage.setAlarm(now+20000);this.ctx.waitUntil(this.festivalTick432());}return Response.json(prior);
   }
   if(internal.hostname==='internal'&&internal.pathname==='/creator-kick-insights'&&request.method==='GET'){
    const handle=internal.searchParams.get('slug'),raw=internal.searchParams.get('start'),start=raw===null?null:Number(raw),cursor=internal.searchParams.get('before');try{return Response.json(await readCreatorInsights294(this.ctx.storage,handle,start,cursor));}catch{return new Response(null,{status:400});}
