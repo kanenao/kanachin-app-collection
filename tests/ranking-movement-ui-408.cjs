@@ -2,7 +2,7 @@
 const fs=require('fs'),assert=require('node:assert/strict');
 module.exports=async browser=>{
  const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),start=new Date(now-60000).toISOString();
- const row=(id,views)=>({id,name:id,title:id+'番組',startedAt:start,overallScore:views,viewers:views,live:true});
+ const ids={alpha:101,beta:102,gamma:103};const row=(id,views)=>({id,kickOfficialId:ids[id],name:id,title:id+'番組',startedAt:start,overallScore:views,viewers:views,live:true});
  let kick={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[row('alpha',100),row('beta',90),row('gamma',80)]},nico={...kick,entries:[{...row('test',10),id:'lv123456',userId:'123',nicoConcurrentEstimate:{value:10,at:now}}]};
  const roster={status:'ok',sources:[{kind:'kickers',source:'https://kickers.tokyo/members',checkedAt:now,teams:{'キッカーズ':['alpha','beta','gamma'],'キッカーズ2':[],'キッカーズ3':[],'キッカーズマネ':[]}}]};
  const page=await browser.newPage({viewport:{width:1480,height:700}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(now)});
