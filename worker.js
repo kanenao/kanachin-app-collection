@@ -4363,7 +4363,7 @@ async function cfThumbHistory175(request){
   if(d?.schema!==1||!Array.isArray(d.frames)||d.frames.length>120)throw Error('invalid history');
   const now=Date.now(),start=d.startedAt,seen=new Set();
   if(!Number.isSafeInteger(start)||start<=0||start>now||startRequested!==null&&start!==startRequested)throw Error('invalid start');
-  const frames=d.frames.map(f=>{if(!/^[a-f0-9]{32}$/.test(f?.id||'')||seen.has(f.id)||!Number.isSafeInteger(f.at)||f.at<start||f.at>now+30000||before!==null&&f.at>=before||after!==null&&f.at<=after||f.elapsed!==Math.floor((f.at-start)/1000))throw Error('invalid frame');seen.add(f.id);return {id:f.id,at:f.at,elapsed:f.elapsed};}).sort((a,b)=>a.at-b.at);
+  const frames=d.frames.map(f=>{if(!/^[a-f0-9]{32}$/.test(f?.id||'')||seen.has(f.id)||!Number.isSafeInteger(f.at)||f.at<start||f.at>now+30000||before!==null&&f.at>=before||after!==null&&f.at<=after||f.elapsed!==Math.floor((f.at-start)/1000))throw Error('invalid frame');seen.add(f.id);return {id:f.id,at:f.at,elapsed:f.elapsed,...(kind==='niconico'&&f.sourceKind==='official-channel-thumbnail'?{sourceKind:f.sourceKind}:{})};}).sort((a,b)=>a.at-b.at);
   if(frames.some((f,i)=>i&&f.at===frames[i-1].at))throw Error('duplicate timestamp');
   const total=Number.isSafeInteger(d.total)&&d.total>=frames.length?d.total:null;
   const olderBefore=Number.isSafeInteger(d.olderBefore)&&d.olderBefore>0&&frames.length&&d.olderBefore===frames[0].at&&(before===null||d.olderBefore<before)?d.olderBefore:null;
