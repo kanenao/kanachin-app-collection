@@ -45,4 +45,22 @@ async function readKickCommands319(storage,handle=null,cursor=null,now=Date.now(
  const all=[...await storage.list({prefix,reverse:true,limit:31,...(cursor?{end:cursor}:{})})],page=all.slice(0,30);
  return {status:'ok',rows:page.map(([,r])=>r).filter(r=>validCommandRow319(r,now)).map(({id,at,from,to,kind,targetVerified})=>({id,at,from,to,kind,targetVerified,confirmed:false})),nextCursor:all.length>30?page.at(-1)[0]:null,retention:'no-expiry',checkedAt:now,note:'配信者本人の署名済み公開チャットのコマンド観測。実際のレイド・移動人数・到着は未確認。'};
 }
-module.exports={detectKickCommand319,initKickCommands319,recordKickCommand319,pendingKickCommands319,ackKickCommands319,saveKickCommands319,readKickCommands319};
+
+// Short-lived identity cache from successful official channel lookups only. No new subscriptions.
+function retainKickCommandTargets546(cache,next,now){
+ for(const [k,v] of cache)if(!num(v?.seenAt)||now-v.seenAt>=900000||v.seenAt>now)cache.delete(k);
+ for(const [k,v] of next){
+  if(!slug(k)||!num(v?.bid))continue;
+  for(const [old,q] of cache)if(old!==k&&q.bid===v.bid)cache.delete(old);
+  cache.delete(k);cache.set(k,{bid:v.bid,seenAt:now});
+ }
+ while(cache.size>250)cache.delete(cache.keys().next().value);
+}
+function recordRecentKickCommand546(db,p,cache,at,secret,message,now,verifiedOnly=false){
+ if(typeof p?.content!=='string'||!/^\/(host|raid)\b/i.test(p.content))return false;
+ const targets=new Map([...cache].filter(([,v])=>num(v?.seenAt)&&v.seenAt<=now&&now-v.seenAt<900000));
+ const x=detectKickCommand319(p,targets,at);
+ if(!x||verifiedOnly&&!x.targetVerified)return false;
+ return recordKickCommand319(db,p,targets,at,secret,message);
+}
+module.exports={retainKickCommandTargets546,recordRecentKickCommand546,detectKickCommand319,initKickCommands319,recordKickCommand319,pendingKickCommands319,ackKickCommands319,saveKickCommands319,readKickCommands319};
