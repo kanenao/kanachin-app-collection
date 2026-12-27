@@ -1,0 +1,41 @@
+name: Walking and festival focused browser regression
+on:
+  pull_request:
+    paths:
+      - 'rankings/kick-walking-*'
+      - 'rankings/v23.html'
+      - 'rankings/nico-festival-*'
+      - 'tests/kick-walking-418.cjs'
+      - 'tests/nico-festival-416.cjs'
+      - '.github/workflows/walking-festival-browser.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/kick-walking-*'
+      - 'rankings/v23.html'
+      - 'rankings/nico-festival-*'
+      - 'tests/kick-walking-418.cjs'
+      - 'tests/nico-festival-416.cjs'
+      - '.github/workflows/walking-festival-browser.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: |
+          npm install --prefix /tmp/walk-browser --no-audit --no-fund playwright@1.56.1
+          /tmp/walk-browser/node_modules/.bin/playwright install --with-deps chromium
+          export NODE_PATH=/tmp/walk-browser/node_modules
+          node - <<'NODE'
+          const {chromium}=require('playwright');
+          (async()=>{const browser=await chromium.launch({headless:true});
+          try{await require('./tests/kick-walking-418.cjs')(browser);
+              await require('./tests/nico-festival-416.cjs')(browser);}
+          finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
