@@ -1,3 +1,4 @@
+import nicoArchive446 from "./rankings/nico-program-archive-446.html";
 import {nicoEpg408} from "./rankings/nico-epg-408.mjs";
 import {GAME_SCORE_ARTICLE395,parseOfficialGameScores395} from './rankings/nico-game-scoreboards.mjs';
 import {fetchNicoAchievements321,validAchievementUser321,validAchievementPage321} from './rankings/nico-achievements-321.mjs';
@@ -3258,6 +3259,8 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
+ if(url.pathname==='/rankings/nico-program-archive'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:nicoArchive446,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
+ if(url.pathname==='/api/nico-program-archive'){if(request.method!=='GET')return json({status:'error'},405);const page=Number(url.searchParams.get('page')||0),status=url.searchParams.get('status')||'all',q=url.searchParams.get('q')||'';if(!Number.isSafeInteger(page)||page<0||page>2000||!['all','live','ended','unknown'].includes(status)||q.length>80)return json({status:'error'},400);const query=new URLSearchParams({page:String(page),status,q});try{const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/nico-program-archive?'+query,{headers:{accept:'application/json'}},131072));if(d?.status!=='ok'||!Array.isArray(d.records)||d.records.length>60||!Number.isSafeInteger(d.total))throw Error();return json(d,200,'no-store');}catch{return json({status:'unavailable',records:[]},503,'no-store');}}
  if(url.pathname==='/api/nico-epg')return nicoEpg408(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==='/api/viewer-embed-status')return viewerEmbed355(request,{
   cache:caches.default,lookup:id=>publicViewerNicoSession357(id,url.origin),
