@@ -4941,9 +4941,29 @@ const kickIntel=(function kickIntelligenceFactory(){
    // Index by recipient rather than comparing every historical record with every command.
    const observations=new Map();for(const x of merged.values()){if(!observations.has(x.id))observations.set(x.id,[]);observations.get(x.id).push(x);}
    for(const e of commands){const rows=(observations.get(e.to)||[]).filter(x=>x.beforeAt<=e.at&&e.at<=x.at&&x.at-e.at<=180000);matches.set(e.id,rows);for(const x of rows){const k=raidArchiveKey288(x);counts.set(k,(counts.get(k)||0)+1);}}
-   for(const e of commands){const rows=matches.get(e.id);if(rows.length!==1||counts.get(raidArchiveKey288(rows[0]))!==1)continue;const x=rows[0],source=raidSource398(x),conflict=!!source&&source.id!==e.from;
+   for(const e of commands){const rows=matches.get(e.id);if(rows.length!==1||counts.get(raidArchiveKey288(rows[0]))!==1){if(rows.length)byCommand.set(e.id,{conflict:true});continue;}const x=rows[0],source=raidSource398(x),conflict=!!source&&source.id!==e.from;
     byEvent.set(raidArchiveKey288(x),{command:e,conflict});byCommand.set(e.id,{observation:x,conflict});}
    return {byEvent,byCommand};
+  }
+  // Keep every original observation in its archive. Only an independently identified broadcaster command
+  // with a verified recipient and one unambiguous increase qualifies for the raid bulletin.
+  function partitionRaid503(rawCandidates,rawGrowth){
+   const all=new Map();for(const e of [...rawGrowth,...rawCandidates])all.set(raidArchiveKey288(e),e);
+   const candidates=[],growth=[];
+   for(const e of all.values()){
+    const evidence=raidEvidence398.byEvent.get(raidArchiveKey288(e));
+    if(evidence&&!evidence.conflict)candidates.push(e);
+    else growth.push(e);
+   }
+   const order=(a,b)=>b.at-a.at||b.delta-a.delta||a.id.localeCompare(b.id);
+   return {candidates:candidates.sort(order),growth:growth.sort(order)};
+  }
+  function raidCommandSource503(e){
+   const match=raidEvidence398.byEvent.get(raidArchiveKey288(e));
+   if(!match||match.conflict)return null;
+   const verified=raidSource398(e);if(verified?.id===match.command.from&&Number.isSafeInteger(verified.start))return verified;
+   const r=latestRows.find(x=>x.id===match.command.from),start=r?(typeof r.startedAt==='number'?r.startedAt:Date.parse(r.startedAt)):null;
+   return {id:match.command.from,name:r?.name||match.command.from,start:Number.isSafeInteger(start)&&start>0&&start<=match.command.at?start:null};
   }
   function raidPerson398(id,name,link=true){
    const r=latestRows.find(x=>x.id===id),a=node(link?'a':'span',null,'raid-person398');
@@ -4969,16 +4989,16 @@ const kickIntel=(function kickIntelligenceFactory(){
    n.dataset.raidKey=raidArchiveKey288(x);n.style.display='grid';n.style.gridTemplateColumns='minmax(0,1fr)';n.style.gap='4px';
    const date=new Date(x.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hourCycle:'h23'}),top=node('small',date+' JST','ki-time'),line=node('div',null,'raid-direction499'+(normal?' growth':''));
    const source=raidSource398(x),command=raidEvidence398.byEvent.get(raidArchiveKey288(x)),kind=normal?'growth':raidEvidenceKind398(x),match=!normal&&source&&x.sourceStatus==='correlated',endedMatch=!normal&&source&&x.sourceStatus==='ended-candidate';
-   const tag=node('span',normal?'通常増加':kind==='command'?'本人コマンド＋増加':kind==='paired'?endedMatch?'配信終了の照合候補':'同時減少の照合候補':kind==='conflict'?'根拠不一致':'送信元未確認','raid-evidence398 '+kind);
+   const startup=normal&&Number.isSafeInteger(x.start)&&x.at-x.start<=300000;const tag=node('span',normal?(startup?'配信開始後5分以内の増加':'通常増加'):kind==='command'?'本人コマンド＋増加':kind==='paired'?endedMatch?'配信終了の照合候補':'同時減少の照合候補':kind==='conflict'?'根拠不一致':'送信元未確認','raid-evidence398 '+kind);
    n.dataset.raidEvidence398=kind;n.dataset.raidKind366=normal?'growth':'candidate';top.append(tag);
    const gain=node('b','+'+fmt(x.delta)+'人','ki-gain366'),obs=node('div',null,'raid-observation499');
    if(!normal){
     const sender=kind==='command'?{id:command.command.from}:kind==='paired'?source:null;
-    const detail=kind==='conflict'?'移動元を断定できません':kind==='command'?'本人の宛先照合済み':match?'−'+fmt(source.drop)+'人（実測減少）':endedMatch?'終了時の最終観測 '+fmt(source.lastViewers)+'人':null;
+    const detail=kind==='conflict'?'移動元を断定できません':kind==='command'?('本人の宛先照合済み'+(match?'・−'+fmt(source.drop)+'人（実測減少）':'')):match?'−'+fmt(source.drop)+'人（実測減少）':endedMatch?'終了時の最終観測 '+fmt(source.lastViewers)+'人':null;
     line.append(raidEndpoint499('送信元候補',sender?.id,sender?.name||(!sender?(kind==='conflict'?'根拠不一致':x.sourceStatus==='ambiguous'?'候補複数・不明':'不明'):null),detail),node('span',sender?'⇢':'·','raid-arrow499'));
    }
    line.append(raidEndpoint499(normal?'増加観測先':'受信先候補',x.id,x.name,fmt(x.before)+' → '+fmt(x.after)+'人'));
-   obs.append(gain,node('small','実測増加・レイド未確認','ki-unconfirmed366'));n.append(top,line,obs);
+   obs.append(gain,node('small',normal?'実測増加':'実測増加・レイド実行未確認','ki-unconfirmed366'));n.append(top,line,obs);
    const detailBox=node('details',null,'raid-details501'),detailKey=(normal?'growth|':'raid|')+raidArchiveKey288(x);detailBox.open=raidDetailsOpen501.has(detailKey);detailBox.append(node('summary','観測の詳細・15／30分後'));detailBox.addEventListener('toggle',()=>{if(detailBox.open){raidDetailsOpen501.add(detailKey);if(raidDetailsOpen501.size>250)raidDetailsOpen501.delete(raidDetailsOpen501.values().next().value);}else raidDetailsOpen501.delete(detailKey);});
    if(command&&!normal)detailBox.append(node('small',command.conflict?'本人コマンドの送信元と視聴者減少・終了候補が不一致。移動元は断定できません。':'本人の宛先照合済み '+command.command.kind.toUpperCase()+' コマンド観測 '+time(command.command.at)+' JST。実行・移動人数は未確認。'));
    if(match)detailBox.append(node('small','同時減少の照合：'+fmt(source.before)+' → '+fmt(source.after)+'人。実際の移動は未確認。'));
@@ -4991,18 +5011,18 @@ const kickIntel=(function kickIntelligenceFactory(){
    if(normal)n.classList.remove('ki-raid-candidate284');
    n.dataset.sideKey354=raidArchiveKey288(x);return n;
   }
-  function raidStatus(){return node('p','視聴者の実測増減を表示。レイドの実行・移動人数は公式APIで確認できません。','raid-status499');}
+  function raidStatus(){return node('p','本人コマンドと照合済み宛先・視聴者増加が一致した観測だけを速報に表示。配信開始直後・送信元不明・根拠不一致の増加は通常増加欄へ。レイド実行・移動人数は公式APIで確認できません。','raid-status499');}
   function raidNavigation499(){
    const tools=node('div',null,'ki-toolbar raid-layout-nav499');tools.dataset.sideKey354='raid-navigation499';
    tools.append(btn('全履歴',()=>select('raid')),btn('レイド連鎖図',()=>{select('raid');requestAnimationFrame(()=>document.getElementById('kickRaidChains495')?.scrollIntoView({block:'start'}));}));return tools;
   }
   function commandSection319(candidates=[]){
    const st=kickCommands319,root=node('section',null,'ki-command-section319');root.append(node('h4','配信者本人のホスト・レイドコマンド観測'));
-   const monitored=latestRows.filter(r=>r?.chatSubscriptionVerified===true).length,info=node('div',null,'command-summary367');
-   info.append(node('strong',st.loaded?'保存読込 '+st.rows.size+'件':'取得確認中'),node('small','チャット購読確認 '+monitored+'/'+latestRows.length+'番組'),node('small',st.error?'更新待ち・保存分を表示':st.checkedAt?'最新照会 '+time(st.checkedAt)+' JST':'最新照会未確認'));
+   const eligible=[...st.rows.values()].filter(e=>e.targetVerified===true&&validId('kick',e.from)&&validId('kick',e.to)&&e.from!==e.to&&!raidEvidence398.byCommand.get(e.id)?.conflict),monitored=latestRows.filter(r=>r?.chatSubscriptionVerified===true).length,info=node('div',null,'command-summary367');
+   info.append(node('strong',st.loaded?'宛先照合済み '+eligible.length+'件':'取得確認中'),node('small','チャット購読確認 '+monitored+'/'+latestRows.length+'番組'),node('small',st.error?'更新待ち・保存分を表示':st.checkedAt?'最新照会 '+time(st.checkedAt)+' JST':'最新照会未確認'));
    const reload=btn(st.busy?'取得中…':'コマンドを再確認',()=>void updateKickCommands367(Date.now(),true));reload.disabled=st.busy;reload.dataset.commandRefresh367='1';info.append(reload);root.append(info,node('small','本人の署名済み公開チャットで完全な /host・/raid のみ観測。実行・到着・移動人数は未確認。非公開操作は取得できません。'));
    const feed=node('div',null,'ki-command-feed354');feed.style.cssText='max-height:260px;overflow-y:auto;overflow-wrap:anywhere';
-   for(const e of [...st.rows.values()].sort((a,b)=>b.at-a.at)){
+   for(const e of eligible.sort((a,b)=>b.at-a.at)){
     const row=rightRow354(node('div',null,'ki-raid-candidate284 command-row367'),e.id),head=node('div',null,'command-row-head367'),direction=node('div',null,'ki-raid-direction288');
     head.append(node('span',e.kind==='host'?'HOST コマンド':'RAID コマンド','command-kind367'),node('time',new Date(e.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})));
     const link=(slug,label)=>raidPerson398(slug,label);
@@ -5013,28 +5033,24 @@ const kickIntel=(function kickIntelligenceFactory(){
     if(evidence?.conflict)row.append(node('small','別の送信元候補と一致しないため、レイド移動元は未確認。'));
     feed.append(row);
    }
-   if(!feed.children.length)feed.append(node('p',st.loaded?'本人コマンドの保存記録は現在0件です（レイド0回を意味しません）。':'コマンド観測の取得待ち・未取得'));
-   configureThree282(feed,st.rows.size,true);root.append(feed,node('small','無期限保存'+(st.error?' ／ 更新待ち':'')));if(st.cursor){const more=btn(st.busy?'取得中…':'過去のコマンド観測',()=>void loadKickCommandsOlder319());more.disabled=st.busy;root.append(more);}return root;
+   if(!feed.children.length)feed.append(node('p',st.loaded?'本人・宛先を照合できたコマンド観測なし（レイド0回を意味しません）。':'コマンド観測の取得待ち・未取得'));
+   configureThree282(feed,eligible.length,true);root.append(feed,node('small','無期限保存'+(st.error?' ／ 更新待ち':'')));if(st.cursor){const more=btn(st.busy?'取得中…':'過去のコマンド観測',()=>void loadKickCommandsOlder319());more.disabled=st.busy;root.append(more);}return root;
   }
   function raidOverview398(candidates){
    const root=node('section',null,'raid-overview398'),st=kickRaidArchive288,commands=kickCommands319;
    root.dataset.sideKey354='raid-overview398';root.append(node('strong','観測状況・保存履歴'));
-   const counts=node('div',null,'raid-counts398'),kinds={paired:0,command:0,unknown:0,conflict:0},matched=[...raidEvidence398.byCommand.values()].filter(x=>!x.conflict).length;
-   for(const x of candidates)kinds[raidEvidenceKind398(x)]++;
-   const available=st.loaded||candidates.length>0;
-   for(const [label,value,kind] of [['送信元照合候補',available?kinds.paired+kinds.command:null,'paired'],['本人コマンド観測',commands.loaded?commands.rows.size:null,'command'],['送信元未確認',available?kinds.unknown:null,'unknown'],['根拠不一致',available?kinds.conflict:null,'conflict']]){const cell=node('div');cell.dataset.evidence499=kind;cell.append(node('b',value===null?'未取得':fmt(value)+'件'),node('small',label));counts.append(cell);}
-   root.append(counts,node('small','読込済み履歴のみ ／ コマンドと増加の一意照合 '+fmt(matched)+'件 ／ 実際のレイド回数・移動人数ではありません。'));
+   const counts=node('div',null,'raid-counts398'),eligible=[...commands.rows.values()].filter(e=>e.targetVerified===true&&validId('kick',e.from)&&validId('kick',e.to)&&e.from!==e.to&&!raidEvidence398.byCommand.get(e.id)?.conflict),available=st.loaded&&commands.loaded;
+   for(const [label,value,kind] of [['本人コマンド＋増加照合',available?candidates.length:null,'command'],['宛先照合済みコマンド',commands.loaded?eligible.length:null,'paired']]){const cell=node('div');cell.dataset.evidence499=kind;cell.append(node('b',value===null?'未取得':fmt(value)+'件'),node('small',label));counts.append(cell);}
+   root.append(counts,node('small','読込済み履歴のみ ／ 実際のレイド回数・移動人数ではありません。'));
    root.append(node('small',st.error?'取得失敗・前回保存分':st.checkedAt?'最新保存照会 '+time(st.checkedAt)+' JST':'保存履歴確認中'));
    const refresh=btn(st.busy?'確認中…':'速報を更新',()=>{void updateRaidArchive288(Date.now(),false,true);});refresh.disabled=st.busy;root.append(refresh);return root;
   }
   function raidFeed398(candidates){
-   const root=node('section',null,'raid-filter-section398');root.dataset.sideKey354='raid-filter-section398';root.append(node('h4','⚡ 最新の視聴者急増速報'));
-   const tabs=node('div',null,'raid-filters398');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','レイド速報の絞り込み');
-   for(const [id,title] of [['all','すべて'],['paired','送信元照合'],['unknown','送信元未確定'],['conflict','根拠不一致']]){const b=btn(title,()=>{raidFilter398=id;signature='';render(latestRows,current,true);for(const f of document.querySelectorAll('.ki-raid-feed284'))f.scrollTop=0;});b.dataset.raidFilter398=id;b.setAttribute('aria-pressed',String(id===raidFilter398));tabs.append(b);}
-   root.append(tabs,node('small','最新順｜矢印＝送信元の照合候補'));
-   const rows=candidates.filter(x=>raidFilter398==='all'||(raidFilter398==='paired'?['paired','command'].includes(raidEvidenceKind398(x)):raidFilter398==='conflict'?raidEvidenceKind398(x)==='conflict':!['paired','command'].includes(raidEvidenceKind398(x))));
-   const feed=node('div',null,'ki-raid-feed284');feed.tabIndex=0;feed.setAttribute('aria-label','視聴者急増の保存履歴');feed.style.cssText='max-height:330px;overflow-y:auto;overscroll-behavior-y:contain';for(const x of rows)feed.append(candidateRow(x));
-   if(!rows.length)feed.append(node('p',kickRaidArchive288.loaded?'該当する読込済み履歴なし':'保存履歴を取得中'));
+   const root=node('section',null,'raid-filter-section398');root.dataset.sideKey354='raid-filter-section398';root.append(node('h4','⚡ レイド経路速報（本人コマンド照合）'));
+   root.append(node('small','本人コマンド・宛先・増加の一意照合のみ｜実行未確認'));
+   const rows=candidates.filter(x=>raidEvidenceKind398(x)==='command');
+   const feed=node('div',null,'ki-raid-feed284');feed.tabIndex=0;feed.setAttribute('aria-label','本人・宛先を照合したレイド関連観測');feed.style.cssText='max-height:330px;overflow-y:auto;overscroll-behavior-y:contain';for(const x of rows)feed.append(candidateRow(x));
+   if(!rows.length)feed.append(node('p',kickRaidArchive288.loaded?'本人・宛先・増加の一致した観測なし':'保存履歴を取得中'));
    configureThree282(feed,rows.length,true);root.append(feed);return root;
   }
   // Build directed candidate paths only from timestamped, same-session observations.
@@ -5052,8 +5068,8 @@ const kickIntel=(function kickIntelligenceFactory(){
   }
   const raidChainOpen495=new Map(),raidChainScroll495=new Map();
   function raidChains288(candidates){
-   const root=node('section',null,'ki-raid-chains288');root.id='kickRaidChains495';root.append(node('h3','⚡ レイド経路・連鎖候補'),node('small','各配信枠の保存済み観測を時刻順に結ぶ推定経路です。破線はすべて候補。人数は受信側の実測増加数で、Kick発表の移動人数ではありません。外部資料の数値は集計しません。'));
-   const now=Date.now(),cut=now-48*3600000,edges=candidates.filter(e=>!e.pending288&&e.confirmed===false&&raidEvidenceKind398(e)!=='conflict'&&Number.isSafeInteger(e.at)&&Number.isSafeInteger(e.start)&&e.start>0&&e.at>=e.start&&e.at<=now&&Number.isSafeInteger(e.delta)&&e.delta>0).map(e=>({e,key:raidArchiveKey288(e),from:raidSource398(e)})).filter(x=>validId('kick',x.e.id)&&validId('kick',x.from?.id)&&x.from.id!==x.e.id&&Number.isSafeInteger(x.from.start)&&x.from.start>0&&x.from.start<=x.e.at);
+   const root=node('section',null,'ki-raid-chains288');root.id='kickRaidChains495';root.append(node('h3','⚡ レイド経路・連鎖候補'),node('small','本人コマンドと宛先・増加の一致した保存観測のみを、配信枠の時刻順に結びます。破線はすべて候補。人数は受信側の実測増加数で、Kick発表の移動人数ではありません。外部資料の数値は集計しません。'));
+   const now=Date.now(),cut=now-48*3600000,edges=candidates.filter(e=>!e.pending288&&e.confirmed===false&&raidEvidenceKind398(e)==='command'&&Number.isSafeInteger(e.at)&&Number.isSafeInteger(e.start)&&e.start>0&&e.at>=e.start&&e.at<=now&&Number.isSafeInteger(e.delta)&&e.delta>0).map(e=>({e,key:raidArchiveKey288(e),from:raidCommandSource503(e)})).filter(x=>validId('kick',x.e.id)&&validId('kick',x.from?.id)&&x.from.id!==x.e.id&&Number.isSafeInteger(x.from.start)&&x.from.start>0&&x.from.start<=x.e.at);
    const recent=kickRaidPaths495(edges.filter(x=>x.e.at>=cut)),saved=kickRaidPaths495(edges);
    const badge=node('div',null,'ki-chain-stats495');for(const [label,value] of [['直近48時間・経路候補',recent.count+'件'],['直近48時間・最長連鎖候補',recent.max+'段'],['読込済み保存候補',saved.count+'件']]){const b=node('div');b.append(node('small',label),node('b',value));badge.append(b);}root.append(badge);
    const date=at=>new Date(at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -5068,22 +5084,22 @@ const kickIntel=(function kickIntelligenceFactory(){
    const top=node('section',null,'ki-chain-list495');top.dataset.chainSection495='top';top.append(node('h4','🏆 保存履歴の連続候補 TOP10'),node('small','読込済み履歴内の最長候補経路。追加の過去履歴を読み込むと更新されます。'));const topPaths=saved.paths.filter(x=>x.depth>=2).sort((a,b)=>b.depth-a.depth||b.e.at-a.e.at).slice(0,10);for(const [i,path] of topPaths.entries())top.append(flow(path,'top',i));if(!topPaths.length)top.append(node('p','連鎖を確認できる候補はまだありません。'));root.append(top);return root;
   }
   function archiveControls288(box,candidates){
-   const st=kickRaidArchive288,archive=node('div',null,'raid-archive501');archive.dataset.sideKey354='raid-archive501';archive.append(node('small',(!st.loaded?'保存履歴取得待ち':st.error?'更新失敗・取得済み履歴を表示':'無期限保存・取得済み履歴 '+st.rows.size+'件')+(st.cursor?'（さらに過去あり）':'')));
+   const st=kickRaidArchive288,archive=node('div',null,'raid-archive501');archive.dataset.sideKey354='raid-archive501';archive.append(node('small',(!st.loaded?'保存履歴取得待ち':st.error?'更新失敗・取得済み履歴を表示':'無期限保存・元観測読込 '+st.rows.size+'件')+(st.cursor?'（さらに過去あり）':'')));
    if(st.cursor){const more=btn(st.busy?'取得中…':'さらに過去の履歴を表示',()=>void updateRaidArchive288(Date.now(),true));more.disabled=st.busy;more.dataset.raidOlder288='1';archive.append(more);}box.append(archive);
   }
   function growthSection289(rows,scroll=0){
-   const root=node('section',null,'ki-growth-panel289');root.append(node('h4','通常の視聴者増加（レイド未確認）'),node('small','無期限保存 ／ 実測増加の上位5件を観測ごとに記録'));
+   const root=node('section',null,'ki-growth-panel289');root.append(node('h4','通常の視聴者増加'),node('small','開始後5分以内・根拠未確定の増加を含む。通常増加の上位5件と保存済み観測を重複なく表示。'));
    const feed=node('div',null,'ki-growth287');feed.style.cssText='max-height:300px;overflow-y:auto;overscroll-behavior-y:contain';for(const x of rows)feed.append(candidateRow(x,true));if(!rows.length)feed.append(node('p','比較可能な増加観測なし'));configureThree282(feed,rows.length,true);root.append(feed);feed.scrollTop=scroll;
-   const st=kickGrowthArchive289;root.append(node('small',st.loaded?'保存履歴 '+st.rows.size+'件（表示中）'+(st.error?'・更新待ち':''):'保存履歴取得待ち'));
+   const st=kickGrowthArchive289;root.append(node('small',st.loaded?'通常増加の元記録 '+st.rows.size+'件（読込済み）'+(st.error?'・更新待ち':''):'保存履歴取得待ち'));
    if(st.cursor){const more=btn(st.busy?'取得中…':'さらに過去の増加履歴を表示',()=>void loadGrowthOlder289());more.dataset.growthOlder289='1';more.disabled=st.busy;root.append(more);}return root;
   }
   function raidCandidateRanking290(mode,box,candidates){
-   const groups=new Map(),supported=candidates.filter(e=>!e.pending288&&raidEvidenceKind398(e)!=='conflict'&&kickRaidEvidence290(e)>0);
-   function add(id,name,e,kind){if(!validId('kick',id))return;const row=groups.get(id)||{id,name,inCount:0,outCount:0,gain:0,loss:0,ended:0,reference:0};if(kind==='in'){row.inCount++;row.gain+=e.delta;}else{row.outCount++;if(e.senderCandidate)row.loss+=e.senderCandidate.drop;else if(e.endedCandidate)row.ended++;else if(e.reference)row.reference++;}groups.set(id,row);}
-   for(const e of supported){const source=e.senderCandidate||e.endedCandidate||(e.reference?{id:e.reference.sender,name:e.reference.senderName}:null);if(mode!=='raidOut')add(e.id,e.name,e,'in');if(mode!=='raidIn'&&source)add(source.id,source.name,e,'out');}
+   const groups=new Map(),supported=candidates.filter(e=>!e.pending288&&raidEvidenceKind398(e)==='command');
+   function add(id,name,e,kind){if(!validId('kick',id))return;const row=groups.get(id)||{id,name,inCount:0,outCount:0,gain:0,loss:0,ended:0,reference:0};if(kind==='in'){row.inCount++;row.gain+=e.delta;}else{row.outCount++;const source=raidSource398(e);if(source?.id===id&&Number.isSafeInteger(source.drop))row.loss+=source.drop;else if(source?.id===id&&Number.isSafeInteger(source.lastViewers))row.ended++;}groups.set(id,row);}
+   for(const e of supported){const source=raidCommandSource503(e);if(mode!=='raidOut')add(e.id,e.name,e,'in');if(mode!=='raidIn'&&source)add(source.id,source.name,e,'out');}
    const count=r=>mode==='raidIn'?r.inCount:mode==='raidOut'?r.outCount:r.inCount+r.outCount;
    const rows=[...groups.values()].sort((a,b)=>count(b)-count(a)||b.gain-a.gain||a.id.localeCompare(b.id));
-   box.append(raidStatus(),node('p','読み込んだ保存履歴の根拠あり候補のみ。件数は実際のレイド回数ではありません。視聴者増減は観測差です。'));
+   box.append(raidStatus(),node('p','本人コマンド・宛先・増加を一意照合した保存観測のみ。件数は実際のレイド回数ではありません。視聴者増減は観測差です。'));
    for(const [i,r] of rows.entries()){const row=node('div',null,'ki-list-row');const a=node('a',r.name||r.id);a.href='https://kick.com/'+r.id;a.target='_blank';a.rel='noopener noreferrer';const info=node('div');info.style.cssText='display:grid;gap:3px;min-width:0;overflow-wrap:anywhere';info.append(a,node('small','受信先候補 '+r.inCount+'件 ／ 送信元候補 '+r.outCount+'件'),node('small','受信側の実測増加 +'+fmt(r.gain)+'人 ／ 送信側の実測減少 '+fmt(r.loss)+'人'+(r.ended?' ／ オフライン確認 '+r.ended+'件':'')+(r.reference?' ／ 提供資料 '+r.reference+'件':'')));row.append(node('span',String(i+1),'ki-rank'),info,node('strong',fmt(count(r))+'件'));box.append(row);}
    if(!rows.length)box.append(node('p','送受信先を照合できた保存候補なし'));archiveControls288(box,candidates);
   }
@@ -5225,7 +5241,7 @@ function raidRow(x){const row=node('div',null,'ki-raid');row.append(node('span',
     if(!nav){nav=node('nav',null,'ki-menu');nav.id='kiNav';nav.setAttribute('aria-label','Kick専用ランキング');nav.append(node('small','Kick｜視聴者ランキング','ki-subhead'));const group=node('div',null,'ki-viewer-nav502');group.setAttribute('role','group');group.setAttribute('aria-label','独立した視聴者ランキング');nav.append(group);for(const [k,t] of Object.entries(titles)){if(k==='raid')nav.append(node('small','Kick AI視聴分析・レイド','ki-subhead'));const b=btn(viewerModes.includes(k)?t+'ランキング':t,()=>select(k));b.dataset.kiMetric=k;if(viewerModes.includes(k)){b.dataset.metric502=k;group.append(b);}else nav.append(b);}menu.after(nav);document.addEventListener('click',e=>{if(e.target.closest('[data-ki-metric]'))return;if(e.target.closest('[data-metric],button[data-platform], [data-platform-tab], .platform-switch button'))reset();},true);}
     if(!host){host=node('section');host.id='kiCenter';host.hidden=true;const anchor=main.querySelector('#rows');if(anchor)anchor.before(host);else main.append(host);}
     if(!side){side=node('section',null,'ki-box');side.id='kiSide';const jump=by('sideJump365');if(jump?.parentElement===right)jump.after(side);else right.prepend(side);}nav.hidden=side.hidden=!isKick;if(!isKick){reset();return;}
-    const now=Date.now(), data=latestRows.map((r,j)=>derived(r,Number.isFinite(index(r))?index(r):j,now));const ranked=Object.fromEntries(viewerModes.map(m=>[m,rankViewers(data,m)]));const rankLookup364=Object.fromEntries(viewerModes.map(m=>[m,new Map(ranked[m].map(x=>[x.r.id,x.rank]))]));const candidates=observeRaidCandidates(latestRows,now),growth=growthRows289(currentGrowth287(latestRows,now));raidEvidence398=matchRaidCommands398(candidates,growth);const sig=JSON.stringify([raidFilter398,kickRaidArchive288.checkedAt,mode,viewerModes.map(m=>ranked[m].map(x=>[x.r.id,x.rank,x.movement])),data.map(r=>[r.i,r.raw,r.real,r.power,r.quality,r.anomaly,r.surge,r.name,r.title]),candidates,growth,kickRaidArchive288.loaded,kickRaidArchive288.cursor,kickRaidArchive288.busy,kickRaidArchive288.error,kickGrowthArchive289.cursor,kickGrowthArchive289.loaded,kickGrowthArchive289.busy,kickGrowthArchive289.error,[...kickCommands319.rows.values()],kickCommands319.loaded,kickCommands319.error,kickCommands319.cursor,kickCommands319.busy,kickCommands319.checkedAt,latestRows.filter(r=>r?.chatSubscriptionVerified===true).length]);
+    const now=Date.now(), data=latestRows.map((r,j)=>derived(r,Number.isFinite(index(r))?index(r):j,now));const ranked=Object.fromEntries(viewerModes.map(m=>[m,rankViewers(data,m)]));const rankLookup364=Object.fromEntries(viewerModes.map(m=>[m,new Map(ranked[m].map(x=>[x.r.id,x.rank]))]));const rawCandidates=observeRaidCandidates(latestRows,now),rawGrowth=growthRows289(currentGrowth287(latestRows,now));raidEvidence398=matchRaidCommands398(rawCandidates,rawGrowth);const {candidates,growth}=partitionRaid503(rawCandidates,rawGrowth);const sig=JSON.stringify([raidFilter398,kickRaidArchive288.checkedAt,mode,viewerModes.map(m=>ranked[m].map(x=>[x.r.id,x.rank,x.movement])),data.map(r=>[r.i,r.raw,r.real,r.power,r.quality,r.anomaly,r.surge,r.name,r.title]),candidates,growth,kickRaidArchive288.loaded,kickRaidArchive288.cursor,kickRaidArchive288.busy,kickRaidArchive288.error,kickGrowthArchive289.cursor,kickGrowthArchive289.loaded,kickGrowthArchive289.busy,kickGrowthArchive289.error,[...kickCommands319.rows.values()],kickCommands319.loaded,kickCommands319.error,kickCommands319.cursor,kickCommands319.busy,kickCommands319.checkedAt,latestRows.filter(r=>r?.chatSubscriptionVerified===true).length]);
     const sideSig=JSON.stringify([raidFilter398,kickRaidArchive288.checkedAt,candidates,growth,kickRaidArchive288.loaded,kickRaidArchive288.cursor,kickRaidArchive288.busy,kickRaidArchive288.error,kickGrowthArchive289.cursor,kickGrowthArchive289.loaded,kickGrowthArchive289.busy,kickGrowthArchive289.error,[...kickCommands319.rows.values()],kickCommands319.loaded,kickCommands319.error,kickCommands319.cursor,kickCommands319.busy,kickCommands319.checkedAt,latestRows.filter(r=>r?.chatSubscriptionVerified===true).length]);
     if(force||sideSig!==signature){signature=sideSig;const draft=rightDraft354();draft.append(node('h3','◆ Kick｜レイド速報・保存履歴'),raidNavigation499(),raidFeed398(candidates));archiveControls288(draft,candidates);draft.append(raidStatus(),raidOverview398(candidates));draft.append(commandSection319(candidates));draft.append(growthSection289(growth));rightCommit354(side,[...draft.children]);syncLedgerThree281();}
     for(const row of main.querySelectorAll('#rows>li,#aiRows>li')){const a=row.querySelector('.account-identity>a')||row.querySelector('a[href*="kick.com/"]');if(!a)continue;const d=data.find(r=>a.dataset.programId===r.id||a.href==='https://kick.com/'+r.id||a.href==='https://kick.com/'+r.id+'/');if(!d)continue;const f=frames.kick,clockData=durationClock272(d,f?.fetchedAt,!validFrame(f,now)||staleFrame(f,now),now,f?.home===true?180000:120000),chat=kickChat286(d,now),active=kickActive286(d,now),key=JSON.stringify([d.raw,d.real,d.power,d.quality,d.anomaly,d.surge,d.risk,d.raidEvents,chat,active,d.programYen,d.publicProfile?.followers,d.followers,clockData,viewerModes.map(m=>rankLookup364[m].get(d.id))]);let m=row.querySelector('.ki-card-metrics');if(m?.dataset.key===key)continue;if(!m){m=node('div',null,'ki-card-metrics');(row.querySelector('.who')||a.parentElement.parentElement).append(m);}m.dataset.key=key;const counts=node('div',null,'ki-card-counts');for(const [label,v,cls] of [['同時視聴者',d.raw,'raw'],['実質視聴者（推定）',d.real,'real'],['実力視聴者（推定）',d.power,'power']]){const cell=node('div',null,'ki-card-count '+cls);cell.append(node('small',(cls==='raw'?'👁':'●')+' '+label),node('b',v==null?'未判定':fmt(v)+' 人'+(cls!=='raw'&&d.samples<3?'（暫定）':'')));const rank364=rankLookup364[cls].get(d.id);cell.append(node('small',rank364==null?'順位未判定':rank364+'位','ki-card-rank364'));counts.append(cell);}counts.children[0].title='Kickから取得した同時視聴者数（レイド・水増し推定分を含む）';counts.children[1].title=d.quality+' ／ '+'同一配信の視聴・チャットの比較による参考補正（BOT未確認）';counts.children[2].title=d.quality+' ／ '+'実質推定から根拠のあるレイド候補のみ補正（レイド未確認）';m.replaceChildren(counts);const strip=node('div',null,'ki-symbol-strip');const addStat=(mark,title,val,unit='')=>{const n=node('span',null,'ki-symbol-stat');n.dataset.symbolLabel=title;n.title=title;n.append(node('small',mark+' '+title),node('b',Number.isFinite(val)?fmt(val)+unit:'未取得'));strip.append(n);};addStat('💬','コメント',chat?.value,chat?'件 / '+chat.sec+'秒'+(chat.source.startsWith('公式Webhook')?'（受信）':''):'');strip.lastChild.title=chat?.source??'コメント取得待ち';addStat('●','アクティブ',active?.value,active?.source.startsWith('公式Webhook')?'人（受信）':'人');strip.lastChild.title=active?.source??'アクティブ取得待ち';addStat('🎁','ギフト・収益',d.programYen,'円（試算）');addStat('👤','フォロワー',followerValue('kick',d,now),'人');const clock=node('span',null,'ki-symbol-stat'),clockValue=node('b',clockData.value||'未取得');clock.dataset.symbolLabel='配信時間';clock.dataset.metricLabel='配信時間';clock.title='配信時間：'+(clockData.value||'未取得')+' ／ '+clockData.note;clock.append(node('small','◷ 配信時間'),clockValue);wireDuration272(clock,clockData,clockValue);if(clockData.previous&&clockData.value){clock.dataset.previous='true';clock.append(node('small','前回取得','metric-previous'));}strip.append(clock);m.append(strip);m.append(badge(d));if(d.raidEvents.length){const x=d.raidEvents[0],line=node('div',null,'ki-received-card');line.append(node('b','◆ レイド受信 +'+fmt(x.n)+'人'),node('small',label(x.from)+' → '+d.name+' ｜ '+time(x.at)),node('small','この配信の受信累計 '+fmt(d.received)+'人・'+d.raidEvents.length+'回'));line.title='この配信で受信したレイドのみ';m.append(line);}m.append(btn('視聴者推移・AI分析',()=>openGraph(d)));}
