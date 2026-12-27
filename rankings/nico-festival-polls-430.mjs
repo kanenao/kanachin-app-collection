@@ -8,7 +8,7 @@ const str=b=>b instanceof Uint8Array?new TextDecoder().decode(b):'',ms=(fields,b
 export function decodeFestivalPoll430(chunk,fields){
  try{if(!chunk.has(4)||!chunk.has(1))return null;const raw=fields(chunk.get(4)).get(2);if(!raw)return null;const choices=[],p=fields(raw,2,b=>{const c=fields(b);choices.push({name:str(c.get(1)).normalize('NFKC').trim(),perMille:c.has(3)?Number(c.get(3)):null});});const status=Number(p.get(3)||0);if(![1,2].includes(status)||choices.length!==2)return null;
  const question=str(p.get(1)).normalize('NFKC').trim(),m=/^(?:第\s*(\d{1,2})\s*回戦\s*[:：]?\s*)?どちらの歌唱が良かったですか[?？]?$/.exec(question);if(!m)return null;
- const red=choices.find(x=>x.name==='紅組'),white=choices.find(x=>x.name==='白組');if(!red||!white)return null;const at=ms(fields,fields(chunk.get(1)).get(2)),round=m[1]?Number(m[1]):null;if(!Number.isFinite(at)||round!==null&&(round<1||round>25))return null;
+ const red=choices.find(x=>/^紅組(?:\s*\((?:先攻|後攻)\))?$/.test(x.name)),white=choices.find(x=>/^白組(?:\s*\((?:先攻|後攻)\))?$/.test(x.name));if(!red||!white)return null;const at=ms(fields,fields(chunk.get(1)).get(2)),round=m[1]?Number(m[1]):null;if(!Number.isFinite(at)||round!==null&&(round<1||round>25))return null;
  if(status===1)return {kind:'open',at,round};
  if(!Number.isSafeInteger(red.perMille)||!Number.isSafeInteger(white.perMille)||red.perMille<0||white.perMille<0||red.perMille+white.perMille!==1000)return null;
  return {kind:'result',at,round,redPercent:red.perMille/10,whitePercent:white.perMille/10,winner:red.perMille===white.perMille?'draw':red.perMille>white.perMille?'red':'white'};
