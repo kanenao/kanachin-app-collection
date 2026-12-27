@@ -52,6 +52,27 @@ export function parseTeamRoster(kind,html,script=''){
  }
  return null;
 }
+// Only explicit platform account links (not names, videos, posts, or unrelated links) in the same official member article.
+// Require a single exact public X account also confirmed independently on both platform profiles before any public pairing.
+export function asukkersCrossCandidates552(html){
+ if(typeof html!=='string'||html.length>6000000||!/<\/html\s*>/i.test(html)||!plain(html.match(/<title[^>]*>([^]*?)<\/title>/i)?.[1]).includes('アスッカーズ公式ホームページ'))return [];
+ const out=[];
+ for(const m of clean(html).matchAll(/<article\b([^>]*\bdata-member-card\b[^>]*)>([^]*?)<\/article\s*>/gi)){
+  const k=slug(m[1].match(/\bdata-kick-slug\s*=\s*["']([a-z0-9_-]{1,40})["']/i)?.[1]);if(!k)continue;const nicos=new Set(),kicks=new Set(),xs=new Set();
+  // Only the member's own social-links block, not biography or image description.
+  const blocks=[...m[2].matchAll(/<div\b[^>]*\bclass\s*=\s*["']sns-links["'][^>]*>([^]*?)<\/div\s*>/gi)];if(blocks.length!==1)continue;
+  for(const a of blocks[0][1].matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']{1,500})["']/gi)){
+   try{const u=new URL(a[1].replace(/&amp;/gi,'&'));if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)continue;
+    const n=/^\/user\/([1-9]\d{0,14})\/?$/.exec(u.pathname);if(['www.nicovideo.jp','nicovideo.jp'].includes(u.hostname)&&n)nicos.add(n[1]);
+    const ck=/^\/([a-z0-9_-]{1,40})\/?$/i.exec(u.pathname);if(['kick.com','www.kick.com'].includes(u.hostname)&&ck)kicks.add(ck[1].toLowerCase());
+    const x=/^\/([a-z0-9_]{1,15})\/?$/i.exec(u.pathname);if(['x.com','www.x.com','twitter.com','www.twitter.com'].includes(u.hostname)&&x&&!/^(?:home|search|explore|intent|share|settings|messages)$/i.test(x[1]))xs.add(x[1].toLowerCase());
+   }catch{}
+  }
+  if(nicos.size===1&&kicks.size===1&&kicks.has(k)&&xs.size===1)out.push({nicoId:[...nicos][0],kickSlug:k,x:[...xs][0]});
+ }
+ return out.filter(a=>out.filter(v=>v.nicoId===a.nicoId).length===1&&out.filter(v=>v.kickSlug===a.kickSlug).length===1&&out.filter(v=>v.x===a.x).length===1);
+}
+
 export function teamScriptPath(kind,html){
  if(kind==='kickers'){
   const tags=[...html.matchAll(/<script\b[^>]*\bsrc=["'](\/assets\/index-[a-zA-Z0-9_-]{1,80}\.js)["']/g)].map(x=>x[1]);return tags.length===1?'https://kickers.tokyo'+tags[0]:null;
@@ -75,25 +96,32 @@ export function legacyTeamReference538(r,fetchedAt,now=Date.now()){
  const names=[...new Set(r.kickTeams.filter(v=>LEGACY_REFERENCE_TEAMS538.includes(v)))];if(!names.length)return null;
  return {source:'legacy-home-reference',slug:r.id,accountId:uid,observedAt:fetchedAt,teams:names,membershipCheckedAt:null};
 }
+// Public official member card links checked 2026-12-28 JST. These are only candidates until both platform profiles confirm the same X account.
+const CROSS_CANDIDATES_SEED552={checkedAt:1798395330000,items:[{"nicoId":"11908507","kickSlug":"himawari_sunflower","x":"himawari2570"},{"nicoId":"126140623","kickSlug":"komako2525","x":"mogmogsinaikoma"},{"nicoId":"137350430","kickSlug":"karuki","x":"kartki1113"},{"nicoId":"96058168","kickSlug":"robert2525","x":"ltvzwiv6ibwymn7"}]};
 const pending=new Map();
-export async function teamRosterResponse(request,{read,cache,json,now=Date.now()}){
+export async function teamRosterResponse(request,{read,cache,json,now=Date.now(),crossOnly552=false}){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
  const origin=new URL(request.url).origin;
  async function one(kind){
   const key=new Request(origin+'/__cache/kick-team-roster285/'+kind),source=TEAM_SOURCES[kind];
   const usable=x=>x&&Number.isSafeInteger(x.checkedAt)&&x.checkedAt<=now&&now-x.checkedAt<WEEK&&validRoster(kind,x.teams);
   let old;try{const hit=await cache.match(key);if(hit)old=await hit.json();}catch{}
-  const seed=INITIAL_ROSTERS[kind];if(usable(old)&&(!usable(seed)||old.checkedAt>=seed.checkedAt))return old;
-  if(usable(seed)){try{await cache.put(key,json(seed,200,'public, max-age='+Math.max(1,Math.floor((seed.checkedAt+WEEK-now)/1000))));}catch{}return seed;}
+  const seed=INITIAL_ROSTERS[kind];
+  // An internal creator lookup reuses the existing roster refresh/cache. A legacy cached roster may lack expanded link metadata.
+  if(crossOnly552&&kind==='asukkers'){
+   if(usable(old)&&Array.isArray(old.crossCandidates552))return old;
+   if(usable(seed)&&now>=CROSS_CANDIDATES_SEED552.checkedAt&&now-CROSS_CANDIDATES_SEED552.checkedAt<WEEK)return {...seed,crossCandidates552:CROSS_CANDIDATES_SEED552.items,crossCheckedAt552:CROSS_CANDIDATES_SEED552.checkedAt};
+  }else if(usable(old)&&(!usable(seed)||old.checkedAt>=seed.checkedAt))return old;
+  if(!crossOnly552&&usable(seed)){try{await cache.put(key,json(seed,200,'public, max-age='+Math.max(1,Math.floor((seed.checkedAt+WEEK-now)/1000))));}catch{}return seed;}
   if(old?.retryAt>now)return null;
   if(pending.has(kind))return pending.get(kind);
   const promise=(async()=>{try{
    const html=await read(source.url,{headers:{accept:'text/html'}},6000000),scriptUrl=teamScriptPath(kind,html),script=scriptUrl?await read(scriptUrl,{headers:{accept:'application/javascript,text/javascript'}},3000000):'';
    const teams=parseTeamRoster(kind,html,script);if(!teams)throw Error('unverified roster');
-   const result={checkedAt:now,teams};try{await cache.put(key,json(result,200,'public, max-age=604800'));}catch{}return result;
+   const result={checkedAt:now,teams,...(kind==='asukkers'?{crossCandidates552:asukkersCrossCandidates552(html),crossCheckedAt552:now}:{})};try{await cache.put(key,json(result,200,'public, max-age=604800'));}catch{}return result;
   }catch{try{await cache.put(key,json({retryAt:now+3600000},200,'public, max-age=3600'));}catch{}return null;}finally{pending.delete(kind);}})();
   pending.set(kind,promise);return promise;
  }
- const result=await Promise.all(Object.keys(TEAM_SOURCES).map(async kind=>{const data=await one(kind);return data?{kind,source:TEAM_SOURCES[kind].url,checkedAt:data.checkedAt,teams:data.teams}:null;}));
+ const result=await Promise.all((crossOnly552?['asukkers']:Object.keys(TEAM_SOURCES)).map(async kind=>{const data=await one(kind);return data?{kind,source:TEAM_SOURCES[kind].url,checkedAt:data.checkedAt,teams:data.teams,...(crossOnly552?{crossCandidates552:data.crossCandidates552||[],crossCheckedAt552:data.crossCheckedAt552||0}:{})}:null;}));
  return json({status:result.every(Boolean)?'ok':result.some(Boolean)?'partial':'unavailable',sources:result.filter(Boolean)},200,'public, max-age=300');
 }
