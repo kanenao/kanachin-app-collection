@@ -1,0 +1,48 @@
+// Official read-only NDGR state messages, no media playback, no viewer chat collection.
+// Wire schema: n-air-app/nicolive-comment-protobuf (state=4, enquete=2, Choice.per_mille=3).
+import {messageServer} from './report-comments.mjs';
+import {FESTIVAL_WATCH416,FESTIVAL_END416} from './nico-festival-results-416.mjs';
+export const SEED430=Date.parse('2026-12-27T12:33:59+09:00');
+const ANCHOR430=Date.parse('2026-12-27T12:32:45.473+09:00'),D=16000;
+const str=b=>b instanceof Uint8Array?new TextDecoder().decode(b):'',ms=(fields,b)=>{if(!(b instanceof Uint8Array))return NaN;const x=fields(b);return Number(x.get(1))*1000+Math.floor(Number(x.get(2)||0)/1e6);};
+export function decodeFestivalPoll430(chunk,fields){
+ try{if(!chunk.has(4)||!chunk.has(1))return null;const raw=fields(chunk.get(4)).get(2);if(!raw)return null;const choices=[],p=fields(raw,2,b=>{const c=fields(b);choices.push({name:str(c.get(1)).normalize('NFKC').trim(),perMille:c.has(3)?Number(c.get(3)):null});});const status=Number(p.get(3)||0);if(![1,2].includes(status)||choices.length!==2)return null;
+ const question=str(p.get(1)).normalize('NFKC').trim(),m=/^(?:第\s*(\d{1,2})\s*回戦\s*[:：]?\s*)?どちらの歌唱が良かったですか[?？]?$/.exec(question);if(!m)return null;
+ const red=choices.find(x=>x.name==='紅組'),white=choices.find(x=>x.name==='白組');if(!red||!white)return null;const at=ms(fields,fields(chunk.get(1)).get(2)),round=m[1]?Number(m[1]):null;if(!Number.isFinite(at)||round!==null&&(round<1||round>25))return null;
+ if(status===1)return {kind:'open',at,round};
+ if(!Number.isSafeInteger(red.perMille)||!Number.isSafeInteger(white.perMille)||red.perMille<0||white.perMille<0||red.perMille+white.perMille!==1000)return null;
+ return {kind:'result',at,round,redPercent:red.perMille/10,whitePercent:white.perMille/10,winner:red.perMille===white.perMille?'draw':red.perMille>white.perMille?'red':'white'};
+ }catch{return null;}
+}
+const points=r=>r<=15?1:r<25?2:6;
+export function initialPoll430(){return {cursor:SEED430,lastRound:2,lastResultAt:ANCHOR430,open:null,blocked:false,rounds:[],pending:null,lastAttempt:0,status:'waiting'};}
+export function advanceFestivalPoll430(prior,segments,known,now){
+ const p={...initialPoll430(),...prior,rounds:[...(prior?.rounds||[])]},seen=new Map(p.rounds.map(x=>[x.round,x]));let cursor=p.cursor;
+ const staticRounds=(Array.isArray(known)?known:[]).filter(x=>Number.isInteger(x?.round));
+ const knownRound=n=>staticRounds.find(x=>x.round===n);
+ for(const seg of [...segments].sort((a,b)=>a.start-b.start)){if(!seg.complete||seg.end<=cursor||seg.start>cursor+1||seg.end>now)continue;
+  for(const e of [...seg.events].sort((a,b)=>a.at-b.at)){if(e.at<=cursor||e.at>seg.end||e.at<seg.start)continue;if(e.kind==='open'){p.open=e;continue;}if(e.kind!=='result'||e.at<=p.lastResultAt)continue;
+   const exact=staticRounds.filter(r=>r.redPercent===e.redPercent&&r.whitePercent===e.whitePercent&&Math.abs(Date.parse(r.confirmedAt)-e.at)<=120000);
+   if(exact.length===1){p.lastRound=exact[0].round;p.lastResultAt=e.at;p.blocked=false;p.pending=null;p.open=null;continue;}
+   const explicit=e.round||p.open?.round||null,hasOpen=!!p.open&&p.open.at<e.at;
+   const next=explicit||(!p.blocked&&hasOpen&&e.winner!=='draw'?p.lastRound+1:null);
+   if(next&&next>=1&&next<=25&&e.winner!=='draw'&&!knownRound(next)&&!seen.has(next)){const row={round:next,winner:e.winner,points:points(next),redPercent:e.redPercent,whitePercent:e.whitePercent,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:e.at};seen.set(next,row);p.lastRound=next;p.lastResultAt=e.at;p.pending=null;p.blocked=false;}
+   else if(next&&knownRound(next)&&knownRound(next).winner===e.winner&&knownRound(next).redPercent===e.redPercent&&knownRound(next).whitePercent===e.whitePercent){p.lastRound=next;p.lastResultAt=e.at;p.pending=null;p.blocked=false;}
+   else{p.pending={redPercent:e.redPercent,whitePercent:e.whitePercent,at:e.at,winner:e.winner};p.lastResultAt=e.at;p.blocked=true;}p.open=null;
+  }cursor=Math.max(cursor,seg.end);
+ }
+ p.cursor=cursor;p.rounds=[...seen.values()].slice(0,25);p.lastAttempt=now;p.status=cursor>(prior?.cursor??SEED430)?'ok':'waiting';return p;
+}
+export async function scanFestivalPoll430(io,prior,known,now=Date.now()){
+ let p={...initialPoll430(),...prior};if(now>FESTIVAL_END416+60000)return p;
+ // Ancient gaps cannot safely identify the next round. Continue showing official unassigned votes instead.
+ if(now-p.cursor>12*60000)p={...p,cursor:now-96000,blocked:true,open:null};
+ const target=Math.min(now-20000,p.cursor+96000);if(target<=p.cursor)return {...p,lastAttempt:now};
+ const signal=AbortSignal.timeout(24000),detail=io.publicNicoDetail(await io.fetchBounded(FESTIVAL_WATCH416,{headers:{accept:'text/html'}},1600000),'lv351700250');if(!detail?.statisticsEndpoint)throw Error('public message session unavailable');
+ const view=await messageServer(io,detail.statisticsEndpoint,signal),fields=io.activityFields,segments=new Map();
+ const ats=[p.cursor+16000,p.cursor+64000].filter(t=>t<=target+16000);
+ await Promise.allSettled(ats.map(async at=>{const u=new URL(view.href);u.searchParams.set('at',String(Math.floor(at/1000)));for await(const e of io.activityFrames(u,AbortSignal.any([signal,AbortSignal.timeout(4500)]))){for(const tag of [1,3])if(e.has(tag)){const seg=fields(e.get(tag)),url=io.activityFeedUrl(str(seg.get(3))),start=ms(fields,seg.get(1)),end=ms(fields,seg.get(2));if(url&&Number.isFinite(start)&&Number.isFinite(end)&&end>p.cursor&&start<=target&&end<=now-2000)segments.set(start,{url,start,end});}if(e.has(4))break;}}));
+ const candidates=[...segments.values()].sort((a,b)=>a.start-b.start).slice(0,7),complete=[];
+ for(let i=0;i<candidates.length&&!signal.aborted;i+=2){await Promise.allSettled(candidates.slice(i,i+2).map(async seg=>{let flushed=false,states=0;const events=[];try{for await(const chunk of io.activityFrames(seg.url,AbortSignal.any([signal,AbortSignal.timeout(6500)]))){if(chunk.has(4)){states++;const e=decodeFestivalPoll430(chunk,fields);if(e)events.push(e);}if(chunk.has(5)&&Number(chunk.get(5))===0){flushed=true;break;}}}catch{}complete.push({...seg,events,complete:flushed&&states>0});}));}
+ return advanceFestivalPoll430(p,complete,known,now);
+}
