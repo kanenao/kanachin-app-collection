@@ -24,3 +24,16 @@ console.log("Unified momentum display checks passed");
 
 // Also run on Worker changes, not only on home releases: the audience estimate crosses both.
 require("./nico-audience-regression-162.cjs");
+
+import('../rankings/kick-team-roster.mjs').then(({legacyTeamReference538})=>{
+ const map=new Function("legacyTeamReference538",w.slice(w.indexOf("function enhancedHomeFrames("),w.indexOf("function homeThumbnailTarget("))+";return enhancedHomeFrames")(legacyTeamReference538);
+ const oldRow={...k,kickBroadcasterId:'123',kickTeams:['無法地帯','キッカーズ'],kickTeamSource:'参考掲載情報（公式未確認）'};
+ const input={...d,kickFetchedAt:stamp,kick:[oldRow]};
+ const result=map(input,now),ref=result.frames.kick.entries[0].kickTeamReference538;
+ assert.deepEqual(ref,{source:'legacy-home-reference',slug:'fixture',accountId:'123',observedAt:now,teams:['無法地帯'],membershipCheckedAt:null});
+ const lite=new Function(w.slice(w.indexOf("function rankingLite("),w.indexOf("// The badge join"))+";return rankingLite")();
+ assert.deepEqual(lite(result,'kick').frames.kick.entries[0].kickTeamReference538,ref);
+ assert.equal(map({...input,kickStale:true},now).frames.kick.entries[0].kickTeamReference538,undefined);
+ assert.equal(map({...input,kick:[{...oldRow,kickOfficialId:456}]},now).frames.kick.entries[0].kickTeamReference538,undefined);
+ console.log('Kick team reference relay, fresh account ID binding and lite transfer PASS');
+}).catch(e=>{console.error(e);process.exitCode=1;});
