@@ -1,14 +1,16 @@
-// Officially confirmed text results only. No music, media streams, viewer-chat estimates or invented winners.
+// Officially confirmed results only (text or supplied official result screenshot). No music, streams, viewer-chat estimates or invented winners.
 import { AWARD_NOMINATIONS389, AWARD_CATEGORIES412 } from './award-nominations.mjs';
 export const FESTIVAL_ID416='lv351700250';
 export const FESTIVAL_WATCH416='https://live.nicovideo.jp/watch/'+FESTIVAL_ID416;
 export const FESTIVAL_START416=Date.parse('2026-12-27T12:00:00+09:00');
 export const FESTIVAL_END416=Date.parse('2026-12-27T19:00:00+09:00');
 export const FESTIVAL_COVER416='https://listing-thumbnail.live.nicovideo.jp?image=prod-lv351700250/thumbnail_1793333540770.png&w=640&h=360&v=1793333540770';
-// Fill these only when an official text source explicitly confirms the result.
+// Fill these only when an official text source or provided official results screen explicitly confirms the result.
 // round 1–25, winner red/white/draw, points (winner points if stated), optional redPoints/whitePoints,
 // source official URL, confirmedAt ISO date or millisecond timestamp. Null means not published.
-export const KOUHAKU_RESULTS416=[];
+export const KOUHAKU_RESULTS416=[
+ {round:1,winner:'white',points:1,redPercent:25,whitePercent:75,sourceKind:'provided-broadcast-screen',source:FESTIVAL_WATCH416,confirmedAt:'2026-12-27T12:22:39+09:00'}
+];
 export const KOUHAKU_FINAL416=null;
 // Optional confirmed current segment, official text only: kind singing/award/intermission,
 // round, team, performer, song, category, recipient, source, confirmedAt, optional endsAt.
@@ -23,7 +25,7 @@ export function festivalSetlist416(html){const rows=[];for(const m of String(htm
 export function festivalFeed416(setlist,now=Date.now(),input={}){
  const rounds=input.rounds??KOUHAKU_RESULTS416,final=input.final===undefined?KOUHAKU_FINAL416:input.final,current=input.current===undefined?FESTIVAL_CURRENT416:input.current,years=input.years??AWARD_NOMINATIONS389,record=years.find(r=>r.year===2026),categories=AWARD_CATEGORIES412.map(r=>r[0]);
  const seen=new Set(),results=[];
- for(const r of Array.isArray(rounds)?rounds:[]){const confirmedAt=sourceAt(r,now),winner=team(r?.winner),round=r?.round;if(!confirmedAt||!winner||!Number.isInteger(round)||round<1||round>25||seen.has(round))continue;seen.add(round);let redPoints=n(r.redPoints),whitePoints=n(r.whitePoints),points=n(r.points);if(redPoints===null&&whitePoints===null&&points!==null&&winner!=='draw'){redPoints=winner==='red'?points:0;whitePoints=winner==='white'?points:0;}if(redPoints===null||whitePoints===null||winner==='red'&&redPoints<whitePoints||winner==='white'&&whitePoints<redPoints||winner==='draw'&&redPoints!==whitePoints){redPoints=null;whitePoints=null;}results.push({round,winner,redPoints,whitePoints,source:validSource(r.source),confirmedAt});}
+ for(const r of Array.isArray(rounds)?rounds:[]){const confirmedAt=sourceAt(r,now),winner=team(r?.winner),round=r?.round;if(!confirmedAt||!winner||!Number.isInteger(round)||round<1||round>25||seen.has(round))continue;seen.add(round);let redPoints=n(r.redPoints),whitePoints=n(r.whitePoints),points=n(r.points);if(redPoints===null&&whitePoints===null&&points!==null&&winner!=='draw'){redPoints=winner==='red'?points:0;whitePoints=winner==='white'?points:0;}if(redPoints===null||whitePoints===null||winner==='red'&&redPoints<whitePoints||winner==='white'&&whitePoints<redPoints||winner==='draw'&&redPoints!==whitePoints){redPoints=null;whitePoints=null;}const rp=n(r.redPercent),wp=n(r.whitePercent),validVotes=rp!==null&&wp!==null&&rp+wp===100&&(winner==='red'?rp>wp:winner==='white'?wp>rp:rp===wp);results.push({round,winner,redPoints,whitePoints,...(validVotes?{redPercent:rp,whitePercent:wp}:{}),...(r.sourceKind==='provided-broadcast-screen'?{sourceKind:r.sourceKind}:{}),source:validSource(r.source),confirmedAt});}
  results.sort((a,b)=>a.round-b.round);const scored=results.filter(r=>r.redPoints!==null&&r.whitePoints!==null),sum={redPoints:scored.reduce((a,r)=>a+r.redPoints,0),whitePoints:scored.reduce((a,r)=>a+r.whitePoints,0),scoredRounds:scored.length};
  let officialFinal=null;const finalAt=sourceAt(final,now);if(finalAt&&team(final.winner)&&n(final.redPoints)!==null&&n(final.whitePoints)!==null&&(final.winner==='red'?final.redPoints>final.whitePoints:final.winner==='white'?final.whitePoints>final.redPoints:final.redPoints===final.whitePoints))officialFinal={winner:final.winner,redPoints:final.redPoints,whitePoints:final.whitePoints,source:validSource(final.source),confirmedAt:finalAt};
  const awards=[];for(const w of Array.isArray(record?.results)?record.results:[]){const category=categories.includes(w.category)?w.category:null,name=text(w.name),source=validSource(w.source);if(!category||!name||!source||awards.some(x=>x.category===category&&x.name===name))continue;const id=/^(?:u)?([1-9]\d{0,14})$/.exec(String(w.id??''))?.[1]??null;awards.push({category,name,source,id,reason:text(w.reason,400),confirmedAt:sourceAt(w,now)});}
