@@ -1,0 +1,19 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),start=new Date(now-600000).toISOString();
+const live={status:'ok',home:true,fetchedAt:new Date(now).toISOString(),stale:false,entries:[
+ {id:'alpha',name:'配信者あ',title:'fixture A',kickOfficialId:101,viewers:250,startedAt:start},
+ {id:'beta',name:'配信者い',title:'fixture B',kickOfficialId:102,viewers:180,startedAt:start}]};
+const archive={status:'ok',retention:'no-expiry',nextCursor:null,rows:[{recordedAt:now,kind:'rank',rows:[
+ {id:'alpha',creator:'u101',name:'配信者あ',at:now,raw:250,real:180,power:90,rawRank:1,realRank:2,powerRank:2},
+ {id:'beta',creator:'u102',name:'配信者い',at:now,raw:180,real:190,power:120,rawRank:2,realRank:1,powerRank:1}]}]};
+(async()=>{const browser=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
+ const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.pathname==='/rankings/next')return route.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return route.fulfill({json:{status:'ok',frames:{nico:{...live,entries:[]},kick:live}}});if(u.pathname==='/api/kick-viewer-rank-archive')return route.fulfill({json:archive});if(['/api/kick-raid-archive','/api/kick-growth-archive','/api/kick-raid-commands'].includes(u.pathname))return route.fulfill({json:{status:'ok',rows:[],retention:'no-expiry',nextCursor:null}});return route.fulfill({json:{status:'unavailable'}});});
+ try{await page.goto('https://fixture.local/rankings/next');await page.locator('button[data-platform="kick"]').click();await page.locator('#kiNav .ki-viewer-nav502').waitFor();assert.equal(await page.locator('#kiNav .ki-viewer-nav502 button').count(),3);const center=page.locator('#kiCenter');
+ for(const [metric,title] of [['raw','同時視聴者ランキング'],['real','実質視聴者（推定）ランキング'],['power','実力視聴者（推定）ランキング']]){
+  await page.locator('[data-ki-metric="'+metric+'"]').click();await center.locator('.ki-viewer-rank-row').first().waitFor();assert.equal(await center.locator('.ki-viewer-header502 h2').innerText(),title);assert.equal(await center.locator('.ki-viewer-rank-row').count(),2);assert.equal(await center.locator('.ki-viewer-rank-row:not([data-viewer-metric="'+metric+'"])').count(),0);assert.equal(await center.locator('.ki-viewer-comparison').count(),0);for(const r of await center.locator('.ki-viewer-rank-row').all())assert.equal(await r.locator('.ki-viewer-selected').count(),1);assert.equal(await center.locator('[data-viewer-rank-tab="'+metric+'"]').getAttribute('aria-pressed'),'true');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+ await center.locator('[data-viewer-archive297]').click();const dialog=page.locator('#kick-rank-archive297');await dialog.getByText('120人',{exact:true}).waitFor();assert.equal(await dialog.getByLabel('保存履歴の指標').inputValue(),'power');assert.equal(await dialog.getByText('250人',{exact:true}).count(),0);assert.match(await dialog.innerText(),/配信者い[\s\S]*120人[\s\S]*1位[\s\S]*配信者あ[\s\S]*90人/);
+ await dialog.getByLabel('保存履歴の指標').selectOption('raw');await dialog.getByText('250人',{exact:true}).waitFor();assert.equal(await dialog.getByText('120人',{exact:true}).count(),0);await dialog.getByLabel('保存履歴の指標').selectOption('all');await dialog.getByText('120人',{exact:true}).waitFor();assert.ok(await dialog.getByText('250人',{exact:true}).count());assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));await dialog.getByRole('button',{name:'閉じる ×'}).click();assert.deepEqual(errors,[]);console.log('Independent viewer metrics and selected archive',width,'PASS');
+ }finally{await page.close();}
+ }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
