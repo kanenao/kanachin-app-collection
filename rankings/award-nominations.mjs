@@ -7,7 +7,7 @@ export const AWARD_NOMINATIONS389 = [
   {
     "year": 2026,
     "source": "https://blog.nicovideo.jp/niconews/18418",
-    "results": [{"category":"ニコ生ギフト・オブ・ザ・イヤー","name":"あかねこ。","source":"https://live.nicovideo.jp/watch/lv351700250","confirmedAt":"2026-12-27T15:41:41+09:00","sourceKind":"provided-broadcast-screen"}],
+    "results": [{"category":"ニコ生ギフト・オブ・ザ・イヤー","name":"あかねこ。","source":"https://live.nicovideo.jp/watch/lv351700250","confirmedAt":"2026-12-27T15:41:41+09:00","sourceKind":"provided-broadcast-screen"},{"category":"新人賞","name":"おんたん","source":"https://live.nicovideo.jp/watch/lv351700250","confirmedAt":"2026-12-27T15:42:56+09:00","sourceKind":"provided-broadcast-screen"},{"category":"新人賞","name":"tako","source":"https://live.nicovideo.jp/watch/lv351700250","confirmedAt":"2026-12-27T15:42:56+09:00","sourceKind":"provided-broadcast-screen"},{"category":"新人賞","name":"まめ。","source":"https://live.nicovideo.jp/watch/lv351700250","confirmedAt":"2026-12-27T15:42:56+09:00","sourceKind":"provided-broadcast-screen"}],
     "nominees": [
       {
         "name": "あーちゃん"
