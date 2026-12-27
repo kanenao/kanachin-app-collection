@@ -23,9 +23,9 @@ module.exports=async function testV23(browser){
  const script285=Object.entries({'1st':5,'2nd':4,'3rd':4,'manager':2}).flatMap(([t,n])=>Array.from({length:n},(_,i)=>fixture285(t+'_'+i,t))).join(',');
  assert.equal(parseTeamRoster('kickers',h285,script285)['キッカーズ'].length,5);assert.equal(parseTeamRoster('kickers',h285,script285.replace('kick.com/1st_0','kick.com/wrong')),null);
  assert.equal(teamScriptPath('kickers',h285),'https://kickers.tokyo/assets/index-fixture.js');
- const stamp285=Math.max(...Object.values(INITIAL_ROSTERS).map(x=>x.checkedAt))+1000,mem285=new Map();
+ const stamp285=Math.max(...Object.values(INITIAL_ROSTERS).map(x=>x.checkedAt))+1000,mem285=new Map();const oldKickers538={checkedAt:INITIAL_ROSTERS.kickers.checkedAt-1000,teams:{...INITIAL_ROSTERS.kickers.teams,'キッカーズ3':[...INITIAL_ROSTERS.kickers.teams['キッカーズ3'],'dodonchan']}};mem285.set('https://fixture.local/__cache/kick-team-roster285/kickers',new Response(JSON.stringify(oldKickers538)));
  const res285=await teamRosterResponse(new Request('https://fixture.local/api/kick-team-rosters'),{read:()=>{throw Error('weekly seed should not cause fetch')},cache:{match:async key=>mem285.get(key.url)?.clone(),put:async(key,val)=>mem285.set(key.url,val.clone())},json:(data,status=200,cc='no-store')=>new Response(JSON.stringify(data),{status,headers:{'cache-control':cc}}),now:stamp285});
- assert.equal((await res285.json()).sources.length,5);
+ const official538=await res285.json();assert.equal(official538.sources.length,5);assert.ok(!official538.sources.find(x=>x.kind==='kickers').teams['キッカーズ3'].includes('dodonchan'));assert.ok(official538.sources.find(x=>x.kind==='skippers').teams['スキッパーズ2'].includes('yutsuokundesu'));
  const avatar285=vm.runInNewContext(worker.slice(worker.indexOf('function kickAvatar285('),worker.indexOf('function homeThumbnailTarget('))+';kickAvatar285',{URL});
  const photo285='https://files.kick.com/images/user/123/profile_image/conversion/actual-medium.webp';assert.equal(avatar285(photo285,'123'),photo285);assert.equal(avatar285(photo285,'456'),'');assert.equal(avatar285(photo285.replace('files.kick.com','evil.invalid'),'123'),'');
 
