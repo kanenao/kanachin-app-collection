@@ -15,9 +15,9 @@ export function decodeFestivalPoll430(chunk,fields){
  }catch{return null;}
 }
 const points=r=>r<=15?1:r<25?2:6;
-export function initialPoll430(){return {cursor:SEED430,lastRound:2,lastResultAt:ANCHOR430,open:null,blocked:false,rounds:[],pending:null,lastAttempt:0,status:'waiting'};}
+export function initialPoll430(){return {cursor:SEED430,lastRound:2,lastResultAt:ANCHOR430,open:null,blocked:false,rounds:[],pending:null,pendingHistory:[],lastAttempt:0,status:'waiting'};}
 export function advanceFestivalPoll430(prior,segments,known,now){
- const p={...initialPoll430(),...prior,rounds:[...(prior?.rounds||[])]},seen=new Map(p.rounds.map(x=>[x.round,x]));let cursor=p.cursor;
+ const p={...initialPoll430(),...prior,rounds:[...(prior?.rounds||[])],pendingHistory:[...(prior?.pendingHistory||[])]},seen=new Map(p.rounds.map(x=>[x.round,x]));let cursor=p.cursor;
  const staticRounds=(Array.isArray(known)?known:[]).filter(x=>Number.isInteger(x?.round));
  const knownRound=n=>staticRounds.find(x=>x.round===n);
  for(const seg of [...segments].sort((a,b)=>a.start-b.start)){if(!seg.complete||seg.end<=cursor||seg.start>cursor+1||seg.end>now)continue;
@@ -28,7 +28,7 @@ export function advanceFestivalPoll430(prior,segments,known,now){
    const next=explicit||(!p.blocked&&hasOpen&&e.winner!=='draw'?p.lastRound+1:null);
    if(next&&next>=1&&next<=25&&e.winner!=='draw'&&!knownRound(next)&&!seen.has(next)){const row={round:next,winner:e.winner,points:points(next),redPercent:e.redPercent,whitePercent:e.whitePercent,sourceKind:'official-poll-state',source:FESTIVAL_WATCH416,confirmedAt:e.at};seen.set(next,row);p.lastRound=next;p.lastResultAt=e.at;p.pending=null;p.blocked=false;}
    else if(next&&knownRound(next)&&knownRound(next).winner===e.winner&&knownRound(next).redPercent===e.redPercent&&knownRound(next).whitePercent===e.whitePercent){p.lastRound=next;p.lastResultAt=e.at;p.pending=null;p.blocked=false;}
-   else{p.pending={redPercent:e.redPercent,whitePercent:e.whitePercent,at:e.at,winner:e.winner};p.lastResultAt=e.at;p.blocked=true;}p.open=null;
+   else{p.pending={redPercent:e.redPercent,whitePercent:e.whitePercent,at:e.at,winner:e.winner};p.pendingHistory=[...new Map([...p.pendingHistory,p.pending].map(x=>[x.at,x])).values()].slice(-25);p.lastResultAt=e.at;p.blocked=true;}p.open=null;
   }cursor=Math.max(cursor,seg.end);
  }
  p.cursor=cursor;p.rounds=[...seen.values()].slice(0,25);p.lastAttempt=now;p.status=cursor>(prior?.cursor??SEED430)?'ok':'waiting';return p;
@@ -46,5 +46,5 @@ export async function scanFestivalPoll430(io,prior,known,now=Date.now()){
  await Promise.allSettled(ats.map(async at=>{const u=new URL(view.href);u.searchParams.set('at',String(Math.floor(at/1000)));for await(const e of io.activityFrames(u,AbortSignal.any([signal,AbortSignal.timeout(4500)]))){if(e.has(2)){const back=fields(e.get(2)),snap=back.get(3),at=ms(fields,back.get(1));if(snap&&Number.isFinite(at)){const url=io.activityFeedUrl(str(fields(snap).get(1)));if(url)snapshots.set(at,url);}}for(const tag of [1,3])if(e.has(tag)){const seg=fields(e.get(tag)),url=io.activityFeedUrl(str(seg.get(3))),start=ms(fields,seg.get(1)),end=ms(fields,seg.get(2));if(url&&Number.isFinite(start)&&Number.isFinite(end)&&end>p.cursor&&(start<=target||start>=now-100000)&&end<=now-2000)segments.set(start,{url,start,end});}if(e.has(4))break;}}));
  const all=[...segments.values()].sort((a,b)=>a.start-b.start),head=all.filter(x=>x.start>=now-100000).slice(-3),candidates=[...new Map([...all.slice(0,5),...head].map(x=>[x.start,x])).values()],complete=[];
  for(let i=0;i<candidates.length&&!signal.aborted;i+=2){await Promise.allSettled(candidates.slice(i,i+2).map(async seg=>{complete.push(await readFestivalSegment430(io,seg,AbortSignal.any([signal,AbortSignal.timeout(6500)])));}));}
- const next=advanceFestivalPoll430(p,complete,known,now);const snapEvents=[];if(!signal.aborted){for(const [at,url] of [...snapshots.entries()].sort((a,b)=>b[0]-a[0]).slice(0,2)){try{for await(const c of io.activityFrames(url,AbortSignal.any([signal,AbortSignal.timeout(4000)]))){const e=decodeFestivalPoll430(c,fields);if(e?.kind==='result'&&e.at<=at+1000)snapEvents.push(e);}}catch{}}}const unassigned=[...complete.filter(x=>x.complete&&x.end>next.cursor).flatMap(x=>x.events),...snapEvents].filter(e=>e.kind==='result'&&e.at>next.lastResultAt).sort((a,b)=>b.at-a.at)[0];if(unassigned&&(!next.pending||unassigned.at>next.pending.at))next.pending={redPercent:unassigned.redPercent,whitePercent:unassigned.whitePercent,at:unassigned.at,winner:unassigned.winner};return next;
+ const next=advanceFestivalPoll430(p,complete,known,now);const snapEvents=[];if(!signal.aborted){for(const [at,url] of [...snapshots.entries()].sort((a,b)=>b[0]-a[0]).slice(0,2)){try{for await(const c of io.activityFrames(url,AbortSignal.any([signal,AbortSignal.timeout(4000)]))){const e=decodeFestivalPoll430(c,fields);if(e?.kind==='result'&&e.at<=at+1000)snapEvents.push(e);}}catch{}}}const unassigned=[...complete.filter(x=>x.complete&&x.end>next.cursor).flatMap(x=>x.events),...snapEvents].filter(e=>e.kind==='result'&&e.at>next.lastResultAt).sort((a,b)=>b.at-a.at)[0];if(unassigned){const row={redPercent:unassigned.redPercent,whitePercent:unassigned.whitePercent,at:unassigned.at,winner:unassigned.winner};next.pendingHistory=[...new Map([...(next.pendingHistory||[]),row].map(x=>[x.at,x])).values()].slice(-25);if(!next.pending||unassigned.at>next.pending.at)next.pending=row;}return next;
 }
