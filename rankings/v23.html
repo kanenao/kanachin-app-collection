@@ -1711,6 +1711,15 @@ body[data-ranking-metric="followers"] #rows.follower-center600>li.follower-cente
 #rows.follower-center600 li[data-position="3"] .tv-position{background:#985a40}
 @media(max-width:480px){body[data-ranking-metric="followers"] #rows.follower-center600>li.follower-center-row600{grid-template-columns:33px minmax(0,1fr) minmax(64px,auto)!important;gap:3px!important}#rows.follower-center600 .tv-position{font-size:12px}#rows.follower-center600 .tv-name{padding:3px}#rows.follower-center600 .tv-value{font-size:13px;padding:3px}#rows.follower-center600 .side-identity>a{font-size:12px}#rows.follower-center600 .side-identity .account-icon{width:24px;height:24px}#rows.follower-center600 .favorite-actions594 button{font-size:10px;padding:3px 4px}}
 </style><style>
+body[data-platform="nico"][data-ranking-metric="followers"] #rows.follower-center600>li[data-follower-live608="true"],body[data-platform="kick"][data-ranking-metric="followers"] #rows.follower-center600>li[data-follower-live608="true"]{border-left:4px solid #bd1e35!important;border-color:#e2afb7;box-shadow:0 1px 3px #9a123111}
+body[data-platform="nico"] #rows.follower-center600>li[data-follower-live608="true"] .tv-name{background:#edf5ff}
+body[data-platform="kick"] #rows.follower-center600>li[data-follower-live608="true"] .tv-name{background:#edf9ef}
+#rows.follower-center600 .follower-live608{display:inline-flex;align-items:center;flex:none;max-width:100%;background:#b51e32;color:#fff;padding:3px 7px;border-radius:4px;font-size:12px;font-weight:900;line-height:1.25;white-space:nowrap;letter-spacing:.01em}
+#rows.follower-center600 .follower-watch608{display:inline-block;justify-self:start;background:#fff;border:1px solid #b51e32;border-radius:5px;color:#9f1730;padding:4px 7px;font-size:12px;font-weight:850;line-height:1.4;text-decoration:none;max-width:100%;overflow-wrap:anywhere}
+#rows.follower-center600 .follower-watch608:hover{text-decoration:underline}#rows.follower-center600 .follower-watch608:focus-visible{outline:3px solid #155da6;outline-offset:2px}
+#rows.follower-center600 .follower-not-live608{color:#526477;font-weight:700}
+@media(max-width:480px){#rows.follower-center600 .follower-live608{font-size:10px;padding:3px 5px}#rows.follower-center600 .follower-watch608{font-size:11px;padding:3px 5px}}
+</style><style>
 .edition-source600{display:grid;gap:5px;margin:12px 0;padding:10px 13px;border-left:3px solid currentColor;background:#f2f7fc;color:#21557a;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 body[data-platform=kick] .edition-source600{color:#125634;background:#effaf2}
 .edition-lead600{margin:14px 0;font-size:clamp(16px,2vw,19px);line-height:1.85;overflow-wrap:anywhere}
@@ -4809,7 +4818,10 @@ function compactFollower600(x,p,now,f,tag,team){
  const r=x.r,b=x.followerRow600,li=el('li',null,'follower-center-row600'),scoped=tag!=='all'||team!=='all',rank=scoped?x.displayRank:b.rank,fresh=validFrame(f,now)&&!staleFrame(f,now)&&!f.fromSnapshot&&!r.held&&!r.stale&&r.live!==false;
  li.dataset.compareId388=r.id;li.dataset.position=String(rank);li.dataset.followerAccount600=b.id;
  const position=el('strong',rank+'位','tv-position'),who=el('div',null,'tv-name'),name=el('a',b.name);name.href=creatorHref292(p,r)||b.url;
- const identity=sideIdentity(b,name,p);who.append(identity);if(fresh){const live=el('span','LIVE','event-live368');live.setAttribute('aria-label','現在配信中・最新取得');identity.append(live);}
+ const identity=sideIdentity(b,name,p);who.append(identity);const urls=siteWatchUrls347(p,r.id);
+ if(fresh&&urls){li.dataset.followerLive608='true';const live=el('span','● LIVE 配信中','follower-live608');live.setAttribute('aria-label','現在配信中・最新取得を確認');identity.append(live);
+  const watch=el('a','▶ 公式放送を見る ↗','follower-watch608');watch.href=urls.official;watch.target='_blank';watch.rel='noopener noreferrer';watch.setAttribute('aria-label',b.name+'の現在の公式放送を見る（別タブ）');who.append(watch);
+ }else who.append(el('small','配信状態未確認','follower-not-live608'));
  if(scoped)who.append(el('small','全体 '+b.rank+'位'));
  const status=el('small',(b.retained||!followerData.get(p)?.fresh||now-b.at>1800000?'前回取得 ／ ':'')+'観測 '+editorialTime(b.at)+' JST');who.append(status);
  const actions=el('div',null,'profile-favorite597 follower-actions600'),official=el('a','公式プロフィール ↗');official.href=b.url;official.target='_blank';official.rel='noopener noreferrer';actions.append(official,favoriteButton(r.id));who.append(actions);
