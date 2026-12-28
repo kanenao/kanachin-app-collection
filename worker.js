@@ -12,6 +12,7 @@ import {saveCreatorDirectory307,migrateCreatorDirectory307,searchCreatorDirector
 import creatorSearchHtml307 from "./rankings/creator-search.html";
 import {listenerGiftQuery375,listenerGiftPublic375,listenerGiftDetailPublic377} from "./rankings/listener-gifts-public.mjs";
 import {annualBounds627,annualSupportPublic627} from "./rankings/annual-support-627.mjs";
+import {annualRankingQuery130,annualRankingPublic130} from "./rankings/annual-ranking-130.mjs";
 import {historicalGiftBatch304,dailyGiftRecords304,giftSummaryRecords304,saveGiftDetails304,readGiftDetails304,validGiftDetailCursor304,validGiftKind304} from "./rankings/creator-gift-archive.mjs";
 import {collectCreatorGifts302,saveCreatorGifts302,readCreatorGifts302,validGiftCursor302} from "./rankings/creator-gifts.mjs";
 import {extraPrograms,savePrograms,restorePrograms} from "./rankings/ai-backup.mjs";
@@ -3178,7 +3179,7 @@ const HOME_ARCHIVE_PRIMARY308=true;
 // Listener totals can take longer following a home server restart/disk backlog.
 // Keep the existing bounded relay/cache and coalesce identical requests.
 const listenerRelayPending411=new Map();
-function listenerRelayTimeout411(path){return path==='listener-gifts'||path==='listener-gifts-detail'?20000:path==='nico-annual-support'?12000:7000;}
+function listenerRelayTimeout411(path){return path==='listener-gifts'||path==='listener-gifts-detail'?20000:(path==='nico-annual-support'||path==='annual-ranking')?12000:7000;}
 async function listenerHomeRelay411(request,path,params){
  const key=new URL(request.url).origin+'|'+path+'|'+params.toString();
  if(!listenerRelayPending411.has(key)){
@@ -3389,6 +3390,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   }
  });
  if(url.pathname==='/api/listener-gifts-detail'){const token=url.searchParams.get('token')||'',page=Number(url.searchParams.get('page')||'1');if(request.method!=='GET'||!/^[a-f0-9]{32}$/.test(token)||!Number.isSafeInteger(page)||page<1||page>10000)return json({status:'error',rows:[]},request.method==='GET'?400:405);const home=await listenerHomeRelay411(request,'listener-gifts-detail',new URLSearchParams({token,page:String(page)}));if(!home)return json({status:'unavailable',rows:[]},200,'no-store');try{return json(listenerGiftDetailPublic377(await home.json(),page),200,'no-store');}catch{return json({status:'unavailable',rows:[]},200,'no-store');}}
+ if(url.pathname==='/api/annual-ranking'){const now=Date.now(),q=annualRankingQuery130(url.searchParams,now);if(request.method!=='GET'||!q)return json({status:'error',rows:[]},request.method==='GET'?400:405,'no-store');let d=null;try{const params=new URLSearchParams(Object.fromEntries(Object.entries(q).map(([k,v])=>[k,String(v)]))),r=await relayHomeArchive308(request,'annual-ranking',params);if(r)d=await r.json();}catch{}return json(annualRankingPublic130(d,q,now),200,'no-store');}
  if(url.pathname==='/api/nico-annual-support'){const raw=url.searchParams.get('year')||'',year=Number(raw),now=Date.now();if(request.method!=='GET'||url.searchParams.get('platform')!=='nico'||url.searchParams.getAll('year').length!==1||!/^\d{4}$/.test(raw)||!annualBounds627(year,now))return json({status:'error',rows:[]},request.method==='GET'?400:405,'no-store');let d=null;try{const r=await relayHomeArchive308(request,'nico-annual-support',new URLSearchParams({platform:'nico',year:String(year)}));if(r)d=await r.json();}catch{}return json(annualSupportPublic627(d,year,now),200,'no-store');}
  if(url.pathname==='/api/listener-gifts'){const q=listenerGiftQuery375(url);if(request.method!=='GET'||!q)return json({status:'error',rows:[]},request.method==='GET'?400:405);return listenerPublicFast574(request,q,ctx);}
  if(['/api/gift-usage','/api/gift-usage-detail'].includes(url.pathname)){const platform=url.searchParams.get('platform'),detail=url.pathname.endsWith('-detail'),name=url.searchParams.get('name')||'',sort=url.searchParams.get('sort')||'count',page=Number(url.searchParams.get('page')||'1'),creatorPage=Number(url.searchParams.get('creatorPage')||'1'),programPage=Number(url.searchParams.get('programPage')||'1');if(request.method!=='GET'||!['nico','kick'].includes(platform)||(!detail&&!['count','points'].includes(sort))||detail&&(!name.trim()||name.length>100||/[\u0000-\u001f\u007f]/.test(name))||![page,creatorPage,programPage].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=10000))return json({status:'error',rows:[],recent:[]},400,'no-store');const params=new URLSearchParams(detail?{platform,name,creatorPage:String(creatorPage),programPage:String(programPage)}:{platform,sort,page:String(page)});const r=await relayHomeArchive308(request,detail?'gift-usage-detail':'gift-usage',params);return r||json({status:'unavailable',platform,rows:[],recent:[]},200,'no-store');}
