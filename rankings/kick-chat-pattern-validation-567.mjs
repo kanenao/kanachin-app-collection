@@ -6,7 +6,7 @@ export function validKickChatPattern567(x,start,now){
 }
 
 export function validKickChatCoverage588(x,start,now){
- const pending=['session-unconfirmed','warming','capacity','few-messages','few-participants'],observed=['pattern','no-pattern','limited'];
+ const pending=['session-unconfirmed','warming','capacity','few-messages','few-participants','filter-time','filter-anonymity','filter-id','filter-mixed','receipt-path-insufficient'],observed=['pattern','no-pattern','limited'];
  if(x?.model!=='group-coverage-588'||x.source!=='signed-webhook'||x.start!==start||!Number.isSafeInteger(start)||start<=0||!Number.isSafeInteger(x.at)||x.at<start||x.at>now||now-x.at>60000||x.seconds!==60)return null;
  if(pending.includes(x.reason)){if(x.repeat!=='unknown'||x.burst!=='unknown')return null;}
  else if(x.at<start+60000||!observed.includes(x.burst)||!(x.reason==='ready'&&observed.includes(x.repeat)||x.reason==='partial-text'&&x.repeat==='short-text-insufficient'))return null;
