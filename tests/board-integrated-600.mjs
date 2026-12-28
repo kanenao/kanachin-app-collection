@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import cp from 'node:child_process';
+import crypto from 'node:crypto';
+import {createRequire} from 'node:module';
+import {boardApi600} from '../rankings/board-relay-600.mjs';
+const require=createRequire(import.meta.url),{embedBoard600}=require('../tools/embed-board-home-600.cjs');
+const source=process.env.BOARD600_BASE||'live-ranking-updates/v1.0.0.json',baseDir=path.resolve(process.env.BOARD600_ORIGINAL||'live-ranking-server-v0.4.7');
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'board-integrated-')),root=path.join(tmp,'base'),data=path.join(tmp,'data');
+fs.cpSync(baseDir,root,{recursive:true,filter:p=>!p.split(path.sep).includes('.updates')});
+const u=require(path.join(root,'updater.cjs')),original=JSON.parse(fs.readFileSync(source,'utf8')),next=embedBoard600(original,fs.readFileSync('rankings/board-home-600.cjs','utf8'));
+assert.deepEqual(Object.keys(next.files),Object.keys(original.files));
+for(const k of Object.keys(next.files))if(k!=='live-stats.cjs')assert.equal(next.files[k],original.files[k]);
+const raw=Buffer.from(JSON.stringify(next)+'\n'),m={version:next.version,sha256:crypto.createHash('sha256').update(raw).digest('hex')},stage=u.codeDir(root,m.version);
+fs.mkdirSync(stage,{recursive:true});fs.mkdirSync(data,{recursive:true});for(const [k,v] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(stage,k),v);u.testFiles(stage);
+const secret='offline-test-board-link-key-not-real-secret',port=Number(process.env.BOARD600_PORT||31529),local='http://127.0.0.1:'+port,origin='https://board.test';
+let app;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function start(enabled){
+ const env={...process.env,RANKING_PORT:String(port),RANKING_OFFLINE_TEST:'1',RANKING_DATA_DIR:data,RANKING_BOARD_ENABLED:enabled?'1':'0',BOARD_HOME_LINK_SECRET:secret};delete env.KICK_CLIENT_ID;delete env.KICK_CLIENT_SECRET;
+ app=cp.spawn(process.execPath,[path.join(stage,'server.cjs')],{cwd:stage,env,stdio:['ignore','ignore','pipe']});let error='';app.stderr.on('data',d=>error+=d);
+ for(let i=0;i<80;i++){try{const r=await fetch(local+'/health?summary=1');assert.equal((await r.json()).mode,'hybrid-v'+next.version);assert.equal((await fetch(local+'/api/rankings/compact')).status,200);return}catch(e){if(app.exitCode!=null)throw Error(error||e.message);await sleep(200)}}
+ throw Error('home not ready: '+error);
+}
+async function stop(){if(!app)return;if(app.exitCode==null){app.kill();await new Promise(r=>app.once('close',r))}app=null;}
+let admin=false;
+const cfg={enabled:true,homeOrigin:'https://home.test',secret,adminAuthorized:async()=>admin,fetcher:(_url,opt)=>fetch(local+'/api/internal/board-v1',opt)};
+const get=(p,headers={})=>boardApi600(new Request(origin+'/api/board/'+p,{headers}),cfg);
+const post=(p,v,headers)=>boardApi600(new Request(origin+'/api/board/'+p,{method:'POST',headers:{'content-type':'application/json','origin':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.3',...headers},body:JSON.stringify(v)}),cfg);
+try{
+ await start(false);assert.equal((await get('health')).status,503);assert.ok(!fs.existsSync(path.join(data,'board-v1.sqlite')));await stop();
+ await start(true);assert.equal((await get('health')).status,200);
+ assert.equal((await fetch(local+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401);
+ const session=await get('session'),cookie=session.headers.get('set-cookie').split(';')[0],csrf=(await session.json()).csrf,headers={cookie,'x-board-csrf':csrf};
+ assert.equal((await post('new',{category:'nico',title:'実サーバー検証',body:'匿名のテスト投稿'},headers)).status,200);assert.equal((await (await get('list')).json()).threads.length,0);
+ admin=true;const pending=await (await get('admin')).json();assert.equal(pending.pending.length,1);assert.equal((await post('admin',{action:'approve',id:pending.pending[0].id},headers)).status,200);
+ assert.equal((await (await get('list')).json()).threads.length,1);assert.ok(fs.existsSync(path.join(data,'board-v1.sqlite')));
+ await stop();await start(true);assert.equal((await (await get('list')).json()).threads.length,1);assert.equal((await fetch(local+'/api/rankings/compact')).status,200);
+ console.log('board integrated into exact original home updater fixture: disabled, signed access, moderation, restart persistence, ranking health PASS');
+}finally{await stop();fs.rmSync(tmp,{recursive:true,force:true})}
