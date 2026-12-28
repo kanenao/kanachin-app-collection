@@ -1,0 +1,20 @@
+name: Walking route JMA weather
+on:
+  pull_request:
+    paths: ['rankings/walking-weather-595.mjs','rankings/v23.html','rankings/kick-walking-2026.html','worker.js','tests/walking-weather-595.mjs','tests/kick-walking-418.cjs','.github/workflows/kick-walking-weather-595.yml']
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --input-type=module --check < worker.js
+      - run: node tests/walking-weather-595.mjs
+      - run: npm install --no-save playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node -e 'const {chromium}=require("playwright");(async()=>{const browser=await chromium.launch({headless:true});try{await require("./tests/kick-walking-418.cjs")(browser)}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})'
