@@ -51,11 +51,13 @@ export async function reportComments(session,io,{viewer=false}={}){
    if(!items.length||!next||next.length>512||/[\x00-\x20\x7f]/.test(next)||next===cursor||visited.has(next))break;visited.add(cursor);cursor=next;
   }
  }else{
-  const detail=io.publicNicoDetail(await io.fetchBounded('https://live.nicovideo.jp/watch/'+id),id);
-  if(!detail?.statisticsEndpoint)throw Error('no public session');
-  if(viewer&&(!Number.isFinite(Date.parse(detail.startedAt))||Math.abs(Date.parse(detail.startedAt)-start)>1000))throw Error('stream identity mismatch');
-  const signal=AbortSignal.timeout(18000),feed=await messageServer(io,detail.statisticsEndpoint,signal);
-  await readNicoSample(io,feed,signal,rows,from,to,limit);
+  const known=session.nicoIdentity611,age=Date.now()-Number(known?.verifiedAt);let endpoint=null;
+  if(viewer&&known?.id===id&&known.start===start&&age>=0&&age<30000)try{const u=new URL(known.endpoint);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&/^([a-z0-9-]+\.)*live2\.nicovideo\.jp$/i.test(u.hostname)&&/^\/(?:unama\/)?wsapi\/v2\/watch\/\d+\/?$/.test(u.pathname))endpoint=u.href;}catch{}
+  if(!endpoint){const detail=io.publicNicoDetail(await io.fetchBounded('https://live.nicovideo.jp/watch/'+id),id);
+   if(!detail?.statisticsEndpoint)throw Error('no public session');
+   if(viewer&&(!Number.isFinite(Date.parse(detail.startedAt))||Math.abs(Date.parse(detail.startedAt)-start)>1000))throw Error('stream identity mismatch');endpoint=detail.statisticsEndpoint;}
+  const signal=AbortSignal.timeout(18000),feed=await messageServer(io,endpoint,signal);
+  await readNicoSample(io,feed,signal,rows,from,to,limit,{viewer});if(viewer)to=Math.max(to,Date.now());
  }
  return recentComments(rows,Math.max(from,start),to,{limit,viewer});
  }catch(e){rateError(e);throw e;}
@@ -88,21 +90,21 @@ export async function messageServer(io,endpoint,signal){
   try{ws.accept();ws.send(JSON.stringify(io.watchStartRequest()));}catch{finish();}
  });
 }
-export async function readNicoSample(io,view,signal,rows,from,to=Date.now(),limit=10){
+export async function readNicoSample(io,view,signal,rows,from,to=Date.now(),limit=10,{viewer=false}={}){
  const fields=io.activityFields,stamp=b=>b instanceof Uint8Array?Number(fields(b).get(1))*1000:NaN,decodeUrl=b=>io.activityFeedUrl(decode(b));
- const parse=chunk=>{const meta=chunk.get(1),raw=chunk.get(2);if(!meta||!raw)return;const at=stamp(fields(meta).get(2)),msg=fields(raw),chat=msg.get(1)||msg.get(20);if(chat&&at>=from&&at<=to&&rows.length<1200)rows.push({at,body:decode(fields(chat).get(1))});};
+ const parse=chunk=>{const meta=chunk.get(1),raw=chunk.get(2);if(!meta||!raw)return;const at=stamp(fields(meta).get(2)),msg=fields(raw),chat=msg.get(1)||msg.get(20);if(chat&&at>=from&&at<=(viewer?Math.max(to,Date.now()):to)&&rows.length<1200)rows.push({at,body:decode(fields(chat).get(1))});};
  const segments=new Map(),backs=new Map(),seen=new Set();let cursor=null,readOk=false;
  const readView=async at=>{
   const u=new URL(view.href);u.searchParams.set('at',String(at));
   try{for await(const e of io.activityFrames(u,AbortSignal.any([signal,AbortSignal.timeout(3500)]))){
-   for(const tag of [1,3])if(e.has(tag)){const seg=fields(e.get(tag)),url=decodeUrl(seg.get(3)),start=stamp(seg.get(1)),end=stamp(seg.get(2));if(url&&Number.isFinite(end)&&end>=from&&(!Number.isFinite(start)||start<=to)&&end<=Date.now()+120000)segments.set(url.href,{url,start,end});}
+   for(const tag of [1,3])if(e.has(tag)){const seg=fields(e.get(tag)),url=decodeUrl(seg.get(3)),start=stamp(seg.get(1)),end=stamp(seg.get(2));if(url&&Number.isFinite(end)&&end>=from&&(!Number.isFinite(start)||start<=(viewer?Math.max(to,Date.now()):to))&&end<=Date.now()+120000)segments.set(url.href,{url,start,end});}
    if(e.has(2)){const tail=fields(e.get(2)),end=stamp(tail.get(1));let url=null;try{if(tail.has(2))url=decodeUrl(fields(tail.get(2)).get(1));}catch{}if(url&&Number.isFinite(end)&&end>=from&&end<=Date.now()+5000)backs.set(url.href,{end,url});}
    if(e.has(4)){cursor=Number(fields(e.get(4)).get(1));break;}if(segments.size>=8)break;
   }}catch(e){rateError(e);if(signal.aborted&&!segments.size&&!backs.size)throw e;}
  };
- const readSegments=async()=>{for(const {url} of [...segments.values()].sort((a,b)=>b.end-a.end).filter(x=>!seen.has(x.url.href)).slice(0,3)){if(signal.aborted)break;seen.add(url.href);try{for await(const chunk of io.activityFrames(url,signal))parse(chunk);readOk=true;}catch(e){rateError(e);}}};
+ const readSegments=async()=>{for(const {url} of [...segments.values()].sort((a,b)=>b.end-a.end).filter(x=>!seen.has(x.url.href)).slice(0,3)){if(signal.aborted)break;seen.add(url.href);try{for await(const chunk of io.activityFrames(url,signal)){parse(chunk);if(viewer&&rows.length>=limit)break;}readOk=true;if(viewer&&rows.length)break;}catch(e){rateError(e);}}};
  await readView('now');await readSegments();
- if(rows.length<limit&&!signal.aborted){for(const {url} of [...backs.values()].sort((a,b)=>b.end-a.end).slice(0,1)){let next=url;for(let i=0;i<2&&next&&!signal.aborted&&rows.length<limit;i++){if(seen.has(next.href))break;seen.add(next.href);let oldest=Infinity;try{const packet=fields(await io.activityBytes(next,signal),1,b=>{const chunk=fields(b);if(chunk.has(1)){const at=stamp(fields(chunk.get(1)).get(2));if(Number.isFinite(at))oldest=Math.min(oldest,at);}parse(chunk);});readOk=true;if(oldest<=from||!packet.has(2))break;next=decodeUrl(fields(packet.get(2)).get(1));}catch(e){rateError(e);break;}}}}
- if(rows.length<limit&&!signal.aborted){const at=Math.floor(from/1000),now=Math.floor(Date.now()/1000);if(Number.isSafeInteger(at)&&at>=now-900&&at<=now+2){await readView(at);await readSegments();}if(!readOk&&!segments.size&&Number.isSafeInteger(cursor)&&cursor>=now-900&&cursor<=now+2&&!signal.aborted){await readView(cursor);await readSegments();}}
+ if(rows.length<(viewer?1:limit)&&!signal.aborted){for(const {url} of [...backs.values()].sort((a,b)=>b.end-a.end).slice(0,1)){let next=url;for(let i=0;i<2&&next&&!signal.aborted&&rows.length<limit;i++){if(seen.has(next.href))break;seen.add(next.href);let oldest=Infinity;try{const packet=fields(await io.activityBytes(next,signal),1,b=>{const chunk=fields(b);if(chunk.has(1)){const at=stamp(fields(chunk.get(1)).get(2));if(Number.isFinite(at))oldest=Math.min(oldest,at);}parse(chunk);});readOk=true;if(oldest<=from||!packet.has(2))break;next=decodeUrl(fields(packet.get(2)).get(1));}catch(e){rateError(e);break;}}}}
+ if(rows.length<(viewer?1:limit)&&!signal.aborted){const at=Math.floor(from/1000),now=Math.floor(Date.now()/1000);if(Number.isSafeInteger(at)&&at>=now-900&&at<=now+2){await readView(at);await readSegments();}if(!readOk&&!segments.size&&Number.isSafeInteger(cursor)&&cursor>=now-900&&cursor<=now+2&&!signal.aborted){await readView(cursor);await readSegments();}}
  if(!readOk&&!rows.length)throw Error('comment feed unavailable');
 }
