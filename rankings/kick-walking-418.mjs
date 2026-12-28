@@ -1,6 +1,6 @@
 // Organizer-announced progress of a public event. No route surveillance, location from images, or private data.
 export const WALK_START418=Date.parse('2026-12-31T12:00:00+09:00');
-export const WALK_END418=Date.parse('2027-01-01T23:59:00+09:00');
+export const WALK_END418=Date.parse('2027-01-02T00:00:00+09:00');
 export const WALK_SOURCE418='https://x.com/kubotayokoyama/status/2133457929227653199';
 export const WALK_CHANNEL418='https://kick.com/yokoyamamidori';
 export const WALK_TEAM439='https://kickers.tokyo/news/122';
@@ -20,6 +20,6 @@ function ts(v){return typeof v==='number'?v:Date.parse(v||'');}
 const label={started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
 export function walkingFeed418(now=Date.now(),updates=WALK_UPDATES418){
  const rows=[],seen=new Set();for(const r of Array.isArray(updates)?updates:[]){const source=validSource418(r?.source),reportedAt=ts(r?.reportedAt),confirmedAt=ts(r?.confirmedAt),stage=r?.stage,summary=typeof r?.summary==='string'?r.summary.trim():'';if(!source||!stages.has(stage)||!Number.isFinite(reportedAt)||!Number.isFinite(confirmedAt)||reportedAt>now+30000||confirmedAt>now+30000||confirmedAt<reportedAt||reportedAt<Date.parse('2026-12-17T00:00:00+09:00')||!summary||summary.length>180||/[\x00-\x1f\x7f]/u.test(summary)||seen.has(source+'|'+reportedAt+'|'+stage))continue;seen.add(source+'|'+reportedAt+'|'+stage);rows.push({stage,label:label[stage],area:areas.has(r.area)?r.area:null,summary,source,reportedAt,confirmedAt});}
- rows.sort((a,b)=>b.reportedAt-a.reportedAt||b.confirmedAt-a.confirmedAt);const latest=rows[0]??null;let state=now<WALK_START418?'開催予定':now>WALK_END418?'予定期間終了・公式結果未確認':'予定期間中・公式進行確認待ち';if(latest)state=latest.label;
+ rows.sort((a,b)=>b.reportedAt-a.reportedAt||b.confirmedAt-a.confirmedAt);const latest=rows[0]??null;let state=now<WALK_START418?'開催予定':now>=WALK_END418?'予定期間終了・公式結果未確認':'予定期間中・公式進行確認待ち';if(latest)state=latest.label;
  return {status:'ok',title:'地獄の極寒ニートウォーキング',start:WALK_START418,end:WALK_END418,state,source:WALK_SOURCE418,channel:WALK_CHANNEL418,teamSource:WALK_TEAM439,map:WALK_MAP439,route:WALK_ROUTE439,participants:WALK_PARTICIPANTS439,participantStatus:'その他の参加配信者は正式発表待ち',latest,updates:rows.slice(0,60),totalUpdates:rows.length};
 }
