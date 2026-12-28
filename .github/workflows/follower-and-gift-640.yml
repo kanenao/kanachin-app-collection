@@ -1,0 +1,27 @@
+name: Follower full list and Nico gift podium 640
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'tests/follower-more-640.cjs'
+      - 'tests/nico-program-gift-top-640.cjs'
+      - '.github/workflows/follower-and-gift-640.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'tests/follower-more-640.cjs'
+      - 'tests/nico-program-gift-top-640.cjs'
+      - '.github/workflows/follower-and-gift-640.yml'
+jobs:
+  regressions:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/follower640 playwright@1.56.1
+      - run: /tmp/follower640/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/follower640/node_modules node tests/follower-more-640.cjs
+      - run: NODE_PATH=/tmp/follower640/node_modules node tests/nico-program-gift-top-640.cjs
