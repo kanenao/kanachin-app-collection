@@ -44,7 +44,7 @@ export function parseKickFollowerPage(html,slug,now=Date.now()){
   }
   try{const q=JSON.parse(stream.slice(i,end)),d=q.state?.data;if(d?.slug===slug&&d.is_reserved!==true&&d.is_banned!==true&&validCount(d.followers_count)&&Number.isSafeInteger(d.id)&&d.id>0){values.add(d.followers_count);identities.add(d.id);try{const u=new URL(d.user?.profile_pic),m=/^\/images\/user\/([1-9]\d{0,14})\/profile_image\/(?:conversion\/)?[a-z0-9_-]{1,160}\.(?:webp|png|jpe?g)$/i.exec(u.pathname);if(u.origin==='https://files.kick.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&m)accountIds552.add(m[1]);}catch{}const social=profileSocials366(d.user);if(social!==null)socials.set(JSON.stringify(social),social);}}catch{}
  }
- return values.size===1&&identities.size===1?{slug,count:[...values][0],checkedAt:now,source:'Kick公式チャンネルページ',identityChecked552:true,...(accountIds552.size===1?{accountId:[...accountIds552][0]}:{}),...(socials.size===1?{socials:[...socials.values()][0]}:{})}:null;
+ return values.size===1&&identities.size===1?{slug,count:[...values][0],checkedAt:now,source:'Kick公式チャンネルページ',identityChecked552:true,channelId:String([...identities][0]),...(accountIds552.size===1?{accountId:[...accountIds552][0]}:{}),...(socials.size===1?{socials:[...socials.values()][0]}:{})}:null;
 }
 export async function kickFollowersResponse(request,{read,cache,json,clock=Date.now,needAccountId552=false}){
  if(request.method!=='GET')return json({status:'error',profiles:[]},405);
@@ -52,7 +52,7 @@ export async function kickFollowersResponse(request,{read,cache,json,clock=Date.
  if(ids.length>5||!ids.every(validSlug))return json({status:'error',profiles:[]},400);
  const load=async slug=>{
   const key=new Request(new URL('/__cache/kick-followers-366/'+slug,request.url));
-  try{const cached=await cache.match(key);if(cached){const d=await cached.json(),age=clock()-d.at;if(age>=0&&age<(d.profile?TTL:RETRY)&&(!d.profile||d.profile.slug===slug)&&(!needAccountId552||!d.profile||d.profile.identityChecked552===true))return d.profile;}}catch{}
+  try{const cached=await cache.match(key);if(cached){const d=await cached.json(),age=clock()-d.at;if(age>=0&&age<(d.profile?TTL:RETRY)&&(!d.profile||d.profile.slug===slug)&&(!d.profile||/^[1-9]\d{0,14}$/.test(d.profile.channelId||''))&&(!needAccountId552||!d.profile||d.profile.identityChecked552===true))return d.profile;}}catch{}
   let profile=null;try{const raw=await read('https://kick.com/'+slug,{headers:{accept:'text/html','accept-language':'en'}},6000000);profile=parseKickFollowerPage(raw,slug,clock());}catch{}
    try{await cache.put(key,json({at:clock(),profile},200,'public, max-age='+(profile?TTL:RETRY)/1000));}catch{}
    return profile;
