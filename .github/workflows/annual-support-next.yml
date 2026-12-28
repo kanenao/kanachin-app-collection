@@ -1,0 +1,25 @@
+name: Annual support next-reader tests
+on:
+  pull_request:
+    paths:
+      - rankings/annual-support-next.cjs
+      - tests/annual-support-next.cjs
+      - .github/workflows/annual-support-next.yml
+  push:
+    branches: [main]
+    paths:
+      - rankings/annual-support-next.cjs
+      - tests/annual-support-next.cjs
+      - .github/workflows/annual-support-next.yml
+jobs:
+  annual-next:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - run: node tests/annual-support-next.cjs
