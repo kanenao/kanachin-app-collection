@@ -131,16 +131,19 @@ async function webFallback(state,charge,now){
  return state;
 }
 const newer=(a,b)=>b.issueAt-a.issueAt||({'取消':3,'訂正':2,'発表':1}[b.infoType]-{'取消':3,'訂正':2,'発表':1}[a.infoType])||b.reportAt-a.reportAt||b.publishedAt-a.publishedAt||b.type.localeCompare(a.type);
-export function summarizeJma622(documents,now,confirmed){
+export function summarizeJma622(documents,now,confirmed,sourceFresh=confirmed){
  const map=new Map();
  for(const d of documents){if(!d||!d.id||now-d.issueAt>7*DAY)continue;const rows=map.get(d.id)||[];rows.push(d);map.set(d.id,rows)}
  const events=[];
  for(const rows of map.values()){
   rows.sort(newer);const d=rows[0];const conflict=rows.some(x=>x!==d&&x.issueAt===d.issueAt&&x.infoType===d.infoType&&x.type===d.type&&['maxIntensity','area','magnitude','originAt','tsunami'].some(k=>x[k]!==d[k]));
-  if(conflict){events.push({...d,conflict:true,originAt:null,detectedAt:null,area:null,magnitude:null,maxIntensity:null,tsunami:null,feltAreas:[],new:false,important:false});continue}
-  const occurred=d.originAt??d.detectedAt;
-  const fresh=confirmed===true&&!d.cancelled&&occurred!=null&&occurred<=now&&now-occurred<=5*MIN&&d.issueAt<=now&&now-d.issueAt<=5*MIN;
-  events.push({...d,new:fresh,important:fresh&&['4','5弱','5強','6弱','6強','7'].includes(d.maxIntensity)});
+  if(conflict){events.push({...d,conflict:true,originAt:null,detectedAt:null,area:null,magnitude:null,maxIntensity:null,tsunami:null,feltAreas:[],new:false,important:false,alertEligible:false,alertUntil:null});continue}
+  // A cancellation can refer only to a recently known same EventID; never infer its occurrence.
+  const context=d.cancelled?rows.find(x=>!x.cancelled&&!x.conflict&&(x.originAt!=null||x.detectedAt!=null)):d;
+  const occurred=context?.originAt??context?.detectedAt,alertUntil=occurred!=null?Math.min(occurred+10*MIN,d.issueAt+10*MIN):null;
+  const alertEligible=sourceFresh===true&&!d.conflict&&occurred!=null&&occurred<=now&&d.issueAt<=now&&alertUntil>now;
+  const fresh=confirmed===true&&!d.cancelled&&alertEligible&&now-occurred<=5*MIN&&now-d.issueAt<=5*MIN;
+  events.push({...d,new:fresh,important:alertEligible&&!d.cancelled&&(confirmed||d.detailVerified===true)&&['4','5弱','5強','6弱','6強','7'].includes(d.maxIntensity),alertEligible,alertUntil});
  }
  return events.sort((a,b)=>b.issueAt-a.issueAt).slice(0,5);
 }
@@ -176,8 +179,8 @@ export async function refreshJma622({fetcher=fetch,now=Date.now(),prior=null}={}
 }
 export function publicJma622(state,now=Date.now()){
  const status=['ok','partial'].includes(state.status)&&now-state.attemptedAt>3*MIN?'stale':state.status;
- const currentVerified=state.currentVerified===true&&['ok','partial'].includes(status);
- return{schema:1,status,reason:state.reason,checkedAt:state.attemptedAt,confirmedAt:state.lastSuccessfulAt,feedUpdatedAt:state.feedUpdatedAt,source:state.mode==='web-json'?'気象庁公式公開地震情報（JSON補完）':'気象庁防災情報XML（PULL型・公表後の地震情報）',sourceKind:state.mode||'xml',sourceUrl:JMA_EQ_PAGE,eeW:false,currentVerified,events:summarizeJma622((state.mode==='web-json'?state.webDocs:state.docs).map(d=>d.row).filter(Boolean),now,currentVerified)};
+ const currentVerified=state.currentVerified===true&&['ok','partial'].includes(status),sourceFresh=currentVerified||state.mode==='web-json'&&status==='partial'&&Number.isFinite(state.webCheckedAt)&&now-state.webCheckedAt<=3*MIN;
+ return{schema:1,status,reason:state.reason,asOf:now,webCheckedAt:state.webCheckedAt,checkedAt:state.attemptedAt,confirmedAt:state.lastSuccessfulAt,feedUpdatedAt:state.feedUpdatedAt,source:state.mode==='web-json'?'気象庁公式公開地震情報（JSON補完）':'気象庁防災情報XML（PULL型・公表後の地震情報）',sourceKind:state.mode||'xml',sourceUrl:JMA_EQ_PAGE,eeW:false,currentVerified,events:summarizeJma622((state.mode==='web-json'?state.webDocs:state.docs).map(d=>d.row).filter(Boolean),now,currentVerified,sourceFresh)};
 }
 let current622=null,inFlight622=null;
 export async function jmaEarthquakeResponse622(request,{fetcher=fetch,cache=globalThis.caches?.default,clock=Date.now}={}){
