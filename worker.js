@@ -93,6 +93,7 @@ import rankingAdminHtml from "./rankings/ranking-admin.html";
 import {rankingAdminRoute,rankingHeartbeatRoute,rankingAudienceHtml} from "./rankings/ranking-admin.mjs";
 import {unifiedAdminPage322} from "./rankings/unified-admin.mjs";
 import rankingPageHtml from "./rankings/index.html";
+import {publicIndependentEvents625} from "./rankings/independent-event-observations-625.mjs";
 import homePageHtml from "./index.html";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 // Public ranking adapter; Nico parser ported from the existing Nico recorder.
@@ -2394,6 +2395,7 @@ function enhancedHomeFrames(d,now=Date.now()){
    entries.push(row);
   }
   frames[type]={home:true,status:"ok",stale:d[kind+"Stale"]!==false,source:"自宅サーバー / "+text(d[kind+"Source"],100),metric:"自宅サーバー総合勢い",fetchedAt:new Date(at).toISOString(),snapshotAt:text(d.updatedAt,50),overallUsed:new Set(used).size,overallTotal:total,entries};
+  if(type==='nico'){const data=publicIndependentEvents625(d,entries,now);if(data)frames[type].independentEvents625=data;}
   if(type==='nico'&&Array.isArray(d.niconicoDiscovery?.diagnostics)&&d.niconicoDiscovery.diagnostics.some(x=>x?.source==='公式放送中一覧（予備）'&&Number.isSafeInteger(x.count)&&x.count>0))frames[type].nicoRecentFallback221=true;
  }
  return Object.keys(frames).length===2?{status:"ok",frames,checkedAt:now,snapshotAt:text(d.updatedAt,50)}:null;
@@ -2965,7 +2967,7 @@ function rankingLite(data,service){
  if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
  const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified kickChatPattern567 kickChatCoverage588 viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292 editorialThumb551 editorialWebhook552'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
- return {status:data.status,checkedAt:data.checkedAt,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,...(frame.nicoRecentFallback221===true?{nicoRecentFallback221:true}:{}),entries}}};
+ return {status:data.status,checkedAt:data.checkedAt,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,...(frame.nicoRecentFallback221===true?{nicoRecentFallback221:true}:{}),...(service==='nico'&&frame.independentEvents625?{independentEvents625:frame.independentEvents625}:{}),entries}}};
 }
 // The badge join uses the same validated feeds as the complete event page.
 // Limit the transferred standings to public IDs on the ranking, never history.
