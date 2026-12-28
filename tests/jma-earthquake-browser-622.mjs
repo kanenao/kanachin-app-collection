@@ -27,5 +27,7 @@ try{
  fail=true;await page.clock.fastForward(61000);await box.getByText(/通信失敗・前回情報/).waitFor();assert.equal(await box.locator('.eq622-new').count(),0);assert.equal(await box.getAttribute('data-important'),'false');assert.match(await box.innerText(),/訂正後の試験震源地/);
  fail=false;response={...response,events:[{...event,infoType:'取消',cancelled:true,area:null,originAt:null,magnitude:null,maxIntensity:null,tsunami:null,new:false,important:false}]};
  await page.clock.fastForward(61000);await box.getByText('公式取消情報',{exact:true}).waitFor();assert.doesNotMatch(await page.locator('#eq622Latest').innerText(),/M 4.2|最大震度 4|架空の試験震源地/);assert.equal(await box.locator('.eq622-new').count(),0);assert.ok(count>=4);
+ response={...response,events:[{...event,type:'VXSE51',label:'震度速報',area:null,originAt:null,detectedAt:now-120000,magnitude:null,maxIntensity:'5弱',feltAreas:['検証観測地域'],tsunami:null,important:true,new:true}]};
+ await page.clock.fastForward(61000);await box.getByText('震源地 未確認',{exact:true}).waitFor();assert.match(await box.innerText(),/最大震度を観測した地域：検証観測地域/);assert.match(await box.innerText(),/揺れ検知/);assert.match(await box.innerText(),/M 未確認/);
  assert.equal(errors.length,0,errors.join('\n'));console.log('JMA earthquake actual V23 markup/browser refresh/expiry/correction/cancel PASS',width);
 }finally{await browser.close()}
