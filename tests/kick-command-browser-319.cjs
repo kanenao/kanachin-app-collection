@@ -36,7 +36,7 @@ module.exports=async function(browser){
   try{
    await page.goto('https://fixture.local/rankings/next');await page.locator('button[data-platform="kick"]').click();
    const rail=page.locator('#kiSide'), raid=rail.locator('.raid-compact-feed543'),growth=rail.locator('.ki-growth287');
-   await raid.getByText('target',{exact:true}).waitFor({timeout:10000});assert.match(await rail.innerText(),/チャット購読 1\/1番組/);
+   await raid.getByText('target',{exact:true}).waitFor({timeout:10000});await rail.locator('.raid-compact-coverage543').getByText(/チャット購読 1\/1番組/).waitFor({timeout:10000});assert.match(await rail.innerText(),/チャット購読 1\/1番組/);
    assert.equal(await rail.locator('.ki-command-section319').count(),0,'same routes not repeated on right rail');
    assert.equal(await rail.locator('.raid-compact-feed543').count(),1);
    // Test actual inherited foreground/background pairs, including dark device preference.
