@@ -2888,18 +2888,51 @@ async function hybridGiftState122(hub,{warm=false,read=readHomeGift122,clock=Dat
  return cloudGiftFallback122(await hub.ctx.storage.get("nico-gift-state"),clock());
 }
 
+// Official result publication (12/28 11:05 JST) and its exact ranking component.
+// Verify the official article and fixed-result API before labelling rows as final.
+// Complete results receive long cache lifetimes; a failed page never becomes a zero score.
+const demaeFinal584={key:"202612-giftevent-demae32",article:"https://blog.nicovideo.jp/niconews/16653",published:Date.parse("2026-12-28T11:05:00+09:00"),title:"出前館×ニコニコ 12月の宅飯配信祭り"};
+function demaeEventMatch584(e){return e?.key===demaeFinal584.key||e?.key===demaeFinal584.key+":final"||[e?.url,e?.articleUrl163,e?.officialArticleUrl266].includes(demaeFinal584.article);}
+async function officialDemaeFinal584(request,now=Date.now()){
+ const d=demaeFinal584;if(now<d.published)return null;
+ const key=new Request(new URL("/__cache/official-demae-final584",request.url));
+ try{const hit=await caches.default.match(key);if(hit){const cached=await hit.json();return cached.event||null;}}catch{}
+ let event=null;
+ try{
+  const html=await cfNicoPublicRead121(d.article,2097152),details=campaignPeriod259(html,d.article),keys=officialComponentKeys137(html);
+  if(details.period!=="ended"||keys.size!==1||!keys.has(d.key)||!html.includes("最終結果発表"))throw Error("official final article not confirmed");
+  const read=async page=>activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+d.key+"/rankings?limit=100&page="+page+"&fixed_result=true",2097152)));
+  const first=await read(1);if(!first?.rows.length)throw Error("official final result unavailable");
+  const more=await Promise.all(Array.from({length:Math.min(2,Math.max(0,Math.ceil(first.total/100)-1))},(_,i)=>read(i+2).catch(()=>null)));
+  const rows=[],ids=new Set(),ranks=new Map();
+  for(const p of [first,...more]){if(!p||p.total!==first.total)continue;for(const row of p.rows){
+   if(ids.has(row.userId)||ranks.has(row.rank)&&ranks.get(row.rank)!==row.points||row.rank>first.total)continue;
+   ids.add(row.userId);ranks.set(row.rank,row.points);rows.push(row);
+  }}
+  if(!rows.length)throw Error("official final rows unavailable");
+  event={key:d.key,title:d.title,period:"ended",category:"ranking",metric:"gift",scoreScope:"event",url:"https://audition.nicovideo.jp/embedded/ranking?key="+d.key+"&max_item_size=25&fixed_result=true",officialArticleUrl266:d.article,source:"ニコニコ公式イベントランキング・結果発表",status:"ok",final:true,finalConfirmed:true,finalAnnouncedAt:new Date(d.published).toISOString(),fetchedAt:new Date(now).toISOString(),rows:rows.sort((a,b)=>a.rank-b.rank),totalCount:first.total,partial:rows.length<first.total,...(details.start&&details.end?{start:new Date(details.start).toISOString(),end:new Date(details.end).toISOString()}:{}),...(details.bannerUrl?{bannerUrl:details.bannerUrl}:{})};
+ }catch{}
+ try{await caches.default.put(key,json({event},200,"public,max-age="+(event&&!event.partial?21600:300)));}catch{}
+ return event;
+}
 async function cfGiftEvents121(request,ctx){
  if(request.method!=="GET")return json({status:"error"},405);
- // Preserve the normal home/edge source. Only supplement the known missing active event.
- const supplement=async data=>{
+ // Preserve normal home/edge results; fill only the independently verified missing events.
+ const supplementBottle=async data=>{
   if(!bottleFallback580()||data.events?.some(e=>e.key==="202612-giftevent-bottle"&&e.status==="ok"&&e.rows?.length))return data;
   try{const direct=await (await activeEventRanks266(request)).json(),event=direct.events?.find(e=>e.key==="202612-giftevent-bottle"&&e.period==="active"&&e.status==="ok"&&!e.stale&&e.rows?.length);
    if(!event)return data;
    return {...data,status:"ok",checkedAt:data.checkedAt||new Date(direct.checkedAt).toISOString(),events:[...(Array.isArray(data.events)?data.events:[]).filter(e=>e.key!==event.key&&e.url!==event.url),{...event,url:"https://audition.nicovideo.jp/embedded/ranking?key=202612-giftevent-bottle",category:"ranking",final:false,start:new Date(event.start).toISOString(),end:new Date(event.end).toISOString(),fetchedAt:new Date(event.fetchedAt).toISOString(),rows:event.rows.slice(0,25)}],partial:true,officialSupplement:true};
   }catch{return data;}
  };
+ const supplement=async data=>{
+  const bottle=await supplementBottle(data),events=Array.isArray(bottle?.events)?bottle.events:[];
+  if(Date.now()<demaeFinal584.published||events.some(e=>demaeEventMatch584(e)&&e.final===true&&e.status==="ok"&&Number.isSafeInteger(e.totalCount)&&e.rows?.length>=e.totalCount))return bottle;
+  const final=await officialDemaeFinal584(request);
+  return final?{...bottle,status:"ok",checkedAt:bottle.checkedAt||final.fetchedAt,events:[...events.filter(e=>!demaeEventMatch584(e)),final],officialSupplement:true}:bottle;
+ };
  if(HOME_ARCHIVE_PRIMARY308)try{const data=homeGiftPrimary122(await readHomeGift122(),Date.now());if(data)return json(await supplement(data),200,"no-store");}catch{}
- try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!bottleFallback580())return r;if(!r.ok){const data=await supplement({status:"unavailable",events:[],source:"Cloudflare"});return data.officialSupplement?json(data,200,"no-store"):r;}return json(await supplement(await r.json()),200,"no-store");}catch{return json(await supplement({status:"unavailable",events:[],source:"Cloudflare"}),200,"no-store");}
+ try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!bottleFallback580()&&Date.now()<demaeFinal584.published)return r;if(!r.ok){const data=await supplement({status:"unavailable",events:[],source:"Cloudflare"});return data.officialSupplement?json(data,200,"no-store"):r;}return json(await supplement(await r.json()),200,"no-store");}catch{return json(await supplement({status:"unavailable",events:[],source:"Cloudflare"}),200,"no-store");}
 }
 
 // Retain the full set of comparable scores, without transferring the other
