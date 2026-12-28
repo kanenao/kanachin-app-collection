@@ -1,0 +1,18 @@
+name: Nico gift encyclopedia values
+on:
+  pull_request:
+    paths:
+      - 'rankings/nico-gift-encyclopedia.html'
+      - 'tests/nico-gift-values-621.cjs'
+      - '.github/workflows/nico-gift-values-621.yml'
+jobs:
+  gift-values:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/nico-gift-values-621.cjs
