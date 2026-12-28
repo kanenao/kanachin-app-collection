@@ -1,0 +1,24 @@
+name: Official JMA earthquake display regression
+on:
+  pull_request:
+    paths: ['worker.js','rankings/v23.html','rankings/jma-earthquake-622.mjs','tests/jma-earthquake-622.mjs','tests/jma-earthquake-browser-622.mjs','.github/workflows/jma-earthquake-622.yml']
+  push:
+    branches: [main]
+    paths: ['worker.js','rankings/v23.html','rankings/jma-earthquake-622.mjs','tests/jma-earthquake-622.mjs','tests/jma-earthquake-browser-622.mjs','.github/workflows/jma-earthquake-622.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        width: [1480,390,320]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --check --input-type=module < worker.js && node tests/jma-earthquake-622.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/jma-earthquake-browser-622.mjs
