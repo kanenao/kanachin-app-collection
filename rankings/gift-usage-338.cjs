@@ -148,4 +148,66 @@ function readKickGiftDetail339(dir,name,now=Date.now()){
   return {status:'ok',platform:'kick',name,checkedAt:now,totalCount:creators.reduce((n,r)=>n+r.count,0),totalAmount:creators.reduce((n,r)=>n+r.amount,0),unit:kind==='kicks.gifted'?'Kicks':'件',creatorCount:creators.length,programCount:null,unknownCreatorPrograms:null,creators,programs:[],programNote:'公式Webhookの日別保存分に番組IDがないため、番組別の確定集計は未取得です。'};
  }finally{db.close();}
 }
-module.exports={readNicoGiftUsage338,readNicoGiftDetail339,readKickGiftUsage338,readKickGiftUsageFile338,readKickGiftDetail339,pageGiftUsage339,pageGiftDetail339,giftRankMoves339};
+
+/* Calendar-year gift ranking: exact saved receipts only, never programme-total
+ * division or event points. JST year is assigned from each recorded timestamp.
+ * All years are aggregated in one bounded, read-only snapshot (temporary memory).
+ */
+function annualGiftYear627(at){return new Date(at+9*3600000).getUTCFullYear();}
+function annualGiftBounds627(year,now=Date.now()){
+ if(!Number.isSafeInteger(year)||year<2007||year>annualGiftYear627(now))return null;
+ return {year,from:Date.UTC(year,0,1)-9*3600000,to:Date.UTC(year+1,0,1)-9*3600000};
+}
+function readNicoAnnualGift627(dir,now=Date.now()){return withNicoReceipts339(dir,(db,cte)=>{
+ db.exec('PRAGMA temp_store=MEMORY');
+ const creatorExpr="CASE WHEN length(creator) BETWEEN 2 AND 16 AND substr(creator,1,1) IN ('u','c') AND substr(creator,2,1) GLOB '[1-9]' AND substr(creator,2) NOT GLOB '*[^0-9]*' THEN creator END";
+ // The same hash receipt may exist in both sources. If amount, timestamp or
+ // two verified receiver IDs disagree, exclude rather than assigning a year.
+ db.prepare('CREATE TEMP TABLE annual_gift_unique627 AS '+cte+` , exact AS (
+  SELECT receipt,MIN(at) AS first_at,MAX(at) AS last_at,MIN(points) AS points,MAX(points) AS max_points,
+    MIN(${creatorExpr}) AS owner_first,MAX(${creatorExpr}) AS creator,
+    MAX(CASE WHEN (${creatorExpr}) IS NOT NULL THEN creatorHint END) AS creatorHint,MIN(programId) AS programId,MAX(programId) AS max_program
+  FROM valid GROUP BY receipt
+ )
+ SELECT first_at AS at,last_at,points,creator,creatorHint,programId,
+  CAST(strftime('%Y',first_at/1000,'unixepoch','+9 hours') AS INTEGER) AS year,
+  CASE WHEN first_at<>last_at OR points<>max_points OR owner_first<>creator OR programId<>max_program THEN 1 ELSE 0 END AS conflict
+ FROM exact`).run(now);
+ const years=db.prepare(`SELECT year,COUNT(*) AS receiptCount,SUM(points) AS totalPoints,MIN(at) AS firstAt,MAX(at) AS lastAt,
+  COUNT(DISTINCT creator) AS ownerCount,COUNT(DISTINCT programId) AS programCount,
+  SUM(CASE WHEN creator IS NOT NULL THEN 1 ELSE 0 END) AS rankedReceipts,
+  SUM(CASE WHEN creator IS NOT NULL THEN points ELSE 0 END) AS rankedPoints
+ FROM annual_gift_unique627 WHERE conflict=0 AND year BETWEEN 2007 AND ? GROUP BY year ORDER BY year DESC`).all(annualGiftYear627(now));
+ const rows=db.prepare(`WITH per_owner AS (
+  SELECT year,creator,COUNT(*) AS count,SUM(points) AS points,MIN(at) AS firstAt,MAX(at) AS lastAt,COUNT(DISTINCT programId) AS programs,MAX(creatorHint) AS creatorHint
+  FROM annual_gift_unique627 WHERE conflict=0 AND creator IS NOT NULL AND year BETWEEN 2007 AND ? GROUP BY year,creator
+ ), ranked AS (
+  SELECT *,RANK() OVER(PARTITION BY year ORDER BY points DESC) AS rank,
+   ROW_NUMBER() OVER(PARTITION BY year ORDER BY points DESC,creator) AS rownum
+  FROM per_owner
+ )
+ SELECT r.*,CASE WHEN json_valid(d.v) THEN json_extract(d.v,'$.name') END AS directoryName
+ FROM ranked r LEFT JOIN archive_records d ON d.k='creator-directory-307:nico:'||r.creator
+ WHERE r.rownum<=100 ORDER BY r.year DESC,r.rownum`).all(annualGiftYear627(now));
+ // Number of ambiguous receipt identities that overlap each requested year.
+ const conflicts=db.prepare("SELECT at,last_at FROM annual_gift_unique627 WHERE conflict=1").all();
+ const byYear=new Map();
+ for(const x of years){
+  if(!annualGiftBounds627(x.year,now)||![x.receiptCount,x.totalPoints,x.firstAt,x.lastAt,x.ownerCount,x.programCount,x.rankedReceipts,x.rankedPoints].every(n=>Number.isSafeInteger(n)&&n>=0)||x.receiptCount<1)continue;
+  const b=annualGiftBounds627(x.year,now),suppressed=conflicts.filter(r=>r.at<b.to&&r.last_at>=b.from).length;
+  byYear.set(x.year,{...x,unknownOwnerReceipts:x.receiptCount-x.rankedReceipts,unknownOwnerPoints:x.totalPoints-x.rankedPoints,conflictReceipts:suppressed,rows:[]});
+ }
+ for(const r of rows){
+  const y=byYear.get(r.year);if(!y||!(/^[uc][1-9]\d{0,14}$/.test(r.creator||''))||![r.count,r.points,r.firstAt,r.lastAt,r.programs,r.rank].every(n=>Number.isSafeInteger(n)&&n>=0)||r.count<1||r.rank<1)continue;
+  const owner=(r.creator[0]==='u'?'user:':'ch:')+r.creator.slice(1),name=text(r.directoryName)||text(r.creatorHint)||(owner.startsWith('user:')?'ユーザー ':'チャンネル ')+r.creator.slice(1);
+  y.rows.push({owner,name,rank:r.rank,points:r.points,receiptCount:r.count,programCount:r.programs,firstAt:r.firstAt,lastAt:r.lastAt});
+ }
+ return {checkedAt:now,byYear};
+ });}
+function annualGiftResponse627(snapshot,year,now=Date.now()){
+ const b=annualGiftBounds627(year,now);if(!b)return {status:'error',rows:[]};
+ const years=snapshot?.byYear instanceof Map?[...snapshot.byYear.keys()].sort((a,b)=>b-a):[],d=snapshot?.byYear?.get(year);
+ return {status:d?'ok':'waiting',source:'home-saved-gift-receipts',...b,checkedAt:snapshot?.checkedAt??null,years,partial:true,...(d||{rows:[],receiptCount:null,totalPoints:null,firstAt:null,lastAt:null,ownerCount:null,programCount:null,rankedReceipts:null,rankedPoints:null,unknownOwnerReceipts:null,unknownOwnerPoints:null,conflictReceipts:null})};
+}
+
+module.exports={annualGiftYear627,annualGiftBounds627,readNicoAnnualGift627,annualGiftResponse627,readNicoGiftUsage338,readNicoGiftDetail339,readKickGiftUsage338,readKickGiftUsageFile338,readKickGiftDetail339,pageGiftUsage339,pageGiftDetail339,giftRankMoves339};
