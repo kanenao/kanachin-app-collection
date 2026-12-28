@@ -2332,10 +2332,10 @@ function enhancedHomeFrames(d,now=Date.now()){
    if(type==='kick'){
     const id=String(r.kickBroadcasterId||r.kickOfficialId||'');const photo=kickAvatar285(r.profilePicture,id);if(photo)row.profilePicture=photo;
    }
-   const profile=type==='nico'?r.nicoProfile157:r.kickFollowers161;
-   const followerCount=type==='nico'?profile?.followers:profile?.value;
-   if(Number.isSafeInteger(followerCount)&&followerCount>=0&&Number.isSafeInteger(profile?.checkedAt)&&profile.checkedAt<=now&&now-profile.checkedAt<=86400000&&
-      (type==='nico'?profile.id===row.userId&&!!row.userId&&!row.channelId:profile.source==='KickTrends JP')){row.followers=followerCount;row.followersAt=profile.checkedAt;}
+   const profile=type==='nico'?r.nicoProfile157:null;
+   const followerCount=profile?.followers;
+   if(type==='nico'&&Number.isSafeInteger(followerCount)&&followerCount>=0&&Number.isSafeInteger(profile?.checkedAt)&&profile.checkedAt<=now&&now-profile.checkedAt<=86400000&&
+      profile.id===row.userId&&!!row.userId&&!row.channelId){row.followers=followerCount;row.followersAt=profile.checkedAt;}
    const validLedgerTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now+60000;
    if(type==="nico"){
     const p=r.nicoProfile157,at=p?.achievementAt159??p?.checkedAt;
