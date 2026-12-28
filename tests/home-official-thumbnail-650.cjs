@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const dir=process.argv[2];if(!dir)throw Error('candidate code directory required');
+if(!process.argv[2])throw Error('candidate code directory required');const dir=path.resolve(process.argv[2]);
 const data=fs.mkdtempSync(path.join(os.tmpdir(),'still650-'));process.env.RANKING_DATA_DIR=data;process.env.RANKING_OFFLINE_TEST='1';
 let now=Date.now();const realNow=Date.now;Date.now=()=>now;const startedAt=new Date(now-120000).toISOString();
 const img=require(path.join(dir,'image-relay.cjs'));
