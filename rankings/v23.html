@@ -7663,7 +7663,7 @@ const status=document.getElementById('eq622Status'),latest=document.getElementBy
 let last=null,busy=false,timer,lastAttempt=0;
 const time=v=>Number.isFinite(v)?fmt.format(v)+' JST':'未確認';
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
-const safeURL=u=>typeof u==='string'&&/^https:\/\/www\.data\.jma\.go\.jp\/developer\/xml\/data\/\d{14}_\d+_VXSE5[123]_\d{6}\.xml$/.test(u)?u:'https://www.jma.go.jp/bosai/map.html#contents=earthquake_map';
+const safeURL=u=>typeof u==='string'&&(/^https:\/\/www\.data\.jma\.go\.jp\/developer\/xml\/data\/\d{14}_\d+_VXSE5[123]_\d{6}\.xml$/.test(u)||/^https:\/\/www\.jma\.go\.jp\/bosai\/quake\/data\/\d{14}_\d{14}_VXSE5(?:[123]|k)_\d+\.json$/.test(u))?u:'https://www.jma.go.jp/bosai/map.html#contents=earthquake_map';
 function card(e,fresh){
  const item=node('article',null,'eq622-card'),level=e.cancelled||e.conflict?'対象取消・未確認':typeof e.maxIntensity==='string'?'最大震度 '+e.maxIntensity:'最大震度 未確認';
  const badge=node('span',level,'eq622-int');if(fresh&&e.important)badge.dataset.level='high';
@@ -7678,12 +7678,13 @@ function card(e,fresh){
  if(!e.area&&!e.cancelled&&!e.conflict&&Array.isArray(e.feltAreas)&&e.feltAreas.length)info.append(node('p','最大震度を観測した地域：'+e.feltAreas.slice(0,4).join('、'),'eq622-meta'));
  if(e.cancelled||e.conflict)info.append(node('p','公表した数値は表示しません。気象庁の情報をご確認ください。','eq622-note'));
  else info.append(node('p',typeof e.tsunami==='string'&&e.tsunami?'気象庁付加文：'+e.tsunami:'津波に関する付加文は未確認（警報等は気象庁で確認）','eq622-note'));
- const meta=node('p',(typeof e.label==='string'?e.label:'公表地震情報')+' ｜ 発表 '+time(e.reportAt)+' ｜ ','eq622-meta'),link=node('a','公式電文');link.href=safeURL(e.url);link.target='_blank';link.rel='noopener noreferrer';meta.append(link);info.append(meta);item.append(badge,info);return item;
+ if(e.sourceKind==='web-json'&&e.detailVerified!==true)info.append(node('p','公式公開一覧の値（個別詳細未確認）','eq622-note'));
+ const meta=node('p',(typeof e.label==='string'?e.label:'公表地震情報')+' ｜ 発表 '+time(e.reportAt)+' ｜ ','eq622-meta'),link=node('a',e.sourceKind==='web-json'?'公式データ':'公式電文');link.href=safeURL(e.url);link.target='_blank';link.rel='noopener noreferrer';meta.append(link);info.append(meta);item.append(badge,info);return item;
 }
 function render(d,error=false){
  const rows=Array.isArray(d?.events)?d.events.slice(0,5):[],fresh=!error&&d?.currentVerified===true&&['ok','partial'].includes(d.status);
  root.dataset.state=error?'unavailable':d?.status||'unavailable';root.dataset.important=String(fresh&&rows.some(e=>e.important===true&&!e.cancelled&&!e.conflict));
- const label=error?(rows.length?'通信失敗・前回情報':'通信失敗・取得未確認'):d?.status==='ok'?'最新フィード確認':d?.status==='partial'?(fresh?'最新フィード確認・過去情報一部未取得':'一部取得・速報性未確認'):d?.status==='stale'?'公式更新時刻が古い・新着未判定':'公式情報未取得';
+ const label=error?(rows.length?'通信失敗・前回情報':'通信失敗・取得未確認'):d?.status==='ok'?'最新フィード確認':d?.status==='partial'?(d.sourceKind==='web-json'?'気象庁公式一覧補完・XML速報性未確認':fresh?'最新フィード確認・過去情報一部未取得':'一部取得・速報性未確認'):d?.status==='stale'?'公式更新時刻が古い・新着未判定':'公式情報未取得';
  status.textContent=label+' ｜ 確認 '+time(d?.checkedAt)+(fresh?' ｜ フィード更新 '+time(d?.feedUpdatedAt):d?.confirmedAt?' ｜ 前回正常 '+time(d.confirmedAt):'')+(d?.reason?' ｜ '+d.reason:'');
  latest.replaceChildren();history.replaceChildren();
  if(rows.length){latest.append(card(rows[0],fresh));for(const e of rows.slice(1))history.append(card(e,fresh));details.hidden=rows.length<2;}
@@ -7691,7 +7692,7 @@ function render(d,error=false){
 }
 async function poll(){
  if(busy)return;busy=true;lastAttempt=Date.now();
- try{const r=await fetch('/api/jma-earthquake',{cache:'no-store',signal:AbortSignal.timeout(22000)});if(!r.ok)throw Error('HTTP');const d=await r.json();if(d.schema!==1||d.eeW!==false||!Array.isArray(d.events))throw Error('invalid');last=d;render(d);}
+ try{const r=await fetch('/api/jma-earthquake',{cache:'no-store',signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('HTTP');const d=await r.json();if(d.schema!==1||d.eeW!==false||!Array.isArray(d.events))throw Error('invalid');last=d;render(d);}
  catch{render(last,true)}
  finally{busy=false;clearTimeout(timer);timer=setTimeout(poll,document.hidden?120000:60000)}
 }
