@@ -5417,7 +5417,7 @@ function validKickChatPattern567(x,start,now){
 }
 
 function validKickChatCoverage588(x,start,now){
- const pending=['session-unconfirmed','warming','capacity','few-messages','few-participants'],observed=['pattern','no-pattern','limited'];
+ const pending=['session-unconfirmed','warming','capacity','few-messages','few-participants','filter-time','filter-anonymity','filter-id','filter-mixed','receipt-path-insufficient'],observed=['pattern','no-pattern','limited'];
  if(x?.model!=='group-coverage-588'||x.source!=='signed-webhook'||x.start!==start||!Number.isSafeInteger(start)||start<=0||!Number.isSafeInteger(x.at)||x.at<start||x.at>now||now-x.at>60000||x.seconds!==60)return null;
  if(pending.includes(x.reason)){if(x.repeat!=='unknown'||x.burst!=='unknown')return null;}
  else if(x.at<start+60000||!observed.includes(x.burst)||!(x.reason==='ready'&&observed.includes(x.repeat)||x.reason==='partial-text'&&x.repeat==='short-text-insufficient'))return null;
@@ -6369,7 +6369,7 @@ function currentGrowth287(rows,now){return rows.flatMap(r=>{const h=kickViewerHi
    labels.append(node('strong',p?p.combined?'⚠ 同文・短間隔集中傾向（参考）':'同文・短間隔の複合条件なし（観測範囲）':cov?.reason==='partial-text'?'同文・短間隔：複合判定保留':'同文・短間隔：観測不足・未判定','ki-risk-label539 '+(p?p.combined?'review':'normal':'unknown')));
    if(cov){for(const [k,status] of [['同文反復',cov.repeat],['短間隔',cov.burst]])labels.append(node('strong',k+'：'+labels588[status],'ki-risk-label539 '+(status==='pattern'?'review':status==='no-pattern'?'normal':'unknown')));root.dataset.coverage588=cov.reason;}
    root.append(labels);
-   if(cov&&(!compact||!p)){const reasons={'session-unconfirmed':'公式購読と現在の配信枠の照合待ち',warming:'現在枠の連続60秒観測待ち',capacity:'1分の観測上限超過・切り捨てた結果は判定しません','few-messages':'署名済み同枠60秒の比較可能な受信20件未満','few-participants':'匿名の集団比較に必要な発言者数不足','partial-text':'短文・絵文字・定型反応等を除く同文比較対象12件未満',ready:'同枠60秒の集団比較条件を充足'};
+   if(cov&&(!compact||!p)){const reasons={'session-unconfirmed':'公式購読と現在の配信枠の照合待ち',warming:'現在枠の連続60秒観測待ち',capacity:'1分の観測上限超過・切り捨てた結果は判定しません','few-messages':'署名済み同枠60秒の比較可能な受信20件未満','few-participants':'匿名の集団比較に必要な発言者数不足','filter-time':'署名済み受信の時刻・同枠条件不一致が多く、比較保留','filter-anonymity':'署名済み受信の非匿名確認条件を満たさない入力が多く、比較保留','filter-id':'署名済み受信の正規ID条件不一致が多く、比較保留','filter-mixed':'署名済み受信の照合条件外が含まれ、比較不足','receipt-path-insufficient':'同枠の署名済み受信集計と分析入力の範囲不足（経路確認中）','partial-text':'短文・絵文字・定型反応等を除く同文比較対象12件未満',ready:'同枠60秒の集団比較条件を充足'};
      root.append(node('small',reasons[cov.reason]+' ／ '+new Date(cov.at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false})+' JST。コメント本文・個人情報・照合キーは保存・公開しません。BOT・ツールの有無は判定できません。'));
    }
    if(p&&(!compact||p.combined)){const summary=node('div',null,'ki-risk-numbers539'),fmtTime567=new Date(p.at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false});for(const [k,v] of [['60秒受信',p.total+'件'],['同文比較対象',p.eligible+'件'],['同文反復',p.repeatMessages+'件'],['複数発言者の同文',p.crossMessages+'件'],['短間隔集中',p.burstMessages+'件']]){const b=node('div');b.append(node('small',k),node('b',v));summary.append(b);}root.append(summary,node('small','署名済み公式チャット受信の60秒集計・'+fmtTime567+' JST。本文・発言者は保存・表示しません。応援連投や合図でも起こるためBOT・ツール使用は断定できません。'));}
