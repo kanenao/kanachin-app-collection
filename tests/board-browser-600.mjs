@@ -32,7 +32,7 @@ try{
  // An unauthenticated viewer cannot access moderation queue.
  await page.goto(origin+'/rankings/board/admin');await page.getByText('管理者専用です',{exact:true}).waitFor();assert.equal(await page.locator('#pending .admin-row').count(),0);
  adminAllowed=true;await page.reload();await page.locator('#pending .admin-row').first().waitFor();await page.locator('#pending').getByRole('button',{name:'公開承認'}).click();await page.getByText('確認待ちはありません').waitFor();
- await page.goto(origin+'/rankings/board');await checked();await page.locator('#boards').getByRole('button',{name:'フリー板',exact:true}).click();await page.locator('#threads').getByRole('button',{name:'Kickのテストスレ'}).click();await page.locator('#posts .post').first().waitFor();
+ await page.goto(origin+'/rankings/board');await checked();await page.locator('#boards').getByRole('button',{name:'フリー板',exact:true}).click();await page.locator('#threads').getByRole('button',{name:'フリー板のテストスレ'}).click();await page.locator('#posts .post').first().waitFor();
  assert.equal(await page.locator('#posts img').count(),0);assert.match(await page.locator('#posts').innerText(),/<img src=x onerror=alert\(1\)>/);
  await page.locator('#posts').getByRole('button',{name:'返信',exact:true}).click();assert.equal(await page.locator('#replyForm textarea').inputValue(),'>>1\n');
  await page.locator('#replyForm textarea').fill('>>1 返信です');await page.locator('#replyForm button').click();await page.getByText('受け付けました。管理者確認後に公開されます。').waitFor();assert.equal(await page.locator('#posts .post').count(),1);
