@@ -3174,7 +3174,7 @@ const HOME_ARCHIVE_PRIMARY308=true;
 // Listener totals can take longer following a home server restart/disk backlog.
 // Keep the existing bounded relay/cache and coalesce identical requests.
 const listenerRelayPending411=new Map();
-function listenerRelayTimeout411(path){return path==='listener-gifts'||path==='listener-gifts-detail'?20000:7000;}
+function listenerRelayTimeout411(path){return path==='listener-gifts'||path==='listener-gifts-detail'?20000:path==='nico-annual-support'?12000:7000;}
 async function listenerHomeRelay411(request,path,params){
  const key=new URL(request.url).origin+'|'+path+'|'+params.toString();
  if(!listenerRelayPending411.has(key)){
@@ -3186,7 +3186,7 @@ async function listenerHomeRelay411(request,path,params){
 }
 const listenerPublicPending574=new Map();
 async function listenerPublicFast574(request,q,ctx){
- const params=new URLSearchParams({platform:q.platform,...(Number.isSafeInteger(q.year)?{year:String(q.year)}:{days:String(q.days)}),sort:q.sort,page:String(q.page)}),key=new Request(new URL('/__cache/listener-public-574?'+params,new URL(request.url).origin)),now=Date.now(),annual=Number.isSafeInteger(q.year),missing={status:'unavailable',...q,rows:[],complete:false};
+ const params=new URLSearchParams({platform:q.platform,...(Number.isSafeInteger(q.year)?{year:String(q.year)}:{days:String(q.days)}),sort:q.sort,page:String(q.page)}),key=new Request(new URL('/__cache/listener-public-574?'+params,new URL(request.url).origin)),now=Date.now(),annual=Number.isSafeInteger(q.year),missing={status:'unavailable',...q,...(annual?{featureReady:false}:{}),rows:[],complete:false};
  let prior=null;try{const hit=await caches.default.match(key);if(hit){const d=listenerGiftPublic375(await hit.json(),q,now);if(d.status==='ok'&&Number.isSafeInteger(d.checkedAt)&&d.checkedAt<=now+30000&&now-d.checkedAt<=(annual?15000:300000))prior=d;}}catch{}
  if(prior&&now-prior.checkedAt<=15000)return json(prior,200,'no-store');
  let work=listenerPublicPending574.get(key.url);if(!work&&listenerPublicPending574.size<64){work=(async()=>{const home=await listenerHomeRelay411(request,'listener-gifts',params);if(!home)return missing;try{const d=listenerGiftPublic375(await home.json(),q);if(d.status==='ok'&&Number.isSafeInteger(d.checkedAt)&&Date.now()-d.checkedAt<=300000)await caches.default.put(key,json(d,200,annual?'public,max-age=15':'public,max-age=300')).catch(()=>{});return d;}catch{return missing;}})().finally(()=>listenerPublicPending574.delete(key.url));listenerPublicPending574.set(key.url,work);}
