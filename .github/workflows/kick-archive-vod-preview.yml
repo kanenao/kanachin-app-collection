@@ -1,0 +1,21 @@
+name: Kick archive official VOD preview
+on:
+  pull_request:
+    paths: ['rankings/kick-program-archive-496.html','worker.js','tests/kick-archive-vod-preview.cjs','.github/workflows/kick-archive-vod-preview.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/kick-program-archive-496.html','worker.js','tests/kick-archive-vod-preview.cjs','.github/workflows/kick-archive-vod-preview.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/vod-preview --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/vod-preview/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/vod-preview/node_modules node tests/kick-archive-vod-preview.cjs
