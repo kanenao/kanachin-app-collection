@@ -1,0 +1,26 @@
+name: P2P emergency earthquake reference (opt-in)
+on:
+  pull_request:
+    paths: ['rankings/v23.html','worker.js','tests/p2p-eew-reference-646.mjs','tests/p2p-eew-reference-browser-646.mjs','.github/workflows/p2p-eew-reference-646.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','worker.js','tests/p2p-eew-reference-646.mjs','tests/p2p-eew-reference-browser-646.mjs','.github/workflows/p2p-eew-reference-646.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        width: [1480,390,320]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/p2p-eew-reference-646.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/p2p-eew-reference-browser-646.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/jma-earthquake-browser-622.mjs
