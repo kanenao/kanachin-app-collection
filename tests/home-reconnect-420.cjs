@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const page=fs.readFileSync('rankings/v23.html','utf8');
 const core=page.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1];
 const {validFrame,staleFrame,selectSharedFrame}=new Function(core+';return {validFrame,staleFrame,selectSharedFrame}')();
-const start=page.indexOf('async function update(){'),end=page.indexOf("for(const b of document.querySelectorAll('button[data-platform]'))",start);
+const start=page.indexOf('async function update(){'),end=page.indexOf('// UI releases and live-data refreshes are independent.',start);assert.ok(start>=0&&end>start);
 const now=1800000000000;
 let tick=now,mode='stale',fallbackCalls=0,homeCalls=0,resolveFallback;
 const frame=(t,n,stale=false,home=true)=>({status:'ok',home,stale,fetchedAt:new Date(t).toISOString(),entries:[{id:'lv123456789',name:'テスト',visitors:n}]});
