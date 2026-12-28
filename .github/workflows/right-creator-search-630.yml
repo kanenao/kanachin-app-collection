@@ -1,0 +1,21 @@
+name: Right creator search 630
+on:
+  pull_request:
+    paths: ['rankings/v23.html','tests/right-creator-search-630.cjs','.github/workflows/right-creator-search-630.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','tests/right-creator-search-630.cjs','.github/workflows/right-creator-search-630.yml']
+permissions:
+  contents: read
+jobs:
+  browser-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/search630 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/search630/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/search630/node_modules node tests/right-creator-search-630.cjs
