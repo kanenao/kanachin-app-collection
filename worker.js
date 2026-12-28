@@ -1,3 +1,4 @@
+import {jmaEarthquakeResponse622} from "./rankings/jma-earthquake-622.mjs";
 import {legacyNotice622,legacyRedirect622} from "./rankings/legacy-retirement-622.mjs";
 import kickArchive496 from "./rankings/kick-program-archive-496.html";
 import {nicoEpg408} from "./rankings/nico-epg-408.mjs";
@@ -3411,6 +3412,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/rankings/kick-walking-2026'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:walkingPage439,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://kickers.tokyo https://cyberjapandata.gsi.go.jp; frame-src https://www.google.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/api/kick-walking-weather')return walkingWeather595(request);
  if(url.pathname==='/api/national-weather')return nationalWeather634(request);
+ if(url.pathname==='/api/jma-earthquake')return jmaEarthquakeResponse622(request);
  if(url.pathname==='/api/kick-walking-2026'){if(request.method!=='GET')return json({status:'error'},405);return json(walkingFeed418(),200,'public,max-age=5');}
  if(url.pathname==='/api/nico-live-counts'){if(request.method!=='GET')return json({status:'error'},405);return json(await nicoCounts417(request),200,'public,max-age=10');}
  if(url.pathname==='/api/nico-festival-2026-results'){if(request.method!=='GET')return json({status:'error'},405);const now=Date.now();let feed=festivalFeed416(kouhakuSetlist404,now),broadcast=null,officialTextCheckedAt=null,officialTextStatus='scheduled',poll=null;
