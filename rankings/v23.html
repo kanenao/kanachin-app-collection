@@ -7223,7 +7223,7 @@ function observeReleaseHome619(d,now){
 }
 async function checkReleaseTarget619(now=Date.now()){
  if(document.hidden||releaseBusy619||now<releaseDue619)return;releaseBusy619=true;releaseDue619=now+60000;
- try{const r=await fetch('/api/ranking-release-status',{cache:'no-store',signal:AbortSignal.timeout(7000)}),d=r.ok?await r.json():null;if(d?.schema===1&&d.status==='ok'&&releaseSafeVersion619(d.stableVersion)&&Number.isSafeInteger(d.checkedAt)&&Math.abs(Date.now()-d.checkedAt)<=120000)releaseTarget619={version:d.stableVersion,at:d.checkedAt};else releaseTarget619=null;}catch{releaseTarget619=null;}finally{releaseBusy619=false;paintRelease619(Date.now());}
+ try{const r=await fetch('/api/ranking-release-status',{cache:'no-store',signal:AbortSignal.timeout(7000)}),d=r.ok?await r.json():null;if(d?.schema===1&&d.status==='ok'&&releaseSafeVersion619(d.stableVersion)&&Number.isSafeInteger(d.checkedAt)&&Math.abs(Date.now()-d.checkedAt)<=120000)releaseTarget619={version:d.stableVersion,at:d.checkedAt,source:d.source==='web-build-manifest'?'web-build-manifest':'live-manifest'};else releaseTarget619=null;}catch{releaseTarget619=null;}finally{releaseBusy619=false;paintRelease619(Date.now());}
 }
 function releaseState619(input,now){
  const {home,target,webPending,webApplying,webRestoredAt,homeChangedAt,homeChecked,display}=input,knownTarget=target&&now-target.at>=-30000&&now-target.at<=180000?target.version:null,version=home?.seen||'',advance=releaseVersionCmp619(knownTarget,version)===1;
@@ -7240,7 +7240,7 @@ function paintRelease619(now){
  const host=by('releaseNotice619');if(!host)return;const display={};for(const p of ['nico','kick']){const f=frames[p];if(validFrame(f,now))display[p]={stale:staleFrame(f,now),at:Date.parse(f.fetchedAt),count:f.entries.length,home:f.home===true};}
  const state=releaseState619({home:releaseHome619,target:releaseTarget619,webPending:!!webUiCandidate565,webApplying:webUiReloading565,webRestoredAt:releaseWebChanged619,homeChangedAt:releaseHomeChanged619,homeChecked:homeChecked316,display,platform},now);
  host.hidden=!state;if(!state)return;host.dataset.state=state.state;const set=(id,t)=>{const e=by(id);if(e.textContent!==t)e.textContent=t;};
- set('releaseTitle619',state.title);set('releaseDetail619',state.detail+(releaseTarget619&&now-releaseTarget619.at<=180000?' ｜ 配布確認 '+new Date(releaseTarget619.at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false})+' JST':''));
+ set('releaseTitle619',state.title);set('releaseDetail619',state.detail+(releaseTarget619&&now-releaseTarget619.at<=180000?(releaseTarget619.source==='web-build-manifest'?' ｜ Web配布版記録の確認 ':' ｜ 最新配布確認 ')+new Date(releaseTarget619.at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false})+' JST':''));
  const desc=['nico','kick'].map(p=>{const d=display[p],home=releaseHome619.services?.[p],name=p==='nico'?'ニコニコ':'Kick';if(d)return name+'：'+(d.stale?'前回取得':d.home?'最新取得':'公式予備取得')+' '+d.count+'件 ／ '+new Date(d.at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false})+' JST';if(releaseHome619.connected&&home?.fresh&&now-home.at<=180000)return name+'：サーバー取得済み（この画面は未取得）';return name+'：取得未確認';});
  const rail=by('releaseServices619'),sig=desc.join('|');if(rail.dataset.sig!==sig){rail.dataset.sig=sig;rail.replaceChildren(...desc.map(t=>el('small',t)));}
 }
