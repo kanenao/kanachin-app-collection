@@ -49,6 +49,7 @@ function augmentedFestivalFeed418(now,t,poll){
 
 import {parseNicoLiveCounts417,NICO_COUNTS_SOURCE417} from "./rankings/nico-live-counts-417.mjs";
 import {walkingFeed418} from "./rankings/kick-walking-418.mjs";
+import {walkingWeather595} from "./rankings/walking-weather-595.mjs";
 import walkingPage439 from "./rankings/kick-walking-2026.html";
 let nicoCountsPending417=null;
 async function nicoCounts417(request){const key=new Request(new URL("/__cache/nico-live-counts-417",request.url));try{const hit=await caches.default.match(key);if(hit)return await hit.json();}catch{}if(!nicoCountsPending417){nicoCountsPending417=(async()=>{let data;try{data=parseNicoLiveCounts417(await fetchBounded(NICO_COUNTS_SOURCE417,{headers:{accept:"text/html"}},1500000));}catch{}if(!data)data={status:"unavailable",entries:[]};try{await caches.default.put(key,json(data,200,data.status==="ok"?"public,max-age=15":"public,max-age=30"));}catch{}return data;})().finally(()=>{nicoCountsPending417=null;});}return await nicoCountsPending417;}
@@ -3388,6 +3389,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
 
  if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request,ctx);
  if(url.pathname==='/rankings/kick-walking-2026'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:walkingPage439,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://kickers.tokyo https://cyberjapandata.gsi.go.jp; frame-src https://www.google.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
+ if(url.pathname==='/api/kick-walking-weather')return walkingWeather595(request);
  if(url.pathname==='/api/kick-walking-2026'){if(request.method!=='GET')return json({status:'error'},405);return json(walkingFeed418(),200,'public,max-age=5');}
  if(url.pathname==='/api/nico-live-counts'){if(request.method!=='GET')return json({status:'error'},405);return json(await nicoCounts417(request),200,'public,max-age=10');}
  if(url.pathname==='/api/nico-festival-2026-results'){if(request.method!=='GET')return json({status:'error'},405);const now=Date.now();let feed=festivalFeed416(kouhakuSetlist404,now),broadcast=null,officialTextCheckedAt=null,officialTextStatus='scheduled',poll=null;
