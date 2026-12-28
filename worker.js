@@ -2889,8 +2889,16 @@ async function hybridGiftState122(hub,{warm=false,read=readHomeGift122,clock=Dat
 
 async function cfGiftEvents121(request,ctx){
  if(request.method!=="GET")return json({status:"error"},405);
- if(HOME_ARCHIVE_PRIMARY308)try{const data=homeGiftPrimary122(await readHomeGift122(),Date.now());if(data)return json(data,200,"no-store");}catch{}
- try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");}catch{return json({status:"unavailable",events:[],source:"Cloudflare"},200,"no-store");}
+ // Preserve the normal home/edge source. Only supplement the known missing active event.
+ const supplement=async data=>{
+  if(!bottleFallback580()||data.events?.some(e=>e.key==="202612-giftevent-bottle"&&e.status==="ok"&&e.rows?.length))return data;
+  try{const direct=await (await activeEventRanks266(request)).json(),event=direct.events?.find(e=>e.key==="202612-giftevent-bottle"&&e.period==="active"&&e.status==="ok"&&!e.stale&&e.rows?.length);
+   if(!event)return data;
+   return {...data,status:"ok",checkedAt:data.checkedAt||new Date(direct.checkedAt).toISOString(),events:[...(Array.isArray(data.events)?data.events:[]).filter(e=>e.key!==event.key&&e.url!==event.url),{...event,url:"https://audition.nicovideo.jp/embedded/ranking?key=202612-giftevent-bottle",category:"ranking",final:false,start:new Date(event.start).toISOString(),end:new Date(event.end).toISOString(),fetchedAt:new Date(event.fetchedAt).toISOString(),rows:event.rows.slice(0,25)}],partial:true,officialSupplement:true};
+  }catch{return data;}
+ };
+ if(HOME_ARCHIVE_PRIMARY308)try{const data=homeGiftPrimary122(await readHomeGift122(),Date.now());if(data)return json(await supplement(data),200,"no-store");}catch{}
+ try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!bottleFallback580())return r;if(!r.ok){const data=await supplement({status:"unavailable",events:[],source:"Cloudflare"});return data.officialSupplement?json(data,200,"no-store"):r;}return json(await supplement(await r.json()),200,"no-store");}catch{return json(await supplement({status:"unavailable",events:[],source:"Cloudflare"}),200,"no-store");}
 }
 
 // Retain the full set of comparable scores, without transferring the other
@@ -4027,8 +4035,16 @@ async function publicEventCards257(request){
 const officialActiveSeeds266={
  "https://blog.nicovideo.jp/niconews/16653":"202612-giftevent-demae32",
  "https://blog.nicovideo.jp/niconews/16422":"202612-giftevent-ccvtuber",
- "https://blog.nicovideo.jp/niconews/17735":"202612-nicoadevent-newyear"
+ "https://blog.nicovideo.jp/niconews/17735":"202612-nicoadevent-newyear",
+ "https://blog.nicovideo.jp/niconews/18369":"202612-giftevent-bottle"
 };
+// Official banner id 885 schedule confirmed in the public event-banners endpoint.
+// Use this one bounded seed only when the listing omits it; no ranking values are embedded.
+function bottleFallback580(now=Date.now()){
+ const start=Date.parse("2026-12-28T12:00:00+09:00"),end=Date.parse("2027-01-12T00:00:00+09:00");
+ if(!Number.isFinite(now)||now<start||now>=end)return null;
+ return {source:"ニコニコ公式イベント一覧",period:"active",title:"オリジナルボトル制作権もらえる！ノンアルなのに気分はVIP！年末年始ボトル祭",url:"https://blog.nicovideo.jp/niconews/18369",start,end,bannerUrl:"https://blog.nicovideo.jp/wp-content/uploads/2026/12/8c70789b93ea71c3bc8c4b358d204d70.jpg"};
+}
 function activeRankKey266(card,html=""){
  if(card?.source!=="ニコニコ公式イベント一覧"||card.period!=="active")return null;
  const pattern=/^20\d{4}-(?:giftevent|nicoadevent)-[a-z0-9_-]{1,90}$/;
@@ -4074,8 +4090,9 @@ async function activeEventRanks266(request){
  try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
  try{
   const list=await (await publicEventCards257(request)).json();
-  if(list?.status!=="ok")return json({status:"unavailable",events:[]},200,"no-store");
-  const cards=list.cards.filter(c=>c?.period==="active");
+  const listed=list?.status==="ok"&&Array.isArray(list.cards),all=listed?list.cards:[],cards=all.filter(c=>c?.period==="active"),bottle=bottleFallback580();
+  if(bottle&&!all.some(c=>c?.url===bottle.url||activeRankKey266(c)==="202612-giftevent-bottle"))cards.push(bottle);
+  if(!listed&&!cards.length)return json({status:"unavailable",events:[]},200,"no-store");
   const discovered=await Promise.all(cards.map(async card=>{
    let direct=activeRankKey266(card);if(direct)return {card,key:direct};
    if(!/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(card.url||""))return null;
@@ -4113,7 +4130,7 @@ async function activeEventRanks266(request){
     return {...base,status:"pending",rows:[]};
    }
   }));
-  const result=json({status:"ok",checkedAt:Date.now(),events,scoreboards},200,"public, max-age=50");
+  const result=json({status:"ok",checkedAt:Date.now(),events,scoreboards,...(!listed?{partial:true,listingUnavailable:true}:{})},200,"public, max-age=50");
   try{await caches.default.put(key,result.clone());}catch{}
   return result;
  }catch{return json({status:"unavailable",events:[]},200,"no-store");}
