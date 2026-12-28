@@ -31,7 +31,7 @@ async function relay({homeOrigin,secret,fetcher,now},action,payload){
  return json(result);
 }
 const queryInt=(u,k,d)=>/^\d{1,8}$/.test(u.searchParams.get(k)||'')?Number(u.searchParams.get(k)):d;
-export async function boardApi600(request,{enabled=false,secret,homeOrigin,adminAuthorized=async()=>false,fetcher=fetch,clock=Date.now}={}){
+export async function boardApi600(request,{enabled=false,secret,homeOrigin,adminAuthorized=async()=>false,fetcher=fetch,clock=Date.now,newCategory=null}={}){
  const u=new URL(request.url),path=u.pathname,now=clock();
  if(!enabled||typeof secret!=='string'||secret.length<32||!/^https:\/\/[a-z0-9.-]+$/i.test(homeOrigin||''))return bad(503,'掲示板は準備中です。投稿はまだ受け付けていません');
  if(u.protocol!=='https:')return bad(403,'HTTPS専用です');
@@ -64,7 +64,7 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
    if(!ip||ip.length>64||!/^[0-9a-f:.]+$/i.test(ip))return bad(403,'投稿元を確認できません');
    const bucket=await sign(secret,'board-rate-day-v1:',Math.floor(now/86400000)+':'+ip);
    payload={actor:auth.actor,bucket};
-   if(action==='new')Object.assign(payload,{category:v.category,title:v.title,name:v.name,body:v.body});
+   if(action==='new')Object.assign(payload,{category:newCategory||v.category,title:v.title,name:v.name,body:v.body});
    if(action==='reply')Object.assign(payload,{id:v.id,name:v.name,body:v.body});
    if(action==='report')Object.assign(payload,{id:v.id,reason:v.reason});
   }
