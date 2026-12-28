@@ -1,0 +1,28 @@
+name: Favorite live and reservation notices 587
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/creator-history.mjs'
+      - 'worker.js'
+      - 'tests/favorite-notices-587.cjs'
+      - '.github/workflows/favorite-notices-587.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/creator-history.mjs'
+      - 'worker.js'
+      - 'tests/favorite-notices-587.cjs'
+      - '.github/workflows/favorite-notices-587.yml'
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/favorite-notices-587.cjs
