@@ -1,0 +1,17 @@
+name: Nico official final result fallback
+on:
+  pull_request:
+    paths: ['worker.js','tests/nico-final-584.mjs','.github/workflows/nico-final-584.yml']
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --input-type=module --check < worker.js
+      - run: node tests/nico-final-584.mjs

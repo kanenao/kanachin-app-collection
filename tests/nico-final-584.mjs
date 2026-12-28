@@ -1,0 +1,16 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const worker=fs.readFileSync('worker.js','utf8');
+const block=(a,b)=>{const i=worker.indexOf(a),j=worker.indexOf(b,i);assert.ok(i>=0&&j>i);return worker.slice(i,j)};
+const functions=block('const demaeFinal584=','async function cfGiftEvents121(')+block('function activeRankPage266(','function activeEventChanges275(')+block('function officialComponentKeys137(','function officialAsset137(')+block('function campaignPeriod259(','async function campaignDetails259(');
+const now=Date.parse('2026-12-28T22:36:00+09:00'),article='https://blog.nicovideo.jp/niconews/16653',key='202612-giftevent-demae32';
+const official='<title>ギフトイベント 結果発表｜ニコニコインフォ</title><p>最終結果発表を掲載しました。</p><script src="https://audition.nicovideo.jp/web-components/entries/ranking.js?key='+key+'&amp;max_item_size=24"></script>';
+const request=new Request('https://fixture.test/api/nico-gift-events');
+const fixtures=(html,fail=0)=>{const calls=[],memo=new Map(),cache={default:{match:async k=>memo.get(k.url)?.clone(),put:async(k,v)=>memo.set(k.url,v.clone())}};
+ const read=async u=>{calls.push(u);if(u===article)return html;const url=new URL(u);assert.equal(url.hostname,'audition.nicovideo.jp');assert.equal(url.pathname,'/capi/v1/auditions/'+key+'/rankings');assert.equal(url.searchParams.get('fixed_result'),'true');const p=Number(url.searchParams.get('page'));if(p===fail)throw Error('missing');return JSON.stringify({meta:{status:200},data:{total_count:221,entry_items:Array.from({length:Math.min(100,221-(p-1)*100)},(_,i)=>{const rank=(p-1)*100+i+1;return {item_type:'user',status:'enable',item_id:String(1000+rank),rank,total_score:222-rank,name:'fixture'+rank}})}})};
+ const fn=new Function('caches','json','cfNicoPublicRead121','clean','decodeGiftLinks133','eventImage257',functions+';return officialDemaeFinal584;')(cache,(d,s,c)=>new Response(JSON.stringify(d),{status:s,headers:{'cache-control':c}}),read,(v,n)=>String(v).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,n),v=>String(v).replace(/&amp;/g,'&'),()=>null);return {fn,calls,memo}};
+const a=fixtures(official);assert.equal(await a.fn(request,Date.parse('2026-12-28T11:04:59+09:00')),null);assert.equal(a.calls.length,0);
+const result=await a.fn(request,now);assert.equal(result.final,true);assert.equal(result.period,'ended');assert.equal(result.rows.length,221);assert.equal(result.totalCount,221);assert.equal(result.partial,false);assert.equal(result.rows.at(-1).rank,221);assert.equal(a.calls.length,4);assert.equal([...a.memo.values()][0].headers.get('cache-control'),'public,max-age=21600');assert.equal((await a.fn(request,now)).rows.length,221);assert.equal(a.calls.length,4);
+const b=fixtures(official,2),partial=await b.fn(request,now);assert.equal(partial.partial,true);assert.equal(partial.rows.length,121);assert.equal(partial.totalCount,221);assert.equal([...b.memo.values()][0].headers.get('cache-control'),'public,max-age=300');
+const c=fixtures(official.replace('結果発表｜','開催中｜'));assert.equal(await c.fn(request,now),null);assert.equal(c.calls.length,1);
+const d=fixtures(official.replace(key,'other-key'));assert.equal(await d.fn(request,now),null);assert.equal(d.calls.length,1);
+console.log('Official final announcement/key, 221 paged rows, cutoff, cached result, missing page and non-result article PASS');
