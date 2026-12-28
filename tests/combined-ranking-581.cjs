@@ -38,6 +38,12 @@ for(const alter of [x=>x.tracks[0].start++,x=>x.tracks[0].broadcaster++,x=>x.tra
 altered=structuredClone(frames);const k=altered.kick.entries[0],n=altered.nico.entries[0];k.activePartial=true;k.chatSubscriptionVerified=true;k.webhookActiveWindowSeconds=600;k.webhookActiveSeconds=600;k.webhookActiveReceived=11;k.webhookChatSampledAt=now;n.active10m=null;n.activeEstimate=7;n.activeEstimateAt=now;n.activeEstimateSeconds=600;
 out=compareMix(altered,'aud',now);assert.equal(out.stats.kick.referenceAct,1);assert.equal(out.stats.nico.referenceAct,1);assert.equal(out.ranked.find(x=>x.r.id==='kick0').act,null);assert.equal(out.ranked.find(x=>x.r.id==='kick0').referenceAct.value,11);assert.equal(compareMix(altered,'all',now).ranked.length,0);
 k.webhookChatSampledAt=now-46000;assert.equal(compareMix(altered,'aud',now).stats.kick.referenceAct,0);
+const nicoRAM=mixHistory591(),ramFrame=structuredClone(latest);
+for(const r of ramFrame.nico.entries)r.nicoAudienceTrail621={start:r.startedAt,model:r.nicoConcurrentEstimate.model,points:Array.from({length:11},(_,j)=>[now-600000+j*60000,r.nicoConcurrentEstimate.value,'medium'])};
+nicoRAM.ingest(ramFrame,now);nicoRAM.seedNico(ramFrame.nico,now);nicoRAM.seedKick(ramFrame.kick,archive,now);out=compareMix(ramFrame,'aud',now,nicoRAM);assert.equal(out.stats.nico.growth5,5);assert.equal(out.stats.nico.growth10,5);assert(out.ranked.filter(x=>x.p==='nico').every(x=>x.g5.ram&&x.g10.ram));assert.equal(compareMix(ramFrame,'growth5',now,nicoRAM).ranked.length,10);
+for(const alter of [r=>r.nicoAudienceTrail621.start++,r=>r.nicoAudienceTrail621.model='wrong',r=>r.nicoAudienceTrail621.points[3][2]='low',r=>r.nicoAudienceTrail621.points.at(-1)[1]++,r=>r.nicoAudienceTrail621.points.splice(3,6)]){
+ const f=structuredClone(ramFrame);alter(f.nico.entries[0]);const t=mixHistory591();t.ingest(f,now);t.seedNico(f.nico,now);assert.equal(compareMix(f,'aud',now,t).ranked.find(x=>x.r.id===f.nico.entries[0].id).growth10,null);
+}
 const hold=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=series(at,i/5);if(i===3)f.nico.entries[0].nicoConcurrentEstimate.initial=true;hold.ingest(f,at);}
 assert.equal(compareMix(latest,'growth5',now,hold).ranked.length,0,'low-quality observation breaks continuity');
 const gap=mixHistory591();gap.ingest(series(now-300000,0),now-300000);gap.ingest(latest,now);assert.equal(compareMix(latest,'growth5',now,gap).ranked.length,0,'discontinuous observation is not a trend');
