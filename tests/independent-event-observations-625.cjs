@@ -1,0 +1,24 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const now=Date.now(),iso=t=>new Date(t).toISOString(),start=now-1200000,key='202612-giftevent-bottle',scope='初回観測以降の番組pt増加・公式イベント得点ではない';
+const period=(uid,rank,pts,samples=2)=>({userId:uid,name:'保存'+uid,rank,points:pts,firstObservedAt:now-300000,lastObservedAt:now-1000,samples,gaps:1,programCount:1});
+const row={id:'lv123456',userId:'123456',name:'ライブ参加者',title:'配信',providerKind:'user',home:true,overallScore:100,startedAt:iso(start),gift:80,advertising:10,visitors:20,comments:30};
+const live={key,metric:'gift',scope:'配信中・番組ギフト累計（独自集計）',sampledAt:now-1000,points:80,rank:1,participants:3,observed:1};
+const group={key,title:'ボトル祭',metric:'gift',scope,firstAt:now-600000,lastAt:now-1000,participants:3,observed:2,total:99,rows:[period('123456',1,99),period('123457',2,0),period('123458',3,0,0)]};
+const home={niconicoSource:'ニコニコ生放送・公式直接取得',niconicoStale:false,niconico:[{...row,independentGiftEvents:[live]}],independentGiftPeriod:[group],officialCampaigns142:[{key,metric:'gift',scoreScope:'event',lifecycle164:'active',active:true}]};
+(async()=>{const {publicIndependentEvents625}=await import('../rankings/independent-event-observations-625.mjs');
+ const data=publicIndependentEvents625(home,[row],now);assert.equal(data.groups.length,1);const g=data.groups[0];assert.equal(g.periodRows.length,2);assert.equal(g.periodRows[1].points,0);assert.equal(g.liveRows.length,1);assert.equal(g.liveRows[0].points,80);assert.equal(g.period,'active');
+ assert.equal(publicIndependentEvents625({...home,niconicoStale:true},[row],now).groups[0].liveRows.length,0);
+ assert.equal(publicIndependentEvents625({...home,niconicoSource:'Cloudflare snapshot'},[row],now),null);
+ assert.equal(publicIndependentEvents625(home,[{...row,gift:99}],now).groups[0].liveRows.length,0);
+ assert.equal(publicIndependentEvents625({...home,independentGiftPeriod:[{...group,scope:'公式順位'}]},[row],now).groups.length,0);
+ const invalid=structuredClone(home);invalid.niconico[0].independentGiftEvents[0].sampledAt=now-181000;assert.equal(publicIndependentEvents625(invalid,[row],now).groups[0].liveRows.length,0);
+ const html=fs.readFileSync('rankings/v23.html','utf8'),frame=entries=>({status:'ok',home:true,stale:false,fetchedAt:iso(now),entries}),browser=await chromium.launch({headless:true});
+ try{for(const width of [1480,390,320]){const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(t=>{Date.now=()=>t},now);
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname!=='fixture.test')return r.abort();if(u.pathname.startsWith('/rankings/next'))return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{nico:{...frame([row]),independentEvents625:data},kick:frame([{id:'abc',name:'Kick',title:'配信',startedAt:iso(start),viewers:12,overallScore:100}])}}});return r.fulfill({json:{status:'unavailable'}});});
+ await page.goto('https://fixture.test/rankings/next/niconico');await page.locator('#rows>li').first().waitFor();const panel=page.locator('#independentEvent625'),list=page.locator('#independentEventRows625');
+ assert.equal(await panel.isVisible(),false);await page.locator('button[data-metric="events"]').click();await panel.waitFor();assert.equal(await panel.getAttribute('open'),null);await panel.locator('summary').click();await list.locator('li').first().waitFor();assert.equal(await list.locator('li').count(),2);assert.match(await list.innerText(),/99 pt/);assert.match(await list.innerText(),/欠測 1回/);assert.match(await panel.innerText(),/公式イベント得点・公式順位・年間得点とは別/);assert.equal(await list.locator('a').first().getAttribute('href'),'https://www.nicovideo.jp/user/123456');
+ await panel.locator('button[data-independent-mode625="live"]').click();assert.equal(await list.locator('li').count(),1);assert.match(await list.innerText(),/80 pt/);assert.equal(await list.locator('a').first().getAttribute('href'),'https://live.nicovideo.jp/watch/lv123456');assert.equal(await page.locator('#rankingRightRail384 #independentEvent625').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.locator('button[data-platform="kick"]').click();assert.equal(await panel.isVisible(),false);assert.equal(errors.length,0,errors.join('\n'));await page.close();
+ }}finally{await browser.close();}
+ console.log('Existing home event observation, known zero/missing, official separation, same-live evidence and 1480/390/320 PASS');
+})().catch(e=>{console.error(e);process.exit(1)});
