@@ -3012,6 +3012,12 @@ async function enhancedHomeRanking(request,ctx,env){
   // Only browser consumers which explicitly opt in may receive held frames.
   // Scheduled archive/AI readers must continue seeing an unavailable result.
   if(data.status==='stale'&&request.headers.get("x-ranking-conditional")!=="1")return json({status:'unavailable',frames:{},checkedAt:data.checkedAt});
+  // A held edge snapshot may still contain obsolete reference-only Kick profile totals.
+  // Current official follower profiles are acquired separately by /api/kick-followers.
+  const kick=data.frames?.kick;
+  if(Array.isArray(kick?.entries)&&kick.entries.some(r=>Object.hasOwn(r,'followers')||Object.hasOwn(r,'followersAt')||Object.hasOwn(r,'kickFollowers161'))){
+   data={...data,frames:{...data.frames,kick:{...kick,entries:kick.entries.map(({followers,followersAt,kickFollowers161,...row})=>row)}}};
+  }
   const lite=new URL(request.url).searchParams.get('lite');
   if(lite==='nico'||lite==='kick')data=rankingLite(data,lite);
   if(data.status!=="ok"||request.headers.get("x-ranking-conditional")!=="1")return json(data);
