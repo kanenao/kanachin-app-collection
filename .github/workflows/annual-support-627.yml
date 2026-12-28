@@ -1,0 +1,47 @@
+name: Annual support home 1.1.0 candidate
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v1.1.0.json','rankings/build-annual-support-627.cjs','rankings/listener-gifts-627.cjs','rankings/gift-usage-338.cjs','rankings/home-archive.cjs','rankings/annual-support-627.mjs','rankings/listener-gifts-public.mjs','rankings/v23.html','worker.js','tests/*627.cjs','.github/workflows/annual-support-627.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v1.1.0.json','rankings/build-annual-support-627.cjs','tests/*627.cjs','.github/workflows/annual-support-627.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Calendar boundary, legacy speed and minimal annual data
+        run: |
+          node tests/annual-support-627.cjs
+          node tests/listener-speed-627.cjs
+      - name: Exact original updater and offline API
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');fs.writeFileSync('base627.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base627.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base627.zip' -DestinationPath '.' -Force"; else unzip -q base627.zip; fi
+          node tests/home-annual-627.cjs
+          node tests/nico-combined-ram-621.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/annual-support-browser-627.cjs
+      - name: Rolling listener browser regression
+        run: |
+          node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();try{for(const f of ['listener-details-browser-377.cjs','listener-live-414.cjs','listener-recovery-411.cjs'])await require('./tests/'+f)(b)}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})"
