@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const html=fs.readFileSync('rankings/v23.html','utf8'),base=Date.parse('2026-12-31T14:59:58Z');
+(async()=>{const browser=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
+ const page=await browser.newPage({viewport:{width,height:900},timezoneId:'America/New_York'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(base=>{const RealDate=Date;window.__clock631=base;window.Date=class extends RealDate{constructor(...a){super(...(a.length?a:[window.__clock631]));}static now(){return window.__clock631;}};},base);
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname!=='fixture.test')return r.abort();if(u.pathname.startsWith('/rankings/next'))return r.fulfill({contentType:'text/html',body:html});return r.fulfill({json:{status:'unavailable'}});});
+ await page.goto('https://fixture.test/rankings/next/niconico');
+ const clock=page.locator('#clock309'),date=page.locator('#clockDate631');await clock.waitFor();
+ assert.equal(await clock.innerText(),'23:59:58');assert.equal(await date.innerText(),'2026年12月31日（木）');assert.equal(await clock.getAttribute('datetime'),'2026-12-31T14:59:58.000Z');
+ assert.equal(await page.locator('body').getAttribute('data-season292'),'year-end');assert.equal(await page.locator('.clock-face631 svg').count(),1);
+ assert.equal(await clock.evaluate(n=>parseInt(getComputedStyle(n).fontSize,10)),width>650?28:24);
+ const nicoColor=await clock.evaluate(n=>getComputedStyle(n).color);
+ await page.evaluate(t=>{window.__clock631=t},base+3000);await page.waitForFunction(()=>document.getElementById('clock309').textContent==='00:00:01');
+ assert.equal(await date.innerText(),'2027年1月1日（金）');assert.equal(await clock.getAttribute('datetime'),'2026-12-31T15:00:01.000Z');
+ await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));assert.equal(await page.locator('body').getAttribute('data-season292'),'new-year');assert.equal(await page.locator('body').getAttribute('data-newyear558'),'true');
+ await page.locator('button[data-platform="kick"]').click();assert.notEqual(await clock.evaluate(n=>getComputedStyle(n).color),nicoColor);assert.equal(await clock.innerText(),'00:00:01');
+ assert.equal(await page.evaluate(()=>{const a=document.querySelector('.clock-card631').getBoundingClientRect(),b=document.querySelector('.header-links').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&a.left>=0&&a.right<=innerWidth&&(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom)}),true);
+ assert.equal(errors.length,0,errors.join('\n'));await page.close();
+ }}finally{await browser.close();}console.log('JST clock local timer, timezone, year/date/weekday rollover, seasonal gate, platform color and 1480/390/320 PASS');})().catch(e=>{console.error(e);process.exit(1)});
