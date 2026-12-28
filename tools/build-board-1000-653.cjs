@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.join(__dirname,'..'),baseSha='5ac67b5145fa8a140c68416682da7cb758af22069dc236c50e12684dbd9a81ce';
 function buildBoard140653(raw,old,source){
  assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),baseSha,'exact 1.3.1 input');
+ old=old.replace(/\r\n/g,'\n');source=source.replace(/\r\n/g,'\n');
  const b=JSON.parse(raw);assert.equal(b.version,'1.3.1');assert.equal(b.schema,1);assert.equal(Object.keys(b.files).length,12);
  assert.equal(b.files['live-stats.cjs'].split(old).length,2,'old board embedded source exact');
  assert.ok(!b.files['live-stats.cjs'].includes('board_next_active653'),'already migrated source');

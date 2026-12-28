@@ -5,7 +5,7 @@ const root=path.join(__dirname,'..'),baseSha='744c3c90721cadc21c518da8f0bb431f99
 function buildBoard643(raw,source){
  assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),baseSha,'exact v1.1.0 base expected');
  const bundle=JSON.parse(raw);assert.equal(bundle.schema,1);assert.equal(bundle.version,'1.1.0');assert.equal(Object.keys(bundle.files).length,12);
- const next=embedBoard600(bundle,source);next.version='1.2.0';
+ const next=embedBoard600(bundle,source.replace(/\r\n/g,'\n'));next.version='1.2.0';
  for(const name of Object.keys(next.files))next.files[name]=next.files[name].replaceAll('1.1.0','1.2.0');
  const content=JSON.stringify(next);
  assert.ok(Buffer.byteLength(content)<=2*1024*1024);for(const name of Object.keys(next.files))assert.ok(Buffer.byteLength(next.files[name])<=512*1024,name);
