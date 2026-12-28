@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {JMA_EQ_HIGH,JMA_EQ_LONG,parseJmaFeed622,parseJmaBulletin622,refreshJma622,publicJma622,jmaEarthquakeResponse622} from '../rankings/jma-earthquake-622.mjs';
+import {JMA_EQ_HIGH,JMA_EQ_LONG,parseJmaFeed622,parseJmaBulletin622,parseJmaWebList622,parseJmaWebDetail622,refreshJma622,publicJma622,jmaEarthquakeResponse622} from '../rankings/jma-earthquake-622.mjs';
 const minute=60000,DAY=86400000,now=Date.parse('2026-12-28T21:06:10Z'),id='20261229060325';
 const iso=t=>new Date(t).toISOString().replace('.000','');
 const makeEntry=(offset,type='VXSE53',seq=0)=>({url:'https://www.data.jma.go.jp/developer/xml/data/'+new Date(now+offset).toISOString().replace(/[-:T]/g,'').slice(0,14)+'_'+seq+'_'+type+'_010000.xml',publishedAt:now+offset,type});
@@ -34,4 +34,19 @@ const cached=new Map(),cache={match:async k=>cached.get(k.url)?.clone(),put:asyn
 calls=[];const req=new Request('https://ranking.test/api/jma-earthquake');const [a,b]=await Promise.all([jmaEarthquakeResponse622(req,{fetcher,cache,clock:()=>tick}),jmaEarthquakeResponse622(req,{fetcher,cache,clock:()=>tick})]);
 assert.equal(a.status,200);assert.equal((await a.json()).eeW,false);assert.equal((await b.json()).schema,1);assert.equal(calls.filter(x=>x===JMA_EQ_HIGH).length,1);
 assert.equal((await jmaEarthquakeResponse622(new Request(req.url,{method:'POST'}),{fetcher,cache})).status,405);
+const webListUrl='https://www.jma.go.jp/bosai/quake/data/list.json',ctt='20261229060554',webFile=ctt+'_'+id+'_VXSE5k_1.json',webURL='https://www.jma.go.jp/bosai/quake/data/'+webFile;
+const webEntry={ctt,eid:id,rdt:'2026-12-29T06:05:00+09:00',ttl:'震源・震度情報',ift:'発表',at:'2026-12-29T06:03:00+09:00',anm:'試験用震源地',mag:'2.9',maxi:'1',json:webFile};
+const webDetail={Control:{Status:'通常',Title:'震源・震度に関する情報',PublishingOffice:'気象庁',DateTime:'2026-12-28T21:05:54Z'},Head:{EventID:id,InfoType:'発表',InfoKind:'地震情報',ReportDateTime:webEntry.rdt},Body:{Earthquake:{OriginTime:webEntry.at,Hypocenter:{Area:{Name:webEntry.anm}},Magnitude:'2.9'},Intensity:{Observation:{MaxInt:'1',Pref:[{Area:[{Name:'試験観測地域',MaxInt:'1'}]}]}},Comments:{ForecastComment:{Text:'この地震による津波の心配はありません。'}}}};
+const eWeb=parseJmaWebList622(JSON.stringify([webEntry]),now)[0];assert.equal(eWeb.row.maxIntensity,'1');assert.equal(eWeb.row.tsunami,null);assert.equal(eWeb.row.detailVerified,false);
+assert.match(parseJmaWebDetail622(JSON.stringify(webDetail),eWeb,now).tsunami,/津波/);
+const conflicting={...webDetail,Body:{...webDetail.Body,Intensity:{Observation:{MaxInt:'7'}}}};
+const conflict=parseJmaWebDetail622(JSON.stringify(conflicting),eWeb,now);assert.equal(conflict.conflict,true);assert.equal(conflict.maxIntensity,null);
+const cancelWeb={...webEntry,ift:'取消'};assert.equal(parseJmaWebList622(JSON.stringify([cancelWeb]),now)[0].row.maxIntensity,null);
+let webCalls=[],webNow=now;
+const webFetcher=async(url,opt)=>{webCalls.push(url);if(url===JMA_EQ_HIGH||url===JMA_EQ_LONG)return new Response('',{status:503});if(url===webListUrl)return opt.headers['if-none-match']?new Response(null,{status:304}):new Response(JSON.stringify([webEntry]),{headers:{etag:'"fixture001"'}});if(url===webURL)return new Response(JSON.stringify(webDetail));return new Response('',{status:404})};
+let webState=await refreshJma622({now:webNow,fetcher:webFetcher});let webPublic=publicJma622(webState,webNow);
+assert.equal(webPublic.sourceKind,'web-json');assert.equal(webPublic.status,'partial');assert.equal(webPublic.currentVerified,false);assert.equal(webPublic.events[0].maxIntensity,'1');assert.equal(webPublic.events[0].new,false);assert.equal(webPublic.events[0].detailVerified,true);assert.match(webPublic.reason,/HTTP 503/);
+webNow+=minute;webState=await refreshJma622({now:webNow,fetcher:webFetcher,prior:webState});assert.equal(publicJma622(webState,webNow).events.length,1);assert.equal(webCalls.filter(x=>x===webURL).length,1,'conditional list and no repeated detail');
+const listOnly=await refreshJma622({now,fetcher:async(url,opt)=>url===webURL?new Response('',{status:503}):webFetcher(url,opt)});assert.equal(publicJma622(listOnly,now).events[0].detailVerified,false);assert.equal(publicJma622(listOnly,now).events[0].tsunami,null);
+
 console.log('JMA strict XML, official source, new/correction/cancel, freshness, invalid/partial/stale, cache and no-EEW semantics PASS');
