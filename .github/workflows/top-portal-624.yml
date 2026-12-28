@@ -1,0 +1,18 @@
+name: Top portal responsive layout
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'tests/top-portal-624.cjs'
+      - '.github/workflows/top-portal-624.yml'
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/top-portal-624.cjs
