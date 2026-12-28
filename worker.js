@@ -4225,7 +4225,8 @@ function giftNoticeKey590(card,html=''){
  if(!/^https:\/\/blog\.nicovideo\.jp\/niconews\/\d{1,12}$/.test(card.url||''))return null;
  const keys=new Set();for(const m of String(html).slice(0,2097152).replace(/&(?:amp|#0*38);/gi,'&').matchAll(/https:\/\/audition\.nicovideo\.jp\/(?:web-components\/entries\/(?:ranking|entry|recent-contents-live)\.js|embedded\/ranking)\?[^"'<>\\\s]+/gi)){try{const u=new URL(m[0]),k=u.searchParams.get('key');if(u.searchParams.getAll('key').length===1&&pattern.test(k||''))keys.add(k);}catch{}}
  if(keys.size===1)return [...keys][0];if(keys.size>1)return null;
- return officialActiveSeeds266[card.url]||null;
+ // These article/key identities were independently checked in the official embedded components.
+ return officialActiveSeeds266[card.url]||{"https://blog.nicovideo.jp/niconews/18403":"202701-giftevent-banner_model","https://blog.nicovideo.jp/niconews/19521":"202701-nicoadevent-fukubukuro"}[card.url]||null;
 }
 function finalGiftNotice590(e,now){
  const time=x=>typeof x==='number'?x:Date.parse(x||''),publishedAt=time(e?.finalAnnouncedAt),at=time(e?.fetchedAt);
