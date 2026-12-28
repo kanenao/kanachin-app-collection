@@ -57,6 +57,15 @@ assert.equal(advanceReservedFavorites587(r2.state,key,reserved(base+600000,[],fa
   reserveRows=[future('lv123999',base+90000000),future('lv124000',base+80000000)];await refresh(base+310000);await page.waitForFunction(()=>window.__notices.length===2);assert(await page.evaluate(()=>window.__notices[1].title.includes('公開予約枠')));
   await page.locator('#favoriteLiveNotice587').click();await page.waitForFunction(()=>document.getElementById('favoriteLiveNotice587').getAttribute('aria-pressed')==='false');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(errors.length,0,errors.join('\n'));await page.close();
  }
+
+ const context=await browser.newContext({viewport:{width:1200,height:800}});let now=base,session='lv123456',start=base-20000;
+ await context.addInitScript(({base})=>{window.__testTime=base;Date.now=()=>window.__testTime;window.__notices=[];if(!localStorage.getItem('kanachin-ranking-favorites-v1'))localStorage.setItem('kanachin-ranking-favorites-v1',JSON.stringify(['nico|lv123456']));class TestNotice{static permission='granted';static async requestPermission(){return 'granted';}constructor(title,opts){window.__notices.push({title,opts});}close(){}}Object.defineProperty(window,'Notification',{value:TestNotice,configurable:true});},{base});
+ await context.route('**/*',req=>{const u=new URL(req.request().url());if(u.hostname!=='fixture.test')return req.abort();if(u.pathname==='/rankings/next/niconico')return req.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return req.fulfill({json:{status:'ok',frames:{nico:mk(now,[row(session,start)]),kick:mk(now,[])}}});return req.fulfill({json:{status:'unavailable'}});});
+ const first=await context.newPage();await first.goto('https://fixture.test/rankings/next/niconico');await first.waitForFunction(()=>JSON.parse(localStorage.getItem('kanachin-ranking-favorites-v1')).includes('nico-user|123456'));assert.equal(await first.evaluate(()=>window.__notices.length),0);
+ await first.locator('#favoriteLiveNotice587').click();await first.waitForFunction(()=>document.getElementById('favoriteLiveNotice587').getAttribute('aria-pressed')==='true');
+ const second=await context.newPage();await second.goto('https://fixture.test/rankings/next/niconico');await second.locator('#rows .favorite').first().waitFor();
+ async function both(t){now=t;for(const p of [first,second])await p.evaluate(t=>window.__testTime=t,now);await Promise.all([first,second].map(p=>p.locator('#refresh').click()));await first.waitForTimeout(400);}
+ await both(base+1000);session='lv123457';start=base+5000;await both(base+20000);const total=(await first.evaluate(()=>window.__notices.length))+(await second.evaluate(()=>window.__notices.length));assert.equal(total,1,'same creator/session across two tabs emitted once');await context.close();
  }finally{await browser.close();}
  console.log('Favorite creator identity, opt-in, live/recovery and new reservation notifications, no duplicate, desktop/mobile PASS');
 })().catch(e=>{console.error(e);process.exit(1)});
