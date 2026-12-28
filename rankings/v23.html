@@ -1550,6 +1550,7 @@ body[data-platform=kick] #kiSide{color-scheme:light;color:#263749;background:#ff
 .kick-ban-status510 .kick-ban-empty510{background:#fff;border:1px solid #e8d5b6;padding:7px;border-radius:6px;font-weight:700;color:#664721}
 .kick-ban-links510{display:flex;flex-wrap:wrap;gap:5px 8px;font-size:11px}
 </style><style id="kickbans-external-report515">
+.kickbans-latest551{display:grid;gap:6px;padding:8px;border:1px solid #e6baba;border-radius:7px;background:#fff8f8;min-width:0;color:#334155}.kickbans-latest551 h5{margin:0;color:#8f2930;font-size:14px}.kickbans-latest-list551{display:grid;gap:6px;max-height:420px;overflow:auto}.kickbans-state-row551{display:grid;gap:4px;padding:8px;background:white;border:1px solid #e6d2d2;border-left:4px solid #b12e34;border-radius:6px;min-width:0;overflow-wrap:anywhere}.kickbans-state-row551 strong{color:#8f2930;font-size:12px}.kickbans-state-row551 small{color:#334155}.kickbans-state-row551 .kickbans-avatar521{width:40px;height:40px;flex:0 0 40px;border-radius:50%}
 .kickbans-report515{display:grid;gap:6px;min-width:0;padding:9px;border:1px solid #c9d9ec;border-radius:8px;background:#f5f9ff}
 .kickbans-report515 h4{font-size:14px;line-height:1.4;margin:0;color:#284b76}
 .kickbans-report515 p,.kickbans-report515 small{margin:0;font-size:11px;line-height:1.5;color:#475569;overflow-wrap:anywhere}
@@ -5588,24 +5589,69 @@ const kickIntel=(function kickIntelligenceFactory(){
   }
   // Kick's public channels/users schema has no account-suspension signal, and moderation.banned is chat-only.
   // Until an official account-level public source exists, never infer a platform ban from ranking data.
-  const kickBansState515={doc:null,busy:false,due:0,error:false,matches:new Map(),matching:false,revision:0,recent:[]};
+  const kickBansState515={doc:null,busy:false,due:0,error:false,matches:new Map(),matching:false,revision:0,recent:[],latest:[],accountDue:new Map(),accountBusy:false,accountBlocked:false,accountNextAt:0,restored:false};
   const kickBansId521=v=>/^[1-9]\d{0,14}$/.test(String(v??''))?String(v):null;
   function kickBansIcon521(raw,id){if(!kickBansId521(id)||typeof raw!=='string'||raw.length>512)return null;try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname==='files.kick.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&new RegExp('^/images/user/'+id+'/profile_image/(?:conversion/)?[a-zA-Z0-9_-]{1,160}\\.(?:webp|png|jpe?g)$','i').test(u.pathname)?u.href:null;}catch{return null;}}
   function kickBansOfficialId524(raw){if(typeof raw!=='string'||raw.length>512)return null;try{const u=new URL(raw),id=u.pathname.match(/^\/images\/user\/([1-9]\d{0,14})\/profile_image\//)?.[1];return id&&kickBansIcon521(raw,id)?id:null;}catch{return null;}}
+  // Keep the last observed report separate from the short-lived bulletin. A missing
+  // recent row or a failed request is not an unban. IDs are from the official CDN.
+  function retainKickBansLatest551(previous,next,now,priority=new Set()){
+   const out=new Map();
+   for(const x of [...previous,...next]){
+    const id=kickBansOfficialId524(x?.profileIcon);if(!id||id!==kickBansId521(x.accountId)||typeof x.slug!=='string'||!/^[a-z0-9_-]{1,40}$/.test(x.slug)||!['ban-report','unban-report'].includes(x.type)||!Number.isSafeInteger(x.reportedAt)||x.reportedAt<=0||x.reportedAt>now+60000)continue;
+    const checkedAt=Number.isSafeInteger(x.accountCheckedAt)&&x.accountCheckedAt>=x.reportedAt&&x.accountCheckedAt<=now+60000?x.accountCheckedAt:null,old=out.get(id);
+    if(old&&old.slug!==x.slug)continue;
+    const item={slug:x.slug,accountId:id,profileIcon:kickBansIcon521(x.profileIcon,id),type:x.type,reportedAt:x.reportedAt,accountCheckedAt:checkedAt};
+    if(!old||item.reportedAt>old.reportedAt||item.reportedAt===old.reportedAt&&item.type===old.type&&(item.accountCheckedAt||0)>(old.accountCheckedAt||0))out.set(id,item);
+   }
+   return [...out.values()].sort((a,b)=>Number(b.accountId==='57830692'||priority.has(b.accountId))-Number(a.accountId==='57830692'||priority.has(a.accountId))||b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,100);
+  }
+  function restoreKickBansLatest551(now){
+   const st=kickBansState515;if(st.restored)return;st.restored=true;
+   let saved=[];try{const n=JSON.parse(localStorage.getItem('kickBansLatest551')||'[]');if(Array.isArray(n)&&n.length<=100)saved=n;}catch{}
+   // Direct public KickBans user report and official-CDN ID verified 2026-12-28 18:21 JST;
+   // archive identity still has to match before display. Later evidence supersedes this snapshot.
+   const seed={slug:'shimitchan2525',accountId:'57830692',type:'ban-report',reportedAt:Date.parse('2026-12-27T14:52:04Z'),accountCheckedAt:Date.parse('2026-12-28T09:21:18Z'),profileIcon:'https://files.kick.com/images/user/57830692/profile_image/conversion/d383e771-73e2-4461-9277-e0ef1b8dce88-fullsize.webp'};
+   st.latest=retainKickBansLatest551([seed],saved,now);
+  }
+  function saveKickBansLatest551(rows,now){
+   const st=kickBansState515,priority=new Set([...st.latest,...rows].filter(x=>knownKickBansJapan521(x)).map(x=>x.accountId));st.latest=retainKickBansLatest551(st.latest,rows,now,priority);persistKickBansLatest551();st.revision++;
+  }
+  function persistKickBansLatest551(){const st=kickBansState515;try{localStorage.setItem('kickBansLatest551',JSON.stringify(st.latest.filter(x=>x.accountId==='57830692'||knownKickBansJapan521(x))));}catch{}}
+  function kickBansAccountReport551(raw,expected,now){
+   if(raw?.slug!==expected.slug||typeof raw.isBanned!=='boolean'||!Array.isArray(raw.actions)||raw.actions.length>100)return null;
+   const id=kickBansOfficialId524(raw.profilePicture);if(!id||id!==expected.accountId)return null;
+   const rows=raw.actions.flatMap(x=>{if(!['BAN','UNBAN'].includes(x?.type)||typeof x.createdAt!=='string'||!/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(x.createdAt))return [];const iso=x.createdAt.replace(' ','T')+'.000Z',at=Date.parse(iso);return Number.isSafeInteger(at)&&at<=now+60000&&new Date(at).toISOString()===iso?[{type:x.type==='BAN'?'ban-report':'unban-report',reportedAt:at}]:[];}).sort((a,b)=>b.reportedAt-a.reportedAt);
+   const x=rows[0];if(!x||x.reportedAt<expected.reportedAt||rows.some(y=>y.reportedAt===x.reportedAt&&y.type!==x.type)||raw.isBanned!==(x.type==='ban-report'))return null;
+   return {...x,slug:expected.slug,accountId:id,profileIcon:kickBansIcon521(raw.profilePicture,id),accountCheckedAt:now};
+  }
+  async function updateKickBansAccounts551(now=Date.now()){
+   const st=kickBansState515;if(current!=='kick'||document.hidden||st.accountBusy||st.accountBlocked||now<st.accountNextAt)return;
+   const candidates=st.latest.filter(x=>x.type==='ban-report'&&knownKickBansJapan521(x)&&(!st.accountDue.has(x.accountId)||st.accountDue.get(x.accountId)<=now)).sort((a,b)=>(a.accountCheckedAt||0)-(b.accountCheckedAt||0)).slice(0,2);
+   if(!candidates.length)return;st.accountBusy=true;st.accountNextAt=now+60000;
+   try{for(const x of candidates){st.accountDue.set(x.accountId,now+900000);try{
+    const r=await fetch('https://api.kickbans.app/users/'+encodeURIComponent(x.slug),{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{accept:'application/json'}});
+    if(!r.ok){if(r.status===403||r.status===429){st.accountBlocked=true;break;}continue;}
+    if(!/^application\/json(?:;|$)/i.test(r.headers.get('content-type')||'')||!r.body||Number(r.headers.get('content-length'))>32768)continue;
+    const reader=r.body.getReader(),parts=[];let n=0;try{for(;;){const q=await reader.read();if(q.done)break;n+=q.value.length;if(n>32768){await reader.cancel();throw Error('external size');}parts.push(q.value);}}finally{reader.releaseLock();}
+    const bytes=new Uint8Array(n);let off=0;for(const part of parts){bytes.set(part,off);off+=part.length;}
+    const result=kickBansAccountReport551(JSON.parse(new TextDecoder().decode(bytes)),x,Date.now());if(result)saveKickBansLatest551([result],Date.now());
+   }catch{}}}finally{st.accountBusy=false;if(current==='kick')requestPaint();}
+  }
   function knownKickBansJapan521(x){
    const id=kickBansOfficialId524(x.profileIcon);if(!id||id!==kickBansId521(x.accountId))return null;const r=latestRows.find(row=>row.id===x.slug&&creatorKey292('kick',row)==='u'+id);
    if(r)return {name:r.name||x.slug,icon:accountAvatar(r,'kick'),scope:'現在の日本語配信ランキング'};
    const cached=kickBansState515.matches.get(x.slug+'|'+id);return cached?.result||null;
   }
   async function resolveKickBansJapan521(){
-   const st=kickBansState515,doc=st.doc;if(current!=='kick'||document.hidden||!doc||st.matching)return;
-   const wanted=new Map();for(const x of doc.rows){const id=kickBansId521(x.accountId),key=x.slug+'|'+id;if(!id||knownKickBansJapan521(x)||st.matches.get(key)?.until>Date.now())continue;wanted.set(key,x);}
-   if(!wanted.size)return;st.matching=true;
+   const st=kickBansState515,doc=st.doc;if(current!=='kick'||document.hidden||st.matching)return;
+   const wanted=new Map();for(const x of [...(doc?.rows||[]),...st.latest]){const id=kickBansId521(x.accountId),key=x.slug+'|'+id;if(!id||knownKickBansJapan521(x)||st.matches.get(key)?.until>Date.now())continue;wanted.set(key,x);}
+   if(!wanted.size){void updateKickBansAccounts551();return;}st.matching=true;
    try{for(const [key,x] of wanted){if(current!=='kick'||document.hidden||st.doc!==doc)break;let result=null,until=Date.now()+900000;try{const d=await request('/api/kick-program-archive?page=0&q='+encodeURIComponent(x.slug));if(d?.status!=='ok'||d.scope!=='observed-kick-programs'||!Array.isArray(d.records)||d.records.length>60)throw Error('archive unavailable');const r=d.records.find(v=>v?.id===x.slug&&v.creator==='u'+x.accountId);if(r){result={name:safeText(r.provider,100)||x.slug,icon:null,scope:'過去の日本語配信ランキング観測'};until=Date.now()+86400000;}}catch{until=Date.now()+300000;}st.matches.set(key,{result,until});while(st.matches.size>100)st.matches.delete(st.matches.keys().next().value);
-    }}finally{st.matching=false;st.revision++;if(current==='kick')requestPaint();}
+    }}finally{st.matching=false;persistKickBansLatest551();st.revision++;if(current==='kick'){requestPaint();void updateKickBansAccounts551();}}
   }
   async function updateKickBans515(now=Date.now()){
-   const st=kickBansState515;if(current!=='kick'||document.hidden||st.busy||now<st.due)return;st.busy=true;st.due=now+120000;
+   const st=kickBansState515;if(current!=='kick'||document.hidden)return;restoreKickBansLatest551(now);if(st.busy||now<st.due)return;st.busy=true;st.due=now+120000;
    try{const response=await fetch('/api/kickbans-reference',{cache:'no-store',signal:AbortSignal.timeout(10000)});let d=await response.json(),direct=false;
     // The source's public website uses this same anonymous CORS-enabled endpoint.
     // A network failure at our server is distinct from an upstream HTTP denial:
@@ -5618,19 +5664,27 @@ const kickIntel=(function kickIntelligenceFactory(){
      if(!Array.isArray(raw)||raw.length>30)throw Error('external list');
      for(const x of raw){if(!x||typeof x.slug!=='string'||!/^[a-zA-Z0-9_-]{1,40}$/.test(x.slug)||!['BAN','UNBAN'].includes(x.type)||typeof x.createdAt!=='string'||!/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(x.createdAt))continue;const iso=x.createdAt.replace(' ','T')+'.000Z',at=Date.parse(iso),slug=x.slug.toLowerCase(),key=slug+'|'+x.type+'|'+at;if(!Number.isSafeInteger(at)||at>checkedAt+60000||at<checkedAt-30*86400000||new Date(at).toISOString()!==iso||keys.has(key))continue;keys.add(key);const accountId=kickBansOfficialId524(x.profilePicture),profileIcon=kickBansIcon521(x.profilePicture,accountId);items.push({slug,type:x.type==='BAN'?'ban-report':'unban-report',reportedAt:at,...(accountId?{accountId}:{}),...(profileIcon?{profileIcon}:{})});}
      if(raw.length&&!items.length)throw Error('no valid report');d={status:'ok',source:'KickBans',official:false,checkedAt,rows:items.sort((a,b)=>b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,10)};direct=true;
-    }else if(!response.ok)throw Error('external source unavailable');
+    }else if(!response.ok){if(d?.reason==='upstream-http')st.accountBlocked=true;throw Error('external source unavailable');}
     if(d?.status!=='ok'||d.source!=='KickBans'||d.official!==false||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>now+60000||!Array.isArray(d.rows)||d.rows.length>30)throw Error('invalid external reports');const seen=new Set();
-    const rows=d.rows.filter(x=>x&&typeof x.slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(x.slug)&&['ban-report','unban-report'].includes(x.type)&&Number.isSafeInteger(x.reportedAt)&&x.reportedAt<=now+60000&&x.reportedAt>=now-30*86400000&&!seen.has(x.slug+'|'+x.type+'|'+x.reportedAt)&&seen.add(x.slug+'|'+x.type+'|'+x.reportedAt));if(rows.length!==d.rows.length)throw Error('invalid external row');const validated=rows.map(x=>{const id=kickBansOfficialId524(x.profileIcon),accountId=id===kickBansId521(x.accountId)?id:null;return {slug:x.slug,type:x.type,reportedAt:x.reportedAt,accountId,profileIcon:kickBansIcon521(x.profileIcon,accountId)};});const recent=new Map();for(const x of [...st.recent,...validated])if(x.reportedAt>=now-12*3600000&&x.reportedAt<=now+60000)recent.set(x.slug+'|'+x.type+'|'+x.reportedAt,x);st.recent=[...recent.values()].sort((a,b)=>b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,30);st.doc={...d,rows:st.recent,direct};st.error=false;void resolveKickBansJapan521();
-   }catch{st.doc=null;st.error=true;st.due=Date.now()+300000;}finally{st.busy=false;if(current==='kick')requestPaint();}
+    const rows=d.rows.filter(x=>x&&typeof x.slug==='string'&&/^[a-z0-9_-]{1,40}$/.test(x.slug)&&['ban-report','unban-report'].includes(x.type)&&Number.isSafeInteger(x.reportedAt)&&x.reportedAt<=now+60000&&x.reportedAt>=now-30*86400000&&!seen.has(x.slug+'|'+x.type+'|'+x.reportedAt)&&seen.add(x.slug+'|'+x.type+'|'+x.reportedAt));if(rows.length!==d.rows.length)throw Error('invalid external row');const validated=rows.map(x=>{const id=kickBansOfficialId524(x.profileIcon),accountId=id===kickBansId521(x.accountId)?id:null;return {slug:x.slug,type:x.type,reportedAt:x.reportedAt,accountId,profileIcon:kickBansIcon521(x.profileIcon,accountId)};});const recent=new Map();for(const x of [...st.recent,...validated])if(x.reportedAt>=now-12*3600000&&x.reportedAt<=now+60000)recent.set(x.slug+'|'+x.type+'|'+x.reportedAt,x);st.recent=[...recent.values()].sort((a,b)=>b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,30);st.doc={...d,rows:st.recent,direct};st.error=false;st.accountBlocked=false;saveKickBansLatest551(validated,now);void resolveKickBansJapan521();
+   }catch{st.error=true;st.due=Date.now()+300000;void resolveKickBansJapan521();}finally{st.busy=false;if(current==='kick')requestPaint();}
   }
   function kickBansPanel515(){
    const st=kickBansState515,root=node('aside',null,'kickbans-report515');root.dataset.banSource515='external-unverified';root.dataset.sideKey354='kickbans-reference515';
-   root.append(node('h4','KickBans｜外部のBAN・解除報告'),node('p','非公式の外部報告。世界の最新10件と取得時に観測した直近12時間・最大30件の中から、日本語配信ランキングで同一アカウントを確認できた配信者だけ表示します。国籍や実際の停止・復帰は判定しません。'));
+   root.append(node('h4','KickBans｜外部のBAN・解除報告'),node('p','非公式の外部報告。日本語配信ランキングで同一アカウントを確認できた配信者だけ表示します。速報は直近12時間、最新BAN報告は別に保存・個別照会します。国籍や実際の停止・復帰は判定しません。'));
    const source=node('a','出典：KickBans（最新報告を見る ↗）','kickbans-source515');source.href='https://kickbans.app/';source.target='_blank';source.rel='noopener noreferrer';root.append(source);const xSource=node('a','KickBansのX（非公式）','kickbans-source515');xSource.href='https://x.com/Kick_Bans';xSource.target='_blank';xSource.rel='noopener noreferrer';root.append(xSource);
    const doc=st.doc,fmtTime=t=>new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hourCycle:'h23'});
-   root.append(node('small',doc?'外部取得 '+fmtTime(doc.checkedAt)+' JST ／ 約2分ごとに更新・保存なし'+(doc.direct?'（ブラウザで公開APIを取得）':''):st.error?'外部報告を取得できません（公式の停止件数は不明）':'外部報告を取得中…'));
-   const matches=(doc?.rows||[]).map(x=>({x,known:knownKickBansJapan521(x)})).filter(z=>z.known),now=Date.now();
+   root.append(node('small',st.error?'外部報告を取得できません（前回の観測を保持・公式の停止件数は不明）':doc?'外部取得 '+fmtTime(doc.checkedAt)+' JST ／ 約2分ごとに更新'+(doc.direct?'（ブラウザで公開APIを取得）':''):'外部報告を取得中…'));
+   const now=Date.now(),history=new Map();for(const x of [...(doc?.rows||[]),...st.latest])if(x.reportedAt>=now-12*3600000&&x.reportedAt<=now+60000)history.set(x.slug+'|'+x.type+'|'+x.reportedAt,x);const matches=[...history.values()].sort((a,b)=>b.reportedAt-a.reportedAt).map(x=>({x,known:knownKickBansJapan521(x)})).filter(z=>z.known);
    const daysSince=at=>Math.max(0,Math.floor((now-at)/86400000));
+   const stateGroup=node('section',null,'kickbans-latest551');stateGroup.dataset.sideKey354='kickbans-latest551';stateGroup.append(node('h5','🔴 最新BAN報告・解除未確認（外部）'));
+   const active=st.latest.filter(x=>x.type==='ban-report').map(x=>({x,known:knownKickBansJapan521(x)})).filter(z=>z.known);
+   const list551=node('div',null,'kickbans-latest-list551');
+   for(const {x,known} of active){const row=node('article',null,'kickbans-state-row551');row.dataset.sideKey354=x.slug+'|'+x.accountId;
+    const a=node('a',known.name);a.href='https://kickbans.app/user/'+encodeURIComponent(x.slug);a.target='_blank';a.rel='noopener noreferrer';const img=node('img',null,'kickbans-avatar521');img.src=x.profileIcon;img.alt=known.name+'の配信者アイコン';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();const identity=node('div',null,'kickbans-identity521');identity.append(img,a);
+    row.append(identity,node('strong','解除報告未確認（公式未確認）'),node('small','BAN報告 '+fmtTime(x.reportedAt)+' JST ／ '+daysSince(x.reportedAt)+'日経過'),node('small',x.accountCheckedAt?'個別の外部状態確認 '+fmtTime(x.accountCheckedAt)+' JST':'最新の個別状態は未取得'),node('small','同一ID照合済み・現在の公式停止期間や状態は不明'));list551.append(row);
+   }
+   if(!active.length)list551.append(node('p','照合済みの最新BAN報告は未取得／なし。停止0件とは限りません。'));stateGroup.append(list551,node('small','新着圏外・取得失敗では消しません。より新しい解除報告が確認された場合のみ更新。端末の観測履歴（最大100件）を保持します。'));root.append(stateGroup,node('h5','直近12時間の速報履歴（外部）'));
    for(const [type,title] of [['ban-report','🔴 BAN報告（外部検知）'],['unban-report','🟢 解除報告（外部検知）']]){
     const group=node('section',null,'kickbans-group527');group.dataset.group527=type;group.dataset.sideKey354='kickbans-group-'+type;
     const entries=matches.filter(z=>z.x.type===type),heading=node('h5',title);heading.append(node('span',doc?'照合済み '+entries.length+'件':'取得未確認','kickbans-count527'));group.append(heading);
