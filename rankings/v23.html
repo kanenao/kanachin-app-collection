@@ -5600,7 +5600,14 @@ function restoreCommandGrowth530(candidates,growth){
  return out;
 }
 
-function mergeKickCommands319(d,older=false){const st=kickCommands319;if(d?.status!=='ok'||!Array.isArray(d.rows)){st.error=true;return;}const arrived=Date.now(),at=Number.isSafeInteger(d.checkedAt)&&d.checkedAt>0&&d.checkedAt<=arrived+30000?d.checkedAt:0;if(!older&&st.checkedAt&&(!at||at<st.checkedAt))return;for(const e of d.rows.slice(0,30))if(e?.confirmed===false&&/^[a-f0-9]{64}$/.test(e.id||'')&&validId('kick',e.from)&&(e.to===''||validId('kick',e.to))&&e.from!==e.to&&typeof e.targetVerified==='boolean'&&(!e.targetVerified||validId('kick',e.to))&&['host','raid'].includes(e.kind)&&Number.isSafeInteger(e.at)&&e.at>0&&e.at<=Date.now()+60000)st.rows.set(e.id,e);st.loaded=true;st.error=false;if(!older){st.checkedAt=at;st.receivedAt=arrived;st.headDue=arrived+30000;}if(older||!st.older)st.cursor=d.nextCursor||null;if(older)st.older=true;}
+function mergeKickCommands319(d,older=false,embedded=false){const st=kickCommands319;if(d?.status!=='ok'||!Array.isArray(d.rows)){if(!embedded)st.error=true;return;}const arrived=Date.now(),at=Number.isSafeInteger(d.checkedAt)&&d.checkedAt>0&&d.checkedAt<=arrived+30000?d.checkedAt:0;
+ // Embedded archive rows can restore history, but must never count as a successful
+ // independent current command check or overwrite a directly retrieved command.
+ if(!older&&!embedded&&!at){st.error=true;return;}if(!older&&!embedded&&st.checkedAt&&at<st.checkedAt)return;
+ for(const e of d.rows.slice(0,30))if(e?.confirmed===false&&/^[a-f0-9]{64}$/.test(e.id||'')&&validId('kick',e.from)&&(e.to===''||validId('kick',e.to))&&e.from!==e.to&&typeof e.targetVerified==='boolean'&&(!e.targetVerified||validId('kick',e.to))&&['host','raid'].includes(e.kind)&&Number.isSafeInteger(e.at)&&e.at>0&&e.at<=Date.now()+60000){if(!embedded||!st.rows.has(e.id))st.rows.set(e.id,e);}
+ st.loaded=true;if(!embedded){st.error=false;if(!older){st.checkedAt=at;st.receivedAt=arrived;st.headDue=arrived+30000;}}
+ if(older||!st.older&&(!embedded||!st.checkedAt))st.cursor=d.nextCursor||null;if(older)st.older=true;
+}
 async function updateKickCommands367(now,force=false){const st=kickCommands319;if(platform!=='kick'||document.hidden||st.busy||(!force&&now<st.headDue))return;st.headDue=now+30000;st.busy=true;try{mergeKickCommands319(await request('/api/kick-raid-commands'));}catch{st.error=true;}finally{st.busy=false;if(platform==='kick'){requestPaint();void updateKickCommandHistory530();}}}
 async function loadKickCommandsOlder319(){const st=kickCommands319;if(platform!=='kick'||st.busy||!st.cursor)return;st.busy=true;try{mergeKickCommands319(await request('/api/kick-raid-commands?before='+encodeURIComponent(st.cursor)),true);}catch{st.error=true;}finally{st.busy=false;requestPaint();void updateKickCommandHistory530();}}
 
@@ -5861,7 +5868,7 @@ const kickIntel=(function kickIntelligenceFactory(){
    box.dataset.phase559=c.phase;box.dataset.sideKey354='raid-live-status559';
    const full=t=>t?new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hourCycle:'h23'})+' JST':'未確認';
    const phase={checking:'自動照会中…',error:'照会失敗・前回の保存分',waiting:'初回取得待ち',old:'最新照会を確認できません',recent:'照合済み経路を取得',none:'最新照会OK・直近30分の新規確認なし'}[c.phase];
-   box.append(node('strong',phase,'raid-live-phase559'),node('small','保存履歴の最新照会：'+full(c.check)),node('small','最後の本人・宛先照合：'+(c.latest?full(c.latest):'確認できた経路なし')),node('small','チャット購読 '+c.monitored+'/'+c.total+'番組 ／ 直近30秒の公式Webhook受信あり '+c.received+'番組'+(c.sampleAt?'（集計 '+time(c.sampleAt)+' JST）':''),'raid-compact-coverage543'),node('small','自動照会は約30秒ごと。公開チャットの本人コマンド観測のみ、非公開操作・実際の移動は未確認。'));
+   box.append(node('strong',phase,'raid-live-phase559'),node('small','本人コマンドの最新照会：'+full(c.check)),node('small','最後の本人・宛先照合：'+(c.latest?full(c.latest):'確認できた経路なし')),node('small','チャット購読 '+c.monitored+'/'+c.total+'番組 ／ 直近30秒の公式Webhook受信あり '+c.received+'番組'+(c.sampleAt?'（集計 '+time(c.sampleAt)+' JST）':''),'raid-compact-coverage543'),node('small','本人コマンドは約30秒、保存履歴は約60秒ごとに独立照会。公開チャットの本人コマンド観測のみ、非公開操作・実際の移動は未確認。'));
    return box;
   }
   function raidStatus(){return node('p','本人コマンドと照合済み宛先が明確な経路だけを速報に表示。増加観測を伴う経路は区別し、単なる増加は通常増加欄へ。レイド実行・移動人数は公式APIで確認できません。','raid-status499');}
@@ -6660,8 +6667,8 @@ async function updateGrowthHead398(now){
 }
 async function updateRaidArchive288(now,older=false,force=false){
  const st=kickRaidArchive288;if(platform!=='kick'||document.hidden||st.busy||(!older&&!force&&now<st.headDue)||(older&&!st.cursor))return;
- const cursor=older?st.cursor:null;st.busy=true;if(!older)st.headDue=now+30000;
- try{const d=await request('/api/kick-raid-archive'+(cursor?'?before='+encodeURIComponent(cursor):''));mergeRaidArchive288(d,older,Date.now());if(!older){if(d.commands319?.status==='ok'){mergeKickCommands319(d.commands319);const t=d.commands319.checkedAt,now=Date.now();if(!Number.isSafeInteger(t)||t<=0||t>now+30000||now-t>90000)void updateKickCommands367(now,true);}else void updateKickCommands367(Date.now());}if(!older){if(d.growth?.status==='ok')mergeGrowthArchive289(d.growth,false,Date.now());else void updateGrowthHead398(Date.now());}}catch{st.error=true;if(!older){void updateKickCommands367(Date.now());void updateGrowthHead398(Date.now());}}finally{st.busy=false;if(platform==='kick'){requestPaint();void updateKickCommandHistory530();}}
+ const cursor=older?st.cursor:null;st.busy=true;if(!older)st.headDue=now+60000;
+ try{const d=await request('/api/kick-raid-archive'+(cursor?'?before='+encodeURIComponent(cursor):''));mergeRaidArchive288(d,older,Date.now());if(!older&&d.commands319?.status==='ok')mergeKickCommands319(d.commands319,false,true);if(!older){if(d.growth?.status==='ok')mergeGrowthArchive289(d.growth,false,Date.now());else void updateGrowthHead398(Date.now());}}catch{st.error=true;if(!older)void updateGrowthHead398(Date.now());}finally{st.busy=false;if(platform==='kick'){requestPaint();void updateKickCommandHistory530();}}
 }
 async function refreshRaidRoutes559(){const now=Date.now();await Promise.all([updateKickCommands367(now,true),updateRaidArchive288(now,false,true)]);}
 async function updateKickHistory287(now){if(platform!=='kick'||document.hidden||kickHistoryBusy287||now<kickHistoryDue287)return;kickHistoryBusy287=true;kickHistoryDue287=now+30000;try{const d=await request('/api/kick-viewer-observations');kickViewerHistory.ingest(d,Date.now());if(platform==='kick')requestPaint();}catch{}finally{kickHistoryBusy287=false;}}
@@ -6670,7 +6677,7 @@ async function update(){
  const p=platform,watchOnly=document.body.dataset.siteWatchPopout347==='true',single=small||watchOnly,key=single?p:'all',now=Date.now();
  const simplePoll=homeMissing316.has(p)||watchOnly;
  if(p==='nico'&&!watchOnly)void refreshNicoCounts417(now);
- if(p==='kick'&&!watchOnly){void updateKickFollowers286(now);if(simplePoll){void updateExtra('events','kick');void updateKickCommands367(now);}}
+ if(p==='kick'&&!watchOnly){void updateKickFollowers286(now);void updateKickCommands367(now);if(simplePoll)void updateExtra('events','kick');}
  if(!simplePoll){
  if(p==='kick'){void updateKickTeams285(now);void updateKickHistory287(now);void updateRaidArchive288(now);}
  void updateBulletins();void updateGiftUsage338(p,now);void updateExtra('overview');
