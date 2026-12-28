@@ -1,0 +1,48 @@
+name: Exact home 1.3.0 annual ranking candidate
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v1.3.0.json','rankings/build-annual-ranking-130.cjs','rankings/home-annual-ranking-130.cjs','rankings/annual-ranking-130.mjs','rankings/annual-support-next.cjs','rankings/annual-ad-followers-next.cjs','rankings/annual-program-gifts-next.cjs','rankings/v23.html','worker.js','tests/annual-*-130.*','.github/workflows/annual-candidate-130.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v1.3.0.json','rankings/build-annual-ranking-130.cjs','rankings/home-annual-ranking-130.cjs','tests/annual-*-130.*','.github/workflows/annual-candidate-130.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/annual-support-next.cjs
+      - run: node tests/annual-ad-followers-program-next.cjs
+      - run: node tests/annual-support-627.cjs
+      - run: node tests/listener-speed-627.cjs
+      - name: Original updater and exact annual/board API
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');fs.writeFileSync('base130.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base130.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base130.zip' -DestinationPath '.' -Force"; else unzip -q base130.zip; fi
+          node tests/annual-home-130.mjs
+          node tests/nico-combined-ram-621.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/annual-browser-130.cjs
+      - run: node tests/annual-support-browser-627.cjs
+      - run: node tests/annual-next-web.cjs
+      - run: node tests/annual-next-raid.mjs
+      - run: node tests/annual-next-archive.cjs
