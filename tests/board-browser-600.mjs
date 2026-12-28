@@ -28,7 +28,7 @@ try{
  const checked=async()=>{await page.getByText('掲示板接続中',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)};
  await page.goto(origin+'/rankings/board');await checked();
  assert.equal(await page.title(),'かなちん掲示板');assert.equal(await page.locator('#newForm input[name=category]').inputValue(),'talk');assert.equal(await page.locator('#boards button').count(),1);assert.equal(await page.locator('#boards button').innerText(),'フリー板');assert.equal(await page.locator('#legacyBoards').isVisible(),false);await page.locator('#newForm input[name=title]').fill('フリー板のテストスレ');await page.locator('#newForm textarea').fill('本文 <img src=x onerror=alert(1)>');
- await page.locator('#newForm button').click();await page.getByText('受け付けました。管理者確認後に公開されます。').waitFor();assert.equal(await page.locator('#threads li').count(),0);
+ await page.locator('#newForm button.primary').click();await page.getByText('受け付けました。管理者確認後に公開されます。').waitFor();assert.equal(await page.locator('#threads li').count(),0);
  // An unauthenticated viewer cannot access moderation queue.
  await page.goto(origin+'/rankings/board/admin');await page.getByText('管理者専用です',{exact:true}).waitFor();assert.equal(await page.locator('#pending .admin-row').count(),0);
  adminAllowed=true;await page.reload();await page.locator('#pending .admin-row').first().waitFor();await page.locator('#pending').getByRole('button',{name:'公開承認'}).click();await page.getByText('確認待ちはありません').waitFor();
@@ -41,6 +41,6 @@ try{
  await page.locator('#post-2').getByRole('button',{name:'通報',exact:true}).click();await page.locator('#post-2 select').selectOption('privacy');await page.locator('#post-2').getByRole('button',{name:'通報を送信'}).click();await page.getByText('管理者へ通報しました').waitFor();
  await page.goto(origin+'/rankings/board/admin');await page.locator('#reports').getByRole('button',{name:'非表示'}).click();await page.getByText('通報はありません').waitFor();await page.locator('#adminThreads').getByRole('button',{name:'書込停止'}).click();await page.locator('#adminThreads').getByRole('button',{name:'書込再開'}).waitFor();
  await page.goto(origin+'/rankings/board?id=1');await page.locator('#post-2').waitFor();assert.equal(await page.locator('#post-2').innerText(),'2：非表示');assert.equal(await page.locator('#replyForm button').isDisabled(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- enabled=false;await page.goto(origin+'/rankings/board');await page.getByText('接続未確認 / 投稿停止').waitFor();assert.equal(await page.locator('#newForm button').isDisabled(),true);assert.equal(errors.length,0,errors.join('\n'));
+ enabled=false;await page.goto(origin+'/rankings/board');await page.getByText('接続未確認 / 投稿停止').waitFor();assert.equal(await page.locator('#newForm button.primary').isDisabled(),true);assert.equal(errors.length,0,errors.join('\n'));
  console.log('Forum real browser create/approve/reply/report/hide/lock/XSS/unavailable PASS',width);
 }finally{await browser.close();store.close();fs.rmSync(temp,{recursive:true,force:true});}

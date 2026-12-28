@@ -21,6 +21,10 @@ let captured=null;const capture={...checked,fetcher:async(_u,o)=>{captured=JSON.
 const session=await boardDeployment643(req('/api/board/session'),capture),cookie=session.headers.get('set-cookie').split(';')[0],csrf=(await session.json()).csrf;
 const submission=new Request(origin+'/api/board/new',{method:'POST',headers:{'content-type':'application/json','origin':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.44','cookie':cookie,'x-board-csrf':csrf},body:JSON.stringify({category:'kick',title:'fixture',body:'fixture'})});
 assert.equal((await boardDeployment643(submission,capture)).status,200);assert.equal(captured.payload.category,'talk','even old clients create only free-board threads');
+const nextRequest=()=>new Request(origin+'/api/board/new',{method:'POST',headers:{'content-type':'application/json','origin':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.44','cookie':cookie,'x-board-csrf':csrf},body:JSON.stringify({category:'talk',previousThreadId:1,title:'fixture',body:'fixture'})});
+assert.equal((await boardDeployment643(nextRequest(),capture)).status,503);assert.equal(captured.action,'health','old home capability blocks new submission');
+let actions=[];const supported={...capture,fetcher:async(_url,o)=>{const v=JSON.parse(o.body);actions.push(v);return Response.json(v.action==='health'?{perThread:1000,nextThreads:true}:{ok:true})}};
+assert.equal((await boardDeployment643(nextRequest(),supported)).status,200);assert.deepEqual(actions.map(x=>x.action),['health','new']);assert.equal(actions[1].payload.previousThreadId,1);
 const worker=fs.readFileSync('worker.js','utf8');
 assert.equal((worker.match(/const response=await boardDeployment643\(request,/g)||[]).length,1);
 assert.match(worker,/adminReady:adminSecretReady\(env\.KICK_ADMIN_PASSWORD\),adminAuthorized:\(\)=>kickAdminAuthorized\(request,env\)/);

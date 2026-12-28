@@ -64,12 +64,15 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
    if(!ip||ip.length>64||!/^[0-9a-f:.]+$/i.test(ip))return bad(403,'投稿元を確認できません');
    const bucket=await sign(secret,'board-rate-day-v1:',Math.floor(now/86400000)+':'+ip);
    payload={actor:auth.actor,bucket};
-   if(action==='new')Object.assign(payload,{category:newCategory||v.category,title:v.title,name:v.name,body:v.body});
+   if(action==='new'){Object.assign(payload,{category:newCategory||v.category,title:v.title,name:v.name,body:v.body});if(v.previousThreadId!=null){if(!Number.isSafeInteger(v.previousThreadId)||v.previousThreadId<=0)return bad(400,'前スレッドIDが不正です');payload.previousThreadId=v.previousThreadId;}}
    if(action==='reply')Object.assign(payload,{id:v.id,name:v.name,body:v.body});
    if(action==='report')Object.assign(payload,{id:v.id,reason:v.reason});
   }
  }else return bad(405,'操作が不正です');
- try{return await relay({homeOrigin,secret,fetcher,now},action,payload)}catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
+ try{
+  if(action==='new'&&payload.previousThreadId!=null){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'次スレ対応状況を確認できません');const info=await cap.json();if(info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'次スレ機能は準備中です');}
+  return await relay({homeOrigin,secret,fetcher,now},action,payload)
+ }catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
 }
 
 export function boardPage600(request,html,{enabled=false}={}){
