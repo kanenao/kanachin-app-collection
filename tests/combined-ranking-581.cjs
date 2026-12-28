@@ -4,9 +4,9 @@ const v23=fs.readFileSync('rankings/v23.html','utf8'),worker=fs.readFileSync('wo
 assert(v23.includes('href="/rankings/next/combined" class="combined-tab581"'));
 assert(worker.includes('url.pathname==="/rankings/next/combined"')&&worker.includes('combinedRanking581'));
 const script=pageSource.match(/<script>([\s\S]*?)<\/script>/)[1],model=script.slice(0,script.indexOf('const nameOf='));
-const {compareMix}=new Function(model+'return {compareMix}')();
+const {compareMix,mixHistory591}=new Function(model+'return {compareMix,mixHistory591}')();
 const now=Date.now();
-function frame(p,nums,act,at=now){return {status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:nums.map((v,i)=>({id:p==='nico'?'lv'+(100000+i):'kick'+i,name:p+'配信者'+i,title:'テスト番組',thumbnail:p==='nico'?'https://listing-thumbnail.live.nicovideo.jp/test.jpg':'https://web.kick.com/test.jpg',publicProfile:{avatar:p==='nico'?'https://img.nicoprofile.nimg.jp/test.jpg':'https://files.kick.com/test.jpg'},startedAt:now-1200000,nicoConcurrentEstimate:{value:v,at},viewers:v,activitySampleEnd:at/1000,active10m:act[i],activeWindowSeconds:600,activeSampledAt:at,activeUsers:act[i],activePartial:false}))};}
+function frame(p,nums,act,at=now){return {status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:nums.map((v,i)=>({id:p==='nico'?'lv'+(100000+i):'kick'+i,name:p+'配信者'+i,title:'テスト番組',thumbnail:p==='nico'?'https://listing-thumbnail.live.nicovideo.jp/test.jpg':'https://web.kick.com/test.jpg',publicProfile:{avatar:p==='nico'?'https://img.nicoprofile.nimg.jp/test.jpg':'https://files.kick.com/test.jpg'},startedAt:now-1200000,nicoConcurrentEstimate:{value:v,at,model:'arrival-cohort-survival-v3',confidence:'medium',initial:false},viewers:v,viewerObservationVerified287:true,viewerObservedAt287:at,activitySampleEnd:at/1000,active10m:act[i],activeWindowSeconds:600,activeSampledAt:at,activeUsers:act[i],activePartial:false}))};}
 const frames={nico:frame('nico',[10,20,30,40,50],[1,2,3,4,5]),kick:frame('kick',[1000,2000,3000,4000,5000],[2,4,6,8,10])};
 let out=compareMix(frames,'all',now);assert.equal(out.ranked.length,10);assert.deepEqual(out.ranked.map(x=>x.rank),[1,1,3,3,5,5,7,7,9,9]);assert.equal(out.ranked[0].score,100);assert.equal(out.ranked.at(-1).score,0);
 let altered=structuredClone(frames);altered.kick.entries[4].activePartial=true;assert.equal(compareMix(altered,'all',now).ranked.length,0);assert.equal(compareMix(altered,'aud',now).ranked.length,10);
@@ -16,9 +16,24 @@ altered=structuredClone(frames);altered.nico.stale=true;assert.equal(compareMix(
 altered=structuredClone(frames);altered.kick.fetchedAt=new Date(now-100000).toISOString();assert.equal(compareMix(altered,'all',now).ranked.length,0);
 altered=structuredClone(frames);altered.kick.entries[0].startedAt=now-10000;assert.equal(compareMix(altered,'act',now).ranked.length,0);
 altered=structuredClone(frames);for(const p of ['nico','kick'])for(const r of altered[p].entries){r.viewers=1;r.nicoConcurrentEstimate.value=1;r.active10m=r.activeUsers=0;}assert(compareMix(altered,'all',now).ranked.every(r=>r.score===50&&r.rank===1));
+// Low-confidence Nico estimates remain reference entries ONLY on initial viewing scale.
+altered=structuredClone(frames);altered.nico.entries[0].nicoConcurrentEstimate.initial=true;
+assert.equal(compareMix(altered,'aud',now).ranked.length,10);assert.equal(compareMix(altered,'all',now).ranked.length,0);
+assert.equal(compareMix(altered,'aud',now).stats.nico.lowAud,1);assert.equal(compareMix(altered,'aud',now).ranked.find(x=>x.r.id===altered.nico.entries[0].id).audQuality,'initial');
+const hist=mixHistory591(),series=(at,change=0)=>({nico:frame('nico',[10,20,30,40,50].map((v,i)=>Math.round(v*(1+change*(i+1)/10))),[1,2,3,4,5],at),kick:frame('kick',[1000,2000,3000,4000,5000].map((v,i)=>Math.round(v*(1+change*(i+1)/10))),[2,4,6,8,10],at)});
+for(let i=0;i<=10;i++){const at=now-600000+i*60000,f=series(at,i/10);hist.ingest(f,at);hist.ingest(f,at);}
+const latest=series(now,1);out=compareMix(latest,'growth5',now,hist);assert.equal(out.ranked.length,10);assert.equal(out.ranked[0].g5.points,6);assert.equal(out.ranked[0].g5.seconds,300);assert.ok(out.ranked[0].growth5>0);assert.equal(out.ranked[0].cohort,5);
+out=compareMix(latest,'growth10',now,hist);assert.equal(out.ranked.length,10);assert.equal(out.ranked[0].g10.seconds,600);assert.equal(out.ranked[0].g10.points,11);
+out=compareMix(latest,'all3',now,hist);assert.equal(out.ranked.length,10);assert.deepEqual(out.weights,[40,35,25]);assert.equal(out.ranked[0].score,100);assert.equal(out.ranked[0].rank,1);
+let fail=structuredClone(latest);fail.kick.entries[0].viewerObservedAt287=now-1000;hist.ingest(fail,now);assert.equal(compareMix(fail,'growth5',now,hist).ranked.length,0,'retrograde observation resets the affected slot');
+hist.clear();hist.ingest(latest,now);assert.equal(compareMix(latest,'growth5',now,hist).ranked.length,0,'new visit/reconnect cannot invent history');
+const hold=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=series(at,i/5);if(i===3)f.nico.entries[0].nicoConcurrentEstimate.initial=true;hold.ingest(f,at);}
+assert.equal(compareMix(latest,'growth5',now,hold).ranked.length,0,'low-quality observation breaks continuity');
+const gap=mixHistory591();gap.ingest(series(now-300000,0),now-300000);gap.ingest(latest,now);assert.equal(compareMix(latest,'growth5',now,gap).ranked.length,0,'discontinuous observation is not a trend');
+const zero=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=series(at,i/5);if(i===0)f.kick.entries[0].viewers=0;zero.ingest(f,at);}assert.equal(compareMix(latest,'growth5',now,zero).ranked.length,0,'zero base cannot produce percentage');
 (async()=>{
  const browser=await chromium.launch({headless:true});
- try{for(const width of [1440,800,390]){
+ try{for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:900}});let hits=0;
   await page.route('**/*',route=>{if(!route.request().url().startsWith('https://fixture.test/'))return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/qioAAAAASUVORK5CYII=','base64')});if(route.request().url().endsWith('/api/home-ranking-data')){hits++;return route.fulfill({json:{status:'ok',frames}});}return route.fulfill({contentType:'text/html',body:pageSource});});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -33,7 +48,7 @@ altered=structuredClone(frames);for(const p of ['nico','kick'])for(const r of al
   assert(await page.locator('#ranked li a[href^="https://live.nicovideo.jp/"]').count());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole('button',{name:'コメント活動'}).click();assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);
-  assert.equal(errors.length,0);await page.close();
+  await page.getByRole('button',{name:'5分勢い',exact:true}).click();assert.equal(await page.locator('#ranked li').count(),0);assert.match(await page.locator('#status').innerText(),/母集団が不足/);assert.match(await page.locator('#model591').innerText(),/5分勢い 100%/);assert.equal(await page.locator('#missing li').count(),10);await page.getByRole('button',{name:'精密総合（40:35:25）',exact:true}).click();assert.match(await page.locator('#model591').innerText(),/視聴 40%.*活動 35%.*5分勢い 25%/s);assert.equal(await page.locator('#ranked li').count(),0);assert.equal(hits,1);await page.getByRole('button',{name:'視聴規模',exact:true}).click();assert.equal(await page.locator('#ranked li').count(),10);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(errors.length,0);await page.close();
  }const page=await browser.newPage();await page.route('https://fixture.test/**',r=>r.request().url().endsWith('/api/home-ranking-data')?r.fulfill({json:{status:'unavailable',frames:{}}}):r.fulfill({contentType:'text/html',body:pageSource}));await page.goto('https://fixture.test/rankings/next/combined');await page.getByText('最新データ取得待ち。',{exact:false}).waitFor();assert.equal(await page.locator('#ranked li').count(),0);await page.close();
  }finally{await browser.close();}
  console.log('Combined ranking fairness, ties, missing/stale evidence, separate tabs, official links and 3 widths PASS');
