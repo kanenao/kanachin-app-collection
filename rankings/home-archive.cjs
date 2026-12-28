@@ -2,7 +2,7 @@
 // Local persistent archive: the same validated ranking record schemas used by
 // the public UI, with no Cloudflare writes. One WAL SQLite DB under DATA.
 const os=require('node:os'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
-const {readNicoGiftUsage338,readKickGiftUsageFile338,readNicoGiftDetail339,readKickGiftDetail339,pageGiftUsage339,pageGiftDetail339,giftRankMoves339}=require('./gift-usage-338.cjs');
+const {annualGiftBounds627,readNicoAnnualGift627,annualGiftResponse627,readNicoGiftUsage338,readKickGiftUsageFile338,readNicoGiftDetail339,readKickGiftDetail339,pageGiftUsage339,pageGiftDetail339,giftRankMoves339}=require('./gift-usage-338.cjs');
 const {createRecovery315}=require('./downtime-recovery.cjs');
 const {saveKickCommands319,readKickCommands319}=require('./kick-raid-commands-319.cjs');
 const {createEndedEvents318}=require('./ended-events-318.cjs');
@@ -116,10 +116,18 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
    await db.tx(async s=>{await mergeLegacy(s,scope,d.rows);const next={scopeIndex:progress.scopeIndex+(d.nextCursor?0:1),cursor:d.nextCursor,count:progress.count+d.rows.length,nextAt:now+60000};await s.put('home-archive-migration-308',next);state.migrated=next.count;state.migrationComplete=next.scopeIndex>=scopes.length;});state.lastMigration=now;
   }catch{await db.tx(async s=>{const p=await s.get('home-archive-migration-308')||{scopeIndex:0,cursor:null,count:0};await s.put('home-archive-migration-308',{...p,nextAt:now+600000});});}finally{migrating=false;}
  }
- const giftUsageCache338=new Map(),giftDetailCache339=new Map();
+ const giftUsageCache338=new Map(),giftDetailCache339=new Map();let annualGiftCache627=null,annualGiftAttempt627=0;
  async function route(u){
   const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),cursor=u.searchParams.get('before'),kind=u.searchParams.get('recordKind')||'gift',path=u.pathname.split('/').pop(),valid=()=>m.validCreator292(p,id);
   if(path==='gift-usage'){const sort=u.searchParams.get('sort')||'count',page=Number(u.searchParams.get('page')||'1');if(!['nico','kick'].includes(p)||!['count','points'].includes(sort)||!Number.isSafeInteger(page)||page<1||page>10000)return {status:'error',rows:[],recent:[]};const now=clock(),cached=giftUsageCache338.get(p);if(cached&&now-cached.checkedAt<30000&&now>=cached.checkedAt)return pageGiftUsage339(cached,sort,page);try{let result=p==='nico'?readNicoGiftUsage338(dir,now):readKickGiftUsageFile338(dir,now);if(result.status==='ok'){if(p==='nico')result=giftRankMoves339(result,cached);giftUsageCache338.set(p,result);return pageGiftUsage339(result,sort,page);}}catch{}return cached?pageGiftUsage339({...cached,status:'stale'},sort,page):{status:'unavailable',platform:p,rows:[],recent:[]};}
+  if(path==='nico-annual-support'){
+   const now=clock(),raw=u.searchParams.get('year')||'',year=Number(raw);
+   if(p!=='nico'||!/^\d{4}$/.test(raw)||!annualGiftBounds627(year,now))return {status:'error',rows:[]};
+   if(annualGiftCache627&&(now<annualGiftCache627.checkedAt||now-annualGiftCache627.checkedAt>900000))annualGiftCache627=null;
+   if((!annualGiftCache627||now-annualGiftCache627.checkedAt>=120000)&&(now<annualGiftAttempt627||!annualGiftAttempt627||now-annualGiftAttempt627>=30000)){annualGiftAttempt627=now;try{annualGiftCache627=readNicoAnnualGift627(dir,now);}catch{}}
+   const d=annualGiftResponse627(annualGiftCache627,year,now);
+   return {...d,stale:annualGiftCache627!==null&&now-annualGiftCache627.checkedAt>=120000};
+  }
   if(path==='gift-usage-detail'){const name=u.searchParams.get('name')||'',cp=Number(u.searchParams.get('creatorPage')||'1'),pp=Number(u.searchParams.get('programPage')||'1');if(!['nico','kick'].includes(p)||!name.trim()||name.length>100||/[\u0000-\u001f\u007f]/.test(name)||![cp,pp].every(x=>Number.isSafeInteger(x)&&x>=1&&x<=10000))return {status:'error'};const now=clock(),key=p+'|'+name,old=giftDetailCache339.get(key);if(old&&now-old.checkedAt<30000&&now>=old.checkedAt)return pageGiftDetail339(old,cp,pp);try{const d=p==='nico'?readNicoGiftDetail339(dir,name,now):readKickGiftDetail339(dir,name,now);if(d.status==='ok'){giftDetailCache339.delete(key);giftDetailCache339.set(key,d);while(giftDetailCache339.size>8)giftDetailCache339.delete(giftDetailCache339.keys().next().value);return pageGiftDetail339(d,cp,pp);}}catch{}return old?pageGiftDetail339({...old,status:'stale'},cp,pp):{status:'unavailable',platform:p,name};}
   if(path==='creator-achievements'){if(p!=='nico'||!m.validAchievementUser321(id))return {status:'error',rows:[]};return achievements?achievements.read(id,Number(u.searchParams.get('page')||'1')):{status:'unavailable',rows:[]};}
   if(path==='creator-official-recovery'){if(!valid())return {status:'error'};return recovery?recovery.read(p,id):{status:'waiting',rows:[]};}
