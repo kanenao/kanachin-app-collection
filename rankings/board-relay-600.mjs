@@ -1,0 +1,89 @@
+// Dedicated forum relay; do not share the Kick, admin or reporter signing keys.
+const DOMAIN='kanachin:board-relay:v1:',COOKIE='__Host-kanachin-board',MAX=8192;
+const enc=new TextEncoder();
+const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'same-origin',...headers}});
+const bad=(status,error)=>json({error},status);
+const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
+async function sign(secret,domain,s){
+ const key=await crypto.subtle.importKey('raw',enc.encode(domain+secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return hex(await crypto.subtle.sign('HMAC',key,enc.encode(s)));
+}
+function equal(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0}
+function sessionCookie(request){return (request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)||''}
+async function session(request,secret,now){
+ const m=/^([a-f0-9-]{36})\.(\d{13})\.([a-f0-9]{64})$/.exec(sessionCookie(request));
+ if(!m||Number(m[2])<=now||Number(m[2])>now+86400000)return null;
+ const signed=m[1]+'.'+m[2],expected=await sign(secret,'board-session-v1:',signed);if(!equal(expected,m[3]))return null;
+ return{token:signed,actor:await sign(secret,'board-actor-v1:',m[1]),csrf:await sign(secret,'board-csrf-v1:',signed)};
+}
+async function readLimited(request,max){
+ if(Number(request.headers.get('content-length')||0)>max||!request.body)throw Error('size');
+ const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let n=0,s='';
+ try{while(true){const x=await reader.read();if(x.done)break;n+=x.value.length;if(n>max){await reader.cancel();throw Error('size')}s+=decoder.decode(x.value,{stream:true});}return s+decoder.decode();}finally{reader.releaseLock()}
+}
+async function relay({homeOrigin,secret,fetcher,now},action,payload){
+ const body=JSON.stringify({action,payload}),at=String(now),nonce=crypto.randomUUID();if(enc.encode(body).length>MAX)throw Error('size');
+ const sig=await sign(secret,DOMAIN,at+'\n'+nonce+'\n'+body);
+ const r=await fetcher(homeOrigin+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json','x-board-time':at,'x-board-nonce':nonce,'x-board-signature':sig},body,redirect:'error',signal:AbortSignal.timeout(5000)});
+ const text=await readLimited(r,512*1024);let result;try{result=JSON.parse(text)}catch{throw Error('format')}
+ if(!result||Array.isArray(result)||typeof result!=='object')throw Error('format');
+ if(!r.ok){if([400,403,404,409,423,429,503].includes(r.status)&&typeof result.error==='string')return bad(r.status,result.error.slice(0,100));throw Error('storage')}
+ return json(result);
+}
+const queryInt=(u,k,d)=>/^\d{1,8}$/.test(u.searchParams.get(k)||'')?Number(u.searchParams.get(k)):d;
+export async function boardApi600(request,{enabled=false,secret,homeOrigin,adminAuthorized=async()=>false,fetcher=fetch,clock=Date.now}={}){
+ const u=new URL(request.url),path=u.pathname,now=clock();
+ if(!enabled||typeof secret!=='string'||secret.length<32||!/^https:\/\/[a-z0-9.-]+$/i.test(homeOrigin||''))return bad(503,'掲示板は準備中です。投稿はまだ受け付けていません');
+ if(u.protocol!=='https:')return bad(403,'HTTPS専用です');
+ let action,payload;
+ const get=request.method==='GET';
+ if(path==='/api/board/session'&&get){
+  // Same-origin pages can fetch a CSRF token, but it is not accessible to a cross-origin site.
+  if(request.headers.get('sec-fetch-site')&&!['same-origin','none'].includes(request.headers.get('sec-fetch-site')))return bad(403,'同じサイトからご利用ください');
+  const existing=await session(request,secret,now);
+  if(existing)return json({csrf:existing.csrf,authenticated:true});
+  const token=crypto.randomUUID()+'.'+(now+86400000),sig=await sign(secret,'board-session-v1:',token);
+  return json({csrf:await sign(secret,'board-csrf-v1:',token),authenticated:true},200,{'set-cookie':COOKIE+'='+token+'.'+sig+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400'});
+ }
+ if(path==='/api/board/health'&&get){action='health';payload={};}
+ else if(path==='/api/board/list'&&get){action='list';payload={category:u.searchParams.get('category'),search:(u.searchParams.get('search')||'').slice(0,80),offset:queryInt(u,'offset',0)};}
+ else if(path==='/api/board/thread'&&get){action='thread';payload={id:queryInt(u,'id',null),offset:queryInt(u,'offset',0)};}
+ else if(path==='/api/board/admin'&&get){if(!await adminAuthorized(request))return bad(403,'管理者専用です');action='admin';payload={admin:true,action:'queue'};}
+ else if(['/api/board/new','/api/board/reply','/api/board/report','/api/board/admin'].includes(path)&&request.method==='POST'){
+  if(request.headers.get('origin')!==u.origin||request.headers.get('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin'||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return bad(403,'同じサイトからご利用ください');
+  const auth=await session(request,secret,now);if(!auth||!equal(request.headers.get('x-board-csrf'),auth.csrf))return bad(403,'投稿セッションを確認できません');
+  let v;try{v=JSON.parse(await readLimited(request,MAX));if(!v||typeof v!=='object'||Array.isArray(v))throw Error()}catch{return bad(400,'入力形式が不正です')}
+  action=path.split('/').at(-1);
+  if(action==='admin'){
+   if(!await adminAuthorized(request))return bad(403,'管理者専用です');
+   if(!['approve','hide','delete','lock','unlock','dismiss-report'].includes(v.action))return bad(400,'管理操作が不正です');
+   payload={admin:true,action:v.action,id:v.id};
+  }else{
+   // CF-Connecting-IP is supplied by the platform. Never store or forward the address.
+   const ip=request.headers.get('cf-connecting-ip');
+   if(!ip||ip.length>64||!/^[0-9a-f:.]+$/i.test(ip))return bad(403,'投稿元を確認できません');
+   const bucket=await sign(secret,'board-rate-day-v1:',Math.floor(now/86400000)+':'+ip);
+   payload={actor:auth.actor,bucket};
+   if(action==='new')Object.assign(payload,{category:v.category,title:v.title,name:v.name,body:v.body});
+   if(action==='reply')Object.assign(payload,{id:v.id,name:v.name,body:v.body});
+   if(action==='report')Object.assign(payload,{id:v.id,reason:v.reason});
+  }
+ }else return bad(405,'操作が不正です');
+ try{return await relay({homeOrigin,secret,fetcher,now},action,payload)}catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
+}
+
+export function boardPage600(request,html,{enabled=false}={}){
+ if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});
+ // Disabled installations expose neither UI nor write API.
+ if(!enabled)return new Response('Not found',{status:404,headers:{'cache-control':'no-store'}});
+ return new Response(request.method==='HEAD'?null:html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin','x-frame-options':'DENY','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+}
+
+const boardPages=new Set(['/rankings/board','/rankings/board/','/rankings/board/admin']);
+const boardApis=new Set(['/api/board/health','/api/board/session','/api/board/list','/api/board/thread','/api/board/new','/api/board/reply','/api/board/report','/api/board/admin']);
+export async function dispatchBoard600(request,config={}){
+ const path=new URL(request.url).pathname,enabled=config.enabled===true&&typeof config.secret==='string'&&config.secret.length>=32&&typeof config.adminAuthorized==='function';
+ if(boardPages.has(path))return boardPage600(request,config.html,{enabled});
+ if(boardApis.has(path))return boardApi600(request,{...config,enabled});
+ return null;
+}
