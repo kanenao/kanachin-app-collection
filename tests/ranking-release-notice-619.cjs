@@ -22,12 +22,12 @@ const frame=(p,stamp=Date.now(),stale=false)=>({status:'ok',home:true,stale,fetc
  const {withRankingUiVersion565}=await import('../rankings/ranking-ui-version-565.mjs'),{rankingEntryHtml541}=await import('../rankings/ranking-platform-route-541.mjs');
  const html=raw.replace('WEB_UI_CHECK_565=60000,WEB_UI_CONFIRM_565=15000,WEB_UI_IDLE_565=12000','WEB_UI_CHECK_565=500,WEB_UI_CONFIRM_565=100,WEB_UI_IDLE_565=250');
  const b=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
-  let liveVersion=v(240),target=v(241),homeFail=false,partial=false,stamp=Date.now(),navs=0,available=A,served=A;
+  let liveVersion=v(240),target=v(241),homeFail=false,partial=false,empty=false,stamp=Date.now(),navs=0,available=A,served=A;
   const page=await b.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.pathname.startsWith('/rankings/next')){navs++;return route.fulfill({contentType:'text/html',body:rankingEntryHtml541(withRankingUiVersion565(html,served),u)});}
    if(u.pathname==='/api/ranking-ui-version')return route.fulfill({json:{schema:1,status:'ok',version:available}});
    if(u.pathname==='/api/ranking-release-status')return route.fulfill({json:{schema:1,status:'ok',stableVersion:target,checkedAt:Date.now()}});
-   if(u.pathname==='/api/home-ranking-data'){if(homeFail)return route.fulfill({status:503,json:{status:'unavailable'}});const n=frame('nico',stamp,partial),k=frame('kick',stamp);return route.fulfill({json:{status:'ok',serverInfo:{version:liveVersion,nico:{count:8,stale:n.stale,fetchedAt:n.fetchedAt},kick:{count:8,stale:k.stale,fetchedAt:k.fetchedAt}},frames:{nico:n,kick:k}}});}
+   if(u.pathname==='/api/home-ranking-data'){if(homeFail)return route.fulfill({status:503,json:{status:'unavailable'}});const n=frame('nico',stamp,partial),k=frame('kick',stamp);if(empty){n.entries=[];n.stale=false;}return route.fulfill({json:{status:'ok',serverInfo:{version:liveVersion,nico:{count:n.entries.length,stale:n.stale,fetchedAt:n.fetchedAt},kick:{count:8,stale:k.stale,fetchedAt:k.fetchedAt}},frames:{nico:n,kick:k}}});}
    if(u.pathname==='/api/ranking-fallback')return route.fulfill({status:503,json:{status:'unavailable'}});
    return route.fulfill({json:{status:'unavailable'}});
   });
@@ -43,11 +43,14 @@ const frame=(p,stamp=Date.now(),stale=false)=>({status:'ok',home:true,stale,fetc
    assert.equal(await page.locator('#rows button').filter({hasText:/サイト内LIVE|サイト内で視聴/}).count(),0);
    liveVersion=v(241);homeFail=false;partial=true;stamp=Date.now();await page.locator('#refresh').click();
    await page.waitForFunction(()=>document.querySelector('#releaseTitle619').innerText.includes('ランキング再取得中'));if(width===1480)assert.match(await page.locator('#releaseServices619').innerText(),/ニコニコ：前回取得/);
-   partial=false;stamp=Date.now();await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('#releaseNotice619').dataset.state==='recovered');
+   partial=false;empty=true;stamp=Date.now();await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('#releaseTitle619').innerText.includes('ランキング再取得中'));if(width===1480)assert.match(await page.locator('#releaseServices619').innerText(),/ニコニコ：前回取得/);
+   empty=false;stamp=Date.now();await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('#releaseNotice619').dataset.state==='recovered');
    assert.match(await page.locator('#releaseTitle619').innerText(),/取得復旧/);assert.match(await page.locator('#source').innerText(),/自宅サーバー連携/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   // A confirmed Web fingerprint reload may happen while home is unreachable.
+   homeFail=true;available=B;served=B;const oldNav=navs;await page.evaluate(()=>document.activeElement?.blur());await page.waitForFunction(()=>document.querySelector('meta[name="kanachin-ranking-ui-version"]').content==='b'.repeat(64),null,{timeout:25000});assert.equal(navs,oldNav+1);await page.locator('#rows').getByText('fixture0',{exact:true}).first().waitFor();await page.waitForFunction(()=>document.querySelector('#releaseTitle619').innerText.includes('Web版更新を確認'));assert.match(await page.locator('#source').innerText(),/前回取得/);
    // Expiration removes old rows; no invented current status.
-   homeFail=true;await page.evaluate(()=>{const k='kanachin-ranking-last-good619',d=JSON.parse(sessionStorage.getItem(k));for(const f of Object.values(d.frames))f.fetchedAt=new Date(Date.now()-901000).toISOString();sessionStorage.setItem(k,JSON.stringify(d));});
+   await page.evaluate(()=>{const k='kanachin-ranking-last-good619',d=JSON.parse(sessionStorage.getItem(k));for(const f of Object.values(d.frames))f.fetchedAt=new Date(Date.now()-901000).toISOString();sessionStorage.setItem(k,JSON.stringify(d));});
    await page.reload();await page.waitForFunction(()=>document.querySelector('#releaseNotice619').dataset.state==='unknown');assert.equal(await page.locator('#rows').getByText('fixture0',{exact:true}).count(),0);
    assert.deepEqual(errors,[]);console.log('Manifest, outage, stale reload, partial recovery, expiry',width,'PASS');
   }finally{await page.close();}
