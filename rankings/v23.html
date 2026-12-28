@@ -1720,6 +1720,8 @@ body[data-platform="kick"] #rows.follower-center600>li[data-follower-live608="tr
 #rows.follower-center600 .follower-not-live608{color:#526477;font-weight:700}
 @media(max-width:480px){#rows.follower-center600 .follower-live608{font-size:10px;padding:3px 5px}#rows.follower-center600 .follower-watch608{font-size:11px;padding:3px 5px}}
 </style><style>
+.follower-trend609{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0;font-size:11px}.follower-trend609 small{font-weight:800;color:#36596a}.follower-trend609 svg{width:130px;max-width:100%;height:32px;background:#fff;border-radius:4px}.follower-graph-open609,.follower-graph-tabs609 button{border:1px solid #b5c7d3;background:#fff;border-radius:5px;color:#24536a;padding:4px 7px;font-weight:750;font-size:11px;cursor:pointer}.follower-graph-tabs609 button[aria-pressed=true]{background:#24536a;color:#fff}.follower-graph-dialog609{width:min(620px,calc(100vw - 24px));max-width:calc(100vw - 24px);box-sizing:border-box;border:1px solid #b6c9d5;border-radius:10px;padding:14px;max-height:calc(100dvh - 30px);overflow:auto;background:#fff;color:#21394b}.follower-graph-dialog609 header{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.follower-graph-dialog609 h2{font-size:17px;margin:0;overflow-wrap:anywhere}.follower-graph-tabs609{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}.follower-graph-status609,.follower-graph-result609{font-weight:800;overflow-wrap:anywhere}.follower-graph-dialog609 svg{width:100%;height:auto;background:#f7fafc;border-radius:6px;margin:7px 0}.follower-graph-observations609{padding-left:20px;font-size:12px}.follower-graph-dialog609 p{font-size:12px;line-height:1.5}
+</style><style>
 .edition-source600{display:grid;gap:5px;margin:12px 0;padding:10px 13px;border-left:3px solid currentColor;background:#f2f7fc;color:#21557a;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 body[data-platform=kick] .edition-source600{color:#125634;background:#effaf2}
 .edition-lead600{margin:14px 0;font-size:clamp(16px,2vw,19px);line-height:1.85;overflow-wrap:anywhere}
@@ -4814,6 +4816,60 @@ function followerCenterItems600(f,p,now){
  return (board?.allRows||board?.rows||[]).flatMap(row=>{const candidates=byId.get(row.id)||[],preferred=candidates.filter(r=>visibleProgramType362(r,now)&&discoveryFilter(r,p,query,favoritesOnly,favorites)),pool=preferred.length?preferred:candidates,at=r=>p==='nico'?r.publicProfile.checkedAt:r.publicProfile.followersCheckedAt;
   const representative=pool.find(r=>at(r)===row.at&&followerValue(p,r,now)===row.count)||pool.sort((a,b)=>at(b)-at(a))[0];return representative?[{r:representative,v:row.count,followerRow600:row}]:[];});
 }
+// Account-verified observed points only. Local profile history and server daily snapshots remain separate.
+const followerDailyCache609=new Map();let followerGraphSession609=0;
+const followerDay609=at=>new Date(at+9*3600000).toISOString().slice(0,10);
+const followerDelta609=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n))+'人';
+function followerPoints609(raw,from,to){
+ const map=new Map(),conflicts=new Set();for(const x of Array.isArray(raw)?raw:[]){if(!Array.isArray(x)||!Number.isSafeInteger(x[0])||x[0]<from||x[0]>to||!Number.isSafeInteger(x[1])||x[1]<0)continue;if(map.has(x[0])&&map.get(x[0])!==x[1])conflicts.add(x[0]);else map.set(x[0],x[1]);}
+ return [...map].filter(x=>!conflicts.has(x[0])).sort((a,b)=>a[0]-b[0]).slice(-96);
+}
+function followerGraphSvg609(points,from,to,mini,daily){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),w=mini?130:520,h=mini?32:160,L=mini?5:60,R=w-(mini?5:12),T=mini?4:20,B=h-(mini?4:25);
+ svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('role','img');svg.setAttribute('aria-label','フォロワー数保存観測 '+points.length+'点、'+fmt(points[0][1])+'人から'+fmt(points.at(-1)[1])+'人');svg.dataset.followerGraph609=mini?'preview':'detail';svg.dataset.points=String(points.length);
+ const values=points.map(p=>p[1]),min=Math.min(...values),max=Math.max(...values),pad=Math.max(1,Math.ceil((max-min)*.07)),low=Math.max(0,min-pad),high=Math.max(low+1,max+pad);const xx=t=>L+(R-L)*Math.max(0,Math.min(1,(t-from)/Math.max(1,to-from))),yy=v=>T+(B-T)*(high-v)/(high-low);
+ const add=(tag,attrs,text)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!=null)n.textContent=text;svg.append(n);return n;};
+ if(!mini){for(const v of [...new Set([max,min])]){add('line',{x1:L,x2:R,y1:yy(v),y2:yy(v),stroke:'#dce5ec','stroke-dasharray':'3 3'});add('text',{x:L-5,y:yy(v)+3,'text-anchor':'end','font-size':12,fill:'#466071'},fmt(v));}}
+ let path='',dots='',previous=null;const color=points.at(-1)[1]>=points[0][1]?'#14733d':'#aa263b';
+ for(const p of points){const x=xx(p[0]).toFixed(2),y=yy(p[1]).toFixed(2),connect=previous&&(daily?(Date.parse(followerDay609(p[0]))-Date.parse(followerDay609(previous[0]))===86400000):p[0]-previous[0]<=3600000);path+=(connect?'L':'M')+x+' '+y+' ';dots+='M'+x+' '+y+' l0.01 0 ';previous=p;}
+ add('path',{d:path,fill:'none',stroke:color,'stroke-width':mini?1.8:2.6,'stroke-linejoin':'round'});add('path',{d:dots,fill:'none',stroke:color,'stroke-width':mini?3:5,'stroke-linecap':'round'});
+ if(!mini){const label=t=>daily?followerDay609(t).slice(5):editorialTime(t);add('text',{x:L,y:h-6,'font-size':11,fill:'#466071'},label(points[0][0]));add('text',{x:R,y:h-6,'font-size':11,fill:'#466071','text-anchor':'end'},label(points.at(-1)[0]));}
+ return svg;
+}
+function followerGraphSummary609(points,label){if(points.length<2)return label+'：推移取得待ち（'+points.length+'観測）';return label+'：'+followerDelta609(points.at(-1)[1]-points[0][1])+' ／ '+points.length+'観測';}
+function followerGraphPreview609(b,p,r,now){
+ const points=followerPoints609(b.points,now-86400000,now),box=el('div',null,'follower-trend609'),btn=el('button','📈 フォロワー推移','follower-graph-open609');btn.type='button';btn.onclick=()=>openFollowerGraph609(b,p,r);box.append(el('small',followerGraphSummary609(points,'24時間内の観測')));
+ if(points.length>=2)box.append(followerGraphSvg609(points,now-86400000,now,true,false));box.append(btn);return box;
+}
+async function followerDailyRead609(p,id,days,now,alive){
+ const cacheKey=p+'|'+id+'|'+days,old=followerDailyCache609.get(cacheKey);if(old&&now-old.at<300000)return old.points;
+ const firstDay=followerDay609(now-(days-1)*86400000),today=followerDay609(now),entries=new Map(),conflicts=new Set(),seen=new Set();let cursor='';
+ for(let page=0;page<(days===7?2:3);page++){if(!alive())return null;const q=new URLSearchParams({platform:p,id});if(cursor)q.set('before',cursor);
+  const d=await request('/api/creator-daily?'+q);if(!alive())return null;if(d?.status!=='ok'||d.platform!==p||d.id!==id||d.storage!=='home'||!Array.isArray(d.rows)||d.rows.length>15)throw Error('daily source');
+  for(const row of d.rows){const day=row?.date,x=row?.ranks?.followers;if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<firstDay||day>today||!Number.isSafeInteger(x?.lastAt)||x.lastAt>now||x.lastAt<=0||followerDay609(x.lastAt)!==day||!Number.isSafeInteger(x.lastValue)||x.lastValue<0)continue;
+   if(entries.has(day)&&(entries.get(day)[0]!==x.lastAt||entries.get(day)[1]!==x.lastValue))conflicts.add(day);else entries.set(day,[x.lastAt,x.lastValue]);}
+  if(!d.nextCursor||d.rows.some(r=>typeof r?.date==='string'&&r.date<firstDay))break;
+  if(typeof d.nextCursor!=='string'||d.nextCursor.length>150||seen.has(d.nextCursor))throw Error('daily cursor');cursor=d.nextCursor;seen.add(cursor);
+ }
+ const points=[...entries].filter(([day])=>!conflicts.has(day)).map(([,x])=>x).sort((a,b)=>a[0]-b[0]);followerDailyCache609.set(cacheKey,{at:now,points});while(followerDailyCache609.size>24)followerDailyCache609.delete(followerDailyCache609.keys().next().value);return points;
+}
+function openFollowerGraph609(b,p,r){
+ const id=creatorKey292(p,r),exact=/^u[1-9]\d{0,14}$/.test(id),token=++followerGraphSession609,dialog=el('dialog',null,'follower-graph-dialog609'),head=el('header'),title=el('h2',b.name+'｜フォロワー推移'),close=el('button','閉じる'),controls=el('div',null,'follower-graph-tabs609'),status=el('p',null,'follower-graph-status609'),body=el('div');let serial=0;
+ dialog.id='followerGraphDialog609';dialog.setAttribute('aria-label',title.textContent);close.type='button';close.onclick=()=>dialog.close();head.append(title,close);dialog.append(head,controls,status,body);document.body.append(dialog);
+ const alive=()=>token===followerGraphSession609&&dialog.open;
+ dialog.addEventListener('close',()=>{serial++;if(token===followerGraphSession609)followerGraphSession609++;dialog.remove();},{once:true});
+ const paint=(points,label,from,now,daily)=>{body.replaceChildren();status.textContent=followerGraphSummary609(points,label);if(!points.length){body.append(el('p','比較可能なフォロワー保存観測がありません。未取得を0として補いません。'));return;}
+  if(points.length>=2){const diff=points.at(-1)[1]-points[0][1],rate=points[0][1]>0?((diff/points[0][1])*100).toFixed(2):null;body.append(el('strong',fmt(points[0][1])+'人 → '+fmt(points.at(-1)[1])+'人 ／ '+followerDelta609(diff)+(rate===null?'':'（'+(diff>0?'+':'')+rate+'%）'),'follower-graph-result609'));}
+  else body.append(el('p','比較には2回以上の観測が必要です。'));
+  body.append(followerGraphSvg609(points,from,now,false,daily),el('p',daily?'自宅サーバーの日別ランキング最終保存値（保存時刻）。全日を連続観測したものではありません。欠測日の線は結びません。':'この端末で同じ配信者・同じ取得元から保存したプロフィール観測。期間全体の増減とは限りません。観測のない区間は補間しません。','muted'));
+  const list=el('ol',null,'follower-graph-observations609');for(const x of points.slice(-10).reverse()){list.append(el('li',editorialTime(x[0])+' JST　'+fmt(x[1])+'人'));}body.append(el('small','最新'+Math.min(10,points.length)+'観測'),list);
+ };
+ async function select(period){const job=++serial,now=Date.now(),daily=period>24;for(const t of controls.children)t.setAttribute('aria-pressed',String(Number(t.dataset.period609)===period));body.replaceChildren();if(!daily){const current=followerData.get(p)?.allRows?.find(x=>x.id===b.id)||b,from=now-period*3600000;paint(followerPoints609(current.points,from,now),period+'時間内の端末観測',from,now,false);return;}
+  if(!exact){status.textContent='保存観測を取得できません（公式の数値アカウントIDが未確認）';return;}status.textContent='日別フォロワー保存観測取得中…';try{const points=await followerDailyRead609(p,id,period/24,now,()=>alive()&&job===serial);if(!points||!alive()||job!==serial)return;paint(points,period/24+'日内の日別最終保存',now-period*3600000,now,true);}catch{if(alive()&&job===serial)status.textContent='サーバーの日別保存観測は現在取得できません。';}
+ }
+ for(const [n,label] of [[1,'1時間'],[6,'6時間'],[24,'24時間'],[168,'7日'],[720,'30日']]){const t=el('button',label);t.type='button';t.dataset.period609=String(n);t.onclick=()=>void select(n);controls.append(t);}
+ dialog.showModal();void select(24);
+}
 function compactFollower600(x,p,now,f,tag,team){
  const r=x.r,b=x.followerRow600,li=el('li',null,'follower-center-row600'),scoped=tag!=='all'||team!=='all',rank=scoped?x.displayRank:b.rank,fresh=validFrame(f,now)&&!staleFrame(f,now)&&!f.fromSnapshot&&!r.held&&!r.stale&&r.live!==false;
  li.dataset.compareId388=r.id;li.dataset.position=String(rank);li.dataset.followerAccount600=b.id;
@@ -4826,7 +4882,7 @@ function compactFollower600(x,p,now,f,tag,team){
  const status=el('small',(b.retained||!followerData.get(p)?.fresh||now-b.at>1800000?'前回取得 ／ ':'')+'観測 '+editorialTime(b.at)+' JST');who.append(status);
  const actions=el('div',null,'profile-favorite597 follower-actions600'),official=el('a','公式プロフィール ↗');official.href=b.url;official.target='_blank';official.rel='noopener noreferrer';actions.append(official,favoriteButton(r.id));who.append(actions);
  const total=el('strong',fmt(b.count)+'人','tv-value');total.append(el('small','フォロワー数'));
- const delta=el('span',b.change==null||!followerData.get(p)?.fresh?'増減未確認':(b.change>0?'+':b.change<0?'−':'')+fmt(Math.abs(b.change))+'人','follower-change600');total.append(delta);
+ const delta=el('span',b.change==null||!followerData.get(p)?.fresh?'増減未確認':(b.change>0?'+':b.change<0?'−':'')+fmt(Math.abs(b.change))+'人','follower-change600');total.append(delta);who.append(followerGraphPreview609(b,p,r,now));
  if(!scoped&&followerData.get(p)?.fresh&&b.move!=='—')who.append(rankMoveNode(b.move));
  li.append(position,who,total);return li;
 }
