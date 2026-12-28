@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配信取材室 ｜ AI原稿の作成</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#18283b;font:15px/1.75 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:24px 16px}h1,h2,h3,p{margin:0 0 .55em}h1{font-size:26px;letter-spacing:.04em}
+h2{font-size:18px}h3,small{color:#176358;font-size:14px}header{border-top:5px solid #162b40;padding:12px 0}
+section{background:white;border:1px solid #d7dee7;border-radius:9px;margin:12px 0;padding:20px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:9px}.grow{flex:1 1 180px;min-width:0}
+button,select,input{font:inherit}button,select,input[type=search]{padding:8px 12px;border:1px solid #95aabc;border-radius:6px;max-width:100%;background:white;color:inherit}
+button{cursor:pointer;font-weight:700}button:disabled{opacity:.55;cursor:default}#go,#save{background:#075e56;color:white;border-color:#075e56}
+#stop{color:#ac2533}label{display:block;margin:9px 0}input[type=checkbox]{width:17px;height:17px;vertical-align:middle}
+#status{padding:10px 14px;background:#eef8f6;color:#104e42;margin:14px 0 0;border-left:4px solid #147e6c}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}a{color:#075f9c}
+#body>div{border-top:1px solid #dee5e9;padding:12px 0}#body h3{margin:0}#body p{margin:0}#source{font-size:14px}summary{cursor:pointer}
+@media(max-width:480px){main{padding:12px}section{padding:14px}h1{font-size:22px}.row .grow{flex-basis:100%}}
+</style></head><body><main>
+<header><small>自宅PC専用　／　映像・発話のローカル分析</small><h1>配信取材室</h1>
+<p>選んだ番組のタブを24秒間取材し、速報・新聞・記事の原稿を作成します。映像と音声はPC内のメモリで処理します。</p></header>
+<section><h2>番組を選択</h2><div class="row"><input class="grow" id="filter" type="search" placeholder="配信者・番組名・番組IDで検索" aria-label="番組を検索"><button id="update">一覧を更新</button></div>
+<label>放送中の番組<select style="width:100%" id="program"></select></label>
+<a id="watch" target="_blank" rel="noreferrer">選択した放送を開く ↗</a>
+<label><input type="checkbox" id="rights"> この番組の映像・発話の解析と記事掲載の許可を確認しました。</label>
+<label><input type="checkbox" id="speech" disabled> 発話も分析する（音楽・歌唱を含まない区間だけ）</label>
+<small id="audioNote"></small>
+<label><input type="checkbox" id="comments"> 同じ区間の公開コメントを取得して匿名集計する</label>
+<label><input type="checkbox" id="repeat"> この番組を繰り返し取材する（前の分析終了後。最大30分）</label>
+<p>画面共有では、選択した放送のタブだけを指定してください。発話を分析する場合はタブの音声も共有してください。</p>
+<div class="row"><button id="go" disabled>タブを選んで取材開始</button><button id="stop" disabled>共有を停止</button></div>
+<div id="status" role="status">番組を取得中…</div><video hidden muted playsinline id="preview"></video></section>
+<section id="result" hidden><small id="meta"></small><h2 id="title"></h2><div id="body"></div><details open><summary>使用した根拠</summary><pre id="source"></pre></details>
+<p>保存するのは公開前の原稿と根拠の要約だけです。取材終了時から30分以内に、管理画面で番組と内容を確認してください。</p>
+<div class="row"><button id="save">この原稿をJSONで保存</button><a href="https://kanachin-app-collection.kanenao0224.workers.dev/admin/live-reporter" target="_blank" rel="noreferrer">管理画面で確認・掲載 ↗</a></div></section>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id),statusText=t=>$('status').textContent=t;
+const labels={cheer:'応援',laugh:'笑い',question:'質問',surprise:'驚き',hello:'あいさつ',advice:'提案',congratulate:'お祝い',thanks:'感謝',agree:'共感'};
+let rows=[],audio=false,session=null,draft=null,loading=false;
+const match=(r,b)=>r.id===b.id&&r.p===b.p&&r.start===b.start;
+const title=r=>(r.p==='nico'?'ニコニコ':'Kick')+' ｜ '+r.name+'　'+r.title+'（'+r.id+'）';
+async function post(path,data,signal){
+ const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json','x-desk':'__GUARD__'},cache:'no-store',credentials:'omit',body:JSON.stringify(data),signal});
+ if(!r.ok)throw Error('取得・分析に失敗しました。配信状態、モデル、タブの音声と他の取材の実行状況をご確認ください。');
+ return r.json();
+}
+function choose(){
+ $('rights').checked=false;$('speech').checked=false;$('comments').checked=false;$('repeat').checked=false;
+ const r=rows[$('program').value];$('watch').hidden=!r;
+ if(r)$('watch').href=r.p==='nico'?'https://live.nicovideo.jp/watch/'+r.id:'https://kick.com/'+r.id;
+ controls();
+}
+function controls(){
+ for(const k of ['program','update','filter','rights','speech','comments','repeat'])$(k).disabled=!!session||loading||k==='speech'&&!audio;
+ $('go').disabled=!!session||loading||!$('rights').checked||!rows[$('program').value];$('stop').disabled=!session;
+}
+function filter(){
+ const q=$('filter').value.trim().toLowerCase();$('program').replaceChildren();
+ rows.forEach((r,i)=>{if(title(r).toLowerCase().includes(q))$('program').add(new Option(title(r),String(i)))});choose();
+}
+async function update(){
+ if(session||loading)return;
+ loading=true;controls();
+ try{const d=await post('/programs',{});rows=d.programs;audio=d.audio;
+ $('audioNote').textContent=audio?'発話はWhisperで文字起こしし、照合された要旨だけが残ります。':'音声の利用には起動時にWhisperのモデルフォルダーを指定してください。';
+ statusText(rows.length?'対象 '+rows.length+'番組。許可のある番組だけを選んでください。':'現在、取材できる番組がありません。');
+ }catch{rows=[];statusText('番組一覧を取得できません。しばらくしてから更新してください。');}
+ finally{loading=false;filter()}
+}
+function stop(message){
+ const s=session;if(!s)return;
+ session=null;s.controller.abort();clearTimeout(s.timer);s.disconnect?.();s.track?.getTracks().forEach(t=>t.stop());$('preview').srcObject=null;
+ if(s.context)s.context.close().catch(()=>{});
+ $('rights').checked=false;controls();statusText(message);
+}
+function wait(ms,s){return new Promise((resolve,reject)=>{
+ const signal=s.controller.signal,abort=()=>{clearTimeout(t);reject(Error('停止しました。'))};
+ const t=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},Math.max(0,ms));if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
+})}
+function bytes64(a){let out='';for(let i=0;i<a.length;i+=16384)out+=String.fromCharCode(...a.subarray(i,i+16384));return btoa(out)}
+async function prepareAudio(s){
+ if(!s.track.getAudioTracks().length)throw Error('タブ音声を確認できません。音声も共有するか、発話の分析を外してください。');
+ const ac=s.context=new AudioContext({sampleRate:16000});
+ if(ac.sampleRate!==16000)throw Error('音声のサンプリング周波数に対応していません。');
+ const src=ac.createMediaStreamSource(s.track);
+ const code="class Speech extends AudioWorkletProcessor {process(i){const a=i[0]?.[0];if(a?.length)this.port.postMessage(a);return true}}registerProcessor('speech',Speech)";
+ const blob=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+ try{await ac.audioWorklet.addModule(blob)}finally{URL.revokeObjectURL(blob)}
+ const node=new AudioWorkletNode(ac,'speech');src.connect(node);node.connect(ac.destination);
+ node.port.onmessage=e=>{if(s.pcm)for(const v of e.data){if(s.n>=s.pcm.length)break;s.pcm[s.n++]=Math.max(-32768,Math.min(32767,Math.round(v*32768)))}};
+ s.disconnect=()=>{src.disconnect();node.disconnect();node.port.close();s.pcm=null};
+ await ac.resume();
+}
+async function sample(s){
+ const video=$('preview'),c=document.createElement('canvas');c.width=512;c.height=1152;const g=c.getContext('2d');
+ const from=Date.now(),t=performance.now();s.pcm=s.sound?new Int16Array(24*16000):null;s.n=0;
+ try{
+  for(let i=0;i<4;i++){
+   const delay=i*6000+2000;await wait(delay-(performance.now()-t),s);
+   if(session!==s||!video.videoWidth||performance.now()-t>delay+1400||s.track.getVideoTracks()[0].muted)throw Error('映像が止まったため取材を中止しました。');
+   const scale=Math.min(512/video.videoWidth,288/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;
+   g.drawImage(video,(512-w)/2,i*288+(288-h)/2,w,h);
+   statusText('取材中　映像 '+(i+1)+' / 4コマ'+(s.sound?' ・ 発話を取得中':''));
+  }
+  await wait(24030-(performance.now()-t),s);
+  if(session!==s||Date.now()-from>25600||s.sound&&s.n<23*16000)throw Error('取材時間が不足しています。再度お試しください。');
+  const b={p:s.row.p,id:s.row.id,start:s.row.start,rights:true,from,frames:c.toDataURL('image/jpeg',.83).split(',')[1],comments:s.comments,speechOnly:s.sound};
+  if(s.sound)b.pcm=bytes64(new Uint8Array(s.pcm.buffer,0,s.n*2));
+  return b;
+ }finally{s.pcm=null;c.width=0}
+}
+function show(d,row){
+ draft=d;const x=d.edition600;$('result').hidden=false;
+ $('meta').textContent=title(row)+' ｜ '+new Date(d.to).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST';
+ $('title').textContent=x?.headline||'照合済みの要約のみ（原稿校閲未通過）';
+ $('body').replaceChildren();
+ if(x)for(const [label,text] of [['ニュース速報',x.flash],['新聞',x.paper],['記事',x.article]]){
+  const div=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=label;p.textContent=text;div.append(h,p);$('body').append(div);
+ }
+ const counts=d.commentSummary,summary=counts?Object.entries(counts.counts).filter(([,v])=>v>=3).map(([k,v])=>labels[k]+' '+v+'件').join('、')+'（対象 '+counts.n+'件、複数分類あり）':'集計条件を満たすコメントなし';
+ $('source').textContent='映像　'+(d.claims.video||'根拠不足')+'\n発話　'+(d.claims.audio||'未使用')+'\n反応　'+summary;
+}
+async function go(){
+ if(session||$('go').disabled)return;
+ draft=null;$('result').hidden=true;
+ const s=session={row:rows[$('program').value],sound:$('speech').checked,comments:$('comments').checked,repeat:$('repeat').checked,controller:new AbortController()};
+ controls();statusText('放送のタブを指定してください。');
+ try{
+  const stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser'},audio:s.sound,systemAudio:'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'exclude'});
+  if(session!==s){stream.getTracks().forEach(t=>t.stop());return}
+  s.track=stream;const track=stream.getVideoTracks()[0];
+  if(track.getSettings().displaySurface!=='browser')throw Error('画面全体ではなく放送のタブを選択してください。');
+  track.onended=()=>{if(session===s)stop('タブの共有を終了しました。')};
+  s.timer=setTimeout(()=>{if(session===s)stop('30分の取材を終了しました。')},1800000);
+  $('preview').srcObject=stream;await $('preview').play();
+  if(s.sound)await prepareAudio(s);
+  let last='';
+  do{
+   if(session!==s)return;
+   statusText('取材中　24秒間の資料を取得します。');
+   let body=await sample(s);
+   if(!s.repeat){track.onended=null;stream.getTracks().forEach(t=>t.stop())}
+   statusText('AIが映像・発話の根拠と原稿を照合しています。');
+   const response=post('/analyze',body,s.controller.signal);body=null;
+   const result=await response;if(session!==s)return;
+   if(result.status==='ended')throw Error('番組が終了したか、開始時刻が変わりました。');
+   if(result.draft){
+    const key=JSON.stringify([result.draft.claims,result.draft.edition600?.reaction,!!result.draft.edition600]);
+    if(key!==last){show(result.draft,s.row);last=key;statusText('最新の確認用原稿を作成しました。')}else statusText('前回と同じ内容です。原稿は更新していません。');
+   }else statusText('具体的な根拠が足りないため、原稿を作成しませんでした。');
+   if(!s.repeat)break;
+   await wait(6000,s);
+   const d=await post('/programs',{},s.controller.signal);
+   if(!d.programs.some(r=>match(s.row,r)))throw Error('同じ番組の放送を確認できないため終了しました。');
+  }while(session===s);
+  if(session===s)stop($('status').textContent);
+ }catch(e){if(session===s)stop(e.name==='NotAllowedError'?'タブの共有をキャンセルしました。':e.message)}
+}
+$('save').onclick=()=>{if(!draft)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(draft)],{type:'application/json'}));a.download=draft.id+'-'+draft.to+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('stop').onclick=()=>stop('取材を停止しました。実行中のローカル分析結果も破棄します。');$('go').onclick=go;
+$('program').onchange=choose;$('rights').onchange=controls;$('filter').oninput=filter;$('update').onclick=update;
+addEventListener('pagehide',()=>stop('取材を停止しました。'));update();
+</script></body></html>

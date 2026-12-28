@@ -1,0 +1,51 @@
+name: Newsroom 600 and home v0.5.246
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v0.5.246.json','rankings/authorized-local-material-530.mjs','rankings/live-reporter-auto-330.html','tools/*newsroom600*','tools/live-report-agent.py','tools/authorized-local-reporter-530.py','tests/newsroom600*','.github/workflows/newsroom600.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v0.5.246.json','rankings/authorized-local-material-530.mjs','rankings/live-reporter-auto-330.html','tools/*newsroom600*','tools/live-report-agent.py','tools/authorized-local-reporter-530.py','tests/newsroom600*','.github/workflows/newsroom600.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/newsroom600.mjs && node tests/home-viewer-239.cjs && node tests/authorized-local-home-530.cjs && node tests/storage-retirement-237.cjs && node tests/kick-chat-pattern-599.cjs
+      - name: Validate exact v0.5.246 candidate using original updater
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'); fs.writeFileSync('base246.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base246.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base246.zip' -DestinationPath '.' -Force"; else unzip -q base246.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path'),cp=require('child_process');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.246.json'),m={version:'0.5.246',sha256:'c6d0cf0ae6ba89dc58a00b8d06fc893fd8c04b3fadbde7314ab4d0bdc26ecd10'};
+          const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          const input=fs.readFileSync('tests/authorized-local-home-530.cjs','utf8').replaceAll('0.5.238',m.version);
+          cp.execFileSync(process.execPath,['-e',input],{stdio:'inherit'});
+          NODE
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: ffmpeg -version || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: python3 tests/newsroom600.py
+      - run: npm install --prefix /tmp/newsroom600 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/newsroom600/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/newsroom600/node_modules node tests/newsroom600-browser.mjs
