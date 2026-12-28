@@ -1,0 +1,22 @@
+name: Electronic programme guide reservations
+on:
+  pull_request:
+    paths: ['rankings/nico-epg-408.mjs','rankings/v23.html','tests/nico-epg-408.cjs','tests/epg-reservations-563.cjs','.github/workflows/epg-reservations-563.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/nico-epg-408.mjs','rankings/v23.html','tests/nico-epg-408.cjs','tests/epg-reservations-563.cjs','.github/workflows/epg-reservations-563.yml']
+permissions:
+  contents: read
+jobs:
+  reservations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/epg-reservations-563.cjs --model-only
+      - run: npm install --prefix /tmp/epg-reserve --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/epg-reserve/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/epg-reserve/node_modules node tests/epg-reservations-563.cjs
