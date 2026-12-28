@@ -39,15 +39,32 @@ export function parseTimetable408(raw,now,date){
  }catch{}}
  throw Error('timetable');
 }
+
+// Official ranking page publishes only these two top-50 groups. Never use account/session fields.
+export function parseReservationRanking(raw,now){
+ const m=/<script\b[^>]*\bid=["']embedded-data["'][^>]*\bdata-props="([^"]+)"/i.exec(raw);if(!m)throw Error('ranking');
+ const doc=JSON.parse(m[1].replace(/&quot;|&#34;/g,'"').replace(/&apos;|&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')),r=doc.ranking;
+ if(r?.statusCategory!=='comingsoon'||!Array.isArray(r.officialAndChannelPrograms)||!Array.isArray(r.userPrograms)||r.officialAndChannelPrograms.length>50||r.userPrograms.length>50)throw Error('ranking schema');
+ const rows=[],seen=new Set();let omitted=0;
+ for(const [group,items] of [['official-channel',r.officialAndChannelPrograms],['user',r.userPrograms]])for(const e of items){
+  const p=e?.type==='seed'?e.value:null,program=id(p?.nicoliveProgramId),kind=p?.providerType,count=p?.statistics?.timeshiftReservationCount,start=time(p?.beginTime),title=str(p?.title,300),person=group==='user'?p?.supplier:p?.socialGroup;
+  if(!program||seen.has(program)||!title||!start||!['RELEASED','ON_AIR','ENDED'].includes(p?.status)||group==='user'&&!['user','community'].includes(kind)||group!=='user'&&!['official','channel'].includes(kind)||p.isSensitive===true||p.isFollowerOnly===true||!Number.isSafeInteger(count)||count<0){omitted++;continue;}
+  seen.add(program);const status=p.status==='RELEASED'?'scheduled':p.status==='ON_AIR'?'live':'ended';
+  rows.push({id:program,title,kind:group==='user'?'user':kind,count,start,status,name:str(person?.name,160)||'提供者名未取得',avatar:icon(person?.thumbnailUrl||person?.icons?.uri150x150),thumbnail:thumbnail408(p.listingThumbnail,program)});
+ }
+ rows.sort((a,b)=>b.count-a.count||a.start-b.start||a.id.localeCompare(b.id));
+ return {status:'ok',source:'ニコニコ公式 番組予約数ランキング',checkedAt:now,rows,omitted,sourceTotal:r.officialAndChannelPrograms.length+r.userPrograms.length};
+}
+
 const pending=new Map();
 export async function nicoEpg408(request,{read,cache,json},now=Date.now()){
  const u=new URL(request.url),type=u.searchParams.get('kind'),date=u.searchParams.get('date'),page=Number(u.searchParams.get('page')||0),query=(u.searchParams.get('query')||'').normalize('NFKC').trim(),start=Date.parse(date+'T00:00:00+09:00'),today=Date.parse(day(now)+'T00:00:00+09:00');
- if(request.method!=='GET'||!['live','schedule','reserved'].includes(type)||type==='live'&&(!Number.isSafeInteger(page)||page<0||page>79)||type==='reserved'&&(!Number.isSafeInteger(page)||page<0||page>9||!query||query.length>40||/[\u0000-\u001f\u007f]/.test(query))||type==='schedule'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!Number.isFinite(start)||day(start)!==date||Math.abs(start-today)>31*D))return json({status:'error'},400);
- const key=new Request(new URL('/__cache/nico-epg-564/'+(type==='live'?'live/'+page:type==='reserved'?'reserved/'+encodeURIComponent(query)+'/'+page:'schedule/'+date),u.origin));
+ if(request.method!=='GET'||!['live','schedule','reserved','reservation-rank'].includes(type)||type==='live'&&(!Number.isSafeInteger(page)||page<0||page>79)||type==='reserved'&&(!Number.isSafeInteger(page)||page<0||page>9||!query||query.length>40||/[\u0000-\u001f\u007f]/.test(query))||type==='schedule'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!Number.isFinite(start)||day(start)!==date||Math.abs(start-today)>31*D))return json({status:'error'},400);
+ const key=new Request(new URL('/__cache/nico-epg-564/'+(type==='reservation-rank'?'reservation-rank':type==='live'?'live/'+page:type==='reserved'?'reserved/'+encodeURIComponent(query)+'/'+page:'schedule/'+date),u.origin));
  try{const hit=await cache.match(key);if(hit)return hit;}catch{}
  if(!pending.has(key.url)){const work=(async()=>{try{
- const target=type==='live'?'https://live.nicovideo.jp/front/api/pages/recent/v1/programs?tab=live&offset='+page+'&sortOrder=recentDesc&limit=70':type==='reserved'?'https://live.nicovideo.jp/front/api/pages/search/v1/programs?column=main&status=reserved&page='+(page+1)+'&disableGrouping=true&sortOrder=recentDesc&keyword='+encodeURIComponent(query):'https://live.nicovideo.jp/timetable?date='+date.replaceAll('-','');
- const raw=await read(target,{headers:{accept:type==='schedule'?'text/html':'application/json',...(type==='reserved'?{'Content-Type':'application/json'}:{}),'X-Frontend-Id':'9'}},2*1024*1024),doc=type==='live'?parseRecent408(raw,now,page):type==='reserved'?parseReserved408(raw,now,page,query):parseTimetable408(raw,now,date);
+ const target=type==='reservation-rank'?'https://live.nicovideo.jp/ranking?type=comingsoon':type==='live'?'https://live.nicovideo.jp/front/api/pages/recent/v1/programs?tab=live&offset='+page+'&sortOrder=recentDesc&limit=70':type==='reserved'?'https://live.nicovideo.jp/front/api/pages/search/v1/programs?column=main&status=reserved&page='+(page+1)+'&disableGrouping=true&sortOrder=recentDesc&keyword='+encodeURIComponent(query):'https://live.nicovideo.jp/timetable?date='+date.replaceAll('-','');
+ const raw=await read(target,{headers:{accept:['schedule','reservation-rank'].includes(type)?'text/html':'application/json',...(type==='reserved'?{'Content-Type':'application/json'}:{}),'X-Frontend-Id':'9'}},2*1024*1024),doc=type==='reservation-rank'?parseReservationRanking(raw,now):type==='live'?parseRecent408(raw,now,page):type==='reserved'?parseReserved408(raw,now,page,query):parseTimetable408(raw,now,date);
  const res=json(doc,200,type==='live'?'public,max-age=90':'public,max-age=300');try{await cache.put(key,res.clone());}catch{}return doc;
  }catch{return {status:'unavailable',rows:[]};}finally{pending.delete(key.url);}})();pending.set(key.url,work);}
  const doc=await pending.get(key.url);return json(doc,doc.status==='ok'?200:503,doc.status==='ok'?(type==='live'?'public,max-age=90':'public,max-age=300'):'no-store');
