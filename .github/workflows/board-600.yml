@@ -1,0 +1,43 @@
+name: Independent safe forum candidate
+on:
+  pull_request:
+    paths: ['rankings/board-600.html','rankings/board-home-600.cjs','rankings/board-relay-600.mjs','tools/embed-board-home-600.cjs','tests/board-600.mjs','tests/board-browser-600.mjs','tests/board-integrated-600.mjs','.github/workflows/board-600.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/board-600.html','rankings/board-home-600.cjs','rankings/board-relay-600.mjs','tools/embed-board-home-600.cjs','tests/board-600.mjs','tests/board-browser-600.mjs','tests/board-integrated-600.mjs','.github/workflows/board-600.yml']
+permissions:
+  contents: read
+jobs:
+  home-http:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/board-600.mjs
+      - name: Original updater plus isolated signed home HTTP
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');fs.writeFileSync('base-board.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base-board.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base-board.zip' -DestinationPath '.' -Force"; else unzip -q base-board.zip; fi
+          node tests/board-integrated-600.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        width: [1480,390,320]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-browser-600.mjs
