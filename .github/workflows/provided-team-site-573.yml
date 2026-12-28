@@ -1,0 +1,23 @@
+name: Provided team site references
+on:
+  pull_request:
+    paths: ['rankings/kick-team-roster.mjs','rankings/kick-followers.mjs','rankings/v23.html','rankings/creator.html','tests/provided-team-site-573.mjs','tests/kick-team-filter-407.cjs','tests/kick-followers-286.mjs','.github/workflows/provided-team-site-573.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/kick-team-roster.mjs','rankings/kick-followers.mjs','rankings/v23.html','rankings/creator.html','tests/provided-team-site-573.mjs','tests/kick-team-filter-407.cjs','tests/kick-followers-286.mjs','.github/workflows/provided-team-site-573.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/provided-team-site-573.mjs
+      - run: node tests/kick-followers-286.mjs
+      - run: npm install --prefix /tmp/provided-teams --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/provided-teams/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/provided-teams/node_modules node tests/kick-team-logo-scope-555.cjs
