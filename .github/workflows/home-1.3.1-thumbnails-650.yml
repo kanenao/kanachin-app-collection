@@ -1,0 +1,39 @@
+name: Home 1.3.1 official thumbnail candidate 650
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v1.3.1.json','live-ranking-updates/validation/build-official-thumbnail-650.cjs','tests/home-official-thumbnail-650.cjs','.github/workflows/home-1.3.1-thumbnails-650.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v1.3.1.json','live-ranking-updates/validation/build-official-thumbnail-650.cjs','tests/home-official-thumbnail-650.cjs','.github/workflows/home-1.3.1-thumbnails-650.yml']
+permissions:
+  contents: read
+jobs:
+  exact-candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Reproduce candidate and run original updater
+        shell: bash
+        run: |
+          echo 'ca40548d8d4d659707509480c84aae60e015c5bac280557c6d8ea94455abfbe0  live-ranking-updates/v1.3.0.json' | sha256sum -c
+          echo '5ac67b5145fa8a140c68416682da7cb758af22069dc236c50e12684dbd9a81ce  live-ranking-updates/v1.3.1.json' | sha256sum -c
+          node live-ranking-updates/validation/build-official-thumbnail-650.cjs live-ranking-updates/v1.3.0.json reproduced131.json 1.3.1
+          cmp reproduced131.json live-ranking-updates/v1.3.1.json
+          node -e "const fs=require('fs');fs.writeFileSync('base131.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base131.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base131.zip' -DestinationPath '.' -Force"; else unzip -q base131.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v1.3.1.json'),m={version:'1.3.1',sha256:'5ac67b5145fa8a140c68416682da7cb758af22069dc236c50e12684dbd9a81ce'},dir=u.codeDir(root,m.version);
+          fs.mkdirSync(dir,{recursive:true});for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          NODE
+          node tests/home-official-thumbnail-650.cjs live-ranking-server-v0.4.7/.updates/v1.3.1
