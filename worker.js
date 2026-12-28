@@ -2898,7 +2898,7 @@ async function cfGiftEvents121(request,ctx){
   }catch{return data;}
  };
  if(HOME_ARCHIVE_PRIMARY308)try{const data=homeGiftPrimary122(await readHomeGift122(),Date.now());if(data)return json(await supplement(data),200,"no-store");}catch{}
- try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!bottleFallback580()||!r.ok)return r;return json(await supplement(await r.json()),200,"no-store");}catch{return json(await supplement({status:"unavailable",events:[],source:"Cloudflare"}),200,"no-store");}
+ try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!bottleFallback580())return r;if(!r.ok){const data=await supplement({status:"unavailable",events:[],source:"Cloudflare"});return data.officialSupplement?json(data,200,"no-store"):r;}return json(await supplement(await r.json()),200,"no-store");}catch{return json(await supplement({status:"unavailable",events:[],source:"Cloudflare"}),200,"no-store");}
 }
 
 // Retain the full set of comparable scores, without transferring the other
