@@ -35,6 +35,6 @@ try{
  admin=true;await page.goto(origin+'/rankings/board/admin');await page.locator('#pending').getByRole('button',{name:'公開承認'}).click();await page.getByText('確認待ちはありません').waitFor();
  await page.goto(origin+'/rankings/board?id=1');await page.locator('#nextThreadLink').click();await page.getByRole('heading',{name:'次スレ実験'}).waitFor();assert.equal(await page.locator('#previousThreadLink').isVisible(),true);assert.equal(await page.locator('#replyForm button').isDisabled(),false);await page.locator('#previousThreadLink').click();await page.locator('#threadEndStatus').getByText(/1000件到達/).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- simulateOld=true;await page.goto(origin+'/rankings/board?id=1');await page.locator('#post-1').waitFor();assert.equal(await page.locator('#createNextThread').isVisible(),false);assert.match(await page.locator('#boardLimitText').innerText(),/500件/);
+ simulateOld=true;const oldResponse=await page.goto(origin+'/rankings/board?id=1');assert.equal(oldResponse.status(),503);await page.getByText(/1000レス・次スレ対応版/).waitFor();assert.equal(await page.locator('form').count(),0);
  assert.equal(errors.length,0,errors.join('\n'));console.log('board real browser 1000 archived pagination, >>1000, manual next draft, moderation, previous/next, old-home gate PASS',width);
 }finally{await browser.close();store.close();fs.rmSync(temp,{recursive:true,force:true})}
