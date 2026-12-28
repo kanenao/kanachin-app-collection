@@ -2,9 +2,13 @@
 
 公開ランキングの数値・番組名・同一番組の時系列は自動更新します。映像・音声・コメント本文の内容は、**解析と記事掲載の許可を確認した番組のタブ、またはローカル素材を選択した場合だけ**取材します。ストリーミングURL、外部配信、HLS、DRM、録画アーカイブから自動取得しません。公式公開サムネイルは紙面の参考画像であり、映像内容の根拠にはしません。
 
+[Windows用の取材室をまとめてダウンロード](https://github.com/kanenao/kanachin-app-collection/raw/main/tools/dist/AI-Newsroom-600-Windows.zip)
+
+すべて展開すると手順1の5ファイルと日本語の説明書が揃います。Python、Ollama とモデルは別途必要です。
+
 ## 放送中のニコニコ・Kickを取材する
 
-1. Windowsで [tools フォルダー](../tools) の `start-newsroom600.cmd`、`newsroom600.py`、`newsroom600.html`、`authorized-local-reporter-530.py`、`live-report-agent.py` を同じフォルダーに置きます。Python 3.11 以降と、Ollama で導入済みの画像対応モデルを使います。自宅サーバーは新原稿対応版に更新しておきます。
+1. Windowsで [tools フォルダー](../tools) の `start-newsroom600.cmd`、`newsroom600.py`、`newsroom600.html`、`authorized-local-reporter-530.py`、`live-report-agent.py` を同じフォルダーに置きます。Python 3.11 以降と、Ollama で導入済みの画像対応モデルを使います。原稿の掲載には自宅サーバー v0.5.246 以降が必要です。
 2. Ollama を起動して `start-newsroom600.cmd` を開きます。モデル名を入力します（空欄で `gemma3:4b`）。日本語の発話も使う場合は同じ Python 環境に faster-whisper と numpy を用意し、変換済みモデルの `model.bin` があるフォルダーを入力します。空欄なら音声を取得しません。外部の推論APIやAPIキーは使いません。
 3. このPCの [AI取材室](http://127.0.0.1:32180/) をタブ共有に対応したブラウザで開きます。番組を選び、対象番組を別タブで再生します。許可を確認し、発話・コメント・繰り返しを個別に選びます。音声は音楽や歌唱を含まない発話区間に限ります。ニコニコ公式・チャンネル、古い一覧、開始時刻不明の枠は対象外です。
 4. 「タブを選んで取材開始」で、必ず同じ番組のタブを選びます。音声も使う場合は「タブの音声も共有」をオンにします。共有中は移動・別番組への切り替えをしないでください。共有タブのURLや番組の一致はブラウザから自動検証できません。画面全体・ウィンドウ・マイクは取得しません。
