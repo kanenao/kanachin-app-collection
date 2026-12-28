@@ -5433,13 +5433,11 @@ const kickViewerHistory=(()=>{
 // scheduled-stream endpoint; without explicit timestamp/offset data, don't create slots.
 function kickScheduleChannels592(frame,now){
  if(!validFrame(frame,now)||staleFrame(frame,now))return [];
- const bySlug=new Map(),byAccount=new Map();
+ const rows=[],bySlug=new Map(),byAccount=new Map(),add=(map,k,v)=>{if(!map.has(k))map.set(k,new Set());map.get(k).add(v);};
  for(const r of frame.entries.slice(0,100)){const account=kickTeamId538(r);if(!account||!validId('kick',r.id)||r.held||r.stale||r.live===false)continue;
-  const same=bySlug.get(r.id),other=byAccount.get(account);
-  if(same&&same.account!==account){same.conflict=true;continue;}if(other&&other.id!==r.id){other.conflict=true;continue;}
-  if(!same){const x={id:r.id,account,name:safeText(r.name,100)||r.id,avatar:accountAvatar(r,'kick'),url:'https://kick.com/'+r.id+'/schedule',scheduleStatus:'unavailable'};bySlug.set(r.id,x);byAccount.set(account,x);}
+  add(bySlug,r.id,account);add(byAccount,account,r.id);rows.push({id:r.id,account,name:safeText(r.name,100)||r.id,avatar:accountAvatar(r,'kick'),url:'https://kick.com/'+r.id+'/schedule',scheduleStatus:'unavailable'});
  }
- return [...bySlug.values()].filter(r=>!r.conflict).slice(0,50);
+ const seen=new Set();return rows.filter(r=>bySlug.get(r.id).size===1&&byAccount.get(r.account).size===1&&!seen.has(r.id)&&seen.add(r.id)).slice(0,50);
 }
 const paintProgramGuide=(function programGuideFactory(){
  const H=3600000,D=24*H,OFFSET=9*H;
