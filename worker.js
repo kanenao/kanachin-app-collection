@@ -2754,10 +2754,10 @@ function cfNicoPayloads121(raw){
  for(const m of String(raw).matchAll(/\bdata-(?:props|state)\s*=\s*(["'])([\s\S]*?)\1/gi)){try{out.push(JSON.parse(m[2].replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&")));}catch{}if(out.length>=12)break;}
  return out;
 }
-async function cfNicoPublicRead121(url,max=2097152){
+async function cfNicoPublicRead121(url,max=2097152,timeout=4500){
  const u=new URL(url);
  if(u.protocol!=="https:"||u.username||u.password||u.port||!["live.nicovideo.jp","blog.nicovideo.jp","koken.nicovideo.jp","audition.nicovideo.jp","ch.nicovideo.jp"].includes(u.hostname))throw Error("URL");
- const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(4500),headers:{accept:"text/html,application/json"}});
+ const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(Math.min(8000,Math.max(1000,timeout))),headers:{accept:"text/html,application/json"}});
  if(!r.ok||!r.body||Number(r.headers.get("content-length")||0)>max){await r.body?.cancel();throw Error("HTTP "+r.status);}
  const reader=r.body.getReader(),decoder=new TextDecoder();let n=0,s="";try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>max){await reader.cancel();throw Error("size");}s+=decoder.decode(value,{stream:true});}return s+decoder.decode();}finally{reader.releaseLock();}
 }
@@ -2891,28 +2891,38 @@ async function hybridGiftState122(hub,{warm=false,read=readHomeGift122,clock=Dat
 // Official result publication (12/28 11:05 JST) and its exact ranking component.
 // Verify the official article and fixed-result API before labelling rows as final.
 // Complete results receive long cache lifetimes; a failed page never becomes a zero score.
-const demaeFinal584={key:"202612-giftevent-demae32",article:"https://blog.nicovideo.jp/niconews/16653",published:Date.parse("2026-12-28T11:05:00+09:00"),title:"出前館×ニコニコ 12月の宅飯配信祭り"};
+const demaeFinal584={key:"202612-giftevent-demae32",article:"https://blog.nicovideo.jp/niconews/16653",published:Date.parse("2026-12-28T11:05:00+09:00"),articleVerifiedAt:Date.parse("2026-12-28T22:36:00+09:00"),title:"出前館×ニコニコ 12月の宅飯配信祭り"};
 function demaeEventMatch584(e){return e?.key===demaeFinal584.key||e?.key===demaeFinal584.key+":final"||[e?.url,e?.articleUrl163,e?.officialArticleUrl266].includes(demaeFinal584.article);}
+function demaeFetchFailure587(e){
+ const s=String(e?.message||"");
+ return /HTTP [45]\d\d/.test(s)?s.match(/HTTP [45]\d\d/)[0].replace(" ","-"):/timeout|abort/i.test(s+" "+e?.name)?"timeout":"unavailable";
+}
 async function officialDemaeFinal584(request,now=Date.now()){
  const d=demaeFinal584;if(now<d.published)return null;
- const key=new Request(new URL("/__cache/official-demae-final584",request.url));
+ const key=new Request(new URL("/__cache/official-demae-final587",request.url));
  try{const hit=await caches.default.match(key);if(hit){const cached=await hit.json();return cached.event||null;}}catch{}
- let event=null;
- try{
-  const html=await cfNicoPublicRead121(d.article,2097152),details=campaignPeriod259(html,d.article),keys=officialComponentKeys137(html);
-  if(details.period!=="ended"||keys.size!==1||!keys.has(d.key)||!html.includes("最終結果発表"))throw Error("official final article not confirmed");
-  const read=async page=>activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+d.key+"/rankings?limit=100&page="+page+"&fixed_result=true",2097152)));
-  const first=await read(1);if(!first?.rows.length)throw Error("official final result unavailable");
-  const more=await Promise.all(Array.from({length:Math.min(2,Math.max(0,Math.ceil(first.total/100)-1))},(_,i)=>read(i+2).catch(()=>null)));
-  const rows=[],ids=new Set(),ranks=new Map();
+ const base={key:d.key,title:d.title,period:"ended",category:"ranking",metric:"gift",scoreScope:"event",url:"https://audition.nicovideo.jp/embedded/ranking?key="+d.key+"&max_item_size=25&fixed_result=true",officialArticleUrl266:d.article,source:"ニコニコ公式イベントランキング・結果発表",finalAnnouncedAt:new Date(d.published).toISOString()};
+ const check={at:new Date(now).toISOString(),article:"checking",ranking:"checking"};
+ let event={...base,status:"pending",final:false,rows:[],finalCheck587:check};
+ // The exact article, component key and publication were independently confirmed at 22:36 JST.
+ // If a subsequent article request fails at the network layer, that publication evidence
+ // may qualify only this fixed key; a successful but contradictory article must not.
+ const article=cfNicoPublicRead121(d.article,2097152).then(html=>{const details=campaignPeriod259(html,d.article),keys=officialComponentKeys137(html);return {details,valid:details.period==="ended"&&keys.size===1&&keys.has(d.key)&&html.includes("最終結果発表")};},e=>({failure:demaeFetchFailure587(e)}));
+ const read=async page=>activeRankPage266(JSON.parse(await cfNicoPublicRead121("https://audition.nicovideo.jp/capi/v1/auditions/"+d.key+"/rankings?limit=100&page="+page+"&fixed_result=true",2097152,8000)));
+ const [proof,head]=await Promise.all([article,read(1).then(first=>({first}),e=>({failure:demaeFetchFailure587(e)}))]);
+ const canConfirm=proof.valid===true||!!proof.failure&&now>=d.articleVerifiedAt;
+ check.article=proof.valid===true?"verified-current":proof.failure&&canConfirm?"verified-2026-12-28-network-"+proof.failure:proof.failure||"contradiction";
+ const first=head.first;
+ check.ranking=head.failure||(!first?.rows.length?"invalid-or-empty":"page-1-ok");
+ if(canConfirm&&first?.rows.length){
+  const more=await Promise.all(Array.from({length:Math.min(2,Math.max(0,Math.ceil(first.total/100)-1))},(_,i)=>read(i+2).catch(()=>null))),rows=[],ids=new Set(),ranks=new Map();
   for(const p of [first,...more]){if(!p||p.total!==first.total)continue;for(const row of p.rows){
    if(ids.has(row.userId)||ranks.has(row.rank)&&ranks.get(row.rank)!==row.points||row.rank>first.total)continue;
    ids.add(row.userId);ranks.set(row.rank,row.points);rows.push(row);
   }}
-  if(!rows.length)throw Error("official final rows unavailable");
-  event={key:d.key,title:d.title,period:"ended",category:"ranking",metric:"gift",scoreScope:"event",url:"https://audition.nicovideo.jp/embedded/ranking?key="+d.key+"&max_item_size=25&fixed_result=true",officialArticleUrl266:d.article,source:"ニコニコ公式イベントランキング・結果発表",status:"ok",final:true,finalConfirmed:true,finalAnnouncedAt:new Date(d.published).toISOString(),fetchedAt:new Date(now).toISOString(),rows:rows.sort((a,b)=>a.rank-b.rank),totalCount:first.total,partial:rows.length<first.total,...(details.start&&details.end?{start:new Date(details.start).toISOString(),end:new Date(details.end).toISOString()}:{}),...(details.bannerUrl?{bannerUrl:details.bannerUrl}:{})};
- }catch{}
- try{await caches.default.put(key,json({event},200,"public,max-age="+(event&&!event.partial?21600:300)));}catch{}
+  if(rows.length){const details=proof.details||{};check.ranking=rows.length===first.total?"complete":"partial";event={...base,status:"ok",final:true,finalConfirmed:true,fetchedAt:new Date(now).toISOString(),rows:rows.sort((a,b)=>a.rank-b.rank),totalCount:first.total,partial:rows.length<first.total,finalCheck587:check,...(details.start&&details.end?{start:new Date(details.start).toISOString(),end:new Date(details.end).toISOString()}:{}),...(details.bannerUrl?{bannerUrl:details.bannerUrl}:{})};}
+ }
+ try{await caches.default.put(key,json({event},200,"public,max-age="+(event.status==="ok"&&!event.partial?21600:120)));}catch{}
  return event;
 }
 async function cfGiftEvents121(request,ctx){
@@ -2929,7 +2939,11 @@ async function cfGiftEvents121(request,ctx){
   const bottle=await supplementBottle(data),events=Array.isArray(bottle?.events)?bottle.events:[];
   if(Date.now()<demaeFinal584.published||events.some(e=>demaeEventMatch584(e)&&e.final===true&&e.status==="ok"&&Number.isSafeInteger(e.totalCount)&&e.rows?.length>=e.totalCount))return bottle;
   const final=await officialDemaeFinal584(request);
-  return final?{...bottle,status:"ok",checkedAt:bottle.checkedAt||final.fetchedAt,events:[...events.filter(e=>!demaeEventMatch584(e)),final],officialSupplement:true}:bottle;
+  if(!final)return bottle;
+  const preserved=events.find(e=>demaeEventMatch584(e)&&e.final===true&&e.status==="ok"&&e.rows?.length);
+  if(final.status!=="ok"&&preserved)return {...bottle,officialFinalCheck587:final.finalCheck587};
+  if(preserved&&final.partial&&preserved.rows.length>final.rows.length)return {...bottle,officialFinalCheck587:final.finalCheck587};
+  return {...bottle,status:final.status==="ok"||bottle.status==="ok"?"ok":"partial",checkedAt:bottle.checkedAt||final.fetchedAt||final.finalCheck587.at,events:[...events.filter(e=>!demaeEventMatch584(e)),final],officialSupplement:true,officialFinalCheck587:final.finalCheck587};
  };
  if(HOME_ARCHIVE_PRIMARY308)try{const data=homeGiftPrimary122(await readHomeGift122(),Date.now());if(data)return json(await supplement(data),200,"no-store");}catch{}
  try{const ns=ctx.exports.RankingLiveHub,r=await ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch("https://internal/nico-official-gift-data");if(!bottleFallback580()&&Date.now()<demaeFinal584.published)return r;if(!r.ok){const data=await supplement({status:"unavailable",events:[],source:"Cloudflare"});return data.officialSupplement?json(data,200,"no-store"):r;}return json(await supplement(await r.json()),200,"no-store");}catch{return json(await supplement({status:"unavailable",events:[],source:"Cloudflare"}),200,"no-store");}
