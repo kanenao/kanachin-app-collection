@@ -5595,7 +5595,7 @@ const kickIntel=(function kickIntelligenceFactory(){
   function kickBansOfficialId524(raw){if(typeof raw!=='string'||raw.length>512)return null;try{const u=new URL(raw),id=u.pathname.match(/^\/images\/user\/([1-9]\d{0,14})\/profile_image\//)?.[1];return id&&kickBansIcon521(raw,id)?id:null;}catch{return null;}}
   // Keep the last observed report separate from the short-lived bulletin. A missing
   // recent row or a failed request is not an unban. IDs are from the official CDN.
-  function retainKickBansLatest551(previous,next,now){
+  function retainKickBansLatest551(previous,next,now,priority=new Set()){
    const out=new Map();
    for(const x of [...previous,...next]){
     const id=kickBansOfficialId524(x?.profileIcon);if(!id||id!==kickBansId521(x.accountId)||typeof x.slug!=='string'||!/^[a-z0-9_-]{1,40}$/.test(x.slug)||!['ban-report','unban-report'].includes(x.type)||!Number.isSafeInteger(x.reportedAt)||x.reportedAt<=0||x.reportedAt>now+60000)continue;
@@ -5604,7 +5604,7 @@ const kickIntel=(function kickIntelligenceFactory(){
     const item={slug:x.slug,accountId:id,profileIcon:kickBansIcon521(x.profileIcon,id),type:x.type,reportedAt:x.reportedAt,accountCheckedAt:checkedAt};
     if(!old||item.reportedAt>old.reportedAt||item.reportedAt===old.reportedAt&&item.type===old.type&&(item.accountCheckedAt||0)>(old.accountCheckedAt||0))out.set(id,item);
    }
-   return [...out.values()].sort((a,b)=>b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,100);
+   return [...out.values()].sort((a,b)=>Number(b.accountId==='57830692'||priority.has(b.accountId))-Number(a.accountId==='57830692'||priority.has(a.accountId))||b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,100);
   }
   function restoreKickBansLatest551(now){
    const st=kickBansState515;if(st.restored)return;st.restored=true;
@@ -5615,8 +5615,9 @@ const kickIntel=(function kickIntelligenceFactory(){
    st.latest=retainKickBansLatest551([seed],saved,now);
   }
   function saveKickBansLatest551(rows,now){
-   const st=kickBansState515;st.latest=retainKickBansLatest551(st.latest,rows,now);try{localStorage.setItem('kickBansLatest551',JSON.stringify(st.latest));}catch{}st.revision++;
+   const st=kickBansState515,priority=new Set([...st.latest,...rows].filter(x=>knownKickBansJapan521(x)).map(x=>x.accountId));st.latest=retainKickBansLatest551(st.latest,rows,now,priority);persistKickBansLatest551();st.revision++;
   }
+  function persistKickBansLatest551(){const st=kickBansState515;try{localStorage.setItem('kickBansLatest551',JSON.stringify(st.latest.filter(x=>x.accountId==='57830692'||knownKickBansJapan521(x))));}catch{}}
   function kickBansAccountReport551(raw,expected,now){
    if(raw?.slug!==expected.slug||typeof raw.isBanned!=='boolean'||!Array.isArray(raw.actions)||raw.actions.length>100)return null;
    const id=kickBansOfficialId524(raw.profilePicture);if(!id||id!==expected.accountId)return null;
@@ -5647,7 +5648,7 @@ const kickIntel=(function kickIntelligenceFactory(){
    const wanted=new Map();for(const x of [...(doc?.rows||[]),...st.latest]){const id=kickBansId521(x.accountId),key=x.slug+'|'+id;if(!id||knownKickBansJapan521(x)||st.matches.get(key)?.until>Date.now())continue;wanted.set(key,x);}
    if(!wanted.size){void updateKickBansAccounts551();return;}st.matching=true;
    try{for(const [key,x] of wanted){if(current!=='kick'||document.hidden||st.doc!==doc)break;let result=null,until=Date.now()+900000;try{const d=await request('/api/kick-program-archive?page=0&q='+encodeURIComponent(x.slug));if(d?.status!=='ok'||d.scope!=='observed-kick-programs'||!Array.isArray(d.records)||d.records.length>60)throw Error('archive unavailable');const r=d.records.find(v=>v?.id===x.slug&&v.creator==='u'+x.accountId);if(r){result={name:safeText(r.provider,100)||x.slug,icon:null,scope:'過去の日本語配信ランキング観測'};until=Date.now()+86400000;}}catch{until=Date.now()+300000;}st.matches.set(key,{result,until});while(st.matches.size>100)st.matches.delete(st.matches.keys().next().value);
-    }}finally{st.matching=false;st.revision++;if(current==='kick'){requestPaint();void updateKickBansAccounts551();}}
+    }}finally{st.matching=false;persistKickBansLatest551();st.revision++;if(current==='kick'){requestPaint();void updateKickBansAccounts551();}}
   }
   async function updateKickBans515(now=Date.now()){
    const st=kickBansState515;if(current!=='kick'||document.hidden)return;restoreKickBansLatest551(now);if(st.busy||now<st.due)return;st.busy=true;st.due=now+120000;
