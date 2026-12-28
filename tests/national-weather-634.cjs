@@ -21,14 +21,14 @@ const {chromium}=require('playwright');
  try{for(const width of [1480,390,320]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'}),page=await context.newPage();let reqs=0;
   await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.hostname!=='weather.test')return route.abort();if(u.pathname==='/rankings/next/niconico')return route.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/national-weather'){reqs++;const d=new Date();const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);return route.fulfill({json:{...data,date:today,checkedAt:Date.now(),rows:data.rows.map((r,i)=>({...r,date:today,issuedAt:d.toISOString(),weather:i===1?null:r.weather,code:i===1?null:r.code}))}});}return route.fulfill({json:{status:'unavailable',rows:[]}})});
-  await page.goto('https://weather.test/rankings/next/niconico',{waitUntil:'domcontentloaded'});await page.getByText('北海道・札幌',{exact:true}).waitFor();
+  await page.clock.install({time:new Date()});await page.goto('https://weather.test/rankings/next/niconico',{waitUntil:'domcontentloaded'});await page.getByText('北海道・札幌',{exact:true}).waitFor();
   assert.ok(await page.locator('#weatherTemp634').textContent().then(t=>t.includes('13℃')&&t.includes('最低 未取得')));
   assert.equal(await page.locator('#weatherPause634').getAttribute('aria-pressed'),'true');assert.equal(reqs,1);
   const geometry=await page.evaluate(()=>{const h=document.querySelector('.ranking-masthead'),c=document.querySelector('.clock-card631'),w=document.querySelector('#nationalWeather634');const [a,b]=[c,w].map(x=>x.getBoundingClientRect());return {overflow:document.documentElement.scrollWidth>innerWidth||w.scrollWidth>w.clientWidth+1,overlap:a.x<b.right&&a.right>b.x&&a.y<b.bottom&&a.bottom>b.y,inside:b.right<=h.getBoundingClientRect().right+1,h:a.height};});
   assert.equal(geometry.overflow,false);assert.equal(geometry.overlap,false);assert.equal(geometry.inside,true);
   await page.locator('#weatherNext634').click();await page.getByText('東北・仙台',{exact:true}).waitFor();assert.ok((await page.locator('#weatherDesc634').textContent()).includes('未取得'));assert.equal(reqs,1);
   await page.locator('#weatherPrev634').click();await page.getByText('北海道・札幌',{exact:true}).waitFor();await page.locator('#weatherPause634').click();assert.equal(await page.locator('#weatherPause634').getAttribute('aria-pressed'),'false');
-  await page.clock.install();await page.clock.fastForward(13000);await page.getByText('東北・仙台',{exact:true}).waitFor();assert.equal(reqs,1);
+  await page.clock.fastForward(13000);await page.getByText('東北・仙台',{exact:true}).waitFor();assert.equal(reqs,1);
   await context.close();
  }}finally{await browser.close();}
  console.log('national weather 11 official areas, exact-date values, missing temp, cache and dedupe, stale, rotation and 1480/390/320 PASS');
