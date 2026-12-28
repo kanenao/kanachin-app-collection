@@ -17,6 +17,10 @@ assert.equal((await boardDeployment643(req('/api/board/new','POST'),checked)).st
 assert.equal((await boardDeployment643(req('/api/board/health'),checked)).status,503);
 assert.equal(await boardDeployment643(req('/rankings/next/niconico'),checked),null);
 assert.equal(await boardDeployment643(req('/api/home-ranking-data'),checked),null);
+let captured=null;const capture={...checked,fetcher:async(_u,o)=>{captured=JSON.parse(o.body);return Response.json({ok:true})}};
+const session=await boardDeployment643(req('/api/board/session'),capture),cookie=session.headers.get('set-cookie').split(';')[0],csrf=(await session.json()).csrf;
+const submission=new Request(origin+'/api/board/new',{method:'POST',headers:{'content-type':'application/json','origin':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.44','cookie':cookie,'x-board-csrf':csrf},body:JSON.stringify({category:'kick',title:'fixture',body:'fixture'})});
+assert.equal((await boardDeployment643(submission,capture)).status,200);assert.equal(captured.payload.category,'talk','even old clients create only free-board threads');
 const worker=fs.readFileSync('worker.js','utf8');
 assert.equal((worker.match(/const response=await boardDeployment643\(request,/g)||[]).length,1);
 assert.match(worker,/adminReady:adminSecretReady\(env\.KICK_ADMIN_PASSWORD\),adminAuthorized:\(\)=>kickAdminAuthorized\(request,env\)/);
