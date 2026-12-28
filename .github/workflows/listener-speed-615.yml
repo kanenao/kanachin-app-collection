@@ -1,0 +1,42 @@
+name: Listener ranking speed 615 and home v0.5.247
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v0.5.247.json','rankings/listener-gifts-615.cjs','rankings/build-listener-gifts-615.cjs','tests/listener-speed-615.cjs','.github/workflows/listener-speed-615.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v0.5.247.json','rankings/listener-gifts-615.cjs','rankings/build-listener-gifts-615.cjs','tests/listener-speed-615.cjs','.github/workflows/listener-speed-615.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify exact migration and signed-event regressions
+        run: node tests/listener-speed-615.cjs && node tests/listener-gifts-375.cjs && node tests/listener-details-377.cjs && node tests/listener-icons-379.cjs && node tests/home-viewer-239.cjs && node tests/storage-retirement-237.cjs && node tests/kick-chat-pattern-599.cjs
+      - name: Rebuild and validate exact v0.5.247 candidate using original updater
+        shell: bash
+        run: |
+          node rankings/build-listener-gifts-615.cjs live-ranking-updates/v0.5.246.json rebuilt247.json
+          cmp rebuilt247.json live-ranking-updates/v0.5.247.json
+          echo 'c4b89b7c5dfbab2a6616c5e124da6a58f4be98d03673e0a77473ec62bd6ca82c  live-ranking-updates/v0.5.247.json' | sha256sum -c
+          node -e "const fs=require('fs'); fs.writeFileSync('base247.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base247.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base247.zip' -DestinationPath '.' -Force"; else unzip -q base247.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path'),cp=require('child_process');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.247.json'),m={version:'0.5.247',sha256:'c4b89b7c5dfbab2a6616c5e124da6a58f4be98d03673e0a77473ec62bd6ca82c'};
+          const files=u.unpack(raw,m),dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(files))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          const input=fs.readFileSync('tests/authorized-local-home-530.cjs','utf8').replaceAll('0.5.238',m.version);
+          cp.execFileSync(process.execPath,['-e',input],{stdio:'inherit'});
+          NODE
