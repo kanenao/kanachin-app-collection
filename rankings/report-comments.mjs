@@ -21,20 +21,27 @@ const isRateLimit=e=>e?.message==='rate-limited'||/^HTTP 429\b/.test(String(e?.m
 const rateError=e=>{if(isRateLimit(e))throw Error('rate-limited');};
 export async function reportComments(session,io,{viewer=false}={}){
  const limit=viewer?30:10;
- const {p,id,start,from,to}=session,rows=[];
+ const {p,id,start,from}=session,rows=[];let to=session.to;
  try{if(p==='kick'){
   const read=async url=>JSON.parse(await io.fetchBounded(url,{headers:{accept:'application/json'}},1048576));
-  const channel=await read('https://kick.com/api/v2/channels/'+encodeURIComponent(id));
-  const identity=io.kickVerifiedIdentity(channel,{id,startedAt:new Date(start).toISOString()});
-  if(viewer){const data=channel?.data&&typeof channel.data==='object'&&!Array.isArray(channel.data)?channel.data:channel,live=data?.livestream;
-   const actual=io.kickChatTime(live?.start_time??live?.created_at??live?.started_at);
-   if(!live||live.is_live===false||data.is_live===false||!Number.isFinite(actual)||Math.abs(actual-start)>1000)throw Error('stream identity mismatch');
+  // The viewer route has just verified this exact selected public live session.
+  // Share only its ten-second identity cache; do not repeat the profile lookup per poll.
+  const known=session.kickIdentity603,identityAge=Date.now()-Number(known?.verifiedAt);
+  let identity=viewer&&identityAge>=0&&identityAge<10000&&/^\d+$/.test(String(known.channelId))&&/^\d+$/.test(String(known.room))&&Date.parse(known.startedAt)===start?known:null;
+  if(!identity){const channel=await read('https://kick.com/api/v2/channels/'+encodeURIComponent(id));
+   identity=io.kickVerifiedIdentity(channel,{id,startedAt:new Date(start).toISOString()});
+   if(viewer){const data=channel?.data&&typeof channel.data==='object'&&!Array.isArray(channel.data)?channel.data:channel,live=data?.livestream;
+    const actual=io.kickChatTime(live?.start_time??live?.created_at??live?.started_at);
+    if(!live||live.is_live===false||data.is_live===false||!Number.isFinite(actual)||Math.abs(actual-start)>1000)throw Error('stream identity mismatch');
+   }
   }
-  const max=3,deadline=Date.now()+7000;let cursor='',last=Infinity,readOk=false;const visited=new Set();
+  // Live viewing needs the newest page, not retrospective pagination.
+  const max=viewer?1:3,deadline=Date.now()+7000;let cursor='',last=Infinity,readOk=false;const visited=new Set();
   for(let i=0;i<max;i++){
    if(i&&Date.now()>=deadline)break;
    let page;try{page=await io.readKickHistoryPage(identity,cursor,read);}catch(e){rateError(e);if(!readOk)throw e;break;}
    if(!i&&!page.snapshotOnly&&Array.isArray(page?.data?.messages)&&!page.data.messages.length){cursor=String(Math.floor(to)*1000);page=await io.readKickHistoryPage(identity,cursor,read);}
+   if(viewer)to=Math.max(to,Date.now());
    const items=page?.data?.messages;if(!Array.isArray(items)||items.length>1000)throw Error('comment feed unavailable');readOk=true;
    const times=items.map(m=>io.kickChatTime(m?.created_at)).filter(Number.isFinite),oldest=times.length?Math.min(...times):Infinity;
    if(times.length&&oldest>=last)break;if(times.length)last=oldest;

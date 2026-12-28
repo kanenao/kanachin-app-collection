@@ -7,8 +7,8 @@ export async function viewerComments353(request,io,now=Date.now()){
  const url=new URL(request.url),p=url.searchParams.get('platform'),id=url.searchParams.get('id')||'',rawStart=url.searchParams.get('start'),auto=rawStart==='auto',start=auto?null:Number(rawStart);
  if(request.method!=='GET')return response({status:'error',rows:[]},405);
  if(!valid(p,id)||(!auto&&(!Number.isSafeInteger(start)||start<=0||start>now))||request.headers.get('sec-fetch-site')==='cross-site')return response({status:'error',rows:[]},400);
- const refreshMs=p==='kick'?5000:8000,retryMs=20000;
- const key=new Request(new URL('/__cache/viewer-comments-422/'+p+'/'+id+'/'+(auto?'auto':start),url.origin));
+ const refreshMs=p==='kick'?3000:8000,retryMs=20000;
+ const key=new Request(new URL('/__cache/viewer-comments-603/'+p+'/'+id+'/'+(auto?'auto':start),url.origin));
  try{const hit=await io.cache.match(key);if(hit){const d=await hit.json();if(d.p===p&&d.id===id&&(auto||d.start===start)&&now-d.checkedAt>=0&&now-d.checkedAt<(d.refreshMs||retryMs))return response(d);}}catch{}
  if(pending422.has(key.url)){const d=await pending422.get(key.url);return response(d,d.code===404?404:200);}
  if(pending422.size>=32)return response({status:'unavailable',p,id,start,checkedAt:now,refreshMs:retryMs,rows:[],source:'取得混雑中'});
@@ -19,12 +19,13 @@ export async function viewerComments353(request,io,now=Date.now()){
   if(!session||session.p!==p||session.id!==id||!Number.isSafeInteger(session.start)||session.start<=0||session.start>now||(!auto&&session.start!==start))return {...d,code:404,source:'現在の公開配信を確認できません'};
   d.start=session.start;
   const from=Math.max(session.start,now-90000),raw=await io.comments({...session,from,to:now});
+  const sampledTo=p==='kick'?Math.max(now,Date.now()):now;
   if(!Array.isArray(raw))throw Error('invalid comment sample');
   // Upstream reporting sample already strips links, contact details and mentions.
   // Revalidate and expose only a time and at most 64 characters of public text.
   const seen=new Set(),rows=[];
   for(const r of raw.slice(-90).filter(r=>Number.isSafeInteger(r?.at)).sort((a,b)=>b.at-a.at)){
-   if(!Number.isSafeInteger(r?.at)||r.at<from||r.at>now||typeof r.body!=='string')continue;
+   if(!Number.isSafeInteger(r?.at)||r.at<from||r.at>sampledTo||typeof r.body!=='string')continue;
    const body=r.body.normalize('NFKC').replace(/https?:\/\/\S+|\S+@\S+|@[\w.-]+|\d[0-9 -]{6,}\d|[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/gi,' ').trim().slice(0,64),k=r.at+'|'+body;
    if(!body||seen.has(k))continue;seen.add(k);rows.push({at:r.at,body});if(rows.length>=30)break;
   }

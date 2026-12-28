@@ -3322,15 +3322,15 @@ async function publicViewerNicoSession357(id,origin){
 }
 async function publicViewerKickSession422(id,origin){
  if(!/^[a-z0-9_-]{1,40}$/.test(id))return null;
- const key=new Request(new URL('/__cache/viewer-public-kick-session-422/'+id,origin));
- try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<30000)return d.session||null;}}catch{}
+ const key=new Request(new URL('/__cache/viewer-public-kick-session-603/'+id,origin));
+ try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<10000)return d.session||null;}}catch{}
  let session=null;
  try{const data=JSON.parse(await fetchBounded('https://kick.com/api/v2/channels/'+encodeURIComponent(id),{headers:{accept:'application/json'}},1048576)),c=data?.data&&typeof data.data==='object'&&!Array.isArray(data.data)?data.data:data;
  const live=c?.livestream,start=kickChatTime(live?.start_time??live?.created_at??live?.started_at);
  if(live&&c?.slug?.toLowerCase()===id&&live.is_live!==false&&c.is_live!==false&&Number.isSafeInteger(start)&&start>0&&start<=Date.now()){
-  kickVerifiedIdentity(data,{id,startedAt:new Date(start).toISOString()});session={p:'kick',id,start};
+  const identity=kickVerifiedIdentity(data,{id,startedAt:new Date(start).toISOString()});session={p:'kick',id,start,kickIdentity603:{...identity,verifiedAt:Date.now()}};
  }}catch(e){if(/^HTTP 429\b/.test(String(e?.message)))throw Error('rate-limited');}
- try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=30'));}catch{}
+ try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=10'));}catch{}
  return session;
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
