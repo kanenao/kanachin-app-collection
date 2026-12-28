@@ -4,7 +4,7 @@ const now=Date.now(),iso=t=>new Date(t).toISOString(),start=now-1200000,key='202
 const period=(uid,rank,pts,samples=2)=>({userId:uid,name:'保存'+uid,rank,points:pts,firstObservedAt:now-300000,lastObservedAt:now-1000,samples,gaps:1,programCount:1});
 const row={id:'lv123456',userId:'123456',name:'ライブ参加者',title:'配信',providerKind:'user',home:true,overallScore:100,startedAt:iso(start),gift:80,advertising:10,visitors:20,comments:30};
 const live={key,metric:'gift',scope:'配信中・番組ギフト累計（独自集計）',sampledAt:now-1000,points:80,rank:1,participants:3,observed:1};
-const group={key,title:'ボトル祭',metric:'gift',scope,firstAt:now-600000,lastAt:now-1000,participants:3,observed:2,total:99,rows:[period('123456',1,99),period('123457',2,0),period('123458',3,0,0)]};
+const group={key,title:'ボトル祭',metric:'gift',scope,firstAt:now-600000,lastAt:now-1000,participants:3,observed:2,total:99,rows:[period('123456',1,99),period('123457',2,0),period('123458',3,0,1)]};
 const home={niconicoSource:'ニコニコ生放送・公式直接取得',niconicoStale:false,niconico:[{...row,independentGiftEvents:[live]}],independentGiftPeriod:[group],officialCampaigns142:[{key,metric:'gift',scoreScope:'event',lifecycle164:'active',active:true}]};
 (async()=>{const {publicIndependentEvents625}=await import('../rankings/independent-event-observations-625.mjs');
  const data=publicIndependentEvents625(home,[row],now);assert.equal(data.groups.length,1);const g=data.groups[0];assert.equal(g.periodRows.length,2);assert.equal(g.periodRows[1].points,0);assert.equal(g.liveRows.length,1);assert.equal(g.liveRows[0].points,80);assert.equal(g.period,'active');
