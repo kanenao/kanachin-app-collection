@@ -113,6 +113,22 @@ export function nicoHistoryThumbnail298(row){
  }
  return null;
 }
+// Only matched public RELEASED rows. A full history page can prove coverage of its future prefix
+// only if a valid past/live row follows the future rows; never infer unknown future rows.
+export function nicoReservedRows587(payload,id,now=Date.now()){
+ if(!validCreator292('nico',id)||payload?.meta?.status!==200||!Array.isArray(payload?.data?.programsList)||payload.data.programsList.length>20)return null;
+ const expected=id.slice(1),data=payload.data.programsList,rows=[],seen=new Set();let boundary=false,complete=true;
+ for(const r of data){const p=r?.program,owner=r?.programProvider,program=r?.id?.value,at=isoSeconds(p?.schedule?.beginTime),type=owner?.type,state=p?.schedule?.status;
+  if(r?.publicStatus!==0||String(owner?.programProviderId?.value)!==expected||!(id[0]==='u'?['COMMUNITY','USER'].includes(type):['CHANNEL','OFFICIAL'].includes(type))||!/^lv\d{5,15}$/.test(program||'')||!at||seen.has(program)){complete=false;continue;}
+  seen.add(program);
+  if(state==='RELEASED'){if(boundary)complete=false;rows.push({id:program,owner:id,status:'scheduled',start:at,name:str(owner.name,100),title:str(p.title),url:'https://live.nicovideo.jp/watch/'+program});}
+  else if(['ENDED','ON_AIR'].includes(state)&&at<=now)boundary=true;
+  else complete=false;
+ }
+ if(!boundary&&payload.data.hasNext!==false)complete=false;
+ return {id,complete,rows,source:'ニコニコ公式公開予約枠'};
+}
+
 export function nicoOfficialHistory292(payload,id,now=Date.now()){
  if(!validCreator292('nico',id)||payload?.meta?.status!==200||!Array.isArray(payload?.data?.programsList))return null;
  const expected=id.slice(1),rows=[];
@@ -123,7 +139,7 @@ export function nicoOfficialHistory292(payload,id,now=Date.now()){
   const ended=p.schedule.status==='ENDED',end=ended?isoSeconds(p.schedule.endTime):null;
   rows.push({program,title:str(p.title),startedAt:at,endedAt:end&&end>=at&&end<=now?end:null,live:!ended,visitors:count(r.statistics?.viewers?.value),comments:count(r.statistics?.comments?.value),thumbnailUrl:nicoHistoryThumbnail298(r),archive:nicoArchive356(r,!ended,now),url:'https://live.nicovideo.jp/watch/'+program});
  }
- return {name:str(payload.data.programsList.find(r=>String(r.programProvider?.programProviderId?.value)===expected)?.programProvider?.name,100),rows,hasNext:payload.data.hasNext===true,source:'ニコニコ公式公開番組履歴'};
+ return {name:str(payload.data.programsList.find(r=>String(r.programProvider?.programProviderId?.value)===expected)?.programProvider?.name,100),rows,hasNext:payload.data.hasNext===true,source:'ニコニコ公式公開番組履歴',reserved587:nicoReservedRows587(payload,id,now)};
 }
 function nextQueries292(html,marker){
  let stream='';for(const m of html.matchAll(/self\.__next_f\.push\((\[1,"(?:\\.|[^"\\])*"\])\)<\/script>/g)){try{stream+=JSON.parse(m[1])[1];}catch{}}

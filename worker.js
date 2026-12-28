@@ -3296,16 +3296,17 @@ async function joinOfficialRanks299(data,ctx,p,id,handle){
  }catch{return json({...data,rankingStatus:'unavailable'},200,'no-store');}
 }
 async function creatorOfficialRoute292(request,ctx){
- const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),handle=u.searchParams.get('slug')||'',raw=u.searchParams.get('offset')||'0',offset=Number(raw);
+ const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),handle=u.searchParams.get('slug')||'',raw=u.searchParams.get('offset')||'0',offset=Number(raw),mode=u.searchParams.get('mode')||'',reservedOnly=mode==='reserved';
  if(request.method!=='GET')return json({status:'error'},405);
- if(!validCreator292(p,id)||!/^\d{1,5}$/.test(raw)||offset>10000||offset%20||p==='nico'&&handle!==''||p==='kick'&&(!/^[a-z0-9_-]{1,40}$/.test(handle)||offset!==0))return json({status:'error'},400);
- const cacheKey=new Request(new URL('/__cache/creator-official-399/'+p+'/'+id+'/'+handle+'/'+offset,u.origin));try{const c=await caches.default.match(cacheKey);if(c)return joinOfficialRanks299(await c.json(),ctx,p,id,handle);}catch{}
+ if(mode&&(!reservedOnly||p!=='nico'||offset!==0)||!validCreator292(p,id)||!/^\d{1,5}$/.test(raw)||offset>10000||offset%20||p==='nico'&&handle!==''||p==='kick'&&(!/^[a-z0-9_-]{1,40}$/.test(handle)||offset!==0))return json({status:'error'},400);
+ const reservedResponse=base=>base?.status==='ok'&&base.reserved587?.id===id&&Number.isSafeInteger(base.checkedAt)?json({status:'ok',...base.reserved587,checkedAt:base.checkedAt},200,'public,max-age=300'):json({status:'unavailable',id,rows:[],complete:false},200,'public,max-age=60');
+ const cacheKey=new Request(new URL((p==='nico'?'/__cache/creator-official-587/':'/__cache/creator-official-399/')+p+'/'+id+'/'+handle+'/'+offset,u.origin));try{const c=await caches.default.match(cacheKey);if(c){const cached=await c.json();return reservedOnly?reservedResponse(cached):joinOfficialRanks299(cached,ctx,p,id,handle);}}catch{}
  let data=null;try{
   if(p==='nico'){const h='https://live.nicovideo.jp/front/api/v2/user-broadcast-history?providerType='+(id[0]==='c'?'channel':'user')+'&isIncludeNonPublic=false&offset='+offset+'&limit=20&withTotalCount=true&providerId='+id.slice(1);const raw=await fetchBounded(h,{headers:{accept:'application/json','X-Frontend-Id':'9'}},3500000);data=nicoOfficialHistory292(JSON.parse(raw),id);}
   else{const raw=await fetchBounded('https://kick.com/'+handle+'/videos',{headers:{accept:'text/html','accept-language':'en'}},6000000);data=kickOfficialHistory292(raw,id,handle);}
  }catch{}
- if(!data&&offset===0){const params=new URLSearchParams({platform:p,id});const saved=await relayHomeArchive308(request,'creator-official-recovery',params);if(saved){const recovered=await saved.json();if(recovered?.status==='ok'&&Array.isArray(recovered.rows)&&recovered.rows.length)return joinOfficialRanks299(recovered,ctx,p,id,handle);}}
- const base=data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]};const result=json(base,200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return joinOfficialRanks299(base,ctx,p,id,handle);
+ if(!data&&offset===0&&!reservedOnly){const params=new URLSearchParams({platform:p,id});const saved=await relayHomeArchive308(request,'creator-official-recovery',params);if(saved){const recovered=await saved.json();if(recovered?.status==='ok'&&Array.isArray(recovered.rows)&&recovered.rows.length)return joinOfficialRanks299(recovered,ctx,p,id,handle);}}
+ const base=data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]};const result=json(base,200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return reservedOnly?reservedResponse(base):joinOfficialRanks299(base,ctx,p,id,handle);
 }
 // Manual Nico user programme selection: verify only the public programme page, not media.
 async function publicViewerNicoSession357(id,origin){
