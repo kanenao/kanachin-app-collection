@@ -1,0 +1,28 @@
+name: Combined live ranking 581
+on:
+  pull_request:
+    paths:
+      - 'rankings/combined-581.html'
+      - 'rankings/v23.html'
+      - 'worker.js'
+      - 'tests/combined-ranking-581.cjs'
+      - '.github/workflows/combined-ranking-581.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/combined-581.html'
+      - 'rankings/v23.html'
+      - 'worker.js'
+      - 'tests/combined-ranking-581.cjs'
+      - '.github/workflows/combined-ranking-581.yml'
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/combined-ranking-581.cjs

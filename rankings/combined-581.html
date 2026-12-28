@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ニコニコ×Kick 統合LIVEランキング | かなちんの作成アプリ集</title>
+<link rel="canonical" href="https://kanachin-app-collection.kanenao0224.workers.dev/rankings/next/combined">
+<style>
+:root{font:16px system-ui,sans-serif;color:#172e43;background:#f1f5f9;line-height:1.55}
+*{box-sizing:border-box}body{margin:0}header{background:#112c49;color:#fff;padding:20px max(16px,calc((100vw - 1150px)/2))}header small{color:#c8dcec}h1{font-size:clamp(21px,4vw,33px);line-height:1.3;margin:3px 0 0}a{color:#075a9b}header a{color:#e6f4ff}main{max-width:1150px;margin:auto;padding:16px}nav,.modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}nav a,button{border:1px solid #a3b8cc;background:#fff;color:#23435c;border-radius:7px;padding:8px 13px;text-decoration:none;font-weight:700;font-size:14px;cursor:pointer}nav a[aria-current],button[aria-pressed=true]{background:#183e65;color:white;border-color:#183e65}.panel{background:#fff;border:1px solid #c8d6e2;border-radius:12px;padding:16px;margin-bottom:14px}.hero{border-top:4px solid #395cb1}.hero h2{margin:0 0 4px;font-size:20px}.hero p{margin:6px 0}.sources{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.source{border:1px solid #b7c9d9;border-left:5px solid #1274c0;padding:10px;border-radius:7px;min-width:0;overflow-wrap:anywhere;background:#f6faff}.source.kick{border-color:#b6d9b9;border-left-color:#248044;background:#f6fcf7}.source b{display:block}.notice{border:1px solid #a8b8c6;border-radius:7px;padding:9px;background:#f3f7fb;color:#354e67;font-size:14px}.help{font-size:13px;color:#40576c}.help summary{font-weight:700;cursor:pointer}.ranking{list-style:none;padding:0;margin:0;display:grid;gap:8px}.row{display:grid;grid-template-columns:50px 60px minmax(0,1fr) minmax(150px,220px);gap:10px;align-items:center;border:1px solid #c8d6e2;border-left:5px solid #1274c0;border-radius:8px;padding:9px;background:#fff;min-width:0}.row.kick{border-left-color:#248044}.row .rank{font-size:20px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums}.row.podium .rank{background:#fff0c6;border-radius:8px;color:#845108;padding:8px 2px}.avatar{width:52px;height:52px;object-fit:cover;border-radius:9px;background:#e8eef4;display:grid;place-items:center;font-weight:900;color:#46617a}.avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}.identity{min-width:0;overflow-wrap:anywhere}.identity a{font-weight:800;font-size:16px;text-decoration:none}.identity p{margin:2px 0;color:#52667c;font-size:13px}.badge{display:inline-block;font-size:11px;font-weight:bold;border-radius:4px;background:#d9ecfb;color:#07558c;padding:2px 6px;margin-right:5px}.kick .badge{background:#d7f1df;color:#185c31}.facts{font-size:12px;color:#475d73}.score{text-align:right;min-width:0;font-variant-numeric:tabular-nums}.score b{font-size:25px;color:#183e65}.score span,.score small{display:block;color:#52667c;font-size:11px}.score meter{width:100%;height:9px;accent-color:#315bb2}.missing .rank{color:#56697b;font-size:12px}.missing .score b{font-size:14px;color:#52667c}#missingBox summary{cursor:pointer;font-weight:700;margin:8px 0}#missingBox{margin-top:16px}.empty{padding:18px;color:#52667c;text-align:center;background:#f8fafc;border-radius:8px}.stamp{font-size:12px;color:#456079}
+@media(max-width:650px){main{padding:8px}.panel{padding:10px}.sources{gap:5px}.source{padding:6px;font-size:12px}.row{grid-template-columns:35px 43px minmax(0,1fr);gap:5px;padding:6px}.avatar{width:39px;height:39px}.row .rank{font-size:16px}.score{grid-column:2/-1;display:flex;align-items:center;gap:7px;flex-wrap:wrap;text-align:left}.score b{font-size:20px}.score meter{width:70px}.identity a{font-size:14px}.identity p{font-size:12px}.facts{font-size:11px}.modes button{flex:1 1 auto}}
+</style></head><body>
+<header><small>かなちんの作成アプリ集 ｜ 独自LIVEランキング</small><h1>ニコニコ × Kick 統合ランキング</h1><small>違うプラットフォームでも、媒体内の注目度で比べる。</small></header>
+<main><nav aria-label="配信サービス"><a href="/rankings/next/niconico">ニコニコ生放送</a><a href="/rankings/next/kick">Kick</a><a href="/rankings/next/combined" aria-current="page">ニコニコ × Kick 統合</a></nav>
+<section class="panel hero"><h2>共通・相対注目度ランキング</h2><p>それぞれのサービス内での視聴規模・コメント活動を0〜100点に換算。人数・ギフトの単純比較ではありません。まず視聴規模を表示し、10分活動の観測がそろった場合は総合比較も利用できます。</p>
+<div class="modes" aria-label="比較方法"><button data-mode="aud" aria-pressed="true">視聴規模</button><button data-mode="all" aria-pressed="false">総合（50:50）</button><button data-mode="act" aria-pressed="false">コメント活動</button></div>
+<div class="sources" id="sources"><div class="source">ニコニコ：取得待ち</div><div class="source kick">Kick：取得待ち</div></div><div id="status" class="notice" role="status" aria-live="polite">両サービスのデータを取得中…</div>
+<details class="help"><summary>採点方法・注意点</summary><p>視聴規模はニコニコ独自同時視聴推定（滞在時間仮定、実測未校正）とKick公式同時視聴の、それぞれの媒体内での位置。推定範囲の幅が大きい番組もあるため、ニコニコの順位は参考値です。コメント活動は過去10分の実測投稿者数（完全窓）の媒体内での位置。順位位置を 100×（下回る番組数＋同値番組数から自分を除いた半分）÷（対象数−1）で換算。総合は同じ比較対象の2軸平均です。同点は同順位です。</p><p>各媒体5番組以上、比較可能番組が取得対象の半数以上、両一覧の時刻差90秒以内でのみ順位付けします。新規開始や欠測は除外・未判定。順位は観測対象内での相対値であり、サービス間の実人数・人気の絶対尺度ではありません。各媒体の監視対象・視聴推定・コメント取得方式には差があります。同じ配信者でも配信枠別で評価します。ギフト・累計来場者は加算しません。</p></details>
+</section>
+<section class="panel"><h2 id="rankTitle" style="margin:0 0 9px;font-size:19px">視聴規模 注目度ランキング</h2><p class="stamp" id="rankStamp">自動更新：PC 10秒／スマホ 15秒（取得元の更新間隔があります）</p><ol id="ranked" class="ranking" aria-labelledby="rankTitle"></ol><p id="empty" class="empty">比較可能な観測データを待っています。</p><details id="missingBox" hidden><summary id="missingTitle">未判定の番組</summary><ul id="missing" class="ranking missing"></ul></details></section>
+</main>
+<script>
+
+const MIX_PLATFORMS=['nico','kick'];
+const ts=v=>typeof v==='number'?v:Date.parse(v||'');
+const num=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+const idOK=(p,id)=>typeof id==='string'&&(p==='nico'?/^lv\d{5,15}$/:/^[a-z0-9_-]{1,40}$/).test(id);
+const usable=(f,now)=>f?.status==='ok'&&Array.isArray(f.entries)&&f.entries.length<=150&&Number.isFinite(ts(f.fetchedAt))&&ts(f.fetchedAt)<=now+30000&&now-ts(f.fetchedAt)<=900000;
+const fresh=(f,now)=>usable(f,now)&&f.stale!==true&&now-ts(f.fetchedAt)<=(f.home===true?180000:120000);
+function metrics(r,p,frameAt,now){
+ const start=ts(r.startedAt),validTime=(at,ttl)=>Number.isFinite(start)&&start>0&&Number.isFinite(at)&&at>=start&&at<=now&&now-at<=ttl&&Math.abs(at-frameAt)<=120000;
+ if(r.held||r.stale||r.live===false||!Number.isFinite(start)||start>frameAt)return {aud:null,audAt:null,act:null,actAt:null};
+ const n=r.nicoConcurrentEstimate;
+ const audAt=p==='nico'?ts(n?.at):frameAt;
+ const aud=validTime(audAt,180000)?(p==='nico'?num(n?.value):r.viewerObservationVerified287===false?null:num(r.viewers)):null;
+ const actAt=p==='nico'?Number(r.activitySampleEnd)*1000:ts(r.activeSampledAt);
+ // Full ten-minute observed distinct participants only; partial webhook samples do not represent an entire chat window.
+ const act=validTime(actAt,90000)&&actAt-start>=600000?(p==='nico'?num(r.active10m):r.activePartial===false&&r.activeWindowSeconds===600?num(r.activeUsers):null):null;
+ return {aud,audAt:aud===null?null:audAt,act,actAt:act===null?null:actAt};
+}
+function compareMix(frames,mode,now){
+ const axes=mode==='aud'?['aud']:mode==='act'?['act']:['aud','act'];
+ const groups={},stats={},boards={};
+ for(const p of MIX_PLATFORMS){
+  const f=frames?.[p],frameAt=ts(f?.fetchedAt),raw=usable(f,now)?f.entries:[],seen=new Map();
+  for(const r of raw)if(idOK(p,r?.id))seen.set(r.id,(seen.get(r.id)||0)+1);
+  groups[p]=raw.filter(r=>idOK(p,r?.id)&&seen.get(r.id)===1&&r.live!==false).map(r=>({r,p,...(fresh(f,now)?metrics(r,p,frameAt,now):{aud:null,act:null,audAt:null,actAt:null}),score:null}));
+  stats[p]={total:groups[p].length,received:raw.length,fresh:fresh(f,now),at:Number.isFinite(frameAt)?frameAt:null,aud:groups[p].filter(x=>x.aud!==null).length,act:groups[p].filter(x=>x.act!==null).length,eligible:0};
+ }
+ const paired=stats.nico.fresh&&stats.kick.fresh&&Math.abs(stats.nico.at-stats.kick.at)<=90000;
+ // Compare only common complete rows so the denominator cannot shift between metrics.
+ // All programs remain visible below; excluded rows cannot be zero-filled.
+ for(const p of MIX_PLATFORMS){boards[p]=groups[p].filter(r=>axes.every(a=>r[a]!==null));stats[p].eligible=boards[p].length;}
+ const sufficient=paired&&MIX_PLATFORMS.every(p=>boards[p].length>=5&&boards[p].length>=Math.ceil(stats[p].total/2));
+ const all=MIX_PLATFORMS.flatMap(p=>groups[p]);
+ if(sufficient)for(const p of MIX_PLATFORMS)for(const row of boards[p]){
+  const values=axes.map(axis=>{const n=boards[p].length,lower=boards[p].filter(x=>x[axis]<row[axis]).length,equal=boards[p].filter(x=>x[axis]===row[axis]).length;return 100*(lower+(equal-1)/2)/(n-1);});
+  row.parts=Object.fromEntries(axes.map((a,i)=>[a,Math.round(values[i]*10)/10]));
+  row.score=Math.round(values.reduce((a,b)=>a+b,0)/values.length*10)/10;
+ }
+ const ranked=all.filter(x=>x.score!==null).sort((a,b)=>b.score-a.score||a.r.id.localeCompare(b.r.id)||a.p.localeCompare(b.p));
+ let last=null,rank=0;ranked.forEach((r,i)=>{if(last!==r.score)rank=i+1;r.rank=rank;last=r.score;});
+ const missing=all.filter(x=>x.score===null).sort((a,b)=>a.p.localeCompare(b.p)||a.r.id.localeCompare(b.r.id));
+ return {ranked,missing,stats,paired,sufficient};
+}
+
+const nameOf=p=>p==='nico'?'ニコニコ':'Kick',fmt=v=>v===null?'未取得':v.toLocaleString('ja-JP'),time=v=>v===null?'未取得':new Date(v).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false})+' JST';
+const node=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==null&&value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
+const el=id=>document.getElementById(id);
+const photo=r=>[r.publicProfile?.avatar,r.avatar,r.icon,r.iconUrl,r.profileImage,r.profilePicture,r.profileImageUrl,r.avatarUrl].find(v=>typeof v==='string'&&v.length<=2048&&/^https:\/\/(?:img\.nicoprofile\.nimg\.jp|secure-dcdn\.cdn\.nimg\.jp|(?:files|images|cdn|content)\.kick\.com)\/[^<>\s]+$/.test(v));
+let frames={},mode='aud',busy=false,lastError=false,timer=null,tag='',lastDoc=null,signature='';
+function makeRow(x){
+ const r=x.r,p=x.p,row=node('li',null,'row '+p+(x.rank&&x.rank<=3?' podium':''));
+ const avatar=node('div',nameOf(p).slice(0,1),'avatar'),url=photo(r);
+ if(url){const img=node('img');img.src=url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>img.remove());avatar.replaceChildren(img);}
+ const ident=node('div',null,'identity'),a=node('a',String(r.name||r.id).slice(0,150));a.href=p==='nico'?'https://live.nicovideo.jp/watch/'+r.id:'https://kick.com/'+r.id;a.target='_blank';a.rel='noopener noreferrer';
+ ident.append(node('span',nameOf(p),'badge'),a,node('p',String(r.title||'タイトル未取得').slice(0,250)));
+ ident.append(node('div',(p==='nico'?'同時視聴（推定） ':'同時視聴（公式） ')+fmt(x.aud)+' ｜ 10分投稿者 '+fmt(x.act),'facts'));const e=r.nicoConcurrentEstimate;if(p==='nico'&&x.aud!==null&&num(e?.low)!==null&&num(e?.high)!==null&&e.low<=x.aud&&x.aud<=e.high)ident.append(node('div','推定参考範囲 '+fmt(e.low)+'〜'+fmt(e.high)+'人（実測未校正）','facts'));
+ const score=node('div',null,'score');
+ if(x.score!==null){score.append(node('b',fmt(x.score)+'点'));const meter=node('meter');meter.min=0;meter.max=100;meter.value=x.score;meter.setAttribute('aria-label','媒体内相対注目度 '+x.score+'点');score.append(meter,node('small',Object.entries(x.parts).map(([k,v])=>(k==='aud'?'視聴':'活動')+' '+fmt(v)).join(' ／ ')));}
+ else score.append(node('b','未判定'));
+ row.append(node('div',x.rank?x.rank+'位':'—','rank'),avatar,ident,score);return row;
+}
+function paint(){
+ const d=compareMix(frames,mode,Date.now()),s=d.stats;
+ const key=JSON.stringify([mode,lastError,s,d.ranked.map(x=>[x.p,x.r.id,x.score,x.rank,x.aud,x.act,x.r.name,x.r.title,photo(x.r)]),d.missing.map(x=>[x.p,x.r.id,x.aud,x.act,x.r.name,x.r.title,photo(x.r)])]);
+ if(key===signature)return;signature=key;
+ el('sources').replaceChildren(...MIX_PLATFORMS.map(p=>{const st=s[p],box=node('div',null,'source '+p);box.append(node('b',nameOf(p)+' ｜ '+(st.fresh?'取得中':st.at?'前回取得・比較不可':'未取得')),node('div','対象 '+st.total+'番組 ／ 比較可能 '+st.eligible+'番組'),node('div','視聴 '+st.aud+' ／ 活動 '+st.act+' ｜ '+time(st.at)));return box;}));
+ el('status').textContent=d.sufficient?('両サービス '+d.ranked.length+'番組を相対比較中。未判定 '+d.missing.length+'番組。'):(lastError?'最新データ取得待ち。':!d.paired?'両サービスの新しい同時観測待ち。':'比較可能な番組数が不足しています。')+' 不明な値を0に置き換えず、順位は表示しません。'+(mode!=='aud'&&compareMix(frames,'aud',Date.now()).sufficient?' 視聴規模タブでは比較できます。':'');
+ el('rankTitle').textContent=({all:'総合（視聴 50%・活動 50%）',aud:'視聴規模',act:'コメント活動'})[mode]+' 注目度ランキング';
+ el('ranked').replaceChildren(...d.ranked.map(makeRow));el('empty').hidden=d.ranked.length>0;
+ el('missingBox').hidden=d.missing.length===0;el('missingTitle').textContent='未判定の番組 '+d.missing.length+'件（順位なし）';el('missing').replaceChildren(...d.missing.map(makeRow));
+}
+function delay(){return matchMedia('(max-width:650px)').matches?15000:10000;}
+function schedule(){clearTimeout(timer);if(!document.hidden)timer=setTimeout(refresh,delay());}
+async function refresh(){
+ if(document.hidden||busy)return;busy=true;
+ try{const headers={'x-ranking-conditional':'1'};if(tag)headers['if-none-match']=tag;
+ const res=await fetch('/api/home-ranking-data',{headers,cache:'no-store',signal:AbortSignal.timeout(18000)});
+ const d=res.status===304?lastDoc:res.ok?await res.json():null;
+ if(d?.status==='ok'&&d.frames){tag=res.headers.get('etag')||tag;lastDoc=d;lastError=false;for(const p of MIX_PLATFORMS)frames[p]=usable(d.frames[p],Date.now())?d.frames[p]:frames[p]?{...frames[p],stale:true}:null;}
+ else throw Error('unavailable');
+ }catch{lastError=true;tag='';lastDoc=null;for(const p of MIX_PLATFORMS)if(frames[p])frames[p]={...frames[p],stale:true};}
+ finally{busy=false;paint();schedule();}
+}
+for(const b of document.querySelectorAll('button[data-mode]'))b.addEventListener('click',()=>{mode=b.dataset.mode;for(const x of document.querySelectorAll('button[data-mode]'))x.setAttribute('aria-pressed',String(x===b));paint();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else {paint();refresh();}});refresh();
+</script></body></html>
