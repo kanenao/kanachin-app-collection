@@ -5437,10 +5437,10 @@ const paintOfficialEventCenter=(function officialEventCenterFactory(){
 /* Annual support: home receipts and official event periods are independent.
  * Never allocate lifetime programmepoints or event-wide scores to a calendar year.
  */
-const annualSupportState627={selected:null,docs:new Map(),years:new Set(),attempt:new Map(),busy:new Set()};
+const annualSupportState627={selected:null,ready:false,featureSeen:false,docs:new Map(),years:new Set(),attempt:new Map(),busy:new Set()};
 const jstYear627=at=>new Date(at+9*3600000).getUTCFullYear();
 const yearBounds627=y=>({from:Date.UTC(y,0,1)-9*3600000,to:Date.UTC(y+1,0,1)-9*3600000});
-const activeYear627=now=>annualSupportState627.selected==='all'?'all':Number.isSafeInteger(annualSupportState627.selected)?annualSupportState627.selected:jstYear627(now);
+const activeYear627=now=>annualSupportState627.selected==='all'?'all':Number.isSafeInteger(annualSupportState627.selected)?annualSupportState627.selected:annualSupportState627.ready?jstYear627(now):'all';
 function annualEventStamp627(x){const n=typeof x==='number'?x:typeof x==='string'&&/(?:Z|[+-]\d{2}:?\d{2})$/i.test(x)?Date.parse(x):NaN;return Number.isSafeInteger(n)&&n>=Date.UTC(2007,0,1)-9*3600000?n:null;}
 function annualEventPeriods627(groups,raw,year,now){
  const {from,to}=yearBounds627(year),meta=new Map(),rawKeys=new Set(),conflicts=new Set(),known=[],unknown=[],years=new Set(),seen=new Set();
@@ -5465,11 +5465,12 @@ async function loadAnnualSupport627(year,now){
  if(document.hidden||st.busy.has(year)||now-(st.attempt.get(year)||0)<ttl)return;
  st.busy.add(year);st.attempt.set(year,now);
  try{
-  const d=await request('/api/nico-annual-support?platform=nico&year='+year);
+  const response=await fetch('/api/nico-annual-support?platform=nico&year='+year,{cache:'no-store',signal:AbortSignal.timeout(16000)});if(!response.ok)throw Error('HTTP');const d=await response.json();
   const b=yearBounds627(year);
   if(!d||!['ok','waiting'].includes(d.status)||d.source!=='home-saved-gift-receipts'||d.year!==year||d.from!==b.from||d.to!==b.to||d.partial!==true||!Array.isArray(d.years)||!Array.isArray(d.rows)||d.rows.length>100)throw Error('format');
   for(const y of d.years)if(Number.isSafeInteger(y)&&y>=2007&&y<=jstYear627(now))st.years.add(y);
   if(d.status==='ok'&&(!Number.isSafeInteger(d.checkedAt)||!Number.isSafeInteger(d.receiptCount)||d.receiptCount<1||!Number.isSafeInteger(d.totalPoints)||d.totalPoints<0||!Number.isSafeInteger(d.firstAt)||!Number.isSafeInteger(d.lastAt)||d.firstAt<b.from||d.lastAt>=b.to||d.rows.some(r=>!r||!/^(user|ch):[1-9]\d{0,14}$/.test(r.owner||'')||!positive(r.rank)||nonneg(r.points)===null||!safeText(r.name))))throw Error('data');
+  if(d.featureReady===true){st.featureSeen=true;if(Number.isSafeInteger(d.checkedAt))st.ready=true;}
   if(d.status==='waiting'&&old?.status==='ok'&&old.checkedAt&&now-old.checkedAt<=900000)st.docs.set(year,{...old,stale:true});else st.docs.set(year,d);
  }catch{if(old?.status==='ok'&&old.checkedAt&&now-old.checkedAt<=900000)st.docs.set(year,{...old,stale:true});else st.docs.set(year,{status:'waiting',year,rows:[]});}
  finally{st.busy.delete(year);if(platform==='nico'&&['revenue','overview'].includes(metric))requestPaint();}
@@ -5482,14 +5483,14 @@ function annualControls627(now,years){
  for(const y of years)select.append(new Option(y+'年（1月〜12月）',String(y)));
  select.append(new Option('全保存期間（従来表示）','all'));select.value=String(activeYear627(now));
  select.onchange=()=>{const v=select.value;annualSupportState627.selected=v==='all'?'all':Number(v);if(v!=='all'){rankingPeriod=0;try{localStorage.setItem('kanachin-ranking-period-v1','0');}catch{}}requestPaint();};
- bar.append(label,select,el('small','暦年 1/1 0:00 ～ 翌年 1/1 0:00 JST'));return bar;
+ bar.append(label,select,el('small',annualSupportState627.ready?'暦年 1/1 0:00 ～ 翌年 1/1 0:00 JST':annualSupportState627.featureSeen?'年別API対応済み・自宅保存の集計待ち。従来の全保存期間を選択できます。':'年別機能準備中・自宅サーバー更新待ち。従来の全保存期間を表示できます。'));return bar;
 }
 function annualJst627(v){return Number.isSafeInteger(v)&&v>0?new Date(v).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+' JST':'未取得';}
 function annualGiftBox627(year,d,now){
  const box=el('section',null,'support-center-section annual-gift627');box.append(el('h2',year+'年｜ギフト・参考収益ランキング'));
  const note='年内に保存された公式ギフトの贈呈記録を時刻で重複除去して集計。番組累計やイベント全期間のptは混ぜません。仮40%は参考試算・実収益ではありません。全期間の完全記録ではなく未取得が含まれます。';box.append(el('p',note,'muted'));
  if(d?.status!=='ok'){
-  box.append(el('p',annualSupportState627.busy.has(year)?'自宅サーバーから年別集計を取得中…':'この年の贈呈記録を確認できません。未取得（0ptとは限りません）。','annual-state627'));return box;
+  box.append(el('p',annualSupportState627.busy.has(year)?'自宅サーバーから年別集計を取得中…':!annualSupportState627.ready&&!annualSupportState627.featureSeen?'年別機能準備中・自宅サーバーの更新待ちです。全保存期間（従来表示）を選択できます。':'この年の贈呈記録を確認できません。未取得（0ptとは限りません）。','annual-state627'));return box;
  }
  box.append(el('p',(d.stale||now-d.checkedAt>120000?'前回取得 ／ ':'')+'集計 '+annualJst627(d.checkedAt)+' ／ 保存記録期間 '+annualJst627(d.firstAt)+' ～ '+annualJst627(d.lastAt)+'（取得分のみ）','annual-state627'));
  const stats=el('div',null,'annual-stats627'),stat=(k,v)=>{const n=el('div');n.append(el('small',k),el('strong',v));return n;};
@@ -5542,6 +5543,7 @@ const paintSupportRankingCenter=(function supportRankingCenterFactory(){
   if(!host){host=el('section');host.id='supportRankingCenter';host.setAttribute('aria-label','右側ランキング連動');by('rows').before(host);}
   const m=metric,p=platform,service=p==='nico'?'ニコニコ':'Kick';host.hidden=!Object.hasOwn(labels,m);if(host.hidden){sig='';return;}
   const yearlyNico=p==='nico'&&['revenue','overview'].includes(m),selectedYear=activeYear627(now);
+  if(yearlyNico&&annualSupportState627.selected===null&&!annualSupportState627.ready)void loadAnnualSupport627(jstYear627(now),now);
   let yearlyEvents=null,yearChoices=[];
   if(yearlyNico){yearlyEvents=annualEventSource627(now,selectedYear==='all'?jstYear627(now):selectedYear);yearChoices=yearChoices627(now,yearlyEvents.years);}
   if(yearlyNico&&selectedYear!=='all'){
@@ -5575,7 +5577,7 @@ const paintSupportRankingCenter=(function supportRankingCenterFactory(){
    add('期間別増加ランキング（右側の選択期間：'+supportPeriod+'時間）',by('supportPeriodRows'),by('supportPeriodStatus').textContent);
   }
   // Keep the existing period ranking view, which uses the same support-history functions as the right panel.
-  const next=JSON.stringify([p,m,periodActive,period,yearlyNico?yearChoices:null,specs.map(x=>[x.title,x.status,x.n?.innerHTML||''])]);if(next===sig)return;sig=next;
+  const next=JSON.stringify([p,m,periodActive,period,yearlyNico?[yearChoices,annualSupportState627.ready,annualSupportState627.featureSeen]:null,specs.map(x=>[x.title,x.status,x.n?.innerHTML||''])]);if(next===sig)return;sig=next;
   const open=new Map([...host.querySelectorAll('details')].map((n,i)=>[i,n.open]));const mirrors=new Map([...host.querySelectorAll('[data-mirror-scroll381]')].map(n=>{const top=n.scrollTop,anchor=top>0?[...n.querySelectorAll('[data-mirror-entry381]')].find(e=>e.getBoundingClientRect().bottom>n.getBoundingClientRect().top):null;return [n.dataset.mirrorScroll381,{top,key:anchor?.dataset.mirrorEntry381,offset:anchor?anchor.getBoundingClientRect().top-n.getBoundingClientRect().top:0}];}));host.replaceChildren();
   if(yearlyNico)host.append(annualControls627(now,yearChoices));
   host.append(el('p',program?'右側の速報を参照しています。速報は獲得・増加情報、番組順位は現在の番組別ポイントです。保存累計とは区別します。':periodActive?'期間別順位は右側と同じ観測履歴・集計期間。以下は現在の保存累計・速報です。':'右側の取得データをそのまま表示しています。未取得の順位・ポイントは推測しません。','muted'));
@@ -6988,8 +6990,9 @@ function awardCard369(r,matches){
  const b=el('a',null,'award-card369'),copy=el('span',null,'award-copy372');copy.append(el('strong','👑「ニコニコ生放送アワード2026」👑　ノミネート'),el('small','掲載名一致・ID未確認'));b.append(copy);b.href='/rankings/nico-award-2026';b.title='ノミネート発表の掲載名と一致。本人IDは未確認。歴代・特設ページへ。';return b;
 }
 
-let listenerAnnualMode627=true,listenerLastYear627=null,listenerYears627=new Set();
-function listenerYearValue627(p,now=Date.now()){if(p!=='nico'||!listenerAnnualMode627)return null;const current=jstYear627(now),chosen=activeYear627(now);return Number.isSafeInteger(chosen)&&chosen>=current-1&&chosen<=current?chosen:current;}
+let listenerAnnualMode627=null,listenerAnnualReady627=false,listenerAnnualSeen627=false,listenerAnnualProbeAt627=0,listenerAnnualProbeBusy627=false,listenerLastYear627=null,listenerYears627=new Set();
+function proposedListenerYear627(now=Date.now()){const current=jstYear627(now),chosen=annualSupportState627.selected;return Number.isSafeInteger(chosen)&&chosen>=current-1&&chosen<=current?chosen:current;}
+function listenerYearValue627(p,now=Date.now()){if(p!=='nico'||listenerAnnualMode627===false||listenerAnnualMode627===null&&!listenerAnnualReady627)return null;return proposedListenerYear627(now);}
 let listenerDays377=30,listenerPage377=1,listenerPlatform377='',listenerSort377={nico:'points',kick:'kicks'},listenerCache377=new Map(),listenerPending377=new Set(),listenerLast377=new Map(),listenerRender377='',listenerDetails377=new Map();
 const listenerLatency414=new Map(),listenerFailed414=new Map();let listenerDisplayedKey414="";
 function listenerInterval414(key){return listenerFailed414.get(key)?30000:Math.min(30000,Math.max(15000,(listenerLatency414.get(key)||0)+5000));}
@@ -6998,13 +7001,23 @@ function listenerKey377(){const y=listenerYearValue627(platform);if(y!==null&&y!
 function listenerReference377(row,p){const ok=n=>Number.isSafeInteger(n)&&n>=0;if(p==='nico')return ok(row.points)?row.points:null;const v=ok(row.kicks)&&ok(row.subs)?Math.round(row.kicks*2.5+row.subs*1000):null;return ok(v)?v:null;}
 async function requestListener411(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(24000)});if(!r.ok)throw Error('HTTP');return r.json();}
 function listenerPrior411(doc,now){return doc&&['ok','stale'].includes(doc.status)&&Array.isArray(doc.rows)&&Number.isFinite(doc.checkedAt)&&doc.checkedAt<=now+30000&&now-doc.checkedAt<=300000?{...doc,status:'stale',nextPage:null}:null;}
+async function probeListenerAnnual627(now=Date.now()){
+ if(platform!=='nico'||metric!=='listenerGift'||document.hidden||listenerAnnualMode627!==null||listenerAnnualReady627||listenerAnnualProbeBusy627||now-listenerAnnualProbeAt627<30000)return;
+ const year=proposedListenerYear627(now),sort=listenerSort377.nico,key='nico|year:'+year+'|'+sort+'|1';listenerAnnualProbeAt627=now;listenerAnnualProbeBusy627=true;
+ try{const d=await requestListener411('/api/listener-gifts?'+new URLSearchParams({platform:'nico',year:String(year),sort,page:'1'}));
+  if(d?.featureReady===true&&d.platform==='nico'&&d.year===year&&d.days===null&&['ok','waiting'].includes(d.status)&&Array.isArray(d.rows)){
+   listenerAnnualSeen627=true;for(const y of d.availableYears||[])if(Number.isSafeInteger(y)&&y>=jstYear627(now)-1&&y<=jstYear627(now))listenerYears627.add(y);
+   if(Number.isSafeInteger(d.checkedAt)){listenerAnnualReady627=true;listenerCache377.set(key,d);listenerLast377.set(key,now);}
+  }
+ }catch{}finally{listenerAnnualProbeBusy627=false;if(platform==='nico'&&metric==='listenerGift')paintListener377();}
+}
 async function loadListener377(force=false,intent=false){
  if((metric!=='listenerGift'&&!intent)||document.hidden)return;
  const key=listenerKey377(),now=Date.now(),p=platform,year=listenerYearValue627(p,now),days=listenerDays377,sort=listenerSort377[p],page=listenerPage377;
  if(listenerPending377.has(key)||!force&&now-(listenerLast377.get(key)||0)<listenerInterval414(key))return;
  listenerPending377.add(key);listenerLast377.set(key,now);listenerTiming414(key,listenerCache377.get(key));
  if(!listenerCache377.has(key))by('listenerStatus377').textContent='自宅サーバーを確認中…（集計に時間がかかる場合があります）';
- try{const d=await requestListener411('/api/listener-gifts?'+new URLSearchParams({platform:p,...(year===null?{days:String(days)}:{year:String(year)}),sort,page:String(page)}));if(d?.platform!==p||!['ok','waiting','stale'].includes(d.status)||!Array.isArray(d.rows)||year!==null&&(d.year!==year||d.days!==null||d.status==='stale')||year===null&&d.days!==days)throw Error('unavailable');if(year!==null)for(const y of d.availableYears||[])if(Number.isSafeInteger(y)&&y>=jstYear627(now)-1&&y<=jstYear627(now))listenerYears627.add(y);listenerCache377.set(key,d);listenerFailed414.set(key,d.status==='stale');if(year===null&&d.status==='ok'&&listenerPrior411(d,Date.now()))try{sessionStorage.setItem('listenerGiftLatest574:'+key,JSON.stringify(d));}catch{}}
+ try{const d=await requestListener411('/api/listener-gifts?'+new URLSearchParams({platform:p,...(year===null?{days:String(days)}:{year:String(year)}),sort,page:String(page)}));if(d?.platform!==p||!['ok','waiting','stale'].includes(d.status)||!Array.isArray(d.rows)||year!==null&&(d.year!==year||d.days!==null||d.status==='stale')||year===null&&d.days!==days)throw Error('unavailable');if(year!==null){if(d.featureReady!==true)throw Error('annual unsupported');listenerAnnualSeen627=true;if(Number.isSafeInteger(d.checkedAt))listenerAnnualReady627=true;for(const y of d.availableYears||[])if(Number.isSafeInteger(y)&&y>=jstYear627(now)-1&&y<=jstYear627(now))listenerYears627.add(y);}listenerCache377.set(key,d);listenerFailed414.set(key,d.status==='stale');if(year===null&&d.status==='ok'&&listenerPrior411(d,Date.now()))try{sessionStorage.setItem('listenerGiftLatest574:'+key,JSON.stringify(d));}catch{}}
  catch{listenerFailed414.set(key,true);listenerCache377.set(key,(year===null?listenerPrior411(listenerCache377.get(key),Date.now()):null)||{status:'unavailable',rows:[]});}finally{listenerLatency414.set(key,Math.max(0,Date.now()-now));listenerPending377.delete(key);if(metric==='listenerGift'&&listenerKey377()===key)paintListener377();}
 }
 async function loadListenerDetail377(token,box,page=1){
@@ -7024,15 +7037,16 @@ function paintListener377(){
  by('title').textContent=(platform==='nico'?'ニコニコ':'Kick')+'｜🎁リスナーが送ったギフトランキング';
  by('source').textContent='自宅サーバー保存・公開名付きギフトだけの観測集計';
  const p=platform,year=listenerYearValue627(p);if(year!==null)by('title').textContent+='｜'+year+'年';if(listenerPlatform377!==p){listenerPlatform377=p;listenerPage377=1;}const key=listenerKey377();if(year===null&&!listenerCache377.has(key))try{const old=JSON.parse(sessionStorage.getItem('listenerGiftLatest574:'+key)||'null');if(old?.platform===p&&old.days===listenerDays377&&old.sort===listenerSort377[p]&&old.page===listenerPage377){const prior=listenerPrior411(old,Date.now());if(prior)listenerCache377.set(key,prior);}}catch{}const cached=listenerCache377.get(key),d=cached?.status==='stale'&&!listenerPrior411(cached,Date.now())?{status:'unavailable',rows:[]}:cached,sort=listenerSort377[p];by('listenerPage377').textContent=listenerPage377+'ページ';by('listenerPrev377').hidden=listenerPage377===1;by('listenerNext377').hidden=!d?.nextPage;
- const annualWrap=by('listenerAnnual627'),yearSelect=by('listenerYear627');annualWrap.hidden=p!=='nico';const yearly=year!==null,current=jstYear627(Date.now()),choices=[...new Set([current,...listenerYears627,...(yearly?[year]:[])])].filter(y=>y>=current-1&&y<=current).sort((a,b)=>b-a),choiceSig=JSON.stringify(choices);if(yearSelect._sig627!==choiceSig){yearSelect._sig627=choiceSig;yearSelect.replaceChildren(...choices.map(y=>new Option(y+'年（1月〜12月）',String(y))));}yearSelect.value=String(yearly?year:current);by('listenerYearMode627').setAttribute('aria-pressed',String(yearly));
+ const annualWrap=by('listenerAnnual627'),yearSelect=by('listenerYear627');annualWrap.hidden=p!=='nico';const yearly=year!==null,current=jstYear627(Date.now()),choices=[...new Set([current,...listenerYears627,...(yearly?[year]:[])])].filter(y=>y>=current-1&&y<=current).sort((a,b)=>b-a),choiceSig=JSON.stringify(choices);if(yearSelect._sig627!==choiceSig){yearSelect._sig627=choiceSig;yearSelect.replaceChildren(...choices.map(y=>new Option(y+'年（1月〜12月）',String(y))));}yearSelect.value=String(yearly?year:current);by('listenerYearMode627').setAttribute('aria-pressed',String(yearly));by('listenerYearMode627').textContent=listenerAnnualReady627?'年間':listenerAnnualSeen627?'年間（取得待ち）':'年間（準備中）';
  for(const b of section.querySelectorAll('[data-listener-days377]'))b.setAttribute('aria-pressed',String(!yearly&&Number(b.dataset.listenerDays377)===listenerDays377));
  const select=by('listenerSort377');if(select.dataset.platform!==p){select.replaceChildren();for(const [k,v] of p==='nico'?[['points','ギフトpt順'],['count','贈った回数順']]:[['kicks','KICKs順'],['subs','ギフトサブ件数順'],['count','贈った回数順']]){const o=el('option',v);o.value=k;select.append(o);}select.dataset.platform=p;}select.value=sort;
  const basis=by('listenerPrice377');if(basis.dataset.platform!==p){const link=el('a',p==='nico'?'ドワンゴ公式 ↗':'Kick日本App Store掲載価格 ↗');link.href=p==='nico'?'https://dwango.co.jp/news/7337675810266154955/':'https://apps.apple.com/jp/app/kick-%E3%83%A9%E3%82%A4%E3%83%96%E9%85%8D%E4%BF%A1/id6446202561';link.target='_blank';link.rel='noopener noreferrer';basis.replaceChildren(el('b','💴 ギフト購入価格の目安（実際の支払額ではありません）'),el('p',p==='nico'?'ブラウザ購入1pt＝1円として換算。無料チケット等は区別不可。':'日本版iOS掲載価格例：1,000 KICKs＝2,500円・ギフトサブ1件＝1,000円。Web・購入方法で異なります。'),link);basis.dataset.platform=p;}
  const status=!d?'取得中…':d.status==='ok'?'公開名付きの保存観測 ／ '+fmt(d.observedListeners)+'名・'+fmt(d.observedReceipts)+'件':d.status==='waiting'?(yearly?'この年の保存集計未取得（0件とは限りません）':'公開名付きギフトの取得待ち'):d.status==='stale'?'前回取得分を表示中・再集計待ち（接続原因未確認） ／ '+fmt(d.observedListeners)+'名・'+fmt(d.observedReceipts)+'件':'自宅サーバー取得未確認・更新待ち';
  if(by('listenerStatus377').textContent!==status)by('listenerStatus377').textContent=status;
  const day627=v=>Number.isSafeInteger(v)?new Date(v).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得';
- const scope=yearly?'対象期間 '+year+'/1/1 0:00 ～ '+(year+1)+'/1/1 0:00 JST（暦年） ／ 年別保存観測日 '+day627(d?.firstObservedDay)+' ～ '+day627(d?.lastObservedDay)+' ／ 集計開始 '+(d?.coverageFrom?annualJst627(d.coverageFrom):'未取得')+' ／ 既存30日超の削除分・未観測分は復元不可、個別明細は直近30日のみ'+(d?.unknownNameReceipts>0?' ／ 名義根拠未確認・順位対象外 '+fmt(d.unknownNameReceipts)+'件':''):d?.from?'対象期間 '+new Date(d.from).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' から ／ 最終取得 '+(d.sourceAt?editorialTime(d.sourceAt)+' JST':'未確認'):'取得開始前の送信者は復元しません。';
- if(by('listenerScope377').textContent!==scope)by('listenerScope377').textContent=scope;listenerTiming414(key,d);
+ const scope=yearly?(!listenerAnnualSeen627?'年別機能準備中・自宅サーバー更新待ち。30日間から従来の集計を表示できます。 ／ ':'')+'対象期間 '+year+'/1/1 0:00 ～ '+(year+1)+'/1/1 0:00 JST（暦年） ／ 年別保存観測日 '+day627(d?.firstObservedDay)+' ～ '+day627(d?.lastObservedDay)+' ／ 集計開始 '+(d?.coverageFrom?annualJst627(d.coverageFrom):'未取得')+' ／ 既存30日超の削除分・未観測分は復元不可、個別明細は直近30日のみ'+(d?.unknownNameReceipts>0?' ／ 名義根拠未確認・順位対象外 '+fmt(d.unknownNameReceipts)+'件':''):d?.from?'対象期間 '+new Date(d.from).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' から ／ 最終取得 '+(d.sourceAt?editorialTime(d.sourceAt)+' JST':'未確認'):'取得開始前の送信者は復元しません。';
+ const fullScope=scope+(p==='nico'&&!yearly&&!listenerAnnualReady627?' ／ '+(listenerAnnualSeen627?'年別API対応済み・保存集計待ち':'年間集計は自宅サーバー更新待ち。従来期間を表示中。'):'');
+ if(by('listenerScope377').textContent!==fullScope)by('listenerScope377').textContent=fullScope;listenerTiming414(key,d);
  const list=by('listenerRows377'),sig=JSON.stringify([key,d?.status,d?.rows]);if(listenerRender377!==sig){const previous=listenerDisplayedKey414===key&&d?.status==='ok'?new Map([...list.querySelectorAll('details[data-token414]')].map(x=>[x.dataset.token414,x])):new Map();listenerDisplayedKey414=key;listenerRender377=sig;const next=[];
   for(const r of (d?.rows||[]).slice(0,100)){const li=el('li',null,'listener-row377');const name=el('div',null,'listener-name377');name.append(el('b',r.name));if(r.sameName)name.append(el('small','同じ表示名の別アカウント'));
    const v=el('div',sort==='count'?fmt(r.count)+'回':p==='nico'?fmt(r.points)+' pt':sort==='subs'?fmt(r.subs)+'件':fmt(r.kicks)+' KICKs','listener-value377');
@@ -7046,7 +7060,7 @@ function paintListener377(){
   }
   if(!next.length)next.push(el('li',d?.status==='ok'?'公開名付きの観測はまだありません。':'取得待ち・未確認','muted'));list.replaceChildren(...next);
  }
- void loadListener377();
+ void loadListener377();void probeListenerAnnual627();
 }
 for(const b of document.querySelectorAll('[data-metric="listenerGift"]')){b.addEventListener('pointerenter',()=>{if(listenerPlatform377!==platform)listenerPage377=1;void loadListener377(false,true);});b.addEventListener('focus',()=>{if(listenerPlatform377!==platform)listenerPage377=1;void loadListener377(false,true);});}
 for(const b of by('listenerGiftCenter377').querySelectorAll('[data-listener-days377]'))b.onclick=()=>{if(platform==='nico')listenerAnnualMode627=false;listenerDays377=Number(b.dataset.listenerDays377);listenerPage377=1;paintListener377();};
