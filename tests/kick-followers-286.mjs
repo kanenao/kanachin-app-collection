@@ -30,3 +30,5 @@ v=await (await kickFollowersResponse(req,opts)).json();assert.equal(v.profiles[0
 clock+=1800001;v=await (await kickFollowersResponse(req,opts)).json();assert.equal(v.profiles[0].checkedAt,clock);assert.equal(calls,4);
 assert.equal((await kickFollowersResponse(new Request('https://test.invalid/api/kick-followers?ids=bad/slug'),opts)).status,400);
 console.log('Kick official followers: exact identity, zero, conflict, bounded input and cache verified');
+
+const self=q(name,12);self.state.data.user={bio:'無法地帯総代表'};let p584=parseKickFollowerPage(html(self),name,now);assert.equal(p584.teamSelfChecked584,true);assert.equal(p584.muhouSelf584,true);assert.equal(Object.hasOwn(p584,'bio'),false);self.state.data.user.bio='元無法地帯所属';assert.equal(parseKickFollowerPage(html(self),name,now).muhouSelf584,false);self.state.data.user.bio='「無法地帯総代表」について';assert.equal(parseKickFollowerPage(html(self),name,now).muhouSelf584,false);console.log('Explicit creator self statement only; no raw bio stored PASS');

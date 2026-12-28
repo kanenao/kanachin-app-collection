@@ -34,7 +34,7 @@ export function parseKickFollowerPage(html,slug,now=Date.now()){
  for(const m of html.matchAll(/self\.__next_f\.push\((\[1,"(?:\\.|[^"\\])*"\])\)<\/script>/g)){
   try{const chunk=JSON.parse(m[1])[1];if(typeof chunk==='string')stream+=chunk;}catch{}
  }
- const values=new Set(),identities=new Set(),accountIds552=new Set(),socials=new Map(),marker='{"queryKey":["Channel","info",'+JSON.stringify(slug)+']';
+ const values=new Set(),identities=new Set(),accountIds552=new Set(),socials=new Map(),selfTeams584=new Set(),marker='{"queryKey":["Channel","info",'+JSON.stringify(slug)+']';
  for(let i=stream.indexOf(marker);i>=0;i=stream.indexOf(marker,i+marker.length)){
   let depth=0,quote=false,escape=false,end=i;
   for(;end<stream.length;end++){
@@ -42,17 +42,17 @@ export function parseKickFollowerPage(html,slug,now=Date.now()){
    if(quote){if(escape)escape=false;else if(c==='\\')escape=true;else if(c==='"')quote=false;continue;}
    if(c==='"')quote=true;else if(c==='{')depth++;else if(c==='}'&&--depth===0){end++;break;}
   }
-  try{const q=JSON.parse(stream.slice(i,end)),d=q.state?.data;if(d?.slug===slug&&d.is_reserved!==true&&d.is_banned!==true&&validCount(d.followers_count)&&Number.isSafeInteger(d.id)&&d.id>0){values.add(d.followers_count);identities.add(d.id);try{const u=new URL(d.user?.profile_pic),m=/^\/images\/user\/([1-9]\d{0,14})\/profile_image\/(?:conversion\/)?[a-z0-9_-]{1,160}\.(?:webp|png|jpe?g)$/i.exec(u.pathname);if(u.origin==='https://files.kick.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&m)accountIds552.add(m[1]);}catch{}const social=profileSocials366(d.user);if(social!==null)socials.set(JSON.stringify(social),social);}}catch{}
+  try{const q=JSON.parse(stream.slice(i,end)),d=q.state?.data;if(d?.slug===slug&&d.is_reserved!==true&&d.is_banned!==true&&validCount(d.followers_count)&&Number.isSafeInteger(d.id)&&d.id>0){values.add(d.followers_count);identities.add(d.id);try{const u=new URL(d.user?.profile_pic),m=/^\/images\/user\/([1-9]\d{0,14})\/profile_image\/(?:conversion\/)?[a-z0-9_-]{1,160}\.(?:webp|png|jpe?g)$/i.exec(u.pathname);if(u.origin==='https://files.kick.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&m)accountIds552.add(m[1]);}catch{}const social=profileSocials366(d.user);if(social!==null)socials.set(JSON.stringify(social),social);if(d.user&&Object.hasOwn(d.user,'bio')){const bio=typeof d.user.bio==='string'&&d.user.bio.length<=500?d.user.bio.trim().normalize('NFKC'):'';selfTeams584.add(/^無法地帯(?:総代表|所属|メンバー|代表|リーダー)[。.!！]?$/.test(bio));}}}catch{}
  }
- return values.size===1&&identities.size===1?{slug,count:[...values][0],checkedAt:now,source:'Kick公式チャンネルページ',identityChecked552:true,channelId:String([...identities][0]),...(accountIds552.size===1?{accountId:[...accountIds552][0]}:{}),...(socials.size===1?{socials:[...socials.values()][0]}:{})}:null;
+ return values.size===1&&identities.size===1?{slug,count:[...values][0],checkedAt:now,source:'Kick公式チャンネルページ',identityChecked552:true,channelId:String([...identities][0]),...(accountIds552.size===1?{accountId:[...accountIds552][0]}:{}),...(socials.size===1?{socials:[...socials.values()][0]}:{}),...(selfTeams584.size===1?{teamSelfChecked584:true,muhouSelf584:[...selfTeams584][0]}:{})}:null;
 }
 export async function kickFollowersResponse(request,{read,cache,json,clock=Date.now,needAccountId552=false}){
  if(request.method!=='GET')return json({status:'error',profiles:[]},405);
  const ids=(new URL(request.url).searchParams.get('ids')||'').split(',');
- if(ids.length>5||!ids.every(validSlug))return json({status:'error',profiles:[]},400);
+ const teamSelf=(new URL(request.url).searchParams.get('teamSelf')||'').split(',').filter(Boolean);if(ids.length>5||!ids.every(validSlug)||teamSelf.length>5||!teamSelf.every(x=>validSlug(x)&&ids.includes(x)))return json({status:'error',profiles:[]},400);
  const load=async slug=>{
   const key=new Request(new URL('/__cache/kick-followers-366/'+slug,request.url));
-  try{const cached=await cache.match(key);if(cached){const d=await cached.json(),age=clock()-d.at;if(age>=0&&age<(d.profile?TTL:RETRY)&&(!d.profile||d.profile.slug===slug)&&(!d.profile||/^[1-9]\d{0,14}$/.test(d.profile.channelId||''))&&(!needAccountId552||!d.profile||d.profile.identityChecked552===true))return d.profile;}}catch{}
+  try{const cached=await cache.match(key);if(cached){const d=await cached.json(),age=clock()-d.at;if(age>=0&&age<(d.profile?TTL:RETRY)&&(!d.profile||d.profile.slug===slug)&&(!d.profile||/^[1-9]\d{0,14}$/.test(d.profile.channelId||''))&&(!needAccountId552||!d.profile||d.profile.identityChecked552===true)&&(!teamSelf.includes(slug)||!d.profile||d.profile.teamSelfChecked584===true))return d.profile;}}catch{}
   let profile=null;try{const raw=await read('https://kick.com/'+slug,{headers:{accept:'text/html','accept-language':'en'}},6000000);profile=parseKickFollowerPage(raw,slug,clock());}catch{}
    try{await cache.put(key,json({at:clock(),profile},200,'public, max-age='+(profile?TTL:RETRY)/1000));}catch{}
    return profile;
