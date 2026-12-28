@@ -1,0 +1,19 @@
+name: Thumbnail live follow 647
+on:
+  pull_request:
+    paths: ['rankings/thumb-history-page-324.html','tests/thumb-history-follow-647.cjs','.github/workflows/thumb-history-follow-647.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/thumb-history-page-324.html','tests/thumb-history-follow-647.cjs','.github/workflows/thumb-history-follow-647.yml']
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/thumbfollow647 playwright@1.56.1
+      - run: /tmp/thumbfollow647/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/thumbfollow647/node_modules node tests/thumb-history-follow-647.cjs
+      - run: NODE_PATH=/tmp/thumbfollow647/node_modules node tests/thumb-history-source-650.cjs
