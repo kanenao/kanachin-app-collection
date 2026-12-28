@@ -19,8 +19,12 @@
 - tests/board-integrated-600.mjs: 元v0.4.7更新器のファイル制限と全既存テスト、隔離した実HTTPサーバーへ署名アクセス、無効時DB未作成、再起動後の保存・ランキングhealth/compact維持。
 - 既存の12ファイル制約を守るため、homeの既存 live-stats.cjs の正規 compiled-source hookをラップし、固定の新規内部APIパスだけを処理する。server.cjsを増やさず、他11ファイルに変更を加えない。組込ツールは純関数であり、manifestや配布ファイルを書き換えない。
 
+## 1.2.0 immutable候補準備（正式未公開）
+- 入力はv1.1.0の固定SHA256 `744c3c90721cadc21c518da8f0bb431f99af8fd991389241659e8f5a125de515`。`node tools/build-board-643.cjs` で再現。既存の12ファイル枠内、全既存機能保持。1.1.0正式適用とこの候補の両OS・3幅CI成功後のみ安定版昇格する。
+- Workerは専用URLを接続。鍵・フラグ・既存管理認証の揃わない状態は公開ページを準備中（503、投稿フォームなし）、管理ページ404、全投稿API503にする。ランキングの既存経路に新しい定期要求・保存処理は追加しない。ナビゲーション公開は有効化と本番検証の後。
+
 ## 正式公開の手順（現時点は未公開）
-1. v1.0.0、次のv1.1.0が正式適用され、後続の最新版を確認してからv1.2.0候補を作る。既存版を上書きしない。最新の候補と版数・ソースアンカーを厳密照合し、元更新器 Windows/Linux、ブラウザ、実HTTP・保存・認証・管理者回帰をすべて確認する。
+1. v1.0.0、次のv1.1.0が正式適用され、後続の最新版を確認してからv1.2.0候補を安定版へ昇格する。既存版を上書きしない。最新の候補と版数・ソースアンカーを厳密照合し、元更新器 Windows/Linux、ブラウザ、実HTTP・保存・認証・管理者回帰をすべて確認する。
 2. Workerは既存認証 kickAdminAuthorized と専用 route handler を接続する。具体的な接続先は /rankings/board, /rankings/board/admin, /api/board/* のみ。既存ランキングやAPIは一切変更しない。homeの専用内部パスは /api/internal/board-v1。
 3. 本番有効化前に専用鍵を安全な設定画面へ同値設定する。既存Kick/API/管理者パスワード、Reporter鍵を流用しない。Cloudflare の Worker に Secret として BOARD_HOME_LINK_SECRET、変数 BOARD_ENABLED=1。自宅Windowsのユーザー環境変数へ BOARD_HOME_LINK_SECRET、RANKING_BOARD_ENABLED=1。鍵値をGitHub、チャット、ログ、画面共有に載せない。
 4. 専用鍵は管理者自身が信頼できる自宅PC上で32バイト以上の暗号乱数を生成する。例（Windows PowerShell、値を表示せずクリップボードへ）：
