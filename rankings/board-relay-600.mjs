@@ -31,7 +31,7 @@ async function relay({homeOrigin,secret,fetcher,now},action,payload){
  return json(result);
 }
 const queryInt=(u,k,d)=>/^\d{1,8}$/.test(u.searchParams.get(k)||'')?Number(u.searchParams.get(k)):d;
-export async function boardApi600(request,{enabled=false,secret,homeOrigin,adminAuthorized=async()=>false,fetcher=fetch,clock=Date.now,newCategory=null,nextCapabilityVerified=false}={}){
+export async function boardApi600(request,{enabled=false,secret,homeOrigin,adminAuthorized=async()=>false,fetcher=fetch,clock=Date.now,newCategory=null,nextCapabilityVerified=false,require1000=false}={}){
  const u=new URL(request.url),path=u.pathname,now=clock();
  if(!enabled||typeof secret!=='string'||secret.length<32||!/^https:\/\/[a-z0-9.-]+$/i.test(homeOrigin||''))return bad(503,'掲示板は準備中です。投稿はまだ受け付けていません');
  if(u.protocol!=='https:')return bad(403,'HTTPS専用です');
@@ -70,7 +70,7 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
   }
  }else return bad(405,'操作が不正です');
  try{
-  if(action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'次スレ対応状況を確認できません');const info=await cap.json();if(info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'次スレ機能は準備中です');}
+  if(require1000||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');}
   return await relay({homeOrigin,secret,fetcher,now},action,payload)
  }catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
 }
