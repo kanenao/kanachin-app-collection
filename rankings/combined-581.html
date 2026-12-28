@@ -8,12 +8,12 @@
 </style></head><body>
 <header><small>かなちんの作成アプリ集 ｜ 独自LIVEランキング</small><h1>ニコニコ × Kick 統合ランキング</h1><small>違うプラットフォームでも、媒体内の注目度で比べる。</small></header>
 <main><nav aria-label="配信サービス"><a href="/rankings/next/niconico">ニコニコ生放送</a><a href="/rankings/next/kick">Kick</a><a href="/rankings/next/combined" aria-current="page">ニコニコ × Kick 統合</a></nav>
-<section class="panel hero"><h2>共通・相対注目度ランキング</h2><p>それぞれのサービス内での視聴規模・コメント活動を0〜100点に換算。人数・ギフトの単純比較ではありません。</p>
-<div class="modes" aria-label="比較方法"><button data-mode="all" aria-pressed="true">総合（50:50）</button><button data-mode="aud" aria-pressed="false">視聴規模</button><button data-mode="act" aria-pressed="false">コメント活動</button></div>
+<section class="panel hero"><h2>共通・相対注目度ランキング</h2><p>それぞれのサービス内での視聴規模・コメント活動を0〜100点に換算。人数・ギフトの単純比較ではありません。まず視聴規模を表示し、10分活動の観測がそろった場合は総合比較も利用できます。</p>
+<div class="modes" aria-label="比較方法"><button data-mode="aud" aria-pressed="true">視聴規模</button><button data-mode="all" aria-pressed="false">総合（50:50）</button><button data-mode="act" aria-pressed="false">コメント活動</button></div>
 <div class="sources" id="sources"><div class="source">ニコニコ：取得待ち</div><div class="source kick">Kick：取得待ち</div></div><div id="status" class="notice" role="status" aria-live="polite">両サービスのデータを取得中…</div>
-<details class="help"><summary>採点方法・注意点</summary><p>視聴規模はニコニコ独自同時視聴推定とKick公式同時視聴の、それぞれの媒体内での位置。コメント活動は過去10分の実測投稿者数（完全窓）の媒体内での位置。順位位置を 100×（下回る番組数＋同値番組数から自分を除いた半分）÷（対象数−1）で換算。総合は同じ比較対象の2軸平均です。同点は同順位です。</p><p>各媒体5番組以上、比較可能番組が取得対象の半数以上、両一覧の時刻差90秒以内でのみ順位付けします。新規開始や欠測は除外・未判定。順位は観測対象内での相対値であり、サービス間の実人数・人気の絶対尺度ではありません。各媒体の監視対象・視聴推定・コメント取得方式には差があります。同じ配信者でも配信枠別で評価します。ギフト・累計来場者は加算しません。</p></details>
+<details class="help"><summary>採点方法・注意点</summary><p>視聴規模はニコニコ独自同時視聴推定（滞在時間仮定、実測未校正）とKick公式同時視聴の、それぞれの媒体内での位置。推定範囲の幅が大きい番組もあるため、ニコニコの順位は参考値です。コメント活動は過去10分の実測投稿者数（完全窓）の媒体内での位置。順位位置を 100×（下回る番組数＋同値番組数から自分を除いた半分）÷（対象数−1）で換算。総合は同じ比較対象の2軸平均です。同点は同順位です。</p><p>各媒体5番組以上、比較可能番組が取得対象の半数以上、両一覧の時刻差90秒以内でのみ順位付けします。新規開始や欠測は除外・未判定。順位は観測対象内での相対値であり、サービス間の実人数・人気の絶対尺度ではありません。各媒体の監視対象・視聴推定・コメント取得方式には差があります。同じ配信者でも配信枠別で評価します。ギフト・累計来場者は加算しません。</p></details>
 </section>
-<section class="panel"><h2 id="rankTitle" style="margin:0 0 9px;font-size:19px">総合 注目度ランキング</h2><p class="stamp" id="rankStamp">自動更新：PC 10秒／スマホ 15秒（取得元の更新間隔があります）</p><ol id="ranked" class="ranking" aria-labelledby="rankTitle"></ol><p id="empty" class="empty">比較可能な観測データを待っています。</p><details id="missingBox" hidden><summary id="missingTitle">未判定の番組</summary><ul id="missing" class="ranking missing"></ul></details></section>
+<section class="panel"><h2 id="rankTitle" style="margin:0 0 9px;font-size:19px">視聴規模 注目度ランキング</h2><p class="stamp" id="rankStamp">自動更新：PC 10秒／スマホ 15秒（取得元の更新間隔があります）</p><ol id="ranked" class="ranking" aria-labelledby="rankTitle"></ol><p id="empty" class="empty">比較可能な観測データを待っています。</p><details id="missingBox" hidden><summary id="missingTitle">未判定の番組</summary><ul id="missing" class="ranking missing"></ul></details></section>
 </main>
 <script>
 
@@ -64,14 +64,14 @@ const nameOf=p=>p==='nico'?'ニコニコ':'Kick',fmt=v=>v===null?'未取得':v.t
 const node=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==null&&value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
 const el=id=>document.getElementById(id);
 const photo=r=>[r.publicProfile?.avatar,r.avatar,r.icon,r.iconUrl,r.profileImage,r.profilePicture,r.profileImageUrl,r.avatarUrl].find(v=>typeof v==='string'&&v.length<=2048&&/^https:\/\/(?:img\.nicoprofile\.nimg\.jp|secure-dcdn\.cdn\.nimg\.jp|(?:files|images|cdn|content)\.kick\.com)\/[^<>\s]+$/.test(v));
-let frames={},mode='all',busy=false,lastError=false,timer=null,tag='',lastDoc=null,signature='';
+let frames={},mode='aud',busy=false,lastError=false,timer=null,tag='',lastDoc=null,signature='';
 function makeRow(x){
  const r=x.r,p=x.p,row=node('li',null,'row '+p+(x.rank&&x.rank<=3?' podium':''));
  const avatar=node('div',nameOf(p).slice(0,1),'avatar'),url=photo(r);
  if(url){const img=node('img');img.src=url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>img.remove());avatar.replaceChildren(img);}
  const ident=node('div',null,'identity'),a=node('a',String(r.name||r.id).slice(0,150));a.href=p==='nico'?'https://live.nicovideo.jp/watch/'+r.id:'https://kick.com/'+r.id;a.target='_blank';a.rel='noopener noreferrer';
  ident.append(node('span',nameOf(p),'badge'),a,node('p',String(r.title||'タイトル未取得').slice(0,250)));
- ident.append(node('div',(p==='nico'?'同時視聴（推定） ':'同時視聴（公式） ')+fmt(x.aud)+' ｜ 10分投稿者 '+fmt(x.act),'facts'));
+ ident.append(node('div',(p==='nico'?'同時視聴（推定） ':'同時視聴（公式） ')+fmt(x.aud)+' ｜ 10分投稿者 '+fmt(x.act),'facts'));const e=r.nicoConcurrentEstimate;if(p==='nico'&&x.aud!==null&&num(e?.low)!==null&&num(e?.high)!==null&&e.low<=x.aud&&x.aud<=e.high)ident.append(node('div','推定参考範囲 '+fmt(e.low)+'〜'+fmt(e.high)+'人（実測未校正）','facts'));
  const score=node('div',null,'score');
  if(x.score!==null){score.append(node('b',fmt(x.score)+'点'));const meter=node('meter');meter.min=0;meter.max=100;meter.value=x.score;meter.setAttribute('aria-label','媒体内相対注目度 '+x.score+'点');score.append(meter,node('small',Object.entries(x.parts).map(([k,v])=>(k==='aud'?'視聴':'活動')+' '+fmt(v)).join(' ／ ')));}
  else score.append(node('b','未判定'));
@@ -82,7 +82,7 @@ function paint(){
  const key=JSON.stringify([mode,lastError,s,d.ranked.map(x=>[x.p,x.r.id,x.score,x.rank,x.aud,x.act,x.r.name,x.r.title,photo(x.r)]),d.missing.map(x=>[x.p,x.r.id,x.aud,x.act,x.r.name,x.r.title,photo(x.r)])]);
  if(key===signature)return;signature=key;
  el('sources').replaceChildren(...MIX_PLATFORMS.map(p=>{const st=s[p],box=node('div',null,'source '+p);box.append(node('b',nameOf(p)+' ｜ '+(st.fresh?'取得中':st.at?'前回取得・比較不可':'未取得')),node('div','対象 '+st.total+'番組 ／ 比較可能 '+st.eligible+'番組'),node('div','視聴 '+st.aud+' ／ 活動 '+st.act+' ｜ '+time(st.at)));return box;}));
- el('status').textContent=d.sufficient?('両サービス '+d.ranked.length+'番組を相対比較中。未判定 '+d.missing.length+'番組。'):(lastError?'最新データ取得待ち。':!d.paired?'両サービスの新しい同時観測待ち。':'比較可能な番組数が不足しています。')+' 不明な値を0に置き換えず、順位は表示しません。';
+ el('status').textContent=d.sufficient?('両サービス '+d.ranked.length+'番組を相対比較中。未判定 '+d.missing.length+'番組。'):(lastError?'最新データ取得待ち。':!d.paired?'両サービスの新しい同時観測待ち。':'比較可能な番組数が不足しています。')+' 不明な値を0に置き換えず、順位は表示しません。'+(mode!=='aud'&&compareMix(frames,'aud',Date.now()).sufficient?' 視聴規模タブでは比較できます。':'');
  el('rankTitle').textContent=({all:'総合（視聴 50%・活動 50%）',aud:'視聴規模',act:'コメント活動'})[mode]+' 注目度ランキング';
  el('ranked').replaceChildren(...d.ranked.map(makeRow));el('empty').hidden=d.ranked.length>0;
  el('missingBox').hidden=d.missing.length===0;el('missingTitle').textContent='未判定の番組 '+d.missing.length+'件（順位なし）';el('missing').replaceChildren(...d.missing.map(makeRow));
