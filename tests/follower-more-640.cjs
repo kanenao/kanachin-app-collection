@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('playwright');
+const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),iso=x=>new Date(x).toISOString();
+const nico=(i,extra={})=>({id:'lv'+(123400+i),userId:String(123400+i),providerKind:'user',home:true,name:'Nico '+i,title:'放送 '+i,overallScore:500,visitors:50,comments:20,startedAt:iso(now-60000),publicProfile:{id:String(123400+i),followers:1000-i,checkedAt:now},...extra});
+const kick=(i)=>({id:'creator'+i,name:'Kick '+i,home:true,title:'Live '+i,overallScore:500,viewers:100,startedAt:iso(now-60000),publicProfile:{followersOfficial:true,followersSlug:'creator'+i,followers:1000-i,followersCheckedAt:now}});
+const nc=Array.from({length:82},(_,i)=>nico(i));nc.push(nico(83,{publicProfile:{id:'123483',followers:null,checkedAt:now}}));nc.push(nico(84,{userId:'123400',publicProfile:{id:'123400',followers:1000,checkedAt:now}}));
+const kc=Array.from({length:50},(_,i)=>kick(i));
+const frame=entries=>({status:'ok',home:true,stale:false,fetchedAt:iso(now),entries});
+(async()=>{const browser=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
+ const page=await browser.newPage({viewport:{width,height:860}});let daily=0;
+ await page.addInitScript(({now,slugs})=>{Date.now=()=>now;localStorage.setItem('kanachin-kick-official-profiles367',JSON.stringify({schema:1,profiles:slugs.map((slug,i)=>({slug,count:1000-i,checkedAt:now,source:'Kick公式チャンネルページ'}))}));},{now,slugs:kc.map(r=>r.id)});
+ await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.hostname!=='fixture.test')return route.abort();if(u.pathname.startsWith('/rankings/next'))return route.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/home-ranking-data')return route.fulfill({json:{status:'ok',frames:{nico:frame(nc),kick:frame(kc)}}});if(u.pathname==='/api/creator-daily')daily++;return route.fulfill({json:{status:'unavailable'}})});
+ await page.goto('https://fixture.test/rankings/next/niconico');await page.locator('#rows>li').first().waitFor();
+ await page.locator('button[data-metric="followers"]').click();const list=page.locator('#rows .follower-center-row600'),more=page.getByRole('button',{name:/さらに .*人表示/});
+ await list.first().waitFor();assert.equal(await list.count(),width===1480?50:10);assert.match(await page.locator('#discoveryStatus').innerText(),/82人/);
+ while(await more.isVisible())await more.click();assert.equal(await list.count(),82);
+ assert.equal(await page.locator('#rows [data-follower-account600="123400"]').count(),1);assert.equal(await page.locator('#rows [data-follower-account600="123483"]').count(),0);assert.equal(await list.last().getAttribute('data-position'),'82');assert.equal(daily,0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.locator('button[data-platform="kick"]').click();await list.first().waitFor();assert.equal(await list.count(),width===1480?50:10);
+ while(await more.isVisible())await more.click();assert.equal(await list.count(),50);assert.equal(daily,0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.locator('button[data-platform="nico"]').click();assert.equal(await list.count(),82);await page.close();
+ }}finally{await browser.close();}console.log('Follower compact paging, 82 Nico/50 Kick real fixture profiles, dedup/missing, no daily fanout and 1480/390/320 PASS');})().catch(e=>{console.error(e);process.exit(1)});
