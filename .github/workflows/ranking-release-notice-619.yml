@@ -1,0 +1,22 @@
+name: Ranking release notice and previous-data retention
+on:
+  pull_request:
+    paths: ['rankings/v23.html','worker.js','rankings/ranking-release-status-619.mjs','tests/ranking-release-notice-619.cjs','.github/workflows/ranking-release-notice-619.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','worker.js','rankings/ranking-release-status-619.mjs','tests/ranking-release-notice-619.cjs','.github/workflows/ranking-release-notice-619.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/ranking-release619 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/ranking-release619/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/ranking-release619/node_modules node tests/ranking-release-notice-619.cjs
+      - run: NODE_PATH=/tmp/ranking-release619/node_modules node tests/ranking-ui-update-565.cjs
