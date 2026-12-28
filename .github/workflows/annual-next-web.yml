@@ -1,0 +1,30 @@
+name: Annual next web and saved history
+on:
+  pull_request:
+    paths:
+      - rankings/v23.html
+      - rankings/kick-program-archive-496.html
+      - tests/annual-next-*.cjs
+      - tests/annual-next-raid.mjs
+      - .github/workflows/annual-next-web.yml
+  push:
+    branches: [main]
+    paths:
+      - rankings/v23.html
+      - rankings/kick-program-archive-496.html
+      - tests/annual-next-*.cjs
+      - tests/annual-next-raid.mjs
+      - .github/workflows/annual-next-web.yml
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/annual-next-web.cjs
+      - run: node tests/annual-next-raid.mjs
+      - run: node tests/annual-next-archive.cjs
