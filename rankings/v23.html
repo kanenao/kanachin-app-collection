@@ -3428,7 +3428,7 @@ function watchChatClearFlow353(){for(const t of watchChatFlowTimers353)clearTime
 function watchChatCancel603(){const pending=watchChatRequest353;watchChatRequest353=null;pending?.abort();watchChatClearFlow353();}
 function watchChatStop353(){clearInterval(watchChatPulse357);watchChatPulse357=null;watchChatCancel603();watchChatDue353=0;}
 function watchChatSelect353(s){
- const c=watchChat353;if(!c||!s)return;watchChatRoom353=s.p+'|'+s.id;watchChatSession353='';watchChatSource353=[];watchChatSeen353.clear();watchChatCount355=0;watchChatDue353=0;c.input.value='';rightText354(c.count,'0 / 80');c.source.href=s.urls.official;c.tabs.querySelector('[data-chat-mode355=source]').textContent=s.p==='nico'?'ニコニコ':'Kick';c.status.textContent='配信元コメント：取得待ち';watchChatRender353();
+ const c=watchChat353;if(!c||!s)return;watchChatRoom353=s.p+'|'+s.id;watchChatSession353='';watchChatSource353=[];watchChatSeen353.clear();watchChatCount355=0;watchChatDue353=0;c.input.value='';rightText354(c.count,'0 / 80');c.source.href=s.urls.official;c.tabs.querySelector('[data-chat-mode355=source]').textContent=s.p==='nico'?'ニコニコ':'Kick';c.status.textContent='配信元コメント：取得待ち';if(c.mode.value!=='both'){c.mode.value='both';c.mode.dispatchEvent(new Event('change'));}watchChatRender353();
 }
 function watchChatBegin611(){if(!siteWatchState347||!siteWatch347||siteWatch347.panel.hidden)return;siteWatchActive357=true;if(!watchChatPulse357)watchChatPulse357=setInterval(()=>void watchChatTick353(Date.now()),1000);void watchChatTick353(Date.now());}
 function watchChatFrame353(){
@@ -3443,25 +3443,28 @@ function watchChatFlowOne353(row){
 }
 async function watchChatTick353(now){
  const c=watchChat353,s=siteWatchState347;
- if(!c||!s||!siteWatchActive357||siteWatch347?.panel.hidden||document.hidden||c.mode.value==='own'||watchChatRequest353||now<watchChatDue353)return;
+ if(!c||!s||!siteWatchActive357||siteWatch347?.panel.hidden||document.hidden||c.mode.value==='own'||watchChatRequest353||performance.now()<watchChatDue353)return;
  const start='auto'; // verify the selected live session independently of ranking coverage.
- const interval=s.p==='kick'?3000:8000;watchChatDue353=now+interval;
+ const interval=s.p==='kick'?3000:8000;watchChatDue353=performance.now()+interval;
  const ctrl=new AbortController();watchChatRequest353=ctrl;if(!watchChatSource353.length)c.status.textContent='配信元コメント：選局済み・初回取得中（映像とは別に接続）';const timer=setTimeout(()=>ctrl.abort(),s.p==='kick'?16000:27000);
  try{
   const res=await fetch('/api/viewer-comments?'+new URLSearchParams({platform:s.p,id:s.id,start}),{cache:'no-store',signal:ctrl.signal});const d=await res.json();
   if(watchChatRequest353!==ctrl||!siteWatchActive357||siteWatch347?.panel.hidden||document.hidden||c.mode.value==='own'||siteWatchState347!==s)return;
-  if(res.status===404){s.autoChat422=true;watchChatDue353=Date.now()+10000;c.status.textContent='配信状態を再確認中（10秒後）・前回取得分を保持';return;}
+  if(res.status===404){s.autoChat422=true;watchChatDue353=performance.now()+10000;c.status.textContent='配信状態を再確認中（10秒後）・前回取得分を保持';return;}
   const next=Math.max(interval,Math.min(60000,Number(d?.refreshMs)||(d?.status==='ok'?interval:20000)));
-  if(!res.ok||d?.status!=='ok'||d.p!==s.p||d.id!==s.id||!Number.isSafeInteger(d.start)||d.start<=0||d.start>Date.now()||(start!=='auto'&&d.start!==Number(start))||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>Date.now()+1000||Date.now()-d.checkedAt>Math.max(30000,next+5000)||!Array.isArray(d.rows)){watchChatDue353=Date.now()+Math.max(5000,next);c.status.textContent='配信元コメント：'+(d?.source==='配信元の取得制限中'?'取得制限中':'取得待ち・未確認')+'（'+Math.ceil(next/1000)+'秒後再確認）・前回取得分を保持';return;}
+  // Freshness and comment timestamps share the selected API edge clock. A Windows
+  // clock correction must not discard every valid comment or stall polling.
+  const dateHeader=Date.parse(res.headers.get('date')||''),serverNow=Number.isSafeInteger(d?.servedAt)&&d.servedAt>0?d.servedAt:Number.isSafeInteger(dateHeader)&&dateHeader>0?dateHeader+1000:Date.now();
+  if(!res.ok||d?.status!=='ok'||d.p!==s.p||d.id!==s.id||!Number.isSafeInteger(d.start)||d.start<=0||d.start>serverNow||(start!=='auto'&&d.start!==Number(start))||!Number.isSafeInteger(d.checkedAt)||d.checkedAt<=0||d.checkedAt>serverNow+1000||serverNow-d.checkedAt>Math.max(30000,next+5000)||!Array.isArray(d.rows)){watchChatDue353=performance.now()+Math.max(5000,next);c.status.textContent='配信元コメント：'+(d?.source==='配信元の取得制限中'?'取得制限中':'取得待ち・未確認')+'（'+Math.ceil(next/1000)+'秒後再確認）・前回取得分を保持';return;}
   s.verifiedStart357=d.start;
   const key=s.p+'|'+s.id+'|'+d.start;if(key!==watchChatSession353){watchChatSession353=key;watchChatClearFlow353();watchChatSource353=[];watchChatSeen353.clear();watchChatCount355=0;}
-  watchChatDue353=Date.now()+Math.max(1000,Math.min(next,(Number.isSafeInteger(d.checkedAt)?d.checkedAt:Date.now())+next-Date.now()));
-  const fresh=[];for(const r of d.rows.slice(0,30).sort((a,b)=>a.at-b.at)){if(!Number.isSafeInteger(r.at)||r.at<d.start||r.at>Date.now()+1000||Date.now()-r.at>150000||typeof r.body!=='string')continue;const body=r.body.trim().slice(0,64),k=r.at+'|'+body;if(!body||watchChatSeen353.has(k))continue;watchChatSeen353.add(k);fresh.push({at:r.at,body,type:'source'});}
+  watchChatDue353=performance.now()+Math.max(1000,next-Math.max(0,serverNow-d.checkedAt));
+  const fresh=[];for(const r of d.rows.slice(0,30).sort((a,b)=>a.at-b.at)){if(!Number.isSafeInteger(r.at)||r.at<d.start||r.at>serverNow+1000||r.at>d.checkedAt+1000||serverNow-r.at>150000||typeof r.body!=='string')continue;const body=r.body.trim().slice(0,64),k=r.at+'|'+body;if(!body||watchChatSeen353.has(k))continue;watchChatSeen353.add(k);fresh.push({at:r.at,body,type:'source'});}
   while(watchChatSeen353.size>250)watchChatSeen353.delete(watchChatSeen353.values().next().value);
   watchChatCount355+=fresh.length;watchChatSource353=[...watchChatSource353,...fresh].slice(-50);
-  const latest=watchChatSource353.at(-1);c.status.textContent=(s.p==='kick'?'Kick公開コメント（視聴中の1番組）：':'配信元コメント：')+'新着 '+fresh.length+'件 ／ 取得 '+editorialTime(d.checkedAt)+(latest?' ／ 最新コメント '+editorialTime(latest.at):'')+'（約'+Math.ceil(next/1000)+'秒確認・公開取得分のみ／全件・映像同期ではない）';watchChatRender353();
+  const latest=watchChatSource353.at(-1),age=latest?Math.max(0,Math.floor((serverNow-latest.at)/1000)):null,empty=d.rows.length===0?' ／ 公開サンプル0件（未取得や無新着の可能性）':'',lag=age!==null&&age>30?' ／ 最新取得は約'+age+'秒前（無新着または配信元の遅延）':'';c.status.textContent=(s.p==='kick'?'Kick公開コメント（視聴中の1番組）：':'配信元コメント：')+'新着 '+fresh.length+'件 ／ 取得 '+editorialTime(d.checkedAt)+(latest?' ／ 最新コメント '+editorialTime(latest.at):'')+empty+lag+'（約'+Math.ceil(next/1000)+'秒確認・公開取得分のみ／全件・映像同期ではない）';watchChatRender353();
   fresh.forEach((r,i)=>{const timer=setTimeout(()=>{watchChatFlowTimers353.delete(timer);if(watchChatSession353===key)watchChatFlowOne353(r);},i*180);watchChatFlowTimers353.add(timer);});
- }catch{if(watchChatRequest353===ctrl&&siteWatchState347===s){watchChatDue353=Date.now()+20000;c.status.textContent='配信元コメント：未取得・20秒後に再確認（前回取得分を保持）';}}
+ }catch{if(watchChatRequest353===ctrl&&siteWatchState347===s){watchChatDue353=performance.now()+20000;c.status.textContent='配信元コメント：未取得・20秒後に再確認（前回取得分を保持）';}}
  finally{clearTimeout(timer);if(watchChatRequest353===ctrl)watchChatRequest353=null;}
 }
 function siteWatchUrls347(p,id){if(!['nico','kick'].includes(p)||!validId(p,id))return null;
