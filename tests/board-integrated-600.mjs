@@ -28,12 +28,13 @@ async function start(enabled){
 async function stop(){if(!app)return;if(app.exitCode==null){app.kill();await new Promise(r=>app.once('close',r))}app=null;}
 let admin=false;
 const cfg={enabled:true,homeOrigin:'https://home.test',secret,adminAuthorized:async()=>admin,fetcher:(_url,opt)=>fetch(local+'/api/internal/board-v1',opt)};
-const route=(request)=>exact?boardDeployment643(request,{env:{BOARD_ENABLED:'1',BOARD_HOME_LINK_SECRET:secret,KICK_ADMIN_PASSWORD:'offline-admin-password'},adminReady:true,homeOrigin:cfg.homeOrigin,adminAuthorized:cfg.adminAuthorized,fetcher:cfg.fetcher}):boardApi600(request,cfg);
+const production=(request)=>boardDeployment643(request,{env:{BOARD_ENABLED:'1',BOARD_HOME_LINK_SECRET:secret,KICK_ADMIN_PASSWORD:'offline-admin-password'},adminReady:true,homeOrigin:cfg.homeOrigin,adminAuthorized:cfg.adminAuthorized,fetcher:cfg.fetcher});
+const route=request=>boardApi600(request,cfg);
 const get=(p,headers={})=>route(new Request(origin+'/api/board/'+p,{headers}),cfg);
 const post=(p,v,headers)=>route(new Request(origin+'/api/board/'+p,{method:'POST',headers:{'content-type':'application/json','origin':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.3',...headers},body:JSON.stringify(v)}),cfg);
 try{
  await start(false);assert.equal((await get('health')).status,503);assert.ok(!fs.existsSync(path.join(data,'board-v1.sqlite')));await stop();
- await start(true);assert.equal((await get('health')).status,200);
+ await start(true);assert.equal((await get('health')).status,200);if(exact){assert.equal((await production(new Request(origin+'/rankings/board'))).status,503);assert.equal((await production(new Request(origin+'/api/board/session'))).status,503);}
  assert.equal((await fetch(local+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401);
  const session=await get('session'),cookie=session.headers.get('set-cookie').split(';')[0],csrf=(await session.json()).csrf,headers={cookie,'x-board-csrf':csrf};
  assert.equal((await post('new',{category:'nico',title:'実サーバー検証',body:'匿名のテスト投稿'},headers)).status,200);assert.equal((await (await get('list')).json()).threads.length,0);
