@@ -1,0 +1,18 @@
+name: Ranking thumbnail modal follow 649
+on:
+  pull_request:
+    paths: ['rankings/v23.html','tests/thumb-modal-follow-649.cjs','.github/workflows/thumb-modal-follow-649.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','tests/thumb-modal-follow-649.cjs','.github/workflows/thumb-modal-follow-649.yml']
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/thumbmodal649 playwright@1.56.1
+      - run: /tmp/thumbmodal649/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/thumbmodal649/node_modules node tests/thumb-modal-follow-649.cjs
