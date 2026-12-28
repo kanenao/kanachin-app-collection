@@ -2332,10 +2332,10 @@ function enhancedHomeFrames(d,now=Date.now()){
    if(type==='kick'){
     const id=String(r.kickBroadcasterId||r.kickOfficialId||'');const photo=kickAvatar285(r.profilePicture,id);if(photo)row.profilePicture=photo;
    }
-   const profile=type==='nico'?r.nicoProfile157:r.kickFollowers161;
-   const followerCount=type==='nico'?profile?.followers:profile?.value;
-   if(Number.isSafeInteger(followerCount)&&followerCount>=0&&Number.isSafeInteger(profile?.checkedAt)&&profile.checkedAt<=now&&now-profile.checkedAt<=86400000&&
-      (type==='nico'?profile.id===row.userId&&!!row.userId&&!row.channelId:profile.source==='KickTrends JP')){row.followers=followerCount;row.followersAt=profile.checkedAt;}
+   const profile=type==='nico'?r.nicoProfile157:null;
+   const followerCount=profile?.followers;
+   if(type==='nico'&&Number.isSafeInteger(followerCount)&&followerCount>=0&&Number.isSafeInteger(profile?.checkedAt)&&profile.checkedAt<=now&&now-profile.checkedAt<=86400000&&
+      profile.id===row.userId&&!!row.userId&&!row.channelId){row.followers=followerCount;row.followersAt=profile.checkedAt;}
    const validLedgerTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now+60000;
    if(type==="nico"){
     const p=r.nicoProfile157,at=p?.achievementAt159??p?.checkedAt;
@@ -3012,6 +3012,12 @@ async function enhancedHomeRanking(request,ctx,env){
   // Only browser consumers which explicitly opt in may receive held frames.
   // Scheduled archive/AI readers must continue seeing an unavailable result.
   if(data.status==='stale'&&request.headers.get("x-ranking-conditional")!=="1")return json({status:'unavailable',frames:{},checkedAt:data.checkedAt});
+  // A held edge snapshot may still contain obsolete reference-only Kick profile totals.
+  // Current official follower profiles are acquired separately by /api/kick-followers.
+  const kick=data.frames?.kick;
+  if(Array.isArray(kick?.entries)&&kick.entries.some(r=>Object.hasOwn(r,'followers')||Object.hasOwn(r,'followersAt')||Object.hasOwn(r,'kickFollowers161'))){
+   data={...data,frames:{...data.frames,kick:{...kick,entries:kick.entries.map(({followers,followersAt,kickFollowers161,...row})=>row)}}};
+  }
   const lite=new URL(request.url).searchParams.get('lite');
   if(lite==='nico'||lite==='kick')data=rankingLite(data,lite);
   if(data.status!=="ok"||request.headers.get("x-ranking-conditional")!=="1")return json(data);
