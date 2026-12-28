@@ -1,0 +1,22 @@
+name: Nico official reservation ranking
+on:
+  pull_request:
+    paths: ['rankings/v23.html','rankings/nico-epg-408.mjs','tests/nico-reservation-rank.cjs','.github/workflows/nico-reservation-rank.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','rankings/nico-epg-408.mjs','tests/nico-reservation-rank.cjs','.github/workflows/nico-reservation-rank.yml']
+permissions:
+  contents: read
+jobs:
+  ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/nico-reservation-rank.cjs --model-only
+      - run: npm install --prefix /tmp/res-rank --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/res-rank/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/res-rank/node_modules node tests/nico-reservation-rank.cjs
