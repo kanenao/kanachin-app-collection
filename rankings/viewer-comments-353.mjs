@@ -1,7 +1,7 @@
 // Bounded public chat samples only; no platform posting, credentials, sender IDs,
 // media requests or persistent comment storage. Selected live session is verified.
 const valid=(p,id)=>p==='nico'?/^lv\d{5,15}$/.test(id):p==='kick'?/^[a-z0-9_-]{1,40}$/.test(id):false;
-const response=(d,status=200,cache='no-store')=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cache,'x-content-type-options':'nosniff'}});
+const response=(d,status=200,cache='no-store')=>new Response(JSON.stringify({...d,servedAt:Date.now()}),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cache,'x-content-type-options':'nosniff'}});
 const pending422=new Map();
 export async function viewerComments353(request,io,now=Date.now()){
  const url=new URL(request.url),p=url.searchParams.get('platform'),id=url.searchParams.get('id')||'',rawStart=url.searchParams.get('start'),auto=rawStart==='auto',start=auto?null:Number(rawStart);
