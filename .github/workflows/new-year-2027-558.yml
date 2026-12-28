@@ -1,0 +1,19 @@
+name: Ranking New Year 2027 seasonal boundary validation
+on:
+  pull_request:
+    paths: ['rankings/v23.html','tests/new-year-2027-558.mjs','tests/new-year-2027-browser-558.mjs','.github/workflows/new-year-2027-558.yml']
+permissions:
+  contents: read
+jobs:
+  new-year:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/new-year-2027-558.mjs
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/new-year-2027-browser-558.mjs
