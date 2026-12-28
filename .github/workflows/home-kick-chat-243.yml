@@ -1,0 +1,49 @@
+name: Home anonymous Kick chat pattern 0.5.243 candidate
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v0.5.243.json','rankings/kick-chat-pattern-567.cjs','rankings/kick-chat-pattern-validation-567.mjs','tests/kick-chat-pattern-567.cjs','tests/kick-risk-browser-539.cjs','rankings/v23.html','worker.js','.github/workflows/home-kick-chat-243.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v0.5.243.json','rankings/kick-chat-pattern-567.cjs','rankings/kick-chat-pattern-validation-567.mjs','tests/kick-chat-pattern-567.cjs','tests/kick-risk-browser-539.cjs','rankings/v23.html','worker.js','.github/workflows/home-kick-chat-243.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/home-viewer-239.cjs && node tests/authorized-local-home-530.cjs && node tests/storage-retirement-237.cjs && node tests/kick-chat-pattern-567.cjs
+      - name: Validate exact v0.5.243 candidate using original updater
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'); fs.writeFileSync('base243.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base243.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base243.zip' -DestinationPath '.' -Force"; else unzip -q base243.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path'),cp=require('child_process');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('live-ranking-updates/v0.5.243.json'),m={version:'0.5.243',sha256:'fba39f29ecac5d2443d630b0692546ec7ccdd41d869cf9a00fc9ce7d24ae5a47'};
+          const dir=u.codeDir(root,m.version);fs.mkdirSync(dir,{recursive:true});
+          for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          cp.execFileSync(process.execPath,['tests/kick-chat-pattern-567.cjs'],{stdio:'inherit',env:{...process.env,KICK567_STAGE:dir}});
+          NODE
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/kick-risk-539.mjs && node tests/kick-chat-pattern-567.cjs
+      - run: npm install --prefix /tmp/kick-chat-567 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/kick-chat-567/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/kick-chat-567/node_modules node tests/kick-risk-browser-539.cjs
