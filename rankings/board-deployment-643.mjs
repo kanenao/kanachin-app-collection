@@ -16,5 +16,5 @@ export async function boardDeployment643(request,{env={},html,homeOrigin,adminRe
  if(!enabled&&['/rankings/board','/rankings/board/'].includes(path)&&['GET','HEAD'].includes(request.method)){
   return new Response(request.method==='HEAD'?null:preparation,{status:503,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
  }
- return dispatchBoard600(request,{enabled,secret,homeOrigin,html,adminAuthorized,fetcher,newCategory:'talk'});
+ return dispatchBoard600(request,{enabled,secret,homeOrigin,html,adminAuthorized,fetcher,newCategory:'talk',nextCapabilityVerified:enabled});
 }
