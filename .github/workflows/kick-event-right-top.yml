@@ -1,0 +1,21 @@
+name: Kick official event right rail
+on:
+  pull_request:
+    paths: ['rankings/v23.html','tests/kick-event-right-top.cjs','.github/workflows/kick-event-right-top.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','tests/kick-event-right-top.cjs','.github/workflows/kick-event-right-top.yml']
+permissions:
+  contents: read
+jobs:
+  event-placement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/kick-event --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/kick-event/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/kick-event/node_modules node tests/kick-event-right-top.cjs
