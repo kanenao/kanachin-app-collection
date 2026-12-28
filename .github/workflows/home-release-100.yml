@@ -1,0 +1,50 @@
+name: Formal home release 1.0.0 candidate
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v1.0.0.json','tools/build-home-1.0.0.cjs','tests/home-version-100.cjs','.github/workflows/home-release-100.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v1.0.0.json','tools/build-home-1.0.0.cjs','tests/home-version-100.cjs','.github/workflows/home-release-100.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Reproduce exact release bundle
+        run: node tools/build-home-1.0.0.cjs --check
+      - name: Verify original updater compatibility
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');fs.writeFileSync('base100.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base100.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base100.zip' -DestinationPath '.' -Force"; else unzip -q base100.zip; fi
+          node tests/home-version-100.cjs
+          node tests/nico-combined-ram-621.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        width: [1480,390,320]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/build-home-1.0.0.cjs --check
+      - run: |
+          node -e "const fs=require('fs');fs.writeFileSync('base100.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base100.zip' | sha256sum -c
+          unzip -q base100.zip
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: HOME100_BROWSER=1 TEST_WIDTH=${{ matrix.width }} node tests/home-version-100.cjs
