@@ -2894,7 +2894,7 @@ async function cfGiftEvents121(request,ctx){
   if(!bottleFallback580()||data.events?.some(e=>e.key==="202612-giftevent-bottle"&&e.status==="ok"&&e.rows?.length))return data;
   try{const direct=await (await activeEventRanks266(request)).json(),event=direct.events?.find(e=>e.key==="202612-giftevent-bottle"&&e.period==="active"&&e.status==="ok"&&!e.stale&&e.rows?.length);
    if(!event)return data;
-   return {...data,status:"ok",checkedAt:data.checkedAt||new Date(direct.checkedAt).toISOString(),events:[...(Array.isArray(data.events)?data.events:[]).filter(e=>e.key!==event.key&&e.url!==event.url),{...event,url:"https://audition.nicovideo.jp/embedded/ranking?key=202612-giftevent-bottle",category:"ranking",final:false,rows:event.rows.slice(0,25)}],partial:true};
+   return {...data,status:"ok",checkedAt:data.checkedAt||new Date(direct.checkedAt).toISOString(),events:[...(Array.isArray(data.events)?data.events:[]).filter(e=>e.key!==event.key&&e.url!==event.url),{...event,url:"https://audition.nicovideo.jp/embedded/ranking?key=202612-giftevent-bottle",category:"ranking",final:false,start:new Date(event.start).toISOString(),end:new Date(event.end).toISOString(),fetchedAt:new Date(event.fetchedAt).toISOString(),rows:event.rows.slice(0,25)}],partial:true,officialSupplement:true};
   }catch{return data;}
  };
  if(HOME_ARCHIVE_PRIMARY308)try{const data=homeGiftPrimary122(await readHomeGift122(),Date.now());if(data)return json(await supplement(data),200,"no-store");}catch{}
