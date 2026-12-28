@@ -1,0 +1,18 @@
+name: Thumbnail saved source and interval 650
+on:
+  pull_request:
+    paths: ['rankings/thumb-history-page-324.html','tests/thumb-history-source-650.cjs','.github/workflows/thumb-history-source-650.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/thumb-history-page-324.html','tests/thumb-history-source-650.cjs','.github/workflows/thumb-history-source-650.yml']
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/thumbweb650 playwright@1.56.1
+      - run: /tmp/thumbweb650/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/thumbweb650/node_modules node tests/thumb-history-source-650.cjs
