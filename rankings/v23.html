@@ -5624,25 +5624,71 @@ function annualEventBox627(year,data){
 }
 
 // Future annual views must retain existing results until an exact home API is available.
-const annualNextPrepState=new Map();
+const annualNextPrepState=new Map(),annualNextDocs130=new Map(),annualNextBusy130=new Set(),annualNextMode130=new Map(),annualNextPage130=new Map();
 function annualNextPrepSpec(p,m){
  if(m==='giftUsage')return '全保存期間のギフト種別・件数・贈呈pt（販売価格とは別）';
  if(m==='followers')return '現在の公式フォロワー数・既存の観測推移';
  if(p==='nico'&&m==='adTotal')return '全保存期間のニコニ広告（年内獲得日時未確認）';
+ if(p==='nico'&&m==='overview'&&activeYear627(Date.now())!=='all')return '年別ギフト・公式イベント一覧（広告観測は別集計）';
+ if(p==='nico'&&m==='gift')return '現在の番組別ギフトpt・最新速報';
  if(p==='kick'&&['revenue','overview'].includes(m))return '全保存期間のKick受領ギフト・参考収益';
  if(p==='kick'&&m==='listenerGift')return '既存の保存期間別リスナーギフト';
  return '';
 }
 function annualNextYear(at){return Number.isSafeInteger(at)&&at>0?new Date(at+32400000).getUTCFullYear():null;}
 function annualNextIncludes(at,year){return year==='all'||annualNextYear(at)===year;}
+function annualNextKind130(p,m){
+ if(m==='followers')return ['followers',[['increase','年内実測増減'],['latest','年内最新保存人数']]];
+ if(m==='giftUsage')return ['giftTypes',p==='nico'?[['count','贈呈回数'],['points','贈呈pt']]:[['count','種別集計']]];
+ if(p==='nico'&&['adTotal','overview'].includes(m))return ['ad',[['points','年内広告観測増加pt']]];
+ if(p==='nico'&&m==='gift')return ['programGift',[['points','年内贈呈pt']]];
+ if(p==='kick'&&['revenue','overview'].includes(m))return ['received',[['kicks','受領Kicks'],['giftSubs','受領ギフトサブスク']]];
+ return null;
+}
+function annualNextKey130(q){return [q.platform,q.kind,q.mode,q.year,q.page].join('|');}
+async function loadAnnualNext130(q,now){
+ const key=annualNextKey130(q),old=annualNextDocs130.get(key);if(document.hidden||annualNextBusy130.has(key)||old&&now>=old.at&&now-old.at<(old.doc?.featureReady?120000:30000))return;
+ annualNextBusy130.add(key);try{const response=await fetch('/api/annual-ranking?'+new URLSearchParams(Object.fromEntries(Object.entries(q).map(([k,v])=>[k,String(v)]))),{cache:'no-store',signal:AbortSignal.timeout(16000)});const d=await response.json();if(!response.ok||!d||Object.keys(q).some(k=>d[k]!==q[k])||!['ok','waiting'].includes(d.status)||!Array.isArray(d.rows))throw Error('annual unavailable');annualNextDocs130.set(key,{at:Date.now(),doc:d});}catch{annualNextDocs130.set(key,{at:Date.now(),doc:null});}finally{annualNextBusy130.delete(key);while(annualNextDocs130.size>35)annualNextDocs130.delete(annualNextDocs130.keys().next().value);requestPaint();}
+}
+function annualNextRows130(d,q){
+ const section=el('section',null,'annual-next-results130'),list=el('ol',null,'annual-ranking627');section.append(el('h3',q.year+'年｜'+(q.kind==='ad'?'ニコニ広告の確認済み観測増加':q.kind==='programGift'?'番組ギフト（贈呈時刻集計）':q.kind==='followers'?(q.mode==='increase'?'フォロワー年内観測差':'フォロワー年内最新保存人数'):q.kind==='received'?'Kick受領ギフト':'ギフト種別集計")));
+ const notes={ad:'年内に始点・終点を確認できた公式pt増加のみ。全期間の広告pt・年内未観測分は含めません。',programGift:'年内の保存された贈呈記録。番組全期間のギフト額とは別。',followers:q.mode==='increase'?'年内別日の最初・最後の保存実測差。年初人数の推定ではありません。':'年内の最終保存公式人数。現在値とは別。上位200名まで。',received:'公式Webhook保存分。Kicks・ギフトサブスクを別単位で表示。円換算なし。',giftTypes:q.platform==='nico'?'年内の保存贈呈明細、販売定価とは別。':'公式Webhook受信分の種別集計、単位は混ぜません。'};
+ section.append(el('p',notes[q.kind]+' ／ 取得分のみ・全件網羅ではありません。','muted'));
+ if(d.status!=='ok'||!d.rows.length){section.append(el('p','この年の表示可能な記録は未取得です。0とは限りません。','annual-state627'));return section;}
+ const range=d.firstAt&&d.lastAt?' ／ 保存観測 '+annualJst627(d.firstAt)+' ～ '+annualJst627(d.lastAt):d.firstDay&&d.lastDay?' ／ 保存日 '+d.firstDay+' ～ '+d.lastDay:null;
+ section.append(el('small','集計 '+annualJst627(d.checkedAt)+(range||'')+(Number.isSafeInteger(d.total)?' ／ 保存された比較対象 '+fmt(d.total)+'件':'')+(Number.isSafeInteger(d.totalPoints)?' ／ 集計対象ギフト・広告pt '+fmt(d.totalPoints)+'pt':'')));
+ for(const [i,r] of d.rows.entries()){
+  const row=el('li'),who=el('div',null,'annual-who627'),score=el('div',null,'annual-points627');let url=null,id=null;
+  if(q.kind==='programGift')url='https://live.nicovideo.jp/watch/'+r.program;
+  else if(r.owner&&/^(user|ch):[1-9]\d{0,14}$/.test(r.owner)){id=(r.owner.startsWith('user:')?'u':'c')+r.owner.split(':')[1];url=r.owner.startsWith('user:')?'https://www.nicovideo.jp/user/'+r.owner.slice(5):'https://ch.nicovideo.jp/ch'+r.owner.slice(3);}
+  else if(q.kind==='followers'&&q.platform==='nico'&&/^u[1-9]\d{0,14}$/.test(r.id||'')){id=r.id;url='https://www.nicovideo.jp/user/'+r.id.slice(1);}
+  else if(q.platform==='kick'&&/^[a-z0-9_-]{1,40}$/.test(r.slug||''))url='https://kick.com/'+r.slug;
+  const text=q.kind==='programGift'?r.title:q.kind==='giftTypes'&&q.platform==='kick'?(r.kind==='kicks'?'Kicksギフト':'ギフトサブスク'):r.name||r.id||r.owner||'名称未取得',name=el(url?'a':'strong',text);if(url){name.href=url;name.target='_blank';name.rel='noopener noreferrer';}who.append(name);
+  if(q.kind==='followers'){score.append(el('strong',q.mode==='increase'?(r.change>0?'+':'')+fmt(r.change)+'人':fmt(r.lastValue)+'人'),el('small','最初 '+fmt(r.firstValue)+' → 最新 '+fmt(r.lastValue)+'人'));who.append(el('small',annualJst627(r.firstAt)+' ～ '+annualJst627(r.lastAt)+' ／ '+fmt(r.days)+'観測日'));}
+  else if(q.kind==='ad'){score.append(el('strong',fmt(r.points)+'pt'),el('small',fmt(r.intervals)+'観測区間 ／ '+fmt(r.programCount)+'番組'));who.append(el('small',annualJst627(r.firstAt)+' ～ '+annualJst627(r.lastAt)));}
+  else if(q.kind==='programGift'){score.append(el('strong',fmt(r.points)+'pt'),el('small',fmt(r.receiptCount)+'贈呈記録'));who.append(el('small',(r.name||'配信者未取得')+' ／ '+(r.crossYearStart===true?'年跨ぎ番組・開始 '+annualJst627(r.startedAt):r.startedAt?'開始 '+annualJst627(r.startedAt):'開始日時未取得')+' ／ 年内贈呈 '+annualJst627(r.firstAt)+' ～ '+annualJst627(r.lastAt)));}
+  else if(q.platform==='nico'){score.append(el('strong',fmt(q.mode==='count'?r.count:r.points)+(q.mode==='count'?'回':'pt')),el('small',fmt(r.points)+'pt ／ '+fmt(r.count)+'回'));who.append(el('small',fmt(r.creatorCount)+'確認済受取者 ／ '+fmt(r.programCount)+'番組'));}
+  else {score.append(el('strong',fmt(r.amount)+' '+r.unit),el('small',fmt(r.count)+'受信記録'));who.append(el('small','保存日 '+r.firstDay+' ～ '+r.lastDay));}
+  row.append(el('b',Number.isSafeInteger(r.rank)?r.rank+'位':'種別','annual-rank627'),who,score);list.append(row);
+ }
+ section.append(list);return section;
+}
 function paintAnnualNextPrep(p,m,now=Date.now()){
  const title=by('title'),main=title?.closest('main');if(!main)return;
  let bar=by('annualNextPrep');if(!bar){bar=el('section',null,'annual-next-prep');bar.id='annualNextPrep';bar.style.cssText='display:grid;gap:5px;margin:8px 0;padding:9px;border:1px solid var(--line,#b9d2e8);border-radius:7px;background:var(--pale,#eef6ff);overflow-wrap:anywhere';const heading=title.closest('.heading');if(heading&&heading.parentElement===main)heading.after(bar);else if(title.parentElement===main)title.after(bar);else main.prepend(bar);}
  const description=annualNextPrepSpec(p,m);bar.hidden=!description;if(!description){bar.style.display='none';return;}bar.style.display='grid';
- const current=annualNextYear(now),key=p+'|'+m,chosen=annualNextPrepState.get(key),year=Number.isSafeInteger(chosen)&&chosen<=current&&chosen>=current-1?chosen:current,sig=JSON.stringify([key,year,current]);if(bar.dataset.sig===sig)return;bar.dataset.sig=sig;
- const ctrl=el('div');ctrl.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap';const label=el('label','予定の集計年（JST）'),select=el('select');select.id='annualNextPrepYear';label.htmlFor=select.id;select.setAttribute('aria-label','準備中の年別集計年（日本時間）');for(const y of [current,current-1])select.append(new Option(y+'年（1月〜12月）',String(y)));select.value=String(year);select.onchange=()=>{annualNextPrepState.set(key,Number(select.value));paintAnnualNextPrep(p,m,Date.now());};ctrl.append(label,select,el('strong','年別集計準備中'));
- bar.replaceChildren(ctrl,el('small',year+'年の年別集計はまだ接続されていません。下の表示は年別ではなく「'+description+'」です。既存データは閲覧できます。'));
+ const current=annualNextYear(now),key=p+'|'+m,shared=p==='nico'&&m==='overview',chosen=shared?activeYear627(now):annualNextPrepState.get(key),year=chosen==='all'?'all':Number.isSafeInteger(chosen)&&chosen<=current&&chosen>=2007?chosen:current;
+ const kind=annualNextKind130(p,m),mode=kind?(annualNextMode130.get(key)||kind[1][0][0]):null,page=annualNextPage130.get(key)||1,q=kind&&year!=='all'?{platform:p,kind:kind[0],mode,year,page}:null;
+ if(q)void loadAnnualNext130(q,now);const doc=q?annualNextDocs130.get(annualNextKey130(q))?.doc:null,busy=q&&annualNextBusy130.has(annualNextKey130(q)),ready=doc?.featureReady===true;
+ const sig=JSON.stringify([key,year,current,mode,page,doc,busy]);if(bar.dataset.sig===sig)return;bar.dataset.sig=sig;
+ const ctrl=el('div');ctrl.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap';const label=el('label',ready?'集計年（JST）':'予定の集計年（JST）'),select=el('select');select.id='annualNextPrepYear';label.htmlFor=select.id;select.setAttribute('aria-label',ready?'年別集計年（日本時間）':'準備中の年別集計年（日本時間）');for(const y of [...new Set([current,current-1,...(year==='all'?[]:[year])])].sort((a,b)=>b-a))select.append(new Option(y+'年（1月〜12月）',String(y)));select.append(new Option('従来表示','all'));select.value=String(year);select.onchange=()=>{annualNextPrepState.set(key,select.value==='all'?'all':Number(select.value));annualNextPage130.set(key,1);paintAnnualNextPrep(p,m,Date.now());};if(shared)ctrl.append(el('strong',year+'年の広告観測（一覧の集計年と連動）'));else ctrl.append(label,select,el('strong',year==='all'?'従来表示':ready?'年別集計（保存観測）':'年別集計準備中'));
+ if(kind&&kind[1].length>1&&year!=='all'){const choice=el('select');choice.setAttribute('aria-label','年別ランキングの指標');for(const [k,v] of kind[1])choice.append(new Option(v,k));choice.value=mode;choice.onchange=()=>{annualNextMode130.set(key,choice.value);annualNextPage130.set(key,1);paintAnnualNextPrep(p,m,Date.now());};ctrl.append(choice);}
+ bar.replaceChildren(ctrl);
+ if(ready){bar.append(annualNextRows130(doc,q));const nav=el('div');if(page>1){const prev=el('button','前の100件');prev.onclick=()=>{annualNextPage130.set(key,page-1);paintAnnualNextPrep(p,m,Date.now());};nav.append(prev);}if(doc.nextPage){const next=el('button','次の100件');next.onclick=()=>{annualNextPage130.set(key,doc.nextPage);paintAnnualNextPrep(p,m,Date.now());};nav.append(next);}if(nav.children.length)bar.append(nav);}
+ else if(year!=='all')bar.append(el('small',year+'年の年別集計はまだ接続されていません'+(busy?'（自宅の対応状況を確認中）':'')+'。'));
+ bar.append(el('small','下の表示は年別ではなく「'+description+'」です。既存データは閲覧できます。'));
 }
+
 
 const paintSupportRankingCenter=(function supportRankingCenterFactory(){
  const labels={gift:'番組ギフト',giftUsage:'🎁総ギフト',ad:'番組ニコニ広告',revenue:'累計ギフト・収益',adTotal:'累計ニコニ広告',overview:'イベント・収益一覧'};
@@ -5673,7 +5719,7 @@ const paintSupportRankingCenter=(function supportRankingCenterFactory(){
    if(next===sig)return;sig=next;
    const open=new Map([...host.querySelectorAll('[data-annual-event627]')].map(n=>[n.dataset.annualEvent627,n.open]));
    host.replaceChildren(annualControls627(now,yearChoices),annualGiftBox627(selectedYear,d,now));
-   if(m==='overview'){host.append(annualEventBox627(selectedYear,yearlyEvents));const ad=el('section',null,'support-center-section');ad.append(el('h2',selectedYear+'年｜ニコニ広告ランキング'),el('p','年内の正確な広告獲得時刻を確認できないため、年別累計は未取得です。番組の全期間累計を年に配分していません。従来の全保存期間表示は集計年から選択できます。','muted'));host.append(ad);}
+   if(m==='overview'){host.append(annualEventBox627(selectedYear,yearlyEvents));const ad=el('section',null,'support-center-section');ad.append(el('h2',selectedYear+'年｜ニコニ広告ランキング'),el('p','年内の正確な広告獲得時刻に基づく年別累計は未取得です。年内確認済みの広告観測増加は上部の年別広告欄で表示します。番組の全期間累計を年に配分しません。従来の全保存期間表示は集計年から選択できます。','muted'));host.append(ad);}
    for(const n of host.querySelectorAll('[data-annual-event627]'))if(open.has(n.dataset.annualEvent627))n.open=open.get(n.dataset.annualEvent627);
    return;
   }
