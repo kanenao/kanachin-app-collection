@@ -2358,7 +2358,12 @@ function enhancedHomeFrames(d,now=Date.now()){
     const fresh=t=>Number.isFinite(t)&&t<=now+30000&&now-t<=180000;
     if(row.active10m===null&&num(r.activeEstimate)!==null&&fresh(r.activeEstimateAt)){row.activeEstimate=r.activeEstimate;row.activeEstimateAt=r.activeEstimateAt;row.activeEstimateMethod=text(r.activeEstimateMethod,160);row.activeEstimateSeconds=num(r.activeEstimateSeconds);row.activeEstimateConfidence=r.activeEstimateConfidence==="medium"?"medium":"low";}
     // Home updates rename the model. Check the value as the home dashboard does, not the name.
-    const cv=r.nicoConcurrentEstimate;if(fresh(cv?.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high)row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:text(cv.model,100),seconds:num(cv.seconds),samples:num(cv.samples),coverage:num(cv.coverage),initial:cv.initial===true,confidence:cv.confidence==="medium"?"medium":"low",method:text(cv.method,160)};
+    const cv=r.nicoConcurrentEstimate;if(fresh(cv?.at)&&[cv.low,cv.value,cv.high].every(v=>num(v)!==null)&&cv.low<=cv.value&&cv.value<=cv.high)row.nicoConcurrentEstimate={low:cv.low,value:cv.value,high:cv.high,at:cv.at,model:text(cv.model,100),seconds:num(cv.seconds),samples:num(cv.samples),coverage:num(cv.coverage),initial:cv.initial===true,confidence:["medium","high"].includes(cv.confidence)?cv.confidence:"low",method:text(cv.method,160)};
+    const trail=r.nicoAudienceTrail621,cv621=row.nicoConcurrentEstimate,start621=Date.parse(row.startedAt);
+    if(d.niconicoSource==='ニコニコ生放送・公式直接取得'&&!r.held&&!r.stale&&!r.rankObservationHeld?.visitors&&cv?.initial===false&&['medium','high'].includes(cv621?.confidence)&&Number.isSafeInteger(start621)&&trail?.start===start621&&trail.model===cv621.model&&/^[a-z0-9-]{1,64}$/.test(trail.model)&&Array.isArray(trail.points)&&trail.points.length>=1&&trail.points.length<=13){
+     let last=0,valid=true;for(const p of trail.points){if(!Array.isArray(p)||p.length!==3||!Number.isSafeInteger(p[0])||p[0]<=last||p[0]<start621||p[0]<cv621.at-720000||p[0]>cv621.at||num(p[1])===null||p[1]>1000000000||!['medium','high'].includes(p[2])){valid=false;break;}last=p[0];}
+     const end=trail.points.at(-1);if(valid&&end[0]===cv621.at&&end[1]===cv621.value)row.nicoAudienceTrail621={start:start621,model:trail.model,points:trail.points};
+    }
     const gy=r.nicoGiftIncomeEstimate;if(gy?.model==="hypothetical-40pct-v1"&&fresh(gy.at)&&num(gy.points)!==null)row.nicoGiftIncomeEstimate={points:gy.points,jpy:Math.round(gy.points*.4),at:gy.at,model:gy.model};
    }
    if(type==="kick"){
