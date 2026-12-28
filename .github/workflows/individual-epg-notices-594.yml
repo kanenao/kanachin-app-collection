@@ -1,0 +1,28 @@
+name: Individual creator and EPG notices 594
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/creator.html'
+      - 'worker.js'
+      - 'tests/individual-epg-notices-594.cjs'
+      - '.github/workflows/individual-epg-notices-594.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/creator.html'
+      - 'worker.js'
+      - 'tests/individual-epg-notices-594.cjs'
+      - '.github/workflows/individual-epg-notices-594.yml'
+jobs:
+  notices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/individual-epg-notices-594.cjs
