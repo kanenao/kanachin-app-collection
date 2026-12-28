@@ -105,9 +105,11 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
  assert.equal(identity({userId:'36867326',channelId:'123'}),'');
  assert.equal(identity({userId:'36867326',profileUrl:'https://www.nicovideo.jp/user/2000'}),'');
  const activeStart=worker.indexOf('const officialActiveSeeds266='),activeEnd=worker.indexOf('// An individual campaign',activeStart);
- const active=vm.runInNewContext(worker.slice(activeStart,activeEnd)+';({key:activeRankKey266,page:activeRankPage266})',{URL,Date,clean:(v,n)=>v.slice(0,n)});
+ const active=vm.runInNewContext(worker.slice(activeStart,activeEnd)+';({key:activeRankKey266,page:activeRankPage266,bottle:bottleFallback580})',{URL,Date,clean:(v,n)=>v.slice(0,n)});
  const currentCard={source:'ニコニコ公式イベント一覧',period:'active',url:'https://blog.nicovideo.jp/niconews/16422'};
  assert.equal(active.key(currentCard),'202612-giftevent-ccvtuber');assert.equal(active.key({...currentCard,period:'ended'}),null);
+ const bottleStart=Date.parse("2026-12-28T12:00:00+09:00"),bottleEnd=Date.parse("2027-01-12T00:00:00+09:00");
+ assert.equal(active.bottle(bottleStart-1),null);assert.equal(active.bottle(bottleEnd),null);assert.equal(active.bottle(bottleStart).period,'active');assert.equal(active.bottle(bottleEnd-1).end,bottleEnd);assert.equal(active.key(active.bottle(bottleStart)),'202612-giftevent-bottle');assert.equal(active.key({...active.bottle(bottleStart),period:'ended'}),null);
  const newCard={...currentCard,url:'https://blog.nicovideo.jp/niconews/999999'};
  assert.equal(active.key(newCard,'<script src="https://audition.nicovideo.jp/web-components/entries/ranking.js?key=202612-giftevent-future&amp;max_item_size=24"></script>'),'202612-giftevent-future');
  const rank=active.page({meta:{status:200},data:{total_count:2,entry_items:[{item_type:'user',status:'enable',item_id:'123456',rank:1,total_score:25000,name:'実測',thumbnail_url:'https://img.nicoprofile.nimg.jp/usericon/12/123456.jpg?12345'},{item_type:'user',status:'enable',item_id:'123457',rank:2,total_score:0,name:'ゼロ'}]}});
@@ -313,6 +315,9 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await page.locator('#aiOverview380 #extraPanel').count(),0);
    assert.equal(await page.locator('#rankingRightRail384 #extraPanel:visible').count(),1);
    assert.equal(await page.locator('#extraRows [data-active-gift]').count(),2);
+   for(const phase of ['entry','upcoming','ended','unknown']){const phaseBoard=page.locator('#extraRows [data-event-phase390="'+phase+'"]');assert.equal(await phaseBoard.count(),1);assert.equal(await phaseBoard.locator(':scope > .history-scroll393').count(),1);assert.equal(await phaseBoard.locator(':scope > .history-scroll393').evaluate(n=>getComputedStyle(n).overflowY),'auto');assert.equal(await phaseBoard.locator('[data-active-support]').count(),0);}
+   assert.equal(await page.locator('#currentEvents393 .history-scroll393').count(),0);
+   assert.equal(await page.locator('#otherEvents393 .history-scroll393').count(),4);
    const adLive=page.locator('#bulletinLanes [data-bulletin-type="nicoAd"] .bulletin-entry');await adLive.waitFor();assert.match(await adLive.innerText(),/500 pt/);assert.match(await adLive.innerText(),/100 pt/);
 
    assert.equal(await page.locator('#extraHeading').innerText(),'ニコニコ｜公式イベント・累計支援ランキング');
