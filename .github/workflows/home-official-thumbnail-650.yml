@@ -1,0 +1,42 @@
+name: Home official thumbnail scheduler 650
+on:
+  pull_request:
+    paths:
+      - 'live-ranking-updates/validation/build-official-thumbnail-650.cjs'
+      - 'tests/home-official-thumbnail-650.cjs'
+      - '.github/workflows/home-official-thumbnail-650.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'live-ranking-updates/validation/build-official-thumbnail-650.cjs'
+      - 'tests/home-official-thumbnail-650.cjs'
+      - '.github/workflows/home-official-thumbnail-650.yml'
+permissions:
+  contents: read
+jobs:
+  original-updater:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Build and test nonpublished 1.0.x fixture
+        shell: bash
+        run: |
+          node live-ranking-updates/validation/build-official-thumbnail-650.cjs live-ranking-updates/v1.0.0.json test-only650.json 1.0.1
+          node -e "const fs=require('fs');fs.writeFileSync('base650.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base650.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base650.zip' -DestinationPath '.' -Force"; else unzip -q base650.zip; fi
+          node <<'NODE'
+          const fs=require('fs'),path=require('path'),crypto=require('crypto');
+          const root=path.resolve('live-ranking-server-v0.4.7'),u=require(root+'/updater.cjs');
+          const raw=fs.readFileSync('test-only650.json'),m={version:'1.0.1',sha256:crypto.createHash('sha256').update(raw).digest('hex')},dir=u.codeDir(root,m.version);
+          fs.mkdirSync(dir,{recursive:true});for(const [k,s] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(dir,k),s);
+          u.testFiles(dir);
+          NODE
+          node tests/home-official-thumbnail-650.cjs live-ranking-server-v0.4.7/.updates/v1.0.1
