@@ -108,6 +108,24 @@ export function legacyTeamReference538(r,fetchedAt,now=Date.now()){
 }
 // Public official member card links checked 2026-12-28 JST. These are only candidates until both platform profiles confirm the same X account.
 const CROSS_CANDIDATES_SEED552={asukkers:{checkedAt:1798395330000,items:[{"nicoId":"11908507","kickSlug":"himawari_sunflower","x":"himawari2570"},{"nicoId":"126140623","kickSlug":"komako2525","x":"mogmogsinaikoma"},{"nicoId":"137350430","kickSlug":"karuki","x":"kartki1113"},{"nicoId":"96058168","kickSlug":"robert2525","x":"ltvzwiv6ibwymn7"}]},yukickers:{checkedAt:1798395840000,items:[{nicoId:"61407180",kickSlug:"toromi2525",x:"toromin2525"},{nicoId:"387778",kickSlug:"muramako",x:"muramako_2525"}]}};
+
+// Provided team site, not an independently verified operator or confirmed membership.
+// Only published exact Kick profile links with explicit channel ID. No hidden or pending members.
+const PROVIDED_URL573='https://killakers-77v.pages.dev/members.html',PROVIDED_DATA573='https://killakers-77v.pages.dev/data/members.json';
+export function parseProvidedKillakers573(raw){
+ try{const data=JSON.parse(raw);if(!Array.isArray(data)||data.length>100)return null;const seen=new Set(),channels=new Set(),rows=[];
+ for(const x of data){if(x?.hidden===true||!slug(x?.username)||x.username!==slug(x.username)||/[_-]pending$/i.test(x.username)||x.kickUrl!=='https://kick.com/'+x.username||!Number.isSafeInteger(x.channelId)||x.channelId<=0)continue;const tier=String(x.tier);if(!['1','2','president','LEGEND','KAMIKAZE','JRC','HEAVENS'].includes(tier)||seen.has(x.username)||channels.has(x.channelId))return null;seen.add(x.username);channels.add(x.channelId);rows.push({slug:x.username,channelId:String(x.channelId),tier});}
+ return rows.length>=3?rows:null;}catch{return null;}
+}
+const PROVIDED_SEED573={checkedAt:1798459951984,rows:[{"slug":"muratamasakazu","channelId":"95935816","tier":"KAMIKAZE"},{"slug":"nachisama","channelId":"117518861","tier":"KAMIKAZE"},{"slug":"shiki444","channelId":"79057933","tier":"1"},{"slug":"gongman86","channelId":"88299279","tier":"1"},{"slug":"konkumi0913","channelId":"106222524","tier":"HEAVENS"},{"slug":"sorakurumi0605","channelId":"131574766","tier":"LEGEND"},{"slug":"zekishin","channelId":"78186685","tier":"JRC"},{"slug":"hmdhrys","channelId":"56957676","tier":"2"},{"slug":"cocodia888","channelId":"101560799","tier":"1"},{"slug":"reikosama","channelId":"94361728","tier":"president"},{"slug":"porupon","channelId":"58050409","tier":"1"},{"slug":"yamamotoyuria","channelId":"96769227","tier":"KAMIKAZE"},{"slug":"zvq_nyaco","channelId":"96740421","tier":"HEAVENS"},{"slug":"mygero","channelId":"10740797","tier":"KAMIKAZE"},{"slug":"uritafuufu","channelId":"91204450","tier":"JRC"},{"slug":"kiraki-sho","channelId":"59827854","tier":"2"},{"slug":"taniku700","channelId":"55734337","tier":"1"},{"slug":"tsurunoshin0112","channelId":"128693836","tier":"KAMIKAZE"},{"slug":"seochang","channelId":"58838988","tier":"1"},{"slug":"udoncahannel","channelId":"56843524","tier":"JRC"},{"slug":"re-there","channelId":"137355849","tier":"2"},{"slug":"maonyan_official","channelId":"57102166","tier":"JRC"},{"slug":"bari-kuson1-31","channelId":"122990616","tier":"KAMIKAZE"},{"slug":"momochu2525","channelId":"144773462","tier":"KAMIKAZE"}]};
+let providedPending573=null;
+async function providedRoster573(origin,{read,cache,json,now}){
+ const key=new Request(origin+'/__cache/provided-killakers-573'),valid=x=>x&&Number.isSafeInteger(x.checkedAt)&&x.checkedAt<=now&&now-x.checkedAt<WEEK&&Array.isArray(x.rows)&&x.rows.length>=3&&x.rows.length<=80;
+ let old;try{const h=await cache.match(key);if(h)old=await h.json();}catch{}if(valid(old)&&old.checkedAt>=PROVIDED_SEED573.checkedAt)return old;
+ if(valid(PROVIDED_SEED573))return PROVIDED_SEED573;if(old?.retryAt>now)return null;if(providedPending573)return providedPending573;
+ providedPending573=(async()=>{try{const html=await read(PROVIDED_URL573,{headers:{accept:'text/html'}},200000);if(!/<title>MEMBERS \| 神聖キラッカーズ<\/title>/i.test(html)||!html.includes('https://killakers-77v.pages.dev/members.html')||!html.includes('js/pages/members.js'))throw Error('source');const rows=parseProvidedKillakers573(await read(PROVIDED_DATA573,{headers:{accept:'application/json'}},300000));if(!rows)throw Error('roster');const doc={checkedAt:now,rows};await cache.put(key,json(doc,200,'public,max-age=604800')).catch(()=>{});return doc;}catch{await cache.put(key,json({retryAt:now+3600000},200,'public,max-age=3600')).catch(()=>{});return null;}finally{providedPending573=null;}})();return providedPending573;
+}
+
 const pending=new Map();
 export async function teamRosterResponse(request,{read,cache,json,now=Date.now(),crossOnly552=false}){
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
@@ -133,5 +151,5 @@ export async function teamRosterResponse(request,{read,cache,json,now=Date.now()
   pending.set(kind,promise);return promise;
  }
  const result=await Promise.all((crossOnly552?Object.keys(CROSS_CANDIDATES_SEED552):Object.keys(TEAM_SOURCES)).map(async kind=>{const data=await one(kind);return data?{kind,source:TEAM_SOURCES[kind].url,checkedAt:data.checkedAt,teams:data.teams,...(crossOnly552?{crossCandidates552:data.crossCandidates552||[],crossCheckedAt552:data.crossCheckedAt552||0}:{})}:null;}));
- return json({status:result.every(Boolean)?'ok':result.some(Boolean)?'partial':'unavailable',sources:result.filter(Boolean)},200,'public, max-age=300');
+ const provided=crossOnly552?null:await providedRoster573(origin,{read,cache,json,now});return json({status:result.every(Boolean)?'ok':result.some(Boolean)?'partial':'unavailable',sources:result.filter(Boolean),...(!crossOnly552?{provided573:provided?{kind:'killakers',source:PROVIDED_URL573,operatorVerified:false,...provided}:null}:{})},200,'public, max-age=300');
 }
