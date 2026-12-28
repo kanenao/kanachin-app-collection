@@ -1,0 +1,27 @@
+name: National JMA weather header 634
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/national-weather-634.mjs'
+      - 'tests/national-weather-634.cjs'
+      - '.github/workflows/national-weather-634.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/national-weather-634.mjs'
+      - 'tests/national-weather-634.cjs'
+      - '.github/workflows/national-weather-634.yml'
+jobs:
+  weather:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/weather634 playwright@1.56.1
+      - run: /tmp/weather634/node_modules/.bin/playwright install --with-deps chromium
+      - run: node --check worker.js
+      - run: NODE_PATH=/tmp/weather634/node_modules node tests/national-weather-634.cjs
