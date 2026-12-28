@@ -6,7 +6,7 @@ assert(worker.includes('url.pathname==="/rankings/next/combined"')&&worker.inclu
 const script=pageSource.match(/<script>([\s\S]*?)<\/script>/)[1],model=script.slice(0,script.indexOf('const nameOf='));
 const {compareMix,mixHistory591}=new Function(model+'return {compareMix,mixHistory591}')();
 const now=Date.now();
-function frame(p,nums,act,at=now){return {status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:nums.map((v,i)=>({id:p==='nico'?'lv'+(100000+i):'kick'+i,name:p+'配信者'+i,title:'テスト番組',thumbnail:p==='nico'?'https://listing-thumbnail.live.nicovideo.jp/test.jpg':'https://web.kick.com/test.jpg',publicProfile:{avatar:p==='nico'?'https://img.nicoprofile.nimg.jp/test.jpg':'https://files.kick.com/test.jpg'},startedAt:now-1200000,nicoConcurrentEstimate:{value:v,at,model:'arrival-cohort-survival-v3',confidence:'medium',initial:false},viewers:v,viewerObservationVerified287:true,viewerObservedAt287:at,activitySampleEnd:at/1000,active10m:act[i],activeWindowSeconds:600,activeSampledAt:at,activeUsers:act[i],activePartial:false}))};}
+function frame(p,nums,act,at=now){return {status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:nums.map((v,i)=>({id:p==='nico'?'lv'+(100000+i):'kick'+i,name:p+'配信者'+i,title:'テスト番組',thumbnail:p==='nico'?'https://listing-thumbnail.live.nicovideo.jp/test.jpg':'https://web.kick.com/test.jpg',publicProfile:{avatar:p==='nico'?'https://img.nicoprofile.nimg.jp/test.jpg':'https://files.kick.com/test.jpg'},startedAt:now-1200000,nicoConcurrentEstimate:{value:v,at,model:'arrival-cohort-survival-v3',confidence:'medium',initial:false},viewers:v,viewerObservationVerified287:true,viewerObservedAt287:at,viewerBroadcasterId288:1000+i,activitySampleEnd:at/1000,active10m:act[i],activeWindowSeconds:600,activeSampledAt:at,activeUsers:act[i],activePartial:false}))};}
 const frames={nico:frame('nico',[10,20,30,40,50],[1,2,3,4,5]),kick:frame('kick',[1000,2000,3000,4000,5000],[2,4,6,8,10])};
 let out=compareMix(frames,'all',now);assert.equal(out.ranked.length,10);assert.deepEqual(out.ranked.map(x=>x.rank),[1,1,3,3,5,5,7,7,9,9]);assert.equal(out.ranked[0].score,100);assert.equal(out.ranked.at(-1).score,0);
 let altered=structuredClone(frames);altered.kick.entries[4].activePartial=true;assert.equal(compareMix(altered,'all',now).ranked.length,0);assert.equal(compareMix(altered,'aud',now).ranked.length,10);
@@ -27,6 +27,17 @@ out=compareMix(latest,'growth10',now,hist);assert.equal(out.ranked.length,10);as
 out=compareMix(latest,'all3',now,hist);assert.equal(out.ranked.length,10);assert.deepEqual(out.weights,[40,35,25]);assert.equal(out.ranked[0].score,100);assert.equal(out.ranked[0].rank,1);
 let fail=structuredClone(latest);fail.kick.entries[0].viewerObservedAt287=now-1000;hist.ingest(fail,now);assert.equal(compareMix(fail,'growth5',now,hist).ranked.length,0,'retrograde observation resets the affected slot');
 hist.clear();hist.ingest(latest,now);assert.equal(compareMix(latest,'growth5',now,hist).ranked.length,0,'new visit/reconnect cannot invent history');
+const seeded=mixHistory591();seeded.ingest(latest,now);
+const archive={status:'ok',observedAt:now,tracks:latest.kick.entries.map((r,i)=>({id:r.id,start:r.startedAt,broadcaster:r.viewerBroadcasterId288,points:Array.from({length:11},(_,j)=>[now-600000+j*60000,j===10?r.viewers:r.viewers-100+10*j])}))};
+seeded.seedKick(latest.kick,archive,now);out=compareMix(latest,'aud',now,seeded);
+assert.equal(out.stats.kick.growth5,5);assert.equal(out.stats.kick.growth10,5);assert.equal(out.stats.nico.growth5,0);assert(out.ranked.filter(x=>x.p==='kick').every(x=>x.g5.saved&&x.g10.saved));
+assert.equal(compareMix(latest,'growth5',now,seeded).ranked.length,0,'do not mix an uncovered Nico group');
+for(const alter of [x=>x.tracks[0].start++,x=>x.tracks[0].broadcaster++,x=>x.tracks[0].points.pop()&&x.tracks[0].points.push([now,999]),x=>x.tracks[0].points.splice(4,5),x=>x.tracks.push(x.tracks[0]),x=>x.observedAt-=181000]){
+ const other=mixHistory591();other.ingest(latest,now);const raw=structuredClone(archive);alter(raw);other.seedKick(latest.kick,raw,now);assert.equal(compareMix(latest,'aud',now,other).ranked.find(x=>x.r.id==='kick0').growth10,null);
+}
+altered=structuredClone(frames);const k=altered.kick.entries[0],n=altered.nico.entries[0];k.activePartial=true;k.chatSubscriptionVerified=true;k.webhookActiveWindowSeconds=600;k.webhookActiveSeconds=600;k.webhookActiveReceived=11;k.webhookChatSampledAt=now;n.active10m=null;n.activeEstimate=7;n.activeEstimateAt=now;n.activeEstimateSeconds=600;
+out=compareMix(altered,'aud',now);assert.equal(out.stats.kick.referenceAct,1);assert.equal(out.stats.nico.referenceAct,1);assert.equal(out.ranked.find(x=>x.r.id==='kick0').act,null);assert.equal(out.ranked.find(x=>x.r.id==='kick0').referenceAct.value,11);assert.equal(compareMix(altered,'all',now).ranked.length,0);
+k.webhookChatSampledAt=now-46000;assert.equal(compareMix(altered,'aud',now).stats.kick.referenceAct,0);
 const hold=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=series(at,i/5);if(i===3)f.nico.entries[0].nicoConcurrentEstimate.initial=true;hold.ingest(f,at);}
 assert.equal(compareMix(latest,'growth5',now,hold).ranked.length,0,'low-quality observation breaks continuity');
 const gap=mixHistory591();gap.ingest(series(now-300000,0),now-300000);gap.ingest(latest,now);assert.equal(compareMix(latest,'growth5',now,gap).ranked.length,0,'discontinuous observation is not a trend');
@@ -34,12 +45,12 @@ const zero=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=se
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{for(const width of [1480,390,320]){
-  const page=await browser.newPage({viewport:{width,height:900}});let hits=0;
-  await page.route('**/*',route=>{if(!route.request().url().startsWith('https://fixture.test/'))return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/qioAAAAASUVORK5CYII=','base64')});if(route.request().url().endsWith('/api/home-ranking-data')){hits++;return route.fulfill({json:{status:'ok',frames}});}return route.fulfill({contentType:'text/html',body:pageSource});});
+  const page=await browser.newPage({viewport:{width,height:900}});let hits=0,historyHits=0;
+  await page.route('**/*',route=>{if(!route.request().url().startsWith('https://fixture.test/'))return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/qioAAAAASUVORK5CYII=','base64')});if(route.request().url().endsWith('/api/home-ranking-data')){hits++;return route.fulfill({json:{status:'ok',frames}});}if(route.request().url().endsWith('/api/kick-viewer-observations')){historyHits++;return route.fulfill({json:{status:'ok',observedAt:now,tracks:frames.kick.entries.map(r=>({id:r.id,start:r.startedAt,broadcaster:r.viewerBroadcasterId288,points:Array.from({length:11},(_,j)=>[now-600000+j*60000,r.viewers])}))}});}return route.fulfill({contentType:'text/html',body:pageSource});});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('https://fixture.test/rankings/next/combined');
   await page.locator('#ranked li').first().waitFor();
-  assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);assert.equal(await page.getByRole('button',{name:'視聴規模'}).getAttribute('aria-pressed'),'true');
+  await page.getByText('自宅保存観測',{exact:false}).first().waitFor();assert.equal(historyHits,1);assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);assert.equal(await page.getByRole('button',{name:'視聴規模'}).getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:'総合（50:50）'}).click();assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);
   assert.equal(await page.locator('main .services').getByText('ニコニコ生放送',{exact:true}).count(),1);
   assert.equal(await page.locator('.ranking-masthead .brand-service').count(),2);assert.equal(await page.locator('aside.combined-nav584').count(),1);assert.equal(await page.locator('#sideTop584 li').count(),10);assert.equal(await page.locator('#ranked li .thumb img').count(),10);assert.equal(await page.locator('#ranked li .account-icon img').count(),10);assert.equal(await page.locator('#ranked .podium-badge').count(),4);
