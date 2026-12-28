@@ -1,0 +1,24 @@
+name: Ranking JST clock 631
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'tests/ranking-clock-631.cjs'
+      - '.github/workflows/ranking-clock-631.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'tests/ranking-clock-631.cjs'
+      - '.github/workflows/ranking-clock-631.yml'
+jobs:
+  clock:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/clock631 playwright@1.56.1
+      - run: /tmp/clock631/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/clock631/node_modules node tests/ranking-clock-631.cjs
