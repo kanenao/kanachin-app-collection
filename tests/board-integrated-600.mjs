@@ -6,14 +6,15 @@ import cp from 'node:child_process';
 import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
 import {boardApi600} from '../rankings/board-relay-600.mjs';
+import {boardDeployment643} from '../rankings/board-deployment-643.mjs';
 const require=createRequire(import.meta.url),{embedBoard600}=require('../tools/embed-board-home-600.cjs');
-const source=process.env.BOARD600_BASE||'live-ranking-updates/v1.0.0.json',baseDir=path.resolve(process.env.BOARD600_ORIGINAL||'live-ranking-server-v0.4.7');
+const exact=process.env.BOARD600_EXACT||null,source=process.env.BOARD600_BASE||'live-ranking-updates/v1.0.0.json',baseDir=path.resolve(process.env.BOARD600_ORIGINAL||'live-ranking-server-v0.4.7');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'board-integrated-')),root=path.join(tmp,'base'),data=path.join(tmp,'data');
 fs.cpSync(baseDir,root,{recursive:true,filter:p=>!p.split(path.sep).includes('.updates')});
-const u=require(path.join(root,'updater.cjs')),original=JSON.parse(fs.readFileSync(source,'utf8')),next=embedBoard600(original,fs.readFileSync('rankings/board-home-600.cjs','utf8'));
+const u=require(path.join(root,'updater.cjs')),originalRaw=fs.readFileSync(source),original=JSON.parse(originalRaw),boardSource=fs.readFileSync('rankings/board-home-600.cjs','utf8'),next=exact?JSON.parse(fs.readFileSync(exact,'utf8')):embedBoard600(original,boardSource);if(exact){const {buildBoard643}=require('../tools/build-board-643.cjs');assert.equal(fs.readFileSync(exact,'utf8'),buildBoard643(originalRaw,boardSource),'published candidate exact reproducibility');assert.equal(next.version,'1.2.0')}
 assert.deepEqual(Object.keys(next.files),Object.keys(original.files));
-for(const k of Object.keys(next.files))if(k!=='live-stats.cjs')assert.equal(next.files[k],original.files[k]);
-const raw=Buffer.from(JSON.stringify(next)+'\n'),m={version:next.version,sha256:crypto.createHash('sha256').update(raw).digest('hex')},stage=u.codeDir(root,m.version);
+for(const k of Object.keys(next.files))if(k!=='live-stats.cjs')assert.equal(next.files[k],exact?original.files[k].replaceAll('1.1.0','1.2.0'):original.files[k]);
+const raw=exact?fs.readFileSync(exact):Buffer.from(JSON.stringify(next)+'\n'),m={version:next.version,sha256:crypto.createHash('sha256').update(raw).digest('hex')},stage=u.codeDir(root,m.version);
 fs.mkdirSync(stage,{recursive:true});fs.mkdirSync(data,{recursive:true});for(const [k,v] of Object.entries(u.unpack(raw,m)))fs.writeFileSync(path.join(stage,k),v);u.testFiles(stage);
 const secret='offline-test-board-link-key-not-real-secret',port=Number(process.env.BOARD600_PORT||31529),local='http://127.0.0.1:'+port,origin='https://board.test';
 let app;
@@ -27,8 +28,9 @@ async function start(enabled){
 async function stop(){if(!app)return;if(app.exitCode==null){app.kill();await new Promise(r=>app.once('close',r))}app=null;}
 let admin=false;
 const cfg={enabled:true,homeOrigin:'https://home.test',secret,adminAuthorized:async()=>admin,fetcher:(_url,opt)=>fetch(local+'/api/internal/board-v1',opt)};
-const get=(p,headers={})=>boardApi600(new Request(origin+'/api/board/'+p,{headers}),cfg);
-const post=(p,v,headers)=>boardApi600(new Request(origin+'/api/board/'+p,{method:'POST',headers:{'content-type':'application/json','origin':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.3',...headers},body:JSON.stringify(v)}),cfg);
+const route=(request)=>exact?boardDeployment643(request,{env:{BOARD_ENABLED:'1',BOARD_HOME_LINK_SECRET:secret,KICK_ADMIN_PASSWORD:'offline-admin-password'},adminReady:true,homeOrigin:cfg.homeOrigin,adminAuthorized:cfg.adminAuthorized,fetcher:cfg.fetcher}):boardApi600(request,cfg);
+const get=(p,headers={})=>route(new Request(origin+'/api/board/'+p,{headers}),cfg);
+const post=(p,v,headers)=>route(new Request(origin+'/api/board/'+p,{method:'POST',headers:{'content-type':'application/json','origin':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.3',...headers},body:JSON.stringify(v)}),cfg);
 try{
  await start(false);assert.equal((await get('health')).status,503);assert.ok(!fs.existsSync(path.join(data,'board-v1.sqlite')));await stop();
  await start(true);assert.equal((await get('health')).status,200);

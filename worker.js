@@ -1,3 +1,5 @@
+import boardHtml600 from "./rankings/board-600.html";
+import {boardDeployment643} from "./rankings/board-deployment-643.mjs";
 import {jmaEarthquakeResponse622} from "./rankings/jma-earthquake-622.mjs";
 import {legacyNotice622,legacyRedirect622} from "./rankings/legacy-retirement-622.mjs";
 import kickArchive496 from "./rankings/kick-program-archive-496.html";
@@ -3355,6 +3357,8 @@ async function publicViewerKickSession422(id,origin){
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
+ if(url.pathname==="/rankings/board"||url.pathname.startsWith("/rankings/board/")||url.pathname.startsWith("/api/board/")){const response=await boardDeployment643(request,{env,homeOrigin:HOME_RANKING_ORIGIN,html:boardHtml600,adminReady:adminSecretReady(env.KICK_ADMIN_PASSWORD),adminAuthorized:()=>kickAdminAuthorized(request,env)});if(response)return response;}
+
  if(url.pathname==="/api/live-reporter-agent"||url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
