@@ -7675,6 +7675,7 @@ function card(e,fresh){
  if(e.cancelled)title.append(node('span','取消','eq622-state'));
  info.append(title);
  if(!e.cancelled&&!e.conflict)info.append(node('p',(Number.isFinite(e.originAt)?'発生 '+time(e.originAt):Number.isFinite(e.detectedAt)?'揺れ検知 '+time(e.detectedAt):'発生時刻 未確認')+' ｜ '+(Number.isFinite(e.magnitude)?'M '+(Number.isInteger(e.magnitude)?e.magnitude.toFixed(1):String(e.magnitude)):'M 未確認'),'eq622-meta'));
+ if(!e.area&&!e.cancelled&&!e.conflict&&Array.isArray(e.feltAreas)&&e.feltAreas.length)info.append(node('p','最大震度を観測した地域：'+e.feltAreas.slice(0,4).join('、'),'eq622-meta'));
  if(e.cancelled||e.conflict)info.append(node('p','公表した数値は表示しません。気象庁の情報をご確認ください。','eq622-note'));
  else info.append(node('p',typeof e.tsunami==='string'&&e.tsunami?'気象庁付加文：'+e.tsunami:'津波に関する付加文は未確認（警報等は気象庁で確認）','eq622-note'));
  const meta=node('p',(typeof e.label==='string'?e.label:'公表地震情報')+' ｜ 発表 '+time(e.reportAt)+' ｜ ','eq622-meta'),link=node('a','公式電文');link.href=safeURL(e.url);link.target='_blank';link.rel='noopener noreferrer';meta.append(link);info.append(meta);item.append(badge,info);return item;
