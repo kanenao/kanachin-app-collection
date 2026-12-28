@@ -24,7 +24,8 @@ altered=structuredClone(frames);for(const p of ['nico','kick'])for(const r of al
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('https://fixture.test/rankings/next/combined');
   await page.locator('#ranked li').first().waitFor();
-  assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);
+  assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);assert.equal(await page.getByRole('button',{name:'視聴規模'}).getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'総合（50:50）'}).click();assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);
   assert.equal(await page.getByText('ニコニコ生放送',{exact:true}).count(),1);
   assert(await page.locator('#ranked li a[href^="https://kick.com/"]').count());
   assert(await page.locator('#ranked li a[href^="https://live.nicovideo.jp/"]').count());
