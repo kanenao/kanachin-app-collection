@@ -240,7 +240,7 @@ def support_window337(claim, parts, index):
     return next((part for part in candidates if grounded_part336(claim,part)), '')
 
 
-def ask336(model, schema, content, deadline, limit=42, image=None):
+def ask336(model, schema, content, deadline, limit=42, image=None, *, max_tokens=180):
     budget=(deadline-millis())/1000
     if budget<10:
         return None
@@ -249,7 +249,7 @@ def ask336(model, schema, content, deadline, limit=42, image=None):
         msg['images']=[base64.b64encode(image).decode()]
     try:
         response=post(OLLAMA,{'model':model,'stream':False,'format':{'type':'object','properties':schema,'required':list(schema)},
-                      'messages':[msg],'options':{'temperature':0,'num_predict':180}},timeout=min(limit,max(5,budget-5)))
+                      'messages':[msg],'options':{'temperature':0,'num_predict':max_tokens}},timeout=min(limit,max(5,budget-5)))
         data=json.loads(response['message']['content'])
         return data if isinstance(data,dict) else None
     except urllib.error.HTTPError as e:

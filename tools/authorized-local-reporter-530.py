@@ -65,6 +65,9 @@ def local_transcript(pcm,model_path):
     return ' '.join(output)[:1400],len(output)
 def comment_summary(path,start,end):
     rows=json.loads(path.read_text(encoding='utf-8'))
+    return comment_rows(rows,start,end)
+
+def comment_rows(rows,start,end):
     if not isinstance(rows,list) or len(rows)>1000:raise ValueError('コメントは1000件以下のJSON配列で指定してください')
     seen=set();times=[];counts={k:0 for k in PATTERNS}
     for row in rows:
