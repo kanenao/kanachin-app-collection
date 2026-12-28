@@ -1,0 +1,27 @@
+name: Nico official event isolated sections
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'worker.js'
+      - 'tests/nico-event-sections-580.cjs'
+      - '.github/workflows/nico-event-sections-580.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'worker.js'
+      - 'tests/nico-event-sections-580.cjs'
+      - '.github/workflows/nico-event-sections-580.yml'
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/nico-event-sections --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/nico-event-sections/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/nico-event-sections/node_modules node tests/nico-event-sections-580.cjs
