@@ -8,13 +8,13 @@ export function listenerGiftQuery375(u,now=Date.now()){
 }
 export function listenerGiftPublic375(data,q,now=Date.now()){
  const n=v=>Number.isSafeInteger(v)&&v>=0?v:null,stamp=v=>n(v)&&v<=now+30000?v:null;
- const wait=()=>({status:'unavailable',...q,complete:false,rows:[]});
+ const wait=()=>({status:'unavailable',...q,...(Number.isSafeInteger(q.year)?{featureReady:false}:{}),complete:false,rows:[]});
  if(!data||!['ok','waiting'].includes(data.status)||data.platform!==q.platform||data.days!==q.days||data.sort!==q.sort||(data.page??1)!==(q.page??1)||!Array.isArray(data.rows)||data.rows.length>100)return wait();
  const annual=Number.isSafeInteger(q.year),extra={};
  if(annual){
   const from=yearStart627(q.year),to=yearStart627(q.year+1),day=v=>Number.isSafeInteger(v)&&v>=from&&v<to&&(v+9*3600000)%86400000===0&&v<=now;
   if(!yearOK627(q.year,now)||data.year!==q.year||data.from!==from||data.to!==to||!stamp(data.checkedAt)||!stamp(data.through)||data.through<from||data.through>=to||data.detailsRetentionDays!==30||!Array.isArray(data.availableYears)||data.availableYears.length>2||new Set(data.availableYears).size!==data.availableYears.length||data.availableYears.some(y=>!yearOK627(y,now))||data.status==='ok'&&(!n(data.observedReceipts)||!n(data.observedListeners)||!day(data.firstObservedDay)||!day(data.lastObservedDay)||data.lastObservedDay<data.firstObservedDay||!data.availableYears.includes(q.year)||n(data.unknownNameReceipts)===null||data.unknownNameReceipts>data.observedReceipts)||data.status==='waiting'&&data.rows.length)return wait();
-  Object.assign(extra,{to,through:stamp(data.through),coverageFrom:stamp(data.coverageFrom),firstObservedDay:day(data.firstObservedDay)?data.firstObservedDay:null,lastObservedDay:day(data.lastObservedDay)?data.lastObservedDay:null,unknownNameReceipts:n(data.unknownNameReceipts),availableYears:data.availableYears.slice().sort((a,b)=>b-a),detailsRetentionDays:30});
+  Object.assign(extra,{featureReady:true,to,through:stamp(data.through),coverageFrom:stamp(data.coverageFrom),firstObservedDay:day(data.firstObservedDay)?data.firstObservedDay:null,lastObservedDay:day(data.lastObservedDay)?data.lastObservedDay:null,unknownNameReceipts:n(data.unknownNameReceipts),availableYears:data.availableYears.slice().sort((a,b)=>b-a),detailsRetentionDays:30});
  }
  const rows=[];
  for(const r of data.rows){
