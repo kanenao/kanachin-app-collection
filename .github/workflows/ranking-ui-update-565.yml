@@ -1,0 +1,21 @@
+name: Ranking web UI auto update regression
+on:
+  pull_request:
+    paths: ['worker.js','rankings/v23.html','rankings/ranking-ui-version-565.mjs','tests/ranking-ui-update-565.cjs','.github/workflows/ranking-ui-update-565.yml']
+  push:
+    branches: [main]
+    paths: ['worker.js','rankings/v23.html','rankings/ranking-ui-version-565.mjs','tests/ranking-ui-update-565.cjs','.github/workflows/ranking-ui-update-565.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/ranking-ui-565 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/ranking-ui-565/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/ranking-ui-565/node_modules node tests/ranking-ui-update-565.cjs
