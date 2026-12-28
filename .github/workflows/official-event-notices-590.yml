@@ -1,0 +1,26 @@
+name: Official event notices 590
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'worker.js'
+      - 'tests/official-event-notices-590.cjs'
+      - '.github/workflows/official-event-notices-590.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'worker.js'
+      - 'tests/official-event-notices-590.cjs'
+      - '.github/workflows/official-event-notices-590.yml'
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/official-event-notices-590.cjs
