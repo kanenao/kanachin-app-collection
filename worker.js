@@ -3314,11 +3314,12 @@ async function publicViewerNicoSession357(id,origin){
  if(!/^lv\d{5,15}$/.test(id))return null;
  const key=new Request(new URL('/__cache/viewer-public-session-451/'+id,origin));
  try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<30000)return d.session||null;}}catch{}
- let session=null;try{const detail=publicNicoDetail(await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),id),start=Date.parse(detail?.startedAt);
-  if(detail?.publicViewer&&Number.isSafeInteger(start)&&start>0&&start<=Date.now())session={p:'nico',id,start,title:detail.title,providerKind:detail.providerKind,music:detail.music===true};
+ let session=null,identity611=null;try{const detail=publicNicoDetail(await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),id),start=Date.parse(detail?.startedAt);
+  if(detail?.publicViewer&&Number.isSafeInteger(start)&&start>0&&start<=Date.now()){session={p:'nico',id,start,title:detail.title,providerKind:detail.providerKind,music:detail.music===true};if(detail.statisticsEndpoint)identity611={id,start,endpoint:detail.statisticsEndpoint,verifiedAt:Date.now()};}
  }catch{}
+ // Reuse a just-validated anonymous connection address within this request only. Do not cache it.
  try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=30'));}catch{}
- return session;
+ return identity611?{...session,nicoIdentity611:identity611}:session;
 }
 async function publicViewerKickSession422(id,origin){
  if(!/^[a-z0-9_-]{1,40}$/.test(id))return null;

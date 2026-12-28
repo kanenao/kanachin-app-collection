@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {viewerComments353} from '../rankings/viewer-comments-353.mjs';
 const now=Date.now(),start=now-100000,p='nico',id='lv123456',url='https://fixture.local/api/viewer-comments?platform=nico&id='+id+'&start='+start;
-let calls=0,lookups=0;const cache=new Map(),io={cache:{match:async r=>cache.get(r.url)?.clone(),put:async(r,v)=>cache.set(r.url,v.clone())},sessions:async()=>{lookups++;return [{p,id,start}]},comments:async s=>{calls++;assert.equal(s.start,start);return [{at:now-1000,body:'公開コメント',userId:'private'}, {at:now-900,body:'hello https://example.com test@example.com 090-1234-5678'}, {at:now-800,body:'公開コメント2'}, {at:now+1,body:'未来'}, {at:now-100000,body:'過去'}]}};
+let calls=0,lookups=0;const cache=new Map(),io={cache:{match:async r=>cache.get(r.url)?.clone(),put:async(r,v)=>cache.set(r.url,v.clone())},sessions:async()=>{lookups++;return [{p,id,start}]},comments:async s=>{calls++;assert.equal(s.start,start);return [{at:now-1000,body:'公開コメント',userId:'private'}, {at:now-900,body:'hello https://example.com test@example.com 090-1234-5678'}, {at:now-800,body:'公開コメント2'}, {at:now+60000,body:'未来'}, {at:now-100000,body:'過去'}]}};
 const r=await viewerComments353(new Request(url),io,now),d=await r.json();assert.equal(d.status,'ok');assert.equal(d.rows.length,3);assert.equal(d.rows[0].body,'公開コメント');assert.deepEqual(Object.keys(d.rows[0]),['at','body']);assert.doesNotMatch(JSON.stringify(d),/private|example.com|090-1234/);assert.equal(r.headers.get('Cache-Control'),'no-store');
 await viewerComments353(new Request(url),io,now+1000);assert.equal(calls,1);assert.equal(lookups,1);
 assert.equal((await viewerComments353(new Request(url.replace(String(start),String(start+1))),io,now)).status,404);
@@ -33,3 +33,24 @@ const selection={p:'kick',id:'testslug',start:liveStart,from:liveStart,to:reques
 const latest=await reportComments(selection,reportIO,{viewer:true});assert.equal(profiles,0);assert.equal(pages,1);assert.equal(latest.at(-1).body,'request in progress');assert.doesNotMatch(JSON.stringify(latest),/other room/);
 const stale=await reportComments({...selection,kickIdentity603:{...identity,verifiedAt:Date.now()-10000}},reportIO,{viewer:true});assert.equal(profiles,1);assert.equal(pages,2);assert.equal(stale.length,2);
 console.log('Kick viewer current one-page sample, strict room/session, fresh identity reuse, late arriving current comments PASS');
+
+// The official Nico watch page can be reused only in the same request after exact public-session verification.
+// Endpoint is never returned in the public viewer JSON.
+const nicoStart=Date.now()-600000,endpoint='https://live2.nicovideo.jp/wsapi/v2/watch/123456',nicoSession={p:'nico',id:'lv123456',start:nicoStart,from:nicoStart,to:Date.now(),nicoIdentity611:{id:'lv123456',start:nicoStart,endpoint,verifiedAt:Date.now()}};
+let watchPages611=0,connects611=0;
+const nicoIO={fetchBounded:async()=>{watchPages611++;return 'fixture';},publicNicoDetail:()=>({statisticsEndpoint:endpoint,startedAt:new Date(nicoStart).toISOString()}),nicoFetchNoRedirect:async e=>{connects611++;assert.equal(e,endpoint);throw Error('fixture stop');}};
+await assert.rejects(()=>reportComments(nicoSession,nicoIO,{viewer:true}),/fixture stop/);assert.equal(watchPages611,0);assert.equal(connects611,1);
+await assert.rejects(()=>reportComments({...nicoSession,nicoIdentity611:{...nicoSession.nicoIdentity611,verifiedAt:Date.now()-30001}},nicoIO,{viewer:true}),/fixture stop/);assert.equal(watchPages611,1);
+await assert.rejects(()=>reportComments({...nicoSession,nicoIdentity611:{...nicoSession.nicoIdentity611,endpoint:'https://example.com/wsapi/v2/watch/123456'}},nicoIO,{viewer:true}),/fixture stop/);assert.equal(watchPages611,2);
+const ephemeral=await(await viewerComments353(new Request(url.replace(String(start),'auto')),{...io2,lookup:async()=>({p,id,start,nicoIdentity611:{endpoint:'https://example.invalid/private',verifiedAt:now}})},now)).json();assert.equal(ephemeral.status,'ok');assert.doesNotMatch(JSON.stringify(ephemeral),/nicoIdentity611|example.invalid/);
+
+// NDGR latest available sample should return promptly instead of fetching retrospective pages to reach 30.
+const {readNicoSample}=await import('../rankings/report-comments.mjs'),enc=new TextEncoder(),fieldsMap=new Map();
+const pack=(pairs)=>{const bytes=new Uint8Array([fieldsMap.size+1]);fieldsMap.set(bytes,new Map(pairs));return bytes;};
+const currentAt=Math.floor(Date.now()/1000),from611=(currentAt-60)*1000,now611=(currentAt-1)*1000;
+const segment=pack([[1,pack([[1,BigInt(currentAt-20)]])],[2,pack([[1,BigInt(currentAt)]])],[3,enc.encode('https://msg.nicovideo.jp/current')]]);
+const entry=new Map([[1,segment]]),stamp611=pack([[1,BigInt(currentAt)]]),meta611=pack([[2,stamp611]]),raw611=pack([[1,pack([[1,enc.encode('現在のテストコメント')]])]]),chunk611=new Map([[1,meta611],[2,raw611]]);
+let views611=0,segmentReads611=0,back611=0;
+const sampleIO={activityFields:b=>fieldsMap.get(b),activityFeedUrl:s=>new URL(s),activityFrames:async function*(u){if(u.hostname==='view.nicovideo.jp'){views611++;yield entry;return;}segmentReads611++;yield chunk611;},activityBytes:async()=>{back611++;throw Error('not expected');}};
+const samples611=[];await readNicoSample(sampleIO,new URL('https://view.nicovideo.jp/feed'),new AbortController().signal,samples611,from611,now611,30,{viewer:true});assert.equal(samples611.length,1);assert.equal(samples611[0].at,currentAt*1000);assert.equal(views611,1);assert.equal(segmentReads611,1);assert.equal(back611,0);
+console.log('Nico viewer first sample: ephemeral exact endpoint, never expose it, latest current comment without retrospective fill PASS');

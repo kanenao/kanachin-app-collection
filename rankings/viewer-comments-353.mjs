@@ -19,7 +19,7 @@ export async function viewerComments353(request,io,now=Date.now()){
   if(!session||session.p!==p||session.id!==id||!Number.isSafeInteger(session.start)||session.start<=0||session.start>now||(!auto&&session.start!==start))return {...d,code:404,source:'現在の公開配信を確認できません'};
   d.start=session.start;
   const from=Math.max(session.start,now-90000),raw=await io.comments({...session,from,to:now});
-  const sampledTo=p==='kick'?Math.max(now,Date.now()):now;
+  const sampledTo=Math.max(now,Date.now());
   if(!Array.isArray(raw))throw Error('invalid comment sample');
   // Upstream reporting sample already strips links, contact details and mentions.
   // Revalidate and expose only a time and at most 64 characters of public text.
