@@ -1,0 +1,33 @@
+name: AI newsroom Windows package
+on:
+  pull_request:
+    paths: ['tools/dist/AI-Newsroom-600-Windows.zip','tools/build-newsroom-windows.py','.github/workflows/newsroom-windows-package.yml']
+  push:
+    branches: [main]
+    paths: ['tools/dist/AI-Newsroom-600-Windows.zip','tools/build-newsroom-windows.py','.github/workflows/newsroom-windows-package.yml']
+permissions:
+  contents: read
+jobs:
+  windows-package:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify and start extracted package without loading models
+        run: |
+          python -X utf8 tools/build-newsroom-windows.py --verify
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath tools/dist/AI-Newsroom-600-Windows.zip -DestinationPath extracted
+          python -X utf8 extracted/newsroom600.py --help
+      - name: Check ranking, preview, tab capture and audio with a synthetic browser stream
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'desk'
+          npm install --prefix $dir --no-audit --no-fund playwright@1.56.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NODE_PATH = Join-Path $dir 'node_modules'
+          & "$dir/node_modules/.bin/playwright.cmd" install chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/newsroom600-browser.mjs
