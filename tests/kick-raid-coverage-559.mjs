@@ -1,0 +1,17 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const html=fs.readFileSync('rankings/v23.html','utf8');
+const a=html.indexOf('function kickRouteCoverage559('),b=html.indexOf('const kickCommandHistory530=',a);
+const coverage=new Function(html.slice(a,b)+';return kickRouteCoverage559;')(),now=Date.now();
+const cmd={id:'a'.repeat(64),from:'caster',to:'target',kind:'raid',at:now-3600000,targetVerified:true,confirmed:false};
+const state={rows:new Map([[cmd.id,cmd],['bad',{...cmd,at:now-1,targetVerified:false}],['unknown',{...cmd,at:now-1,from:'',targetVerified:true}]]),checkedAt:now-1000,loaded:true};
+const received={id:'caster',chatSubscriptionVerified:true,webhookChatReceived:5,webhookChatWindowSeconds:30,webhookChatSampledAt:new Date(now-10000).toISOString()};
+assert.deepEqual(coverage(state,[received],now),{phase:'none',latest:cmd.at,check:state.checkedAt,monitored:1,total:1,received:1,sampleAt:now-10000});
+assert.equal(coverage({...state,rows:new Map([[cmd.id,{...cmd,at:now-1000}]])},[],now).phase,'recent');
+assert.equal(coverage({...state,checkedAt:0},[],now).phase,'old');assert.equal(coverage({...state,checkedAt:now-91000},[],now).phase,'old');assert.equal(coverage({...state,error:true},[],now).phase,'error');
+assert.equal(coverage({...state,busy:true},[],now).phase,'checking');assert.equal(coverage({...state,loaded:false},[],now).phase,'waiting');
+assert.equal(coverage(state,[{...received,webhookChatSampledAt:new Date(now-50000).toISOString()}],now).received,0);assert.equal(coverage(state,[{...received,webhookChatWindowSeconds:10}],now).received,0);assert.equal(coverage(state,[{...received,webhookChatReceived:0}],now).received,0);assert.equal(coverage(state,[{...received,stale:true}],now).monitored,0);
+const start=html.indexOf('function mergeKickCommands319('),end=html.indexOf('async function updateKickCommands367',start),store={rows:new Map(),checkedAt:0};
+const merge=new Function('kickCommands319','validId',html.slice(start,end)+';return mergeKickCommands319;')(store,(p,id)=>/^[a-z0-9_-]{1,40}$/.test(id||''));
+merge({status:'ok',rows:[cmd],checkedAt:now});assert.equal(store.checkedAt,now);assert.equal(store.rows.size,1);merge({status:'ok',rows:[],checkedAt:now-5000});assert.equal(store.checkedAt,now);assert.equal(store.rows.size,1);merge({status:'ok',rows:[]});assert.equal(store.checkedAt,now);
+const simple=html.indexOf("if(p==='kick'&&!watchOnly){void updateKickFollowers286(now);if(simplePoll){");assert.ok(simple>=0&&html.slice(simple,simple+200).includes('updateKickCommands367(now)'));
+for(const x of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Function(x[1]);console.log('Actual V23 coverage and merge: age, fresh/no new, stale/error/waiting, verified-only, positive live receipt, older response preserves head, simplified polling PASS');
