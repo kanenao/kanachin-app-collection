@@ -1,0 +1,30 @@
+name: Viewer comments edge clock 651
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'tests/viewer-clock-*'
+      - '.github/workflows/viewer-clock-651.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'tests/viewer-clock-*'
+      - '.github/workflows/viewer-clock-651.yml'
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/viewer-clock-651.mjs
+      - run: node tests/viewer-clock-browser-651.cjs
+      - run: |
+          node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();try{await require('./tests/site-watch-347.cjs')(b)}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})"
