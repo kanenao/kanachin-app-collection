@@ -313,6 +313,9 @@ assert.equal(safe284.upcoming.rows[1].japaneseLanguage,true);
    assert.equal(await page.locator('#aiOverview380 #extraPanel').count(),0);
    assert.equal(await page.locator('#rankingRightRail384 #extraPanel:visible').count(),1);
    assert.equal(await page.locator('#extraRows [data-active-gift]').count(),2);
+   for(const phase of ['entry','upcoming','ended','unknown']){const phaseBoard=page.locator('#extraRows [data-event-phase390="'+phase+'"]');assert.equal(await phaseBoard.count(),1);assert.equal(await phaseBoard.locator(':scope > .history-scroll393').count(),1);assert.equal(await phaseBoard.locator(':scope > .history-scroll393').evaluate(n=>getComputedStyle(n).overflowY),'auto');assert.equal(await phaseBoard.locator('[data-active-support]').count(),0);}
+   assert.equal(await page.locator('#currentEvents393 .history-scroll393').count(),0);
+   assert.equal(await page.locator('#otherEvents393 .history-scroll393').count(),4);
    const adLive=page.locator('#bulletinLanes [data-bulletin-type="nicoAd"] .bulletin-entry');await adLive.waitFor();assert.match(await adLive.innerText(),/500 pt/);assert.match(await adLive.innerText(),/100 pt/);
 
    assert.equal(await page.locator('#extraHeading').innerText(),'ニコニコ｜公式イベント・累計支援ランキング');
