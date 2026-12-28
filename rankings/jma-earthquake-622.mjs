@@ -5,6 +5,7 @@ export const JMA_EQ_PAGE='https://www.jma.go.jp/bosai/map.html#contents=earthqua
 const MIN=60000,DAY=86400000,MAX_DATA=1048576,MAX_DOCS=8;
 const validDocument=/^https:\/\/www\.data\.jma\.go\.jp\/developer\/xml\/data\/\d{14}_\d+_(VXSE51|VXSE52|VXSE53)_\d{6}\.xml$/;
 const types={VXSE51:'震度速報',VXSE52:'震源に関する情報',VXSE53:'震源・震度に関する情報'};
+const infoKinds={VXSE51:'震度速報',VXSE52:'震源速報',VXSE53:'地震情報'};
 const intensityLabels={'1':'1','2':'2','3':'3','4':'4','5-':'5弱','5+':'5強','6-':'6弱','6+':'6強','7':'7','5弱':'5弱','5強':'5強','6弱':'6弱','6強':'6強'};
 function unescapeXml(s){return s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g,(_,e)=>{if(e[0]!=='#')return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[e];const n=e[1]==='x'?parseInt(e.slice(2),16):Number(e.slice(1));if(!Number.isInteger(n)||n<32&&![9,10,13].includes(n)||n>0x10ffff||n>=0xd800&&n<=0xdfff)throw Error('XML entity');return String.fromCodePoint(n)})}
 function xmlTree(xml){
@@ -53,20 +54,21 @@ export function parseJmaBulletin622(xml,entry,now){
  const tree=xmlTree(xml);if(tree.name!=='Report'||tree.attrs.xmlns!=='http://xml.kishou.go.jp/jmaxml1/')throw Error('document root');
  const ctl=child(tree,'Control'),head=child(tree,'Head'),body=child(tree,'Body'),status=value(ctl,'Status');
  if(status==='訓練'||status==='試験')return null;
- if(status!=='通常'||value(ctl,'Title')!==types[entry.type]||!value(ctl,'PublishingOffice')?.startsWith('気象庁')||head?.attrs.xmlns!=='http://xml.kishou.go.jp/jmaxml1/informationBasis1/'||value(head,'InfoKind')!=='地震情報')throw Error('document identity');
+ if(status!=='通常'||value(ctl,'Title')!==types[entry.type]||!value(ctl,'PublishingOffice')?.startsWith('気象庁')||head?.attrs.xmlns!=='http://xml.kishou.go.jp/jmaxml1/informationBasis1/'||value(head,'InfoKind')!==infoKinds[entry.type])throw Error('document identity');
  const id=value(head,'EventID'),infoType=value(head,'InfoType'),issueAt=stamp(value(ctl,'DateTime')),reportAt=stamp(value(head,'ReportDateTime'));
  if(!/^\d{14}$/.test(id||'')||!['発表','訂正','取消'].includes(infoType)||!issueAt||!reportAt||issueAt>now+2*MIN||reportAt>now+2*MIN||Math.abs(issueAt-entry.publishedAt)>10*MIN)throw Error('document time or ID');
  const common={id,type:entry.type,label:types[entry.type],infoType,issueAt,reportAt,publishedAt:entry.publishedAt,url:entry.url};
- if(infoType==='取消')return {...common,cancelled:true,originAt:null,detectedAt:null,area:null,magnitude:null,maxIntensity:null,tsunami:null};
+ if(infoType==='取消')return {...common,cancelled:true,originAt:null,detectedAt:null,area:null,magnitude:null,maxIntensity:null,tsunami:null,feltAreas:[]};
  if(!body||body.attrs.xmlns!=='http://xml.kishou.go.jp/jmaxml1/body/seismology1/')throw Error('document body');
  const eq=child(body,'Earthquake'),originAt=stamp(value(eq,'OriginTime')),detectedAt=entry.type==='VXSE51'?stamp(value(head,'TargetDateTime')):null;
  const area=textBound(value(eq,'Hypocenter','Area','Name'),80);
  const mag=value(eq,'Magnitude'),magnitude=mag&&/^\d{1,2}(?:\.\d{1,2})?$/.test(mag)&&Number(mag)<=10?Number(mag):null;
- const maxIntensity=intensityLabels[value(body,'Intensity','Observation','MaxInt')]||null;
+ const observation=child(child(body,'Intensity'),'Observation'),maxIntensity=intensityLabels[value(observation,'MaxInt')]||null;
+ const feltAreas=maxIntensity?[...new Set(children(observation,'Pref').flatMap(p=>children(p,'Area')).filter(a=>intensityLabels[value(a,'MaxInt')]===maxIntensity).map(a=>textBound(value(a,'Name'),80)).filter(Boolean))].slice(0,4):[];
  const comments=children(child(body,'Comments'),'ForecastComment').map(c=>textBound(value(c,'Text'),240)).filter(s=>s&&s.includes('津波'));
  const tsunami=comments.length?comments.join(' '):null;
  if(originAt&&originAt>reportAt+2*MIN||detectedAt&&detectedAt>reportAt+2*MIN)throw Error('future origin');
- return {...common,cancelled:false,originAt,detectedAt,area,magnitude,maxIntensity,tsunami};
+ return {...common,cancelled:false,originAt,detectedAt,area,magnitude,maxIntensity,tsunami,feltAreas};
 }
 async function fetchText(url,fetcher,max){
  const response=await fetcher(url,{headers:{accept:'application/atom+xml, application/xml, text/xml'},redirect:'error',signal:AbortSignal.timeout(6500)});
@@ -81,7 +83,7 @@ export function summarizeJma622(documents,now,confirmed){
  const events=[];
  for(const rows of map.values()){
   rows.sort(newer);const d=rows[0];const conflict=rows.some(x=>x!==d&&x.issueAt===d.issueAt&&x.infoType===d.infoType&&x.type===d.type&&['maxIntensity','area','magnitude','originAt','tsunami'].some(k=>x[k]!==d[k]));
-  if(conflict){events.push({...d,conflict:true,originAt:null,detectedAt:null,area:null,magnitude:null,maxIntensity:null,tsunami:null,new:false,important:false});continue}
+  if(conflict){events.push({...d,conflict:true,originAt:null,detectedAt:null,area:null,magnitude:null,maxIntensity:null,tsunami:null,feltAreas:[],new:false,important:false});continue}
   const occurred=d.originAt??d.detectedAt;
   const fresh=confirmed===true&&!d.cancelled&&occurred!=null&&occurred<=now&&now-occurred<=5*MIN&&d.issueAt<=now&&now-d.issueAt<=5*MIN;
   events.push({...d,new:fresh,important:fresh&&['4','5弱','5強','6弱','6強','7'].includes(d.maxIntensity)});
@@ -126,7 +128,7 @@ export function publicJma622(state,now=Date.now()){
 let current622=null,inFlight622=null;
 export async function jmaEarthquakeResponse622(request,{fetcher=fetch,cache=globalThis.caches?.default,clock=Date.now}={}){
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});
- const now=clock(),key=new Request(new URL('/__cache/jma-earthquake-v622',request.url));
+ const now=clock(),key=new Request(new URL('/__cache/jma-earthquake-v623',request.url));
  let prior=current622;
  try{const c=await cache?.match(key);if(c){const s=await c.json();if(s?.schema===1&&Array.isArray(s.docs)&&Number.isFinite(s.attemptedAt)&&(!prior||s.attemptedAt>prior.attemptedAt))prior=s}}
  catch{}
