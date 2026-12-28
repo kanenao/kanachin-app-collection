@@ -36,15 +36,15 @@ module.exports=async function(browser){
   try{
    await page.goto('https://fixture.local/rankings/next');await page.locator('button[data-platform="kick"]').click();
    const rail=page.locator('#kiSide'), raid=rail.locator('.raid-compact-feed543'),growth=rail.locator('.ki-growth287');
-   await raid.getByText('target',{exact:true}).waitFor({timeout:10000});assert.match(await rail.innerText(),/チャット購読 1\/1番組/);
+   await raid.getByText('target',{exact:true}).waitFor({timeout:10000});await rail.getByText(/^チャット購読 1\/1番組/).waitFor({timeout:10000});assert.match(await rail.innerText(),/チャット購読 1\/1番組/);
    assert.equal(await rail.locator('.ki-command-section319').count(),0,'same routes not repeated on right rail');
    assert.equal(await rail.locator('.raid-compact-feed543').count(),1);
    // Test actual inherited foreground/background pairs, including dark device preference.
    for(const colorScheme of ['light','dark']){
     await page.emulateMedia({colorScheme});
     const contrast=await rail.evaluate(root=>{
-     const rgb=s=>{const n=s.match(/[\\d.]+/g)?.map(Number);return n&&n.length>=3?n:null;};
-     const l=rgb=>rgb.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((r,v,i)=>r+v*[.2126,.7152,.0722][i],0);
+     const rgb=s=>{const n=s.match(/[0-9.]+/g)?.map(Number);return n&&n.length>=3?n:null;};
+     const l=rgb=>{if(!rgb)throw Error('Unrecognized computed RGB color');return rgb.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((r,v,i)=>r+v*[.2126,.7152,.0722][i],0);};
      const background=n=>{while(n){const c=rgb(getComputedStyle(n).backgroundColor);if(c&&c[3]!==0)return c;n=n.parentElement;}return [255,255,255];};
      const selectors=['.raid-compact-head543 h3','.raid-compact-head543 small','.raid-compact-count543 b','.raid-compact-count543 small','.raid-compact-actions543 button','.raid-compact-coverage543','.raid-compact-fold543>summary','.raid-compact-feed543 .raid-person398','.raid-compact-feed543 .raid-arrow499','.kick-ban-status510 h3','.kick-ban-status510 p','.kick-ban-status510 a','.kick-ban-badge510'];
      return selectors.flatMap(selector=>[...root.querySelectorAll(selector)].filter(n=>n.getClientRects().length).map(n=>{const fg=rgb(getComputedStyle(n).color),bg=background(n),levels=[l(fg),l(bg)].sort((a,b)=>a-b);return {selector,ratio:(levels[1]+.05)/(levels[0]+.05)};}));
