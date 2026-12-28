@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{chromium}=require('playwright');
+const html=fs.readFileSync('rankings/v23.html','utf8'),script=html.match(/<script id="jmaEarthquakeScript622">[\s\S]*?<\/script>/)?.[0];
+assert.ok(script);assert.match(html,/#jmaEarthquake622/);assert.match(html,/masthead-info634/);assert.match(html,/releaseNotice619/);
+const w=fs.readFileSync('worker.js','utf8');assert.match(w,/\/api\/jma-earthquake'\)return jmaEarthquakeResponse622\(request\)/);assert.match(w,/\/api\/national-weather'\)return nationalWeather634\(request\)/);
+const clean=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace('</body>',script+'</body>');
+const origin='https://ranking.test',now=Date.parse('2026-12-28T21:06:10Z'),width=Number(process.env.TEST_WIDTH||1480);
+const event={id:'20261229060325',type:'VXSE53',label:'震源・震度に関する情報',infoType:'発表',originAt:now-180000,detectedAt:null,issueAt:now-30000,reportAt:now-60000,url:'https://www.data.jma.go.jp/developer/xml/data/20261228210554_0_VXSE53_010000.xml',area:'架空の試験震源地',magnitude:4.2,maxIntensity:'4',tsunami:'試験用付加文',cancelled:false,new:true,important:true};
+const previous={...event,id:'20261228060325',originAt:now-86400000,issueAt:now-86300000,reportAt:now-86350000,area:'過去の試験震源地',new:false,important:false};
+let response={schema:1,status:'ok',eeW:false,currentVerified:true,checkedAt:now,confirmedAt:now,feedUpdatedAt:now-10000,events:[event,previous]},fail=false,count=0;
+const opts=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--single-process','--no-zygote']}:{};
+const browser=await chromium.launch({headless:true,...opts});
+try{
+ const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();if(u.pathname==='/api/jma-earthquake'){count++;return fail?route.fulfill({status:503,body:'{}'}):route.fulfill({contentType:'application/json',body:JSON.stringify(response)})}if(u.pathname==='/rankings/next/kick')return route.fulfill({body:clean,contentType:'text/html'});return route.abort()});
+ await page.clock.install({time:new Date(now)});
+ await page.goto(origin+'/rankings/next/kick');
+ const box=page.locator('#jmaEarthquake622');await box.getByText('架空の試験震源地',{exact:true}).waitFor();
+ assert.equal(await box.getAttribute('data-important'),'true');assert.equal(await box.locator('.eq622-new').count(),1);assert.match(await box.innerText(),/最大震度 4/);assert.match(await box.innerText(),/M 4.2/);assert.match(await box.innerText(),/緊急地震速報（EEW）ではありません/);
+ assert.equal(await box.locator('a').filter({hasText:'公式電文'}).first().getAttribute('href'),event.url);
+ assert.equal(await box.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().width<=innerWidth+1),true);
+ await page.locator('#eq622Details summary').click();await box.getByText('過去の試験震源地',{exact:true}).waitFor();assert.equal(await box.locator('.eq622-new').count(),1);
+ response={...response,status:'ok',currentVerified:true,checkedAt:now+60000,events:[{...event,infoType:'訂正',area:'訂正後の試験震源地',maxIntensity:'2',important:false,new:false},previous]};
+ await page.clock.fastForward(61000);await box.getByText('訂正後の試験震源地',{exact:true}).waitFor();assert.equal(await box.getAttribute('data-important'),'false');assert.equal(await box.locator('.eq622-new').count(),0);
+ fail=true;await page.clock.fastForward(61000);await box.getByText(/通信失敗・前回情報/).waitFor();assert.equal(await box.locator('.eq622-new').count(),0);assert.equal(await box.getAttribute('data-important'),'false');assert.match(await box.innerText(),/訂正後の試験震源地/);
+ fail=false;response={...response,events:[{...event,infoType:'取消',cancelled:true,area:null,originAt:null,magnitude:null,maxIntensity:null,tsunami:null,new:false,important:false}]};
+ await page.clock.fastForward(61000);await box.getByText('公式取消情報',{exact:true}).waitFor();assert.doesNotMatch(await page.locator('#eq622Latest').innerText(),/M 4.2|最大震度 4|架空の試験震源地/);assert.equal(await box.locator('.eq622-new').count(),0);assert.ok(count>=4);
+ assert.equal(errors.length,0,errors.join('\n'));console.log('JMA earthquake actual V23 markup/browser refresh/expiry/correction/cancel PASS',width);
+}finally{await browser.close()}
