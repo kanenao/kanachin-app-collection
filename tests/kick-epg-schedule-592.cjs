@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('playwright');
-const html=fs.readFileSync('rankings/v23.html','utf8'),creator=fs.readFileSync('rankings/creator.html','utf8'),now=Date.parse('2026-12-28T23:00:00+09:00'),stamp=new Date(now).toISOString(),frame={status:'ok',home:true,stale:false,fetchedAt:stamp};
+const html=fs.readFileSync('rankings/v23.html','utf8'),creator=fs.readFileSync('rankings/creator.html','utf8'),now=Date.parse('2026-12-28T21:00:00+09:00'),stamp=new Date(now).toISOString(),frame={status:'ok',home:true,stale:false,fetchedAt:stamp};
 const row={id:'testkick',name:'Kick配信者',title:'LIVE観測',viewers:12,kickOfficialId:55,startedAt:new Date(now-3600000).toISOString(),live:true};
 const nico={...frame,entries:[{id:'lv900006',userId:'123456',name:'ニコ配信者',title:'実放送',startedAt:new Date(now-60000).toISOString(),overallScore:8,live:true}]},kick={...frame,entries:[row,{...row,id:'missing',name:'本人未照合',kickOfficialId:null},{...row,id:'conflict-a',kickOfficialId:56},{...row,id:'conflict-b',kickOfficialId:56},{...row,id:'bad/slug',kickOfficialId:57}]};
 const evt={id:'official-upcoming',title:'日本語公式予定',phase:'upcoming',url:'https://kick.com/events/official-upcoming',japaneseLanguage:true,japanLocation:'unknown',host:'testkick',hostName:'主催',startAt:now+3600000,endAt:now+7200000,thumbnailUrl:'https://content.kick.com/public/events/promo/banners/abc123.png'};
