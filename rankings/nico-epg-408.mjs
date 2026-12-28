@@ -16,8 +16,9 @@ function row408(p,source,now){
  if(reserved&&!['community','user','channel','official'].includes(kind))return null;
  const name=str(provider?.name,160)||(reserved&&kind==='official'?'ニコニコ公式番組':reserved&&kind==='channel'?'チャンネル（提供者名未取得）':'');if(!name||!user&&!ch&&!provider?.name&&!reserved)return null;
  if(reserved&&(kind==='community'||kind==='user')&&!user)return null;
- const end=status==='ended'?rawEnd:status==='scheduled'?(time(p.scheduledEndTime??p.scheduledEndAt)||rawEnd):null;
- return {id:program,channel:user?pid:ch||program,name,title,start,end:end&&end>start?end:null,status,kind:user?'user':kind==='official'?'official':kind==='channel'?'channel':'unknown',avatar:icon(recent?provider?.icon:reserved?provider?.icons?.uri150x150:provider?.thumbnailUrl),thumbnail:thumbnail408(p.listingThumbnail,program)};
+ // The official listing supplies beginAt/endAt for ON_AIR rows. endAt is the currently listed end, not proof of actual completion or an account's maximum allowance.
+ const listed=status==='ended'?rawEnd:(time(p.scheduledEndTime??p.scheduledEndAt)||rawEnd),end=listed&&listed>start&&Number.isFinite(new Date(listed).getTime())?listed:null;
+ return {id:program,channel:user?pid:ch||program,name,title,start,end,endKind:end?(status==='ended'?'actual':'scheduled'):null,endCheckedAt:end?now:null,status,kind:user?'user':kind==='official'?'official':kind==='channel'?'channel':'unknown',avatar:icon(recent?provider?.icon:reserved?provider?.icons?.uri150x150:provider?.thumbnailUrl),thumbnail:thumbnail408(p.listingThumbnail,program)};
 }
 export function parseRecent408(raw,now,page){
  const d=JSON.parse(raw);if(d.meta?.statusCode!==200||!Array.isArray(d.data)||d.data.length>70||!Number.isSafeInteger(d.meta.totalCount)||d.meta.totalCount<0)throw Error('recent');
@@ -33,7 +34,7 @@ export function parseReserved408(raw,now,page,query){
 export function parseTimetable408(raw,now,date){
  const attrs=raw.matchAll(/\bdata-props\s*=\s*"([^"]+)"/g);
  for(const m of attrs){try{const d=JSON.parse(m[1].replace(/&quot;|&#34;/g,'"').replace(/&apos;|&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'));if(d.view?.pageName!=='TimetablePage'||!Array.isArray(d.view.programs)||d.view.programs.length>1000||day(d.view.date)!==date)continue;
- const start=Date.parse(date+'T00:00:00+09:00'),rows=d.view.programs.map(r=>row408(r,'timetable',now)).filter(r=>r&&r.start<start+D&&(r.status==='live'?now:r.end||r.start+1)>start);
+ const start=Date.parse(date+'T00:00:00+09:00'),rows=d.view.programs.map(r=>row408(r,'timetable',now)).filter(r=>r&&r.start<start+D&&(r.status==='live'?Math.max(now,r.end||r.start+1):r.end||r.start+1)>start);
  return {status:'ok',source:'ニコニコ公式 番組表',date,checkedAt:now,rows};
  }catch{}}
  throw Error('timetable');
@@ -42,7 +43,7 @@ const pending=new Map();
 export async function nicoEpg408(request,{read,cache,json},now=Date.now()){
  const u=new URL(request.url),type=u.searchParams.get('kind'),date=u.searchParams.get('date'),page=Number(u.searchParams.get('page')||0),query=(u.searchParams.get('query')||'').normalize('NFKC').trim(),start=Date.parse(date+'T00:00:00+09:00'),today=Date.parse(day(now)+'T00:00:00+09:00');
  if(request.method!=='GET'||!['live','schedule','reserved'].includes(type)||type==='live'&&(!Number.isSafeInteger(page)||page<0||page>79)||type==='reserved'&&(!Number.isSafeInteger(page)||page<0||page>9||!query||query.length>40||/[\u0000-\u001f\u007f]/.test(query))||type==='schedule'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!Number.isFinite(start)||day(start)!==date||Math.abs(start-today)>31*D))return json({status:'error'},400);
- const key=new Request(new URL('/__cache/nico-epg-408/'+(type==='live'?'live/'+page:type==='reserved'?'reserved/'+encodeURIComponent(query)+'/'+page:'schedule/'+date),u.origin));
+ const key=new Request(new URL('/__cache/nico-epg-564/'+(type==='live'?'live/'+page:type==='reserved'?'reserved/'+encodeURIComponent(query)+'/'+page:'schedule/'+date),u.origin));
  try{const hit=await cache.match(key);if(hit)return hit;}catch{}
  if(!pending.has(key.url)){const work=(async()=>{try{
  const target=type==='live'?'https://live.nicovideo.jp/front/api/pages/recent/v1/programs?tab=live&offset='+page+'&sortOrder=recentDesc&limit=70':type==='reserved'?'https://live.nicovideo.jp/front/api/pages/search/v1/programs?column=main&status=reserved&page='+(page+1)+'&disableGrouping=true&sortOrder=recentDesc&keyword='+encodeURIComponent(query):'https://live.nicovideo.jp/timetable?date='+date.replaceAll('-','');
