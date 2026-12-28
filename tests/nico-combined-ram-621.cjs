@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const d=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.249.json','utf8')),previous=JSON.parse(fs.readFileSync('live-ranking-updates/v0.5.248.json','utf8'));
 assert.equal(d.version,'0.5.249');
 for(const [name,s] of Object.entries(d.files)){assert.doesNotMatch(s,/kicktrends|KICK_REFERENCE_SYNC/i,name);if(!['server.cjs','details.cjs'].includes(name))assert.equal(s,previous.files[name].replaceAll('0.5.248','0.5.249'),name);}
-assert.match(d.files['server.cjs'],/attachNicoTrend621\(scored.rows,now,!stale&&current.source==='ニコニコ生放送・公式直接取得'\)/);
+assert.match(d.files['details.cjs'],/attachNicoTrend621\(scored.rows,now,!stale&&current.source==='ニコニコ生放送・公式直接取得'\)/);
 const source=d.files['details.cjs'],i=source.indexOf('function createNicoTrend621(){'),j=source.indexOf('const nicoTrend621=',i);
 assert(i>=0&&j>i);const {createNicoTrend621}=new Function(source.slice(i,j)+'\nreturn {createNicoTrend621}')();
 const trend=createNicoTrend621(),now=Math.floor(Date.now()/60000)*60000,start=now-7200000;
