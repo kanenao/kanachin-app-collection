@@ -10,7 +10,7 @@ const parseTime=v=>typeof v==='string'&&/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+
 const dayKey=t=>new Date(t+9*H).toISOString().slice(0,10),stamp=t=>Number.isFinite(t)?new Date(t).toISOString():null;
 const amount=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max?v:typeof v==='string'&&/^-?\d+(?:\.\d+)?$/.test(v)&&Number(v)>=min&&Number(v)<=max?Number(v):null;
 const txt=v=>typeof v==='string'&&v.trim().length<=160?v.replace(/\s+/g,' ').trim():null;
-function seriesArea(data,code,field){for(const doc of Array.isArray(data)?data:[]){for(const s of Array.isArray(doc?.timeSeries)?doc.timeSeries:[]){const a=s.areas?.find(x=>String(x?.area?.code)===code&&Array.isArray(x?.[field]));if(a&&Array.isArray(s.timeDefines))return {a,t:s.timeDefines,at:parseTime(doc.reportDatetime)};}}return null;}
+function seriesArea(data,code,field){for(const doc of Array.isArray(data)?data:[]){for(const s of Array.isArray(doc?.timeSeries)?doc.timeSeries:[]){const a=(Array.isArray(s?.areas)?s.areas:[]).find(x=>String(x?.area?.code)===code&&Array.isArray(x?.[field]));if(a&&Array.isArray(s.timeDefines))return {a,t:s.timeDefines,at:parseTime(doc.reportDatetime)};}}return null;}
 const validIssued=(at,now)=>Number.isFinite(at)&&at<=now+5*M&&now-at<=36*H;
 function valuesOn(x,field,date,now){if(!x||!validIssued(x.at,now))return [];return x.t.map((v,i)=>({t:parseTime(v),value:x.a[field]?.[i]})).filter(r=>Number.isFinite(r.t)&&dayKey(r.t)===date);}
 function dayForecast(data,date,now){
@@ -54,7 +54,7 @@ export async function walkingWeather595(request,now=Date.now()){
   const [f,o]=await Promise.all([read595(WALK_WEATHER_SOURCES595.forecast,200000).then(d=>parseWalkForecast595(d,now)).catch(()=>null),collectObservation595(now).catch(()=>null)]);
   const forecast=f||((now-Date.parse(prior?.forecast?.issuedAt)<=36*H)?prior.forecast:null),observation=o||((now-Date.parse(prior?.observation?.observedAt)<=6*H)?prior.observation:null);
   const forecastStale=!!forecast&&(!f||now-Date.parse(forecast.issuedAt)>18*H),observationStale=!!observation&&(!o||now-Date.parse(observation.observedAt)>30*M);
-  const d={status:forecast&&observation&&!forecastStale&&!observationStale?'ok':forecast||observation?'partial':'unavailable',checkedAt:now,forecast:forecast?{...forecast,stale:forecastStale}:null,observation:observation?{...observation,stale:observationStale}:null,refreshSeconds:300,sources:WALK_WEATHER_SOURCES595};
+  const d={status:forecast&&observation&&!forecastStale&&!observationStale?'ok':forecast||observation?'partial':'unavailable',checkedAt:now,forecast:forecast?{...forecast,today:forecast.today?.date===dayKey(now)?forecast.today:null,days:(forecast.days||[]).filter(x=>x.date>=dayKey(now)),stale:forecastStale}:null,observation:observation?{...observation,stale:observationStale}:null,refreshSeconds:300,sources:WALK_WEATHER_SOURCES595};
   try{if(f||o)await caches.default.put(prevKey,response595(d,21600));await caches.default.put(key,response595(d,d.status==='ok'?300:60));}catch{}return d;
  })().finally(()=>{pending595=null;});
  return response595(await pending595,60);
