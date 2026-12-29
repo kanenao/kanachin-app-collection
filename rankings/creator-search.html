@@ -20,7 +20,7 @@ let liveSnapshot=null,liveRequest=null,liveDue=0;
 function observedLive(p,r){
  const f=liveSnapshot?.frames?.[p],at=Date.parse(f?.fetchedAt||''),now=Date.now();
  if(f?.status!=='ok'||f.home!==true||f.stale!==false||!Number.isFinite(at)||at>now+5000||now-at>120000||!Array.isArray(f.entries))return null;
- const row=f.entries.find(x=>x.home===true&&x.live!==false&&!x.held&&!x.stale&&Number.isFinite(Date.parse(x.startedAt||''))&&Date.parse(x.startedAt)<=at&&(p==='nico'?(/^lv[1-9]\\d*$/.test(x.id||'')&&(x.providerKind==='user'&&r.id==='u'+x.userId||x.providerKind==='channel'&&r.id==='c'+x.channelId)):(x.viewerObservationVerified287===true&&r.id==='u'+x.viewerBroadcasterId288&&slug(r.slug)&&x.id===r.slug)));
+ const row=f.entries.find(x=>x.home===true&&x.live!==false&&!x.held&&!x.stale&&Number.isFinite(Date.parse(x.startedAt||''))&&Date.parse(x.startedAt)<=at&&(p==='nico'?(/^lv[1-9]\d*$/.test(x.id||'')&&(x.providerKind==='user'&&r.id==='u'+x.userId||x.providerKind==='channel'&&r.id==='c'+x.channelId)):(x.viewerObservationVerified287===true&&r.id==='u'+x.viewerBroadcasterId288&&slug(r.slug)&&x.id===r.slug)));
  return row?at:null;
 }
 function paintLiveBadges(){
