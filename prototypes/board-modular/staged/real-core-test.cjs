@@ -29,6 +29,8 @@ async function seq(n){return wait(async()=>{const r=await raw(sign('health'));re
   const boardGuard=path.join(data,'board-modular','writer.sqlite');
   const assertGuard=()=>{const g=new DatabaseSync(boardGuard);try{assert.throws(()=>g.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE'));}finally{g.close()}};
   assertGuard();
+  const coordinator=new DatabaseSync(path.join(data,'board-modular','coordinator.sqlite'));try{assert.throws(()=>coordinator.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE'))}finally{coordinator.close()}
+  const invalid=sign('health');invalid.headers['x-board-signature']='0'.repeat(64);assert.equal((await raw(invalid)).status,401);
   const actor='a'.repeat(64),bucket='b'.repeat(64);
   await call('new',{actor,bucket,category:'talk',title:'Synthetic core test',body:'Fixture one'});
   await call('new',{actor,bucket,category:'talk',title:'Synthetic delete test',body:'Fixture two'});
