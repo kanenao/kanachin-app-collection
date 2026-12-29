@@ -1,5 +1,8 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),w=fs.readFileSync("worker.js","utf8"),h=fs.readFileSync("rankings/index.html","utf8");
-const f=new Function(w.slice(w.indexOf("function enhancedHomeFrames("),w.indexOf("function homeThumbnailTarget("))+";return enhancedHomeFrames")();
+(async()=>{
+ const {publicIndependentEvents625}=await import("../rankings/independent-event-observations-625.mjs");
+ const {legacyTeamReference538}=await import("../rankings/kick-team-roster.mjs");
+ const f=new Function("publicIndependentEvents625","legacyTeamReference538",w.slice(w.indexOf("function enhancedHomeFrames("),w.indexOf("function homeThumbnailTarget("))+";return enhancedHomeFrames")(publicIndependentEvents625,legacyTeamReference538);
 const now=Date.parse("2026-11-28T11:24:24Z"),stamp=new Date(now).toISOString(),old=new Date(now-300000).toISOString();
 const n={id:"lv351886366",name:"fixture",momentumScore:96.3,momentum:963,momentumDelta:-6,scoreUsed:3,scoreTotal:5,scoreConfidence:65,visitors:10427,comments:12815,advertising:null,gift:13245,active10m:0,activitySampleEnd:Math.floor(now/1000)-300,previousRank:1,thumbnail:"https://img.cdn.nimg.jp/live/fixture.jpg",recentRankHistory:[{at:now-2000,rank:1}]};
 const k={id:"fixture",momentumScore:40,scoreUsed:4,scoreTotal:7,scoreConfidence:50,viewers:100,receivedComments:12,chatWindowSeconds:60,chatSampledAt:old,activeUsers:3,activeWindowSeconds:600,activeSampledAt:old,webhookChatReceived:0,webhookChatSampledAt:old};
@@ -25,8 +28,8 @@ console.log("Unified momentum display checks passed");
 // Also run on Worker changes, not only on home releases: the audience estimate crosses both.
 require("./nico-audience-regression-162.cjs");
 
-import('../rankings/kick-team-roster.mjs').then(({legacyTeamReference538})=>{
- const map=new Function("legacyTeamReference538",w.slice(w.indexOf("function enhancedHomeFrames("),w.indexOf("function homeThumbnailTarget("))+";return enhancedHomeFrames")(legacyTeamReference538);
+
+ const map=new Function("legacyTeamReference538","publicIndependentEvents625",w.slice(w.indexOf("function enhancedHomeFrames("),w.indexOf("function homeThumbnailTarget("))+";return enhancedHomeFrames")(legacyTeamReference538,publicIndependentEvents625);
  const oldRow={...k,kickBroadcasterId:'123',kickTeams:['無法地帯','キッカーズ'],kickTeamSource:'参考掲載情報（公式未確認）'};
  const input={...d,kickFetchedAt:stamp,kick:[oldRow]};
  const result=map(input,now),ref=result.frames.kick.entries[0].kickTeamReference538;
@@ -36,4 +39,4 @@ import('../rankings/kick-team-roster.mjs').then(({legacyTeamReference538})=>{
  assert.equal(map({...input,kickStale:true},now).frames.kick.entries[0].kickTeamReference538,undefined);
  assert.equal(map({...input,kick:[{...oldRow,kickOfficialId:456}]},now).frames.kick.entries[0].kickTeamReference538,undefined);
  console.log('Kick team reference relay, fresh account ID binding and lite transfer PASS');
-}).catch(e=>{console.error(e);process.exitCode=1;});
+})().catch(e=>{console.error(e);process.exitCode=1;});
