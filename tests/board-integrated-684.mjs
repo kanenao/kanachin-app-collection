@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
 import {boardApi600} from '../rankings/board-relay-600.mjs';
 import {boardDeployment643} from '../rankings/board-deployment-643.mjs';
-const require=createRequire(import.meta.url),{embedBoard600}=require('../tools/embed-board-home-653.cjs');
+const require=createRequire(import.meta.url),{embedBoard600}=require('../tools/embed-board-home-600.cjs');
 const exact='live-ranking-updates/v1.4.1.json',source='live-ranking-updates/v1.4.0.json',baseDir=path.resolve(process.env.BOARD600_ORIGINAL||'live-ranking-server-v0.4.7');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'board-integrated-')),root=path.join(tmp,'base'),data=path.join(tmp,'data');
 fs.cpSync(baseDir,root,{recursive:true,filter:p=>!p.split(path.sep).includes('.updates')});
