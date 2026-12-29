@@ -1,0 +1,19 @@
+name: Public forum navigation
+on:
+  pull_request:
+    paths: ['index.html','rankings/v23.html','tests/board-public-nav.cjs','.github/workflows/board-public-nav.yml']
+  push:
+    branches: [main]
+    paths: ['index.html','rankings/v23.html','tests/board-public-nav.cjs','.github/workflows/board-public-nav.yml']
+jobs:
+  nav:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/board-nav --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/board-nav/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/board-nav/node_modules node tests/board-public-nav.cjs

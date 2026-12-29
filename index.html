@@ -281,7 +281,7 @@ nav{gap:6px 16px;align-items:center}nav a{color:#394f66;font-weight:750;text-dec
 </style>
 </head>
 <body>
-<header><div class="wrap top"><a class="brand brand624" href="/" aria-label="かなちんの作成アプリ集 トップ"><span class="brand-symbol624" aria-hidden="true">K</span><span><b>かなちんの作成アプリ集</b><small>KANACHIN LIVE PORTAL</small></span></a><nav aria-label="メインメニュー"><a class="nav-main624" href="/rankings/next">LIVE配信ランキング</a><a href="/#features624">ランキング機能</a><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page?view=classic">旧ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a class="nav-admin624" href="/admin">管理者専用</a></nav></div></header>
+<header><div class="wrap top"><a class="brand brand624" href="/" aria-label="かなちんの作成アプリ集 トップ"><span class="brand-symbol624" aria-hidden="true">K</span><span><b>かなちんの作成アプリ集</b><small>KANACHIN LIVE PORTAL</small></span></a><nav aria-label="メインメニュー"><a class="nav-main624" href="/rankings/next">LIVE配信ランキング</a><a href="/rankings/board" id="boardEntry679">掲示板</a><a href="/#features624">ランキング機能</a><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page?view=classic">旧ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a class="nav-admin624" href="/admin">管理者専用</a></nav></div></header>
 <main class="wrap">
 <section class="hero ranking-gateway portal-hero624" id="rankings" aria-labelledby="ranking-gateway-title">
 <div class="portal-hero-grid624"><div><span class="portal-kicker624">KANACHIN LIVE RANKING</span><h1 id="ranking-gateway-title">LIVE配信ランキング</h1><p class="portal-intro624">ニコニコ生放送・Kickの放送中の番組、勢い、同時視聴者、イベント情報をチェック。</p><a class="ranking-entry portal-all624" href="/rankings/next">ランキング総合トップ <span aria-hidden="true">→</span></a></div>
@@ -311,7 +311,7 @@ nav{gap:6px 16px;align-items:center}nav a{color:#394f66;font-weight:750;text-dec
 </div><p id="empty" hidden>該当するアプリがありません。</p></section>
 
 
-<section class="roadmap" id="roadmap"><h2>今後の開発予定</h2><ul><li>配信ランキングの取得精度・更新速度向上</li><li>掲示板</li><li>不具合報告・機能要望フォーム</li></ul></section>
+<section class="roadmap" id="roadmap"><h2>今後の開発予定</h2><ul><li>配信ランキングの取得精度・更新速度向上</li><li>不具合報告・機能要望フォーム</li></ul></section>
 </main>
 <footer class="portal-footer624"><div class="wrap"><span><b>かなちんの作成アプリ集</b>　更新番号 __SITE_REVISION__</span><span><a href="https://github.com/kanenao">GitHub</a> ・ <a href="https://x.com/KANE_NAO">X</a> ・ <a href="/admin">管理者専用</a></span></div></footer>
 <script id="portal-season-script624">(()=>{const root=document.getElementById('portal-season624');if(!root)return;const update=()=>{const now=Date.now();let visible=false;for(const card of root.querySelectorAll('[data-season-from][data-season-until]')){card.hidden=!(now>=Date.parse(card.dataset.seasonFrom)&&now<Date.parse(card.dataset.seasonUntil));if(!card.hidden)visible=true;}root.hidden=!visible;};update();setInterval(update,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)update();});})();</script>
