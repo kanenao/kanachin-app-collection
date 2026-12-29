@@ -41,16 +41,22 @@ export async function boardDiagnostic673(request,{env={},homeOrigin,adminReady=f
  if(checks.boardFlag&&checks.keyMeetsRequirements&&checks.adminReady){
   // Read-only health uses the same signed relay and time window as production. Capture only a
   // fixed status category, never log, return or interpolate headers, URLs, bodies or errors.
-  let rawStatus=null;try{
-   const observe=async (url,options)=>{const r=await fetcher(url,options);rawStatus=r.status;return r;};
+  let rawStatus=null,timedOut=false,signal=null;try{
+   const observe=async (url,options)=>{signal=options.signal;try{const r=await fetcher(url,options);rawStatus=r.status;return r;}catch(e){timedOut=options.signal?.aborted===true||e?.name==='TimeoutError';throw e;}};
    const cap=await boardApi600(new Request(new URL('/api/board/health',u.origin)),{enabled:true,secret:env.BOARD_HOME_LINK_SECRET,homeOrigin,adminAuthorized,fetcher:observe});
    if(rawStatus===401||rawStatus===403)state='auth_refusal';
    else if(rawStatus===404||rawStatus===405)state='old_capability';
+   else if(rawStatus===429)state='busy';
+   else if(rawStatus===503)state='service_unavailable';
+   else if(rawStatus>=500&&rawStatus<=599)state='upstream_error';
+   else if(rawStatus>=400&&rawStatus<=499)state='request_refusal';
    else if(cap.ok){const body=await cap.json();state=body?.state==='ready'&&body?.perThread===1000&&body?.nextThreads===true?'ready':'old_capability';}
+   else if(timedOut||signal?.aborted===true)state='timeout';
+   else if(rawStatus!==null)state='invalid_response';
    else state='unreachable';
   }catch{state='unreachable';}
  }
- const flag=v=>v?'確認済み':'未確認',states={not_checked:'設定未確認のため接続確認なし',unreachable:'署名付き確認に応答なし・通信失敗',auth_refusal:'署名付き確認を自宅側が拒否',old_capability:'1000レス・次スレ対応未確認',ready:'利用可能'};
- const suggestion=!checks.boardFlag?'CloudflareのWorker公開設定を確認してください。':!checks.keyMeetsRequirements?'Cloudflareの掲示板専用Secretの登録・区別を確認してください。':!checks.adminReady?'管理者設定を確認してください。':({unreachable:'自宅の掲示板サービス・通信状態を確認してください。',auth_refusal:'Cloudflareと自宅の専用Secretが同じか、PCの時刻が正しいか確認してください。',old_capability:'自宅の掲示板が1000レス・次スレ対応版か確認してください。',ready:'掲示板を開いて利用できます。',not_checked:'設定を確認してください。'})[state];
+ const flag=v=>v?'確認済み':'未確認',states={not_checked:'設定未確認のため接続確認なし',unreachable:'署名付き確認の通信失敗（HTTP応答なし）',timeout:'署名付き確認が時間切れ（最大12秒）',invalid_response:'応答形式または受信が不正・能力を確認できません',service_unavailable:'接続先がサービス利用不可を応答（503）',upstream_error:'接続先または中継のサーバーエラー（5xx）',request_refusal:'接続先が署名付き要求を拒否（4xx）',busy:'自宅または中継が混雑（429）',auth_refusal:'署名付き確認を自宅側が拒否',old_capability:'1000レス・次スレ対応未確認',ready:'利用可能'};
+ const suggestion=!checks.boardFlag?'CloudflareのWorker公開設定を確認してください。':!checks.keyMeetsRequirements?'Cloudflareの掲示板専用Secretの登録・区別を確認してください。':!checks.adminReady?'管理者設定を確認してください。':({unreachable:'開発側でWorkerから自宅への通信経路を確認します。',timeout:'開発側で自宅への接続時間を確認します。設定の再入力は不要です。',invalid_response:'開発側で掲示板の応答形式を確認します。',service_unavailable:'開発側で自宅サービス・保存機能の状態を切り分けます。',upstream_error:'開発側で自宅サービスと中継の状態を確認します。',request_refusal:'開発側で自宅との接続方式を確認します。',busy:'少し時間をおいて再診断してください。',auth_refusal:'Cloudflareと自宅の専用Secretが同じか、PCの時刻が正しいか確認してください。',old_capability:'自宅の掲示板が1000レス・次スレ対応版か確認してください。',ready:'掲示板を開いて利用できます。',not_checked:'設定を確認してください。'})[state];
  return diagnosticReply673('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>掲示板接続診断</title><style>body{margin:0;background:#f1f5fa;color:#1b2c42;font:16px/1.65 system-ui,sans-serif}main{max-width:580px;margin:32px auto;padding:20px;background:white;border-radius:12px;overflow-wrap:anywhere}h1{font-size:24px}dt{font-weight:bold}dd{margin:0 0 12px}a{color:#1859b8}</style><main><h1>かなちん掲示板｜接続診断</h1><p>読み取り専用。投稿・設定変更は行いません。</p><dl><dt>掲示板の有効化</dt><dd>'+flag(checks.boardFlag)+'</dd><dt>Cloudflare専用Secretの設定要件</dt><dd>'+flag(checks.keyMeetsRequirements)+'</dd><dt>管理者設定</dt><dd>'+flag(checks.adminReady)+'</dd><dt>自宅との署名付き接続</dt><dd>'+states[state]+'</dd></dl><p><strong>次にすること：</strong>'+suggestion+'</p>'+(state==='ready'?'<p><a href="/rankings/board">掲示板を開く</a></p>':'')+'<p><a href="/admin/board-check">もう一度診断</a> ／ <a href="/admin">管理者ページに戻る</a></p></main></html>',200);
 }

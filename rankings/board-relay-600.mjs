@@ -24,7 +24,7 @@ async function readLimited(request,max){
 async function relay({homeOrigin,secret,fetcher,now},action,payload){
  const body=JSON.stringify({action,payload}),at=String(now),nonce=crypto.randomUUID();if(enc.encode(body).length>MAX)throw Error('size');
  const sig=await sign(secret,DOMAIN,at+'\n'+nonce+'\n'+body);
- const r=await fetcher(homeOrigin+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json','x-board-time':at,'x-board-nonce':nonce,'x-board-signature':sig},body,redirect:'error',signal:AbortSignal.timeout(5000)});
+ const r=await fetcher(homeOrigin+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json','x-board-time':at,'x-board-nonce':nonce,'x-board-signature':sig},body,redirect:'error',signal:AbortSignal.timeout(action==='health'?12000:5000)});
  const text=await readLimited(r,512*1024);let result;try{result=JSON.parse(text)}catch{throw Error('format')}
  if(!result||Array.isArray(result)||typeof result!=='object')throw Error('format');
  if(!r.ok){if([400,403,404,409,423,429,503].includes(r.status)&&typeof result.error==='string')return bad(r.status,result.error.slice(0,100));throw Error('storage')}
