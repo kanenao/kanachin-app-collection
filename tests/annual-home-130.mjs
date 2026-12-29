@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import cp from 'node:child_process';import crypto from 'node:crypto';import {createRequire} from 'node:module';import {DatabaseSync} from 'node:sqlite';
 import {annualRankingPublic130,annualRankingQuery130} from '../rankings/annual-ranking-130.mjs';
 import {boardDeployment643} from '../rankings/board-deployment-643.mjs';
+import {boardApi600} from '../rankings/board-relay-600.mjs';
 const require=createRequire(import.meta.url),source=path.resolve(process.env.HOME130_BASE||'live-ranking-server-v0.4.7'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'home-annual-130-')),root=path.join(tmp,'base'),data=path.join(tmp,'data');
 fs.cpSync(source,root,{recursive:true,filter:p=>!p.split(path.sep).includes('.updates')});fs.mkdirSync(data,{recursive:true});
 const u=require(path.join(root,'updater.cjs')),raw=fs.readFileSync('live-ranking-updates/v1.3.0.json'),manifest={version:'1.3.0',sha256:'ca40548d8d4d659707509480c84aae60e015c5bac280557c6d8ea94455abfbe0'},bundle=u.unpack(raw,manifest),stage=u.codeDir(root,manifest.version);
@@ -33,7 +34,12 @@ try{const file=path.join(tmp,'regenerated.json');cp.execFileSync(process.execPat
  assert.equal((await fetch(url+'/api/internal/board-v1',{method:'POST',body:'{}'})).status,503);assert.ok(!fs.existsSync(path.join(data,'board-v1.sqlite')));await stop();
  await start(true);
  const cfg={env:{BOARD_ENABLED:'1',BOARD_HOME_LINK_SECRET:secret,KICK_ADMIN_PASSWORD:'offline-admin-password'},adminReady:true,homeOrigin:'https://home.test',adminAuthorized:async()=>true,fetcher:(_url,opt)=>fetch(url+'/api/internal/board-v1',opt)};
- assert.equal((await boardDeployment643(new Request('https://board.test/api/board/health'),cfg)).status,200);
+ // v1.3.0 is an immutable pre-1000-response home. Its signed health route
+ // must work, but the current public gate must reject this older capability.
+ const directHealth=await boardApi600(new Request('https://board.test/api/board/health'),{enabled:true,secret,homeOrigin:cfg.homeOrigin,fetcher:cfg.fetcher});
+ assert.equal(directHealth.status,200);const capability=await directHealth.json();
+ assert.deepEqual(capability,{state:'ready',schema:1});
+ assert.equal((await boardDeployment643(new Request('https://board.test/api/board/health'),cfg)).status,503);
  assert.equal((await fetch(url+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401);assert.equal((await fetch(url+'/api/rankings/compact')).status,200);
  console.log('Exact v1.3.0 original updater, all annual home API types, prior annual/rolling, direct ad writer and disabled/signed board gates PASS');
  }finally{await stop();}
