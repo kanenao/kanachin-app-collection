@@ -2,6 +2,8 @@
   "name": "kanachin-app-collection",
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
+  "keep_vars": true,
+  "vars": { "BOARD_ENABLED": "1" },
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
