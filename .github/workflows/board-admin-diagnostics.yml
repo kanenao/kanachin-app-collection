@@ -1,0 +1,20 @@
+name: Authenticated board connection diagnostics
+on:
+  pull_request:
+    paths: ['worker.js','rankings/board-deployment-643.mjs','rankings/board-relay-600.mjs','tests/board-admin-diagnostics.mjs','.github/workflows/board-admin-diagnostics.yml']
+  push:
+    branches: [main]
+    paths: ['worker.js','rankings/board-deployment-643.mjs','rankings/board-relay-600.mjs','tests/board-admin-diagnostics.mjs','.github/workflows/board-admin-diagnostics.yml']
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check worker.js
+      - run: node tests/board-admin-diagnostics.mjs
+      - run: node tests/board-deployment-643.mjs
+      - run: node tests/board-runtime-config.mjs

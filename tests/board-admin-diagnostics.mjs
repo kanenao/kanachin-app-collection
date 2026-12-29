@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {boardDiagnostic673,boardDeployment643} from '../rankings/board-deployment-643.mjs';
+const req=(method='GET')=>new Request('https://fixture.test/admin/board-check',{method});
+const env={BOARD_ENABLED:'1',BOARD_HOME_LINK_SECRET:'fixture-only-dedicated-test-value-not-production',KICK_ADMIN_PASSWORD:'fixture-admin-only'};
+const opts={env,homeOrigin:'https://fixture-home.test',adminReady:true,adminAuthorized:async()=>true};
+let calls=0;
+const mock=(status,body)=>async (_url,options)=>{calls++;assert.deepEqual(JSON.parse(options.body),{action:'health',payload:{}});return Response.json(body,{status});};
+for(const config of [{...opts,adminAuthorized:async()=>false},{...opts,adminReady:false},{...opts,adminAuthorized:async()=>{throw Error('untrusted-detail')}}]){
+ const r=await boardDiagnostic673(req(),{...config,fetcher:mock(200,{state:'ready',perThread:1000,nextThreads:true})});assert.equal(r.status,403);assert.match(r.headers.get('cache-control'),/no-store/);assert.doesNotMatch(await r.text(),/専用Secretの設定要件|untrusted-detail/);
+}
+assert.equal(calls,0);
+assert.equal((await boardDiagnostic673(req('POST'),{...opts,fetcher:mock(200,{})})).status,405);assert.equal(calls,0);
+for(const [over,expected] of [[{BOARD_ENABLED:'0'},'Worker公開設定'],[{BOARD_HOME_LINK_SECRET:undefined},'専用Secretの登録'],[{BOARD_HOME_LINK_SECRET:env.KICK_ADMIN_PASSWORD},'専用Secretの登録']]){
+ const r=await boardDiagnostic673(req(),{...opts,env:{...env,...over},fetcher:mock(200,{})});assert.equal(r.status,200);assert.match(await r.text(),new RegExp(expected));}
+assert.equal(calls,0);
+for(const [status,body,expected] of [[200,{state:'ready',perThread:1000,nextThreads:true},'利用可能'],[200,{state:'ready',perThread:500,nextThreads:false},'1000レス・次スレ対応未確認'],[401,{error:'untrusted-detail'},'署名付き確認を自宅側が拒否'],[403,{error:'untrusted-detail'},'署名付き確認を自宅側が拒否'],[404,{},'1000レス・次スレ対応未確認'],[405,{},'1000レス・次スレ対応未確認'],[503,{error:'untrusted-detail'},'通信失敗']]){
+ const r=await boardDiagnostic673(req(),{...opts,fetcher:mock(status,body)}),html=await r.text();assert.equal(r.status,200);assert.match(html,new RegExp(expected));assert.doesNotMatch(html,/untrusted-detail|fixture-home|fixture-only|x-board-signature|\/api\/internal\/board-v1/);assert.match(r.headers.get('cache-control'),/no-store/);
+}
+const fail=await boardDiagnostic673(req(),{...opts,fetcher:async()=>{throw Error('untrusted-detail')}});assert.match(await fail.text(),/通信失敗/);
+const pub=await boardDeployment643(new Request('https://fixture.test/api/board/health'),{...opts,fetcher:mock(403,{error:'untrusted-detail'})});assert.equal(pub.status,503);assert.doesNotMatch(await pub.text(),/untrusted-detail|署名付き確認/);
+const worker=fs.readFileSync('worker.js','utf8');assert.match(worker,/if\(url\.pathname==="\/admin\/board-check"\)return boardDiagnostic673\(request,\{env,homeOrigin:HOME_RANKING_ORIGIN,adminReady:adminSecretReady\(env.KICK_ADMIN_PASSWORD\),adminAuthorized:\(\)=>kickAdminAuthorized\(request,env\)\}\)/);assert.match(worker,/href="\/admin\/board-check">掲示板の接続を診断する/);
+console.log('Board diagnostics: authentication, read-only signed health, fixed categories, public generic and no disclosure PASS');
