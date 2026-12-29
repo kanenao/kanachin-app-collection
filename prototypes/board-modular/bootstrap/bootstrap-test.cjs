@@ -7,7 +7,7 @@ const items={oldBundle:old,newBundle:derived,supervisor:fs.readFileSync(path.joi
 const manifest={schema:1,version:'1.4.3-offline-bootstrap',sequence:1,oldSupervisor:b.sha(fs.readFileSync(path.join(base,'supervisor.cjs'))),...Object.fromEntries(Object.entries(items).map(([k,v])=>[k,b.sha(v)]))};
 manifest.signature=crypto.sign(null,b.fingerprint(manifest),pubPair.privateKey).toString('base64');
 const original=manifest.oldSupervisor,tmp=fs.mkdtempSync(path.join(os.tmpdir(),'board-bootstrap-fixture-'));
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),fixtures=[];
 const coreManifest={service:'core',sequence:1,from:'1.4.2',to:'1.4.3',sha256:b.sha(derived)};coreManifest.signature=crypto.sign(null,b.coreSigning(coreManifest),pubPair.privateKey).toString('base64');
 async function port(){const s=http.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const x=s.address().port;await new Promise(r=>s.close(r));return x}
 async function fixture(name){
@@ -15,28 +15,43 @@ async function fixture(name){
  fs.writeFileSync(path.join(root,'offline-bootstrap-fixture.json'),JSON.stringify({schema:1,token}));
  const incoming=path.join(root,'incoming');fs.mkdirSync(incoming);
  const env={PATH:process.env.PATH||'',SystemRoot:process.env.SystemRoot||'',TEMP:process.env.TEMP||os.tmpdir(),TMP:process.env.TMP||os.tmpdir(),RANKING_PORT:String(await port()),RANKING_OFFLINE_TEST:'1',RANKING_AUTO_UPDATE:'0',RANKING_BOARD_ENABLED:'1',BOARD_HOME_LINK_SECRET:crypto.randomBytes(32).toString('hex'),BOARD_TEST_MODULE_PUBLIC_KEY:boardKey,BOARD_TEST_MODULE_PACKAGE_DIR:incoming,BOOTSTRAP_TEST_PUBLIC_KEY:pub};
- return {root,confirm,env,manifest,items,key:pub};
+ if(process.platform==='win32')for(const key of ['ComSpec','WINDIR','USERPROFILE','LOCALAPPDATA','APPDATA','HOMEDRIVE','HOMEPATH','PATHEXT','ProgramFiles','ProgramFiles(x86)'])if(process.env[key])env[key]=process.env[key];
+ const fixture={root,confirm,env,manifest,items,key:pub};fixtures.push(fixture);return fixture;
 }
 function state(root){const d=b.db(root);try{return b.read(d)}finally{d.close()}}
 function launch(f){return spawn(process.execPath,[path.join(f.root,'supervisor.cjs'),f.root,f.confirm,'installed'],{cwd:f.root,env:f.env,stdio:['ignore','ignore','ignore','ipc']})}
 function ready(p){return new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('ready timeout')),15000);p.on('message',m=>{if(m?.kind==='ready'){clearTimeout(t);resolve(m)}});p.once('exit',()=>{clearTimeout(t);reject(Error('exited before health'))})})}
+async function command(label,exe,args,{cwd,env,timeout=90000}){
+ const child=spawn(exe,args,{cwd,env,windowsHide:true,stdio:['pipe','pipe','pipe']});let stdout='',stderr='',timedOut=false;
+ child.stdout.on('data',s=>{stdout=(stdout+s.toString()).slice(-12000)});child.stderr.on('data',s=>{stderr=(stderr+s.toString()).slice(-12000)});child.stdin.end();
+ const timer=setTimeout(()=>{timedOut=true;if(child.exitCode===null&&child.signalCode===null){
+  if(process.platform==='win32'&&Number.isInteger(child.pid)){const k=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});k.on('error',()=>child.kill())}
+  else child.kill('SIGKILL');
+ }},timeout);
+ try{
+  const result=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',(status,signal)=>resolve({status,signal,stdout,stderr,timedOut}))});
+  console.log(label,'exit',result.status,'timeout',result.timedOut,'health marker',/BOOTSTRAP_FIXTURE_HEALTH/.test(result.stdout),'board config marker',/Configuration loaded/.test(result.stdout));
+  if(timedOut)throw Error(label+' timed out; fixture process tree termination requested');
+  return result;
+ }finally{clearTimeout(timer)}
+}
 async function windowsLauncherSmoke(f,env){
- const {spawnSync}=require('node:child_process');
- const plain=spawnSync('cmd.exe',['/d','/c','call','start.cmd'],{cwd:f.root,env,encoding:'utf8',timeout:60000,input:''});
+ const plain=await command('Windows stock launcher','cmd.exe',['/d','/s','/c','call start.cmd <nul'],{cwd:f.root,env});
  assert.match(plain.stdout||'',/BOOTSTRAP_FIXTURE_HEALTH 1\.4\.3 BOARD DISABLED CORE_AUTO_UPDATE DISABLED/);assert.equal(state(f.root).run,'idle');
  // Recreate the delivered wrapper from the stock CMD and its exact no-argument
  // PowerShell launch semantics, using only ephemeral runner-local fixture values.
  const start=fs.readFileSync(path.join(f.root,'start.cmd'),'utf8');
  const board=start.replace('setlocal\r\n','setlocal DisableDelayedExpansion\r\n').replace('node supervisor.cjs',"powershell.exe -NoProfile -Command \"$env:BOARD_HOME_LINK_SECRET=[Environment]::GetEnvironmentVariable('BOARD_HOME_LINK_SECRET','User'); $env:RANKING_BOARD_ENABLED=[Environment]::GetEnvironmentVariable('RANKING_BOARD_ENABLED','User'); if($env:RANKING_BOARD_ENABLED -eq '1' -and $env:BOARD_HOME_LINK_SECRET -and $env:BOARD_HOME_LINK_SECRET.Length -ge 32){Write-Host '[BOARD] Configuration loaded.' -ForegroundColor Green}else{Write-Host '[BOARD] Configuration missing. Ranking will start normally.' -ForegroundColor Yellow}; & node.exe supervisor.cjs; exit $LASTEXITCODE\"");
  fs.writeFileSync(path.join(f.root,'start-board.cmd'),board);
- const ps="$oldS=[Environment]::GetEnvironmentVariable('BOARD_HOME_LINK_SECRET','User'); $oldE=[Environment]::GetEnvironmentVariable('RANKING_BOARD_ENABLED','User'); try { [Environment]::SetEnvironmentVariable('BOARD_HOME_LINK_SECRET',$env:BOOTSTRAP_FIXTURE_BOARD_SECRET,'User'); [Environment]::SetEnvironmentVariable('RANKING_BOARD_ENABLED','1','User'); & cmd.exe /d /c call start-board.cmd; $rc=$LASTEXITCODE } finally { [Environment]::SetEnvironmentVariable('BOARD_HOME_LINK_SECRET',$oldS,'User'); [Environment]::SetEnvironmentVariable('RANKING_BOARD_ENABLED',$oldE,'User') }; exit $rc";
- const actual=spawnSync('powershell.exe',['-NoProfile','-Command',ps],{cwd:f.root,env:{...env,BOOTSTRAP_FIXTURE_BOARD_SECRET:f.env.BOARD_HOME_LINK_SECRET},encoding:'utf8',timeout:60000,input:''});
+ const ps="$oldS=[Environment]::GetEnvironmentVariable('BOARD_HOME_LINK_SECRET','User'); $oldE=[Environment]::GetEnvironmentVariable('RANKING_BOARD_ENABLED','User'); try { [Environment]::SetEnvironmentVariable('BOARD_HOME_LINK_SECRET',$env:BOOTSTRAP_FIXTURE_BOARD_SECRET,'User'); [Environment]::SetEnvironmentVariable('RANKING_BOARD_ENABLED','1','User'); & cmd.exe /d /s /c 'call start-board.cmd <nul'; $rc=$LASTEXITCODE } finally { [Environment]::SetEnvironmentVariable('BOARD_HOME_LINK_SECRET',$oldS,'User'); [Environment]::SetEnvironmentVariable('RANKING_BOARD_ENABLED',$oldE,'User') }; exit $rc";
+ const actual=await command('Windows board launcher','powershell.exe',['-NoProfile','-NonInteractive','-Command',ps],{cwd:f.root,env:{...env,BOOTSTRAP_FIXTURE_BOARD_SECRET:f.env.BOARD_HOME_LINK_SECRET}});
  assert.match(actual.stdout||'',/\[BOARD\] Configuration loaded\./);assert.match(actual.stdout||'',/BOOTSTRAP_FIXTURE_HEALTH 1\.4\.3 BOARD READY CORE_AUTO_UPDATE DISABLED/);assert.equal(state(f.root).run,'idle');
  console.log('Windows original start.cmd and exact-semantic start-board.cmd fixture passed.');
 }
 function exit(p){return new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)return r(p.exitCode);p.once('exit',r)})}
 async function stop(p){const done=exit(p);p.send('stop',()=>{});await done;}
 (async()=>{
+ let primary;
  try{
   const bad=await fixture('failed');
   await assert.rejects(b.installFixture({...bad,confirm:'WRONG'}));assert.equal(b.sha(fs.readFileSync(path.join(bad.root,'supervisor.cjs'))),original);
@@ -60,7 +75,7 @@ async function stop(p){const done=exit(p);p.send('stop',()=>{});await done;}
   await stop(supervisor);assert.equal(state(good.root).run,'idle');
   console.log('Signed atomic fixture replacement + actual installed companion startup/stop successful.');
   const noArgEnv={...good.env,BOOTSTRAP_FIXTURE_ONESHOT:'1',BOOTSTRAP_TEST_PUBLIC_KEY:'',RANKING_BOARD_ENABLED:'0',BOARD_HOME_LINK_SECRET:''};
-  const direct=require('node:child_process').spawnSync(process.execPath,[path.join(good.root,'supervisor.cjs')],{cwd:good.root,env:noArgEnv,encoding:'utf8',timeout:15000});assert.equal(direct.status,0,direct.stderr);assert.match(direct.stdout,/BOOTSTRAP_FIXTURE_HEALTH 1\.4\.3 BOARD DISABLED CORE_AUTO_UPDATE DISABLED/);
+  const direct=await command('No-argument companion',process.execPath,[path.join(good.root,'supervisor.cjs')],{cwd:good.root,env:noArgEnv,timeout:30000});assert.equal(direct.status,0,direct.stderr);assert.match(direct.stdout,/BOOTSTRAP_FIXTURE_HEALTH 1\.4\.3 BOARD DISABLED CORE_AUTO_UPDATE DISABLED/);
   assert.equal(state(good.root).run,'idle');
   if(process.platform==='win32'&&process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_ENVIRONMENT==='github-hosted')await windowsLauncherSmoke(good,noArgEnv);
   console.log('No-argument launcher, board disabled fallback, original updater prepare-only and running-core maintenance rejection passed.');
@@ -75,5 +90,9 @@ async function stop(p){const done=exit(p);p.send('stop',()=>{});await done;}
   const blocked=launch(good);assert.notEqual(await exit(blocked),0);assert.equal(state(good.root).run,'running');
   await sleep(600);
   console.log('Companion crash/orphan journal refuses all automatic re-launch, even after fixture port is free.');
- }finally{await sleep(500);fs.rmSync(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
+ }catch(e){primary=e;console.error('PRIMARY FIXTURE FAILURE',e);throw e}finally{
+  // Clean only active core PIDs recorded by our own disposable fixture journals.
+  if(primary)for(const f of fixtures){try{const x=state(f.root);if(x.run!=='idle'&&Number.isInteger(x.pid)&&!(await b.free(Number(f.env.RANKING_PORT)))){try{process.kill(x.pid,'SIGKILL')}catch(e){if(e.code!=='ESRCH')throw e}}}catch{}}
+  await sleep(1000);try{fs.rmSync(tmp,{recursive:true,force:true,maxRetries:12,retryDelay:300})}catch(e){console.error('FIXTURE CLEANUP FAILURE',e.code);if(!primary)throw e}
+ }
 })().catch(e=>{console.error(e);process.exitCode=1});
