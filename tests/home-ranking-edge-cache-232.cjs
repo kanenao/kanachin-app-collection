@@ -3,9 +3,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const worker=fs.readFileSync('worker.js','utf8');
 const start=worker.indexOf('async function enhancedHomeRanking(request,ctx,env){'),end=worker.indexOf('export default',start);
 assert.ok(start>=0&&end>start);
-let now=100000,fetches=0,saved=null,success=true,ttl='',gift=5,padding=0;
+let now=100000,observed=100000,fetches=0,saved=null,success=true,ttl='',gift=5,padding=0,partial=false;
+const continuity=new Function(fs.readFileSync('rankings/ranking-continuity-691.mjs','utf8').replace(/export function /g,'function ')+';return {mergeContinuity691,cachedContinuity691,browserOnlyContinuity691}')();
 const request=new Request('https://example.com/api/home-ranking-data');
-const ctx=vm.createContext({Request,Response,URL,TextDecoder,TextEncoder,crypto:require('node:crypto').webcrypto,AbortSignal,Date:{now:()=>now,parse:Date.parse},HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>saved?.clone(),put:async(key,value)=>{saved=value.clone();ttl=value.headers.get('cache-control');}}},fetch:async()=>{fetches++;return success?new Response(JSON.stringify({mode:'hybrid-v0.5.99',padding:'x'.repeat(padding)}),{headers:{'content-type':'application/json'}}):new Response(null,{status:503});},json:(value,status=200,cache='no-store')=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':cache}}),enhancedHomeFrames:()=>({status:'ok',checkedAt:now,frames:{nico:{home:true,status:'ok',stale:false,fetchedAt:'1970-01-01T00:01:40.000Z',entries:[{id:'lv123',gift}]},kick:{home:true,status:'ok',stale:false,fetchedAt:'1970-01-01T00:01:40.000Z',entries:[]}}}),directHomeWebhook:()=>true,cloudflareOwnsKickWebhook:()=>false});
+const ctx=vm.createContext({...continuity,Request,Response,URL,TextDecoder,TextEncoder,crypto:require('node:crypto').webcrypto,AbortSignal,Date:{now:()=>now,parse:Date.parse},HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>saved?.clone(),put:async(key,value)=>{saved=value.clone();ttl=value.headers.get('cache-control');}}},fetch:async()=>{fetches++;return success?new Response(JSON.stringify({mode:'hybrid-v0.5.99',padding:'x'.repeat(padding)}),{headers:{'content-type':'application/json'}}):new Response(null,{status:503});},json:(value,status=200,cache='no-store')=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':cache}}),enhancedHomeFrames:()=>({status:'ok',checkedAt:now,frames:{nico:{home:true,status:'ok',stale:false,fetchedAt:new Date(observed).toISOString(),entries:[{id:'lv123456',gift}]},kick:{home:true,status:'ok',stale:false,fetchedAt:new Date(observed).toISOString(),entries:partial?[]:[{id:'verifiedkick',viewers:42}]}}}),directHomeWebhook:()=>true,cloudflareOwnsKickWebhook:()=>false});
 const fn=vm.runInContext(worker.slice(start,end)+'\nenhancedHomeRanking',ctx);
 (async()=>{
  const run=async()=>{const r=await fn(request,null,{});assert.equal(r.headers.get('cache-control'),'no-store');return r.json();};
@@ -31,6 +32,11 @@ const fn=vm.runInContext(worker.slice(start,end)+'\nenhancedHomeRanking',ctx);
  // Repeated failures never advance the observation or permit expired frames.
  success=false;now+=8000;const stale=await (await fn(opt(),null,{})).json();assert.equal(stale.status,'stale');
  now+=900001;const expired=await (await fn(opt(),null,{})).json();assert.equal(expired.status,'unavailable');assert.deepEqual(expired.frames,{});assert.equal(ttl,'public, max-age=3');
- success=true;now+=3000;assert.equal((await run()).status,'ok');
+ success=true;now+=3000;observed=now;assert.equal((await run()).status,'ok');
+ // A restart with Nico already recovered and Kick still empty must retain
+ // Kick from its original timestamp, never replace the public cache with 0.
+ const before=observed;now+=8000;observed=now;partial=true;const out=await (await fn(opt(),null,{})).json();
+ assert.equal(out.status,'partial');assert.equal(out.homeConnected,true);assert.equal(out.frames.nico.stale,false);assert.equal(out.frames.kick.stale,true);assert.equal(out.frames.kick.entries[0].viewers,42);assert.equal(out.frames.kick.entries[0].held,true);assert.equal(Date.parse(out.frames.kick.fetchedAt),before);assert.equal((await run()).status,'unavailable','non-browser reader receives no held observations');
+ now+=8000;partial=false;observed=now;const recovered=await (await fn(opt(),null,{})).json();assert.equal(recovered.status,'ok');assert.equal(recovered.frames.kick.stale,false);
  console.log('Fresh shared edge cache, expiry, short failure cache, recovery, conditional transfer and bounded large snapshots passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
