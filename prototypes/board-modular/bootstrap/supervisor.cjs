@@ -1,15 +1,26 @@
 'use strict';
 // Offline companion supervisor. No production launch, network update, or PC install.
 const path=require('node:path'),fs=require('node:fs'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
-const rootArg=process.argv[2],confirm=process.argv[3],kind=process.argv[4];
-if(process.env.RANKING_OFFLINE_TEST!=='1'||!rootArg||!['trial','installed'].includes(kind))throw Error('offline fixture only');
+let rootArg=process.argv[2],confirm=process.argv[3],kind=process.argv[4],trustedKey=process.env.BOOTSTRAP_TEST_PUBLIC_KEY;
+if(process.env.RANKING_OFFLINE_TEST!=='1')throw Error('offline fixture only');
+if(process.argv.length===2){
+ rootArg=__dirname;kind='installed';
+ const dir=path.join(rootArg,'.bootstrap-test'),cfgFile=path.join(dir,'launch.json'),keyFile=path.join(dir,'trusted-public.pem');
+ if(!fs.lstatSync(dir).isDirectory()||!fs.lstatSync(cfgFile).isFile()||!fs.lstatSync(keyFile).isFile())throw Error('invalid fixture configuration');
+ const cfg=JSON.parse(fs.readFileSync(cfgFile,'utf8')),keyBytes=fs.readFileSync(keyFile);
+ if(cfg.schema!==1||crypto.createHash('sha256').update(keyBytes).digest('hex')!==cfg.keySha256)throw Error('fixture key mismatch');
+ confirm='INSTALL OFFLINE '+cfg.token;trustedKey=keyBytes.toString('utf8');
+}
+if(!rootArg||!['trial','installed'].includes(kind))throw Error('offline fixture only');
 const root=fs.realpathSync(rootArg),b=require(path.join(root,'.bootstrap-test','bootstrap.cjs'));
 b.fixture(root,confirm);
-const p=b.loadPackage(root,process.env.BOOTSTRAP_TEST_PUBLIC_KEY);
+const p=b.loadPackage(root,trustedKey);
 if(b.sha(fs.readFileSync(__filename))!==p.manifest.supervisor)throw Error('companion mismatch');
 const {launchLegacyGuarded}=require(path.join(p.dir,'guard.cjs'));
 const data=path.join(root,'data-fixture'),port=Number(process.env.RANKING_PORT),url='http://127.0.0.1:'+port;
-if(!Number.isInteger(port)||port<1024||port>65535||typeof process.env.BOARD_HOME_LINK_SECRET!=='string'||process.env.BOARD_HOME_LINK_SECRET.length<32)throw Error('fixture config');
+if(!Number.isInteger(port)||port<1024||port>65535)throw Error('fixture config');
+const requestedBoard=process.env.RANKING_BOARD_ENABLED==='1'&&typeof process.env.BOARD_HOME_LINK_SECRET==='string'&&process.env.BOARD_HOME_LINK_SECRET.length>=32;
+if(!requestedBoard){process.env.RANKING_BOARD_ENABLED='0';delete process.env.BOARD_HOME_LINK_SECRET;}
 const lease=b.lock(root,'supervisor-lock.sqlite'),d=b.db(root);
 let child=null,stopping=false,done=false,unexpected=false;
 function send(m){if(process.connected)process.send(m)}
@@ -68,7 +79,9 @@ async function main(){
  let updated=true,info=await start('1.4.3',true);
  if(!info){await stopCore();updated=false;info=await start('1.4.2',false);if(!info){await stopCore();throw Error('rollback failed')}}
  if(kind==='trial'){await stopCore();send({kind:'trial-result',updated,version:info.version,boardEnabled:info.boardEnabled});return;}
- send({kind:'ready',updated,version:info.version,boardEnabled:info.boardEnabled});
+ send({kind:'ready',updated,version:info.version,boardEnabled:info.boardEnabled,automaticCoreUpdate:false});
+ if(!process.connected)console.log('BOOTSTRAP_FIXTURE_HEALTH '+info.version+' BOARD '+(info.boardEnabled?'READY':'DISABLED')+' CORE_AUTO_UPDATE DISABLED');
+ if(process.env.BOOTSTRAP_FIXTURE_ONESHOT==='1'){await shutdown();return;}
  await new Promise((resolve)=>{const poll=setInterval(()=>{if(unexpected){clearInterval(poll);resolve()}},250);
   const stop=()=>{clearInterval(poll);resolve()};process.on('message',m=>{if(m==='stop')stop()});process.once('disconnect',stop);process.once('SIGINT',stop);process.once('SIGTERM',stop);
  });
