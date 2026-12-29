@@ -40,3 +40,10 @@ jobs:
         shell: bash
         run: |
           node prototypes/board-modular/bootstrap/bootstrap-test.cjs board-bootstrap-offline-base/live-ranking-server-v0.4.7 exact-board-142-test.json derived-board-offline-test.json prototypes/board-modular/staged/supervisor-guard.cjs
+      - name: Parse read-only Windows preflight without executing it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'prototypes/board-modular/bootstrap/preflight-readonly.ps1').Path,[ref]$tokens,[ref]$errors)
+          if($errors.Count -ne 0) { throw 'Preflight parse failure' }
