@@ -10,11 +10,19 @@ async function sign(secret,domain,s){
 }
 function equal(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0}
 function sessionCookie(request){return (request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)||''}
+const DAY=86400000, IDENTITY_TTL=400*DAY;
 async function session(request,secret,now){
  const m=/^([a-f0-9-]{36})\.(\d{13})\.([a-f0-9]{64})$/.exec(sessionCookie(request));
- if(!m||Number(m[2])<=now||Number(m[2])>now+86400000)return null;
- const signed=m[1]+'.'+m[2],expected=await sign(secret,'board-session-v1:',signed);if(!equal(expected,m[3]))return null;
- return{token:signed,actor:await sign(secret,'board-actor-v1:',m[1]),csrf:await sign(secret,'board-csrf-v1:',signed)};
+ if(!m||Number(m[2])<=now||Number(m[2])>now+IDENTITY_TTL)return null;
+ const signed=m[1]+'.'+m[2],identity=equal(await sign(secret,'board-identity-v2:',signed),m[3]);
+ const legacy=!identity&&Number(m[2])<=now+DAY&&equal(await sign(secret,'board-session-v1:',signed),m[3]);
+ if(!identity&&!legacy)return null;
+ const slot=Math.floor(now/DAY),csrf=identity?await sign(secret,'board-csrf-v2:',signed+':'+slot):await sign(secret,'board-csrf-v1:',signed);
+ return{uuid:m[1],expiry:Number(m[2]),legacy,actor:await sign(secret,'board-actor-v1:',m[1]),posterId:(await sign(secret,'board-public-id-v1:',m[1])).slice(0,16),csrf,csrfExpiresAt:identity?(slot+1)*DAY:Number(m[2])};
+}
+async function issueSession(secret,uuid,now){
+ const token=uuid+'.'+(now+IDENTITY_TTL),sig=await sign(secret,'board-identity-v2:',token),slot=Math.floor(now/DAY);
+ return json({csrf:await sign(secret,'board-csrf-v2:',token+':'+slot),csrfExpiresAt:(slot+1)*DAY,posterId:(await sign(secret,'board-public-id-v1:',uuid)).slice(0,16),authenticated:true},200,{'set-cookie':COOKIE+'='+token+'.'+sig+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=34560000'});
 }
 async function readLimited(request,max){
  if(Number(request.headers.get('content-length')||0)>max||!request.body)throw Error('size');
@@ -44,9 +52,8 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
   // Same-origin pages can fetch a CSRF token, but it is not accessible to a cross-origin site.
   if(request.headers.get('sec-fetch-site')&&!['same-origin','none'].includes(request.headers.get('sec-fetch-site')))return bad(403,'同じサイトからご利用ください');
   const existing=await session(request,secret,now);
-  if(existing)return json({csrf:existing.csrf,authenticated:true});
-  const token=crypto.randomUUID()+'.'+(now+86400000),sig=await sign(secret,'board-session-v1:',token);
-  return json({csrf:await sign(secret,'board-csrf-v1:',token),authenticated:true},200,{'set-cookie':COOKIE+'='+token+'.'+sig+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400'});
+  if(existing&&!existing.legacy&&existing.expiry>now+390*DAY)return json({csrf:existing.csrf,csrfExpiresAt:existing.csrfExpiresAt,posterId:existing.posterId,authenticated:true});
+  return issueSession(secret,existing?.uuid||crypto.randomUUID(),now);
  }
  if(path==='/api/board/health'&&get){action='health';payload={};}
  else if(path==='/api/board/list'&&get){action='list';payload={category:u.searchParams.get('category'),search:(u.searchParams.get('search')||'').slice(0,80),offset:queryInt(u,'offset',0)};}
@@ -59,7 +66,7 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
   action=path.split('/').at(-1);
   if(action==='admin'){
    if(!await adminAuthorized(request))return bad(403,'管理者専用です');
-   if(!['approve','hide','delete','lock','unlock','dismiss-report'].includes(v.action))return bad(400,'管理操作が不正です');
+   if(!['approve','hide','delete','lock','unlock','dismiss-report','remove-thread','restore-thread'].includes(v.action))return bad(400,'管理操作が不正です');
    payload={admin:true,action:v.action,id:v.id};
   }else{
    // CF-Connecting-IP is supplied by the platform. Never store or forward the address.
@@ -67,13 +74,14 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
    if(!ip||ip.length>64||!/^[0-9a-f:.]+$/i.test(ip))return bad(403,'投稿元を確認できません');
    const bucket=await sign(secret,'board-rate-day-v1:',Math.floor(now/86400000)+':'+ip);
    payload={actor:auth.actor,bucket};
+   if(action==='new'||action==='reply')payload.posterId=auth.posterId;
    if(action==='new'){Object.assign(payload,{category:newCategory||v.category,title:v.title,name:v.name,body:v.body});if(v.previousThreadId!=null){if(!Number.isSafeInteger(v.previousThreadId)||v.previousThreadId<=0)return bad(400,'前スレッドIDが不正です');payload.previousThreadId=v.previousThreadId;}}
    if(action==='reply')Object.assign(payload,{id:v.id,name:v.name,body:v.body});
    if(action==='report')Object.assign(payload,{id:v.id,reason:v.reason});
   }
  }else return bad(405,'操作が不正です');
  try{
-  if(require1000||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');}
+  if(require1000||action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');}
   return await relay({homeOrigin,secret,fetcher,now},action,payload)
  }catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
 }
