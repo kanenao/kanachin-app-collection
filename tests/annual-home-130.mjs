@@ -38,7 +38,7 @@ try{const file=path.join(tmp,'regenerated.json');cp.execFileSync(process.execPat
  // must work, but the current public gate must reject this older capability.
  const directHealth=await boardApi600(new Request('https://board.test/api/board/health'),{enabled:true,secret,homeOrigin:cfg.homeOrigin,fetcher:cfg.fetcher});
  assert.equal(directHealth.status,200);const capability=await directHealth.json();
- assert.equal(capability.state,'ready');assert.equal(capability.perThread,500);assert.notEqual(capability.nextThreads,true);
+ assert.deepEqual(capability,{state:'ready',schema:1});
  assert.equal((await boardDeployment643(new Request('https://board.test/api/board/health'),cfg)).status,503);
  assert.equal((await fetch(url+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401);assert.equal((await fetch(url+'/api/rankings/compact')).status,200);
  console.log('Exact v1.3.0 original updater, all annual home API types, prior annual/rolling, direct ad writer and disabled/signed board gates PASS');
