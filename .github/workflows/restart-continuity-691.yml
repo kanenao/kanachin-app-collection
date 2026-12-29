@@ -1,0 +1,22 @@
+name: Ranking per-service restart continuity
+on:
+  pull_request:
+    paths: ['worker.js','rankings/v23.html','rankings/ranking-continuity-691.mjs','tests/restart-continuity-691.cjs','tests/home-ranking-edge-cache-232.cjs','.github/workflows/restart-continuity-691.yml']
+  push:
+    branches: [main]
+    paths: ['worker.js','rankings/v23.html','rankings/ranking-continuity-691.mjs','tests/restart-continuity-691.cjs','tests/home-ranking-edge-cache-232.cjs','.github/workflows/restart-continuity-691.yml']
+permissions:
+  contents: read
+jobs:
+  continuity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/home-ranking-edge-cache-232.cjs
+      - run: npm install --prefix /tmp/continuity691 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/continuity691/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/continuity691/node_modules node tests/restart-continuity-691.cjs
