@@ -41,8 +41,8 @@ export async function boardDiagnostic673(request,{env={},homeOrigin,adminReady=f
  if(checks.boardFlag&&checks.keyMeetsRequirements&&checks.adminReady){
   // Read-only health uses the same signed relay and time window as production. Capture only a
   // fixed status category, never log, return or interpolate headers, URLs, bodies or errors.
-  let rawStatus=null,timedOut=false;try{
-   const observe=async (url,options)=>{try{const r=await fetcher(url,options);rawStatus=r.status;return r;}catch(e){timedOut=options.signal?.aborted===true||e?.name==='TimeoutError';throw e;}};
+  let rawStatus=null,timedOut=false,signal=null;try{
+   const observe=async (url,options)=>{signal=options.signal;try{const r=await fetcher(url,options);rawStatus=r.status;return r;}catch(e){timedOut=options.signal?.aborted===true||e?.name==='TimeoutError';throw e;}};
    const cap=await boardApi600(new Request(new URL('/api/board/health',u.origin)),{enabled:true,secret:env.BOARD_HOME_LINK_SECRET,homeOrigin,adminAuthorized,fetcher:observe});
    if(rawStatus===401||rawStatus===403)state='auth_refusal';
    else if(rawStatus===404||rawStatus===405)state='old_capability';
@@ -51,7 +51,7 @@ export async function boardDiagnostic673(request,{env={},homeOrigin,adminReady=f
    else if(rawStatus>=500&&rawStatus<=599)state='upstream_error';
    else if(rawStatus>=400&&rawStatus<=499)state='request_refusal';
    else if(cap.ok){const body=await cap.json();state=body?.state==='ready'&&body?.perThread===1000&&body?.nextThreads===true?'ready':'old_capability';}
-   else if(timedOut)state='timeout';
+   else if(timedOut||signal?.aborted===true)state='timeout';
    else if(rawStatus!==null)state='invalid_response';
    else state='unreachable';
   }catch{state='unreachable';}
