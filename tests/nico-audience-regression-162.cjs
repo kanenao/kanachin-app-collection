@@ -32,7 +32,9 @@ console.log('Nico audience: first estimate, observed history, reset, valid zero,
 // The Worker once compared the model name exactly, so a home update that renamed
 // the model silently hid the number. Follow the shipped estimate to the public page.
 const worker=fs.readFileSync('worker.js','utf8'),page=fs.readFileSync('rankings/v23.html','utf8');
-const toFrames=new Function(worker.slice(worker.indexOf('function enhancedHomeFrames('),worker.indexOf('function homeThumbnailTarget('))+';return enhancedHomeFrames')();
+const {publicIndependentEvents625}=require('../rankings/independent-event-observations-625.mjs');
+const {legacyTeamReference538}=require('../rankings/kick-team-roster.mjs');
+const toFrames=new Function('publicIndependentEvents625','legacyTeamReference538',worker.slice(worker.indexOf('function enhancedHomeFrames('),worker.indexOf('function homeThumbnailTarget('))+';return enhancedHomeFrames')(publicIndependentEvents625,legacyTeamReference538);
 const rankingLite=new Function(worker.slice(worker.indexOf('function rankingLite('),worker.indexOf('async function rankingBriefResponse('))+';return rankingLite')();
 const {value,rankRows}=new Function(page.match(/<script id="ranking-next-core">([^]*?)<\/script>/)[1]+';return {value,rankRows}')();
 const stamp=new Date(now).toISOString();

@@ -76,7 +76,7 @@ assert.equal(brief.official.events[0].rows.length,1);
 assert.equal(brief.news.eventNews.standings.length,1);
 assert.ok(!('history' in brief.news.eventNews));
 assert.doesNotMatch(html,/KANACHIN TV|テレビ中継|\/broadcast|__kanachinDemo/i);
-assert.match(fs.readFileSync('index.html','utf8'),/class="ranking-entry" href="\/api\/ranking-page"/);
+const portal=fs.readFileSync('index.html','utf8');assert.ok(/<a\b[^>]*class="[^"]*\branking-entry\b[^"]*"[^>]*href="\/rankings\/next"[^>]*>/.test(portal),'top page main ranking entry links directly to the new ranking');
 console.log('v23: single-service fixture bytes',JSON.stringify(big).length,'->',JSON.stringify(lite).length,'; filtered event roster, main entry and TV exclusion passed');
 
 const route=new Function('url',worker.slice(worker.indexOf('const mainRanking='),worker.indexOf('if(url.pathname==="/rankings/next"'))+';return mainRanking;');
