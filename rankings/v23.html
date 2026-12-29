@@ -5164,18 +5164,25 @@ const gameScorePrevious1225476={url:gameScoreArticle395,source:'ニコニコ公�
  {kind:'viewer',date:'2026-12-25',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/82af88470182dc4d407f8a70888f932a.png'}
 ]};
 const gameScorePreviousText1225476={total:{points:102372583840,percent:'1023.7%'},broadcast:[['fumiya',2769300],['牛脂ちゃん[20]',2637300],['ひとえちゃん',2593800]],viewer:[['げst',3103800],['かなb',3070800],['TAN',2915100]]};
-const gameScoreSnapshot395={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
+const gameScorePrevious1226644={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
  {kind:'total',date:'2026-12-26',stage:'aggregate',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/100oku_chukan-14.png'},
  {kind:'broadcast',date:'2026-12-26',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/0eb564a801bd7f7152fcf7d84f5d49d5.png'},
  {kind:'viewer',date:'2026-12-26',stage:'interim',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/cba7570232874007681e478e3253f270.png'}
 ]};
-const gameScoreText395={total:{points:161598743390,percent:'1616.0%'},broadcast:[['fumiya',3485400],['ミュート（弐号機）さん',2759400],['牛脂ちゃん[20]',2637300]],viewer:[['hakuba',3452100],['ゲスト',3317400],['下間頼廉（しもつまらいれん）',3270000]]};
-const gameScoreHistory397=[{snapshot:gameScorePrevious1225476,text:gameScorePreviousText1225476},{snapshot:gameScorePrevious1224397,text:gameScorePreviousText1224397}];
+const gameScorePreviousText1226644={total:{points:161598743390,percent:'1616.0%'},broadcast:[['fumiya',3485400],['ミュート（弐号機）さん',2759400],['牛脂ちゃん[20]',2637300]],viewer:[['hakuba',3452100],['ゲスト',3317400],['下間頼廉（しもつまらいれん）',3270000]]};
+const gameScoreSnapshot395={url:gameScoreArticle395,source:'ニコニコ公式記事・ゲームスコア',entries:[
+ {kind:'total',date:'2026-12-29',stage:'final',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/100oku_kekka.png'},
+ {kind:'broadcast',date:'2026-12-29',stage:'final',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/bda7391c6f9932fa2592a5cd6b068213.png'},
+ {kind:'viewer',date:'2026-12-29',stage:'final',imageUrl:'https://blog.nicovideo.jp/wp-content/uploads/2026/12/fc06ec068215273d1d809d32c7e42944.png'}
+]};
+const gameScoreText395={total:{points:172133198410,percent:'1721.3%'},broadcast:[['fumiya',3485400],['こーるる',3034500],['ミュート（弐号機）さん',2759400]],viewer:[['hakuba',3452100],['ミピ（顔文字は公式画像参照）',3317400],['下間頼廉（しもつまらいれん）',3270000]]};
+const gameScoreEvent644={start:Date.parse('2026-12-12T00:00:00+09:00'),end:Date.parse('2026-12-28T00:00:00+09:00')};
+const gameScoreHistory397=[{snapshot:gameScorePrevious1226644,text:gameScorePreviousText1226644},{snapshot:gameScorePrevious1225476,text:gameScorePreviousText1225476},{snapshot:gameScorePrevious1224397,text:gameScorePreviousText1224397}];
 function gameScoreImage395(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='blog.nicovideo.jp'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/(?:niconews\/)?wp-content\/uploads\/20\d{2}\/\d{2}\/[a-z0-9_-]+\.(png|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}}
 function gameScoreData395(now){
  const live=activeEventFeed266,found=live?.status==='ok'&&safeStamp(live.checkedAt,now)&&now-live.checkedAt<=300000&&Array.isArray(live.scoreboards)?live.scoreboards.find(x=>x?.url===gameScoreArticle395&&x.source===gameScoreSnapshot395.source):null;
  const entries=[],seen=new Set(),known=gameScoreSnapshot395.entries;let dated=!found;
- for(const e of Array.isArray(found?.entries)?found.entries:[]){if(!['total','broadcast','viewer'].includes(e?.kind)||seen.has(e.kind)||!/^20\d{2}-\d{2}-\d{2}$/.test(e.date||'')||!['aggregate','interim','final'].includes(e.stage)||!gameScoreImage395(e.imageUrl))continue;const saved=known.find(x=>x.kind===e.kind);if(saved&&e.date<saved.date)continue;seen.add(e.kind);entries.push({kind:e.kind,date:e.date,stage:e.stage,imageUrl:e.imageUrl});}
+ for(const e of Array.isArray(found?.entries)?found.entries:[]){if(!['total','broadcast','viewer'].includes(e?.kind)||seen.has(e.kind)||!/^20\d{2}-\d{2}-\d{2}$/.test(e.date||'')||!['aggregate','interim','final'].includes(e.stage)||!gameScoreImage395(e.imageUrl))continue;const saved=known.find(x=>x.kind===e.kind);if(saved&&(e.date<saved.date||e.date===saved.date&&saved.stage==='final'&&(e.stage!=='final'||e.imageUrl!==saved.imageUrl)))continue;seen.add(e.kind);entries.push({kind:e.kind,date:e.date,stage:e.stage,imageUrl:e.imageUrl});}
  for(const e of known)if(!seen.has(e.kind)){entries.push({...e});dated=true;}
  return entries.length?{entries,dated}:null;
 }
@@ -5185,7 +5192,7 @@ function gameScoreBoard395(data){
  for(const kind of ['total','broadcast','viewer']){
   const e=data.entries.find(x=>x.kind===kind);if(!e)continue;
   const section=el('section',null,'game-score-kind395');section.dataset.gameScoreKind395=kind;
-  section.append(el('h6',labels[kind]+(kind==='total'?'':e.stage==='final'?'｜公式結果':'｜中間結果')),el('small',e.date.replaceAll('-','/')+'時点・公式掲載分','game-score-date395'));
+  section.append(el('h6',labels[kind]+(e.stage==='final'?'｜公式最終結果':kind==='total'?'':'｜中間結果')),el('small',e.date.replaceAll('-','/')+'時点・公式掲載分','game-score-date395'));
   const record=[{snapshot:gameScoreSnapshot395,text:gameScoreText395},...gameScoreHistory397].find(x=>x.snapshot.entries.some(prev=>prev.kind===kind&&prev.date===e.date&&prev.imageUrl===e.imageUrl)),verified=record?.text;
   if(verified&&kind==='total'){section.append(el('strong',verified.total.points.toLocaleString('ja-JP')+' pt','game-score-total395'),el('span','達成率 '+verified.total.percent,'game-score-date395'));}
   else if(verified){const list=el('ol',null,'game-score-top395');for(const [i,[name,points]] of verified[kind].entries()){const li=el('li');li.append(el('b',String(i+1)+'位'),el('span',name),el('strong',points.toLocaleString('ja-JP')+' pt'));list.append(li);}section.append(list);}
@@ -5212,7 +5219,9 @@ function nicoAllEventDisplay390(groups,now){
    result.push({kind:'event',category:'listing',key:'listing|'+c.url,title:safeText(c.title,250),url:c.url,period:['active','entry','upcoming','ended'].includes(c.period)?c.period:'unknown',note:'公式イベント一覧の掲載情報 ／ 順位未取得',rows:[]});
   }
  }
- return result.map(g=>g.url===gameScoreArticle395||g.articleUrl===gameScoreArticle395?{...g,gameScore395:gameScoreData395(now)}:g);
+ const matches=g=>g.url===gameScoreArticle395||g.articleUrl===gameScoreArticle395;
+ if(!result.some(matches))result.push({kind:'event',category:'listing',key:'listing|'+gameScoreArticle395,title:'みんなのつりっくま｜ニコニコ20周年フィッシング・パーティー',url:gameScoreArticle395,rows:[]});
+ return result.map(g=>matches(g)?{...g,...gameScoreEvent644,period:'ended',note:'2026/12/29 公式最終結果発表・ゲームスコア（ギフトptとは別）',gameScore395:gameScoreData395(now)}:g);
 }
 function paintExtra(now){paintFollowerMovement(now);paintFollowerHistory(now);paintGiftMovement(now);paintSupportPeriod(now);
  const key=platform+'|overview',result=extraOverview(platform,extraCache,now,bulletinCache.get(platform)?.doc),events=extraFor(platform,'events',extraCache,bulletinCache.get(platform)?.doc,now);
@@ -5589,7 +5598,7 @@ function annualEventPeriods627(groups,raw,year,now){
  for(const e of Array.isArray(raw)?raw:[]){if(typeof e?.key!=='string'||!e.key)continue;rawKeys.add(e.key);const a=annualEventStamp627(e.start??e.startAt),b=annualEventStamp627(e.end??e.endAt);if(a!==null&&b!==null&&a<b){const old=meta.get(e.key);if(old&&(old.start!==a||old.end!==b))conflicts.add(e.key);else meta.set(e.key,{start:a,end:b});}}
  for(const g of groups||[]){
   if(!g||g.kind!=='event')continue;const key=g.key||g.url;if(typeof key!=='string'||seen.has(key))continue;seen.add(key);
-  const fallback={start:annualEventStamp627(g.start),end:annualEventStamp627(g.end)},period=conflicts.has(g.key)?{start:null,end:null}:meta.get(g.key)||(rawKeys.has(g.key)?{start:null,end:null}:fallback),a=period.start,b=period.end;
+  const fallback={start:annualEventStamp627(g.start),end:annualEventStamp627(g.end)},period=g.gameScore395?fallback:conflicts.has(g.key)?{start:null,end:null}:meta.get(g.key)||(rawKeys.has(g.key)?{start:null,end:null}:fallback),a=period.start,b=period.end;
   if(a===null||b===null||a>=b||jstYear627(b)-jstYear627(a)>20){unknown.push(g);continue;}
   for(let y=jstYear627(a);y<=Math.min(jstYear627(b-1),jstYear627(now));y++)if(y>=2007)years.add(y);
   if(a<to&&b>from)known.push({...g,annualStart627:a,annualEnd627:b,crossYear627:a<from||b>to});
