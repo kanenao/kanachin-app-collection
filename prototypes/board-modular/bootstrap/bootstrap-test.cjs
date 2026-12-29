@@ -8,6 +8,7 @@ const manifest={schema:1,version:'1.4.3-offline-bootstrap',sequence:1,oldSupervi
 manifest.signature=crypto.sign(null,b.fingerprint(manifest),pubPair.privateKey).toString('base64');
 const original=manifest.oldSupervisor,tmp=fs.mkdtempSync(path.join(os.tmpdir(),'board-bootstrap-fixture-'));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const coreManifest={service:'core',sequence:1,from:'1.4.2',to:'1.4.3',sha256:b.sha(derived)};coreManifest.signature=crypto.sign(null,b.coreSigning(coreManifest),pubPair.privateKey).toString('base64');
 async function port(){const s=http.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const x=s.address().port;await new Promise(r=>s.close(r));return x}
 async function fixture(name){
  const root=path.join(tmp,name);fs.cpSync(base,root,{recursive:true,force:false,errorOnExist:true});const token=crypto.randomBytes(16).toString('hex'),confirm='INSTALL OFFLINE '+token;
@@ -19,6 +20,20 @@ async function fixture(name){
 function state(root){const d=b.db(root);try{return b.read(d)}finally{d.close()}}
 function launch(f){return spawn(process.execPath,[path.join(f.root,'supervisor.cjs'),f.root,f.confirm,'installed'],{cwd:f.root,env:f.env,stdio:['ignore','ignore','ignore','ipc']})}
 function ready(p){return new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('ready timeout')),15000);p.on('message',m=>{if(m?.kind==='ready'){clearTimeout(t);resolve(m)}});p.once('exit',()=>{clearTimeout(t);reject(Error('exited before health'))})})}
+async function windowsLauncherSmoke(f,env){
+ const {spawnSync}=require('node:child_process');
+ const plain=spawnSync('cmd.exe',['/d','/c','call','start.cmd'],{cwd:f.root,env,encoding:'utf8',timeout:60000,input:''});
+ assert.match(plain.stdout||'',/BOOTSTRAP_FIXTURE_HEALTH 1\.4\.3 BOARD DISABLED CORE_AUTO_UPDATE DISABLED/);assert.equal(state(f.root).run,'idle');
+ // Recreate the delivered wrapper from the stock CMD and its exact no-argument
+ // PowerShell launch semantics, using only ephemeral runner-local fixture values.
+ const start=fs.readFileSync(path.join(f.root,'start.cmd'),'utf8');
+ const board=start.replace('setlocal\r\n','setlocal DisableDelayedExpansion\r\n').replace('node supervisor.cjs',"powershell.exe -NoProfile -Command \"$env:BOARD_HOME_LINK_SECRET=[Environment]::GetEnvironmentVariable('BOARD_HOME_LINK_SECRET','User'); $env:RANKING_BOARD_ENABLED=[Environment]::GetEnvironmentVariable('RANKING_BOARD_ENABLED','User'); if($env:RANKING_BOARD_ENABLED -eq '1' -and $env:BOARD_HOME_LINK_SECRET -and $env:BOARD_HOME_LINK_SECRET.Length -ge 32){Write-Host '[BOARD] Configuration loaded.' -ForegroundColor Green}else{Write-Host '[BOARD] Configuration missing. Ranking will start normally.' -ForegroundColor Yellow}; & node.exe supervisor.cjs; exit $LASTEXITCODE\"");
+ fs.writeFileSync(path.join(f.root,'start-board.cmd'),board);
+ const ps="$oldS=[Environment]::GetEnvironmentVariable('BOARD_HOME_LINK_SECRET','User'); $oldE=[Environment]::GetEnvironmentVariable('RANKING_BOARD_ENABLED','User'); try { [Environment]::SetEnvironmentVariable('BOARD_HOME_LINK_SECRET',$env:BOOTSTRAP_FIXTURE_BOARD_SECRET,'User'); [Environment]::SetEnvironmentVariable('RANKING_BOARD_ENABLED','1','User'); & cmd.exe /d /c call start-board.cmd; $rc=$LASTEXITCODE } finally { [Environment]::SetEnvironmentVariable('BOARD_HOME_LINK_SECRET',$oldS,'User'); [Environment]::SetEnvironmentVariable('RANKING_BOARD_ENABLED',$oldE,'User') }; exit $rc";
+ const actual=spawnSync('powershell.exe',['-NoProfile','-Command',ps],{cwd:f.root,env:{...env,BOOTSTRAP_FIXTURE_BOARD_SECRET:f.env.BOARD_HOME_LINK_SECRET},encoding:'utf8',timeout:60000,input:''});
+ assert.match(actual.stdout||'',/\[BOARD\] Configuration loaded\./);assert.match(actual.stdout||'',/BOOTSTRAP_FIXTURE_HEALTH 1\.4\.3 BOARD READY CORE_AUTO_UPDATE DISABLED/);assert.equal(state(f.root).run,'idle');
+ console.log('Windows original start.cmd and exact-semantic start-board.cmd fixture passed.');
+}
 function exit(p){return new Promise(r=>{if(p.exitCode!==null||p.signalCode!==null)return r(p.exitCode);p.once('exit',r)})}
 async function stop(p){const done=exit(p);p.send('stop',()=>{});await done;}
 (async()=>{
@@ -27,6 +42,8 @@ async function stop(p){const done=exit(p);p.send('stop',()=>{});await done;}
   await assert.rejects(b.installFixture({...bad,confirm:'WRONG'}));assert.equal(b.sha(fs.readFileSync(path.join(bad.root,'supervisor.cjs'))),original);
   const forged={...manifest,signature:'A'.repeat(86)+'=='};await assert.rejects(b.installFixture({...bad,manifest:forged}));assert.equal(b.sha(fs.readFileSync(path.join(bad.root,'supervisor.cjs'))),original);
   const changed={...items,supervisor:Buffer.concat([items.supervisor,Buffer.from('// tamper')])};await assert.rejects(b.installFixture({...bad,items:changed}));
+  b.stageBundle(bad.root,'1.4.2',old);const updater=require(path.join(bad.root,'updater.cjs'));updater.activate(bad.root,'1.4.2');
+  const staged=await b.prepareFixtureCore({root:bad.root,confirm:bad.confirm,key:pub,port:Number(bad.env.RANKING_PORT),manifest:coreManifest,raw:derived});assert.deepEqual(staged,{prepared:'1.4.3',active:'1.4.2',calls:2});
   const fallback=await b.installFixture({...bad,failTrial:true});assert.equal(fallback.updated,false);assert.equal(fallback.version,'1.4.2');assert.equal(fallback.boardEnabled,true);assert.equal(state(bad.root).install,'rollback');assert.equal(state(bad.root).run,'idle');assert.equal(b.sha(fs.readFileSync(path.join(bad.root,'supervisor.cjs'))),original);
   console.log('Actual candidate board health failure -> guarded exact old 1.4.2 startup, no replacement.');
   const crashed=await fixture('interrupted');
@@ -38,9 +55,15 @@ async function stop(p){const done=exit(p);p.send('stop',()=>{});await done;}
   const good=await fixture('success'),result=await b.installFixture(good);assert.equal(result.updated,true);assert.equal(result.version,'1.4.3');assert.equal(state(good.root).install,'installed');assert.equal(state(good.root).run,'idle');
   assert.equal(b.sha(fs.readFileSync(path.join(good.root,'supervisor.cjs'))),manifest.supervisor);assert.equal(b.sha(fs.readFileSync(path.join(good.root,'.bootstrap-test','legacy-supervisor.cjs.bak'))),original);
   let supervisor=launch(good),r=await ready(supervisor);assert.equal(r.version,'1.4.3');assert.equal(state(good.root).run,'running');
-  const health=await fetch('http://127.0.0.1:'+good.env.RANKING_PORT+'/health?summary=1').then(x=>x.json());assert.equal(health.mode,'hybrid-v1.4.3');
+  const health=await fetch('http://127.0.0.1:'+good.env.RANKING_PORT+'/health?summary=1').then(x=>x.json());assert.equal(health.mode,'hybrid-v1.4.3');assert.equal(r.automaticCoreUpdate,false);
+  await assert.rejects(b.prepareFixtureCore({root:good.root,confirm:good.confirm,key:pub,port:Number(good.env.RANKING_PORT),manifest:coreManifest,raw:derived}));
   await stop(supervisor);assert.equal(state(good.root).run,'idle');
   console.log('Signed atomic fixture replacement + actual installed companion startup/stop successful.');
+  const noArgEnv={...good.env,BOOTSTRAP_FIXTURE_ONESHOT:'1',BOOTSTRAP_TEST_PUBLIC_KEY:'',RANKING_BOARD_ENABLED:'0',BOARD_HOME_LINK_SECRET:''};
+  const direct=require('node:child_process').spawnSync(process.execPath,[path.join(good.root,'supervisor.cjs')],{cwd:good.root,env:noArgEnv,encoding:'utf8',timeout:15000});assert.equal(direct.status,0,direct.stderr);assert.match(direct.stdout,/BOOTSTRAP_FIXTURE_HEALTH 1\.4\.3 BOARD DISABLED CORE_AUTO_UPDATE DISABLED/);
+  assert.equal(state(good.root).run,'idle');
+  if(process.platform==='win32'&&process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_ENVIRONMENT==='github-hosted')await windowsLauncherSmoke(good,noArgEnv);
+  console.log('No-argument launcher, board disabled fallback, original updater prepare-only and running-core maintenance rejection passed.');
   supervisor=launch(good);await ready(supervisor);const dirty=state(good.root);assert.equal(dirty.run,'running');assert.ok(Number.isInteger(dirty.pid));
   const oldExit=exit(supervisor);supervisor.kill('SIGKILL');await oldExit;
   const another=launch(good);assert.notEqual(await exit(another),0);assert.equal(state(good.root).run,'running');
