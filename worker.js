@@ -101,6 +101,7 @@ import {unifiedAdminPage322} from "./rankings/unified-admin.mjs";
 import rankingPageHtml from "./rankings/index.html";
 import {publicIndependentEvents625} from "./rankings/independent-event-observations-625.mjs";
 import homePageHtml from "./index.html";
+import {publicHomeHealth680} from "./rankings/home-status-public-680.mjs";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 // Public ranking adapter; Nico parser ported from the existing Nico recorder.
 const LIMIT=200;
@@ -2284,9 +2285,9 @@ function rankingHealthPage234(data){
 }
 async function homeRankingStatus(request,details=false){
  const key=new Request(new URL("/__cache/home-ranking-health-r241",request.url));
- const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt};
+ const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt,publicHealth680:r.publicHealth680||null};
  try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<20000)return present(saved);}}catch{}
- let status="offline",rankingReady=false,diagnostics=null;
+ let status="offline",rankingReady=false,diagnostics=null,publicHealth680=null;
  // Older home servers include full event standings in /health. Keep a hard bound,
  // but allow the legacy payload until the lightweight home endpoint is deployed.
  const healthMax=2*1024*1024;
@@ -2294,10 +2295,10 @@ async function homeRankingStatus(request,details=false){
   const response=await fetch(HOME_RANKING_ORIGIN+"/health?summary=1",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
   if(response.ok&&response.body&&/application\/json/i.test(response.headers.get("content-type")||"")&&Number(response.headers.get("content-length")||0)<=healthMax){
    const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
-   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>healthMax){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);}finally{reader.releaseLock();}
+   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>healthMax){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);publicHealth680=publicHomeHealth680(health);}finally{reader.releaseLock();}
   }else await response.body?.cancel();
  }catch{}
- const result={status,rankingReady,checkedAt:Date.now(),diagnostics};
+ const result={status,rankingReady,checkedAt:Date.now(),diagnostics,publicHealth680};
  try{await caches.default.put(key,json(result,200,"public, max-age=20"));}catch{}
  return present(result);
 }
