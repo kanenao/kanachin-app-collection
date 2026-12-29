@@ -31,5 +31,23 @@ try{
  assert.equal((await boardApi600(new Request('https://fixture.test/api/board/list'),config)).status,200);
  assert.deepEqual(timeouts,[12000,5000]);assert.deepEqual(actions,['health','list']);
 }finally{AbortSignal.timeout=originalTimeout;}
+// Simulate the old Workers runtime which rejects redirect:'error' before any network I/O.
+let legacyCalls=0;
+const oldWorkerFetch=async(target,options)=>{
+ if(options.redirect==='error')throw TypeError('unsupported redirect mode');
+ assert.equal(options.redirect,'manual');assert.equal(target,opts.homeOrigin+'/api/internal/board-v1');legacyCalls++;
+ return Response.json({state:'ready',perThread:1000,nextThreads:true});
+};
+const readyOnOldWorker=await boardDiagnostic673(req(),{...opts,fetcher:oldWorkerFetch});assert.match(await readyOnOldWorker.text(),/利用可能/);assert.equal(legacyCalls,1);
+const boardReady=await boardDeployment643(new Request('https://fixture.test/api/board/health'),{...opts,fetcher:oldWorkerFetch});assert.equal(boardReady.status,200);assert.equal(legacyCalls,2);
+for(const status of [301,302,303,304,307,308]){
+ let attempts=0,canceled=0;
+ const redirect=async(target,options)=>{attempts++;assert.equal(options.redirect,'manual');assert.equal(target,opts.homeOrigin+'/api/internal/board-v1');
+ const body=status===304?null:new ReadableStream({cancel(){canceled++;}});
+ return new Response(body,{status,headers:{location:'https://untrusted-detail.invalid/another'}});};
+ const diag=await boardDiagnostic673(req(),{...opts,fetcher:redirect});const text=await diag.text();assert.match(text,/転送応答を拒否/);assert.doesNotMatch(text,/untrusted-detail/);
+ assert.equal(attempts,1);assert.equal(canceled,status===304?0:1);
+ const publicHealth=await boardDeployment643(new Request('https://fixture.test/api/board/health'),{...opts,fetcher:redirect});assert.equal(publicHealth.status,503);assert.equal(attempts,2);
+}
 const worker=fs.readFileSync('worker.js','utf8');assert.match(worker,/if\(url\.pathname==="\/admin\/board-check"\)return boardDiagnostic673\(request,\{env,homeOrigin:HOME_RANKING_ORIGIN,adminReady:adminSecretReady\(env.KICK_ADMIN_PASSWORD\),adminAuthorized:\(\)=>kickAdminAuthorized\(request,env\)\}\)/);assert.match(worker,/href="\/admin\/board-check">掲示板の接続を診断する/);
 console.log('Board diagnostics: authentication, read-only signed health, fixed categories, public generic and no disclosure PASS');

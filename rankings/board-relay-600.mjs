@@ -24,7 +24,10 @@ async function readLimited(request,max){
 async function relay({homeOrigin,secret,fetcher,now},action,payload){
  const body=JSON.stringify({action,payload}),at=String(now),nonce=crypto.randomUUID();if(enc.encode(body).length>MAX)throw Error('size');
  const sig=await sign(secret,DOMAIN,at+'\n'+nonce+'\n'+body);
- const r=await fetcher(homeOrigin+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json','x-board-time':at,'x-board-nonce':nonce,'x-board-signature':sig},body,redirect:'error',signal:AbortSignal.timeout(action==='health'?12000:5000)});
+ const r=await fetcher(homeOrigin+'/api/internal/board-v1',{method:'POST',headers:{'content-type':'application/json','x-board-time':at,'x-board-nonce':nonce,'x-board-signature':sig},body,redirect:'manual',signal:AbortSignal.timeout(action==='health'?12000:5000)});
+ // Workers before compatibility date 2026-12-22 reject redirect:'error' before sending.
+ // Manual mode + explicit 3xx rejection preserves fail-closed behavior without forwarding a signature.
+ if(r.status>=300&&r.status<400){try{await r.body?.cancel();}catch{}throw Error('redirect rejected');}
  const text=await readLimited(r,512*1024);let result;try{result=JSON.parse(text)}catch{throw Error('format')}
  if(!result||Array.isArray(result)||typeof result!=='object')throw Error('format');
  if(!r.ok){if([400,403,404,409,423,429,503].includes(r.status)&&typeof result.error==='string')return bad(r.status,result.error.slice(0,100));throw Error('storage')}
