@@ -1,0 +1,50 @@
+name: Exact home 1.4.2 verified administrator posting
+on:
+  pull_request:
+    paths: ['live-ranking-updates/v1.4.2.json','tools/build-board-adminpost-689.cjs','rankings/board-home-689.cjs','rankings/board-600.html','rankings/board-relay-600.mjs','rankings/board-deployment-643.mjs','tests/board-*689.mjs','.github/workflows/board-adminpost-689.yml']
+  push:
+    branches: [main]
+    paths: ['live-ranking-updates/v1.4.2.json','tools/build-board-adminpost-689.cjs','rankings/board-home-689.cjs','rankings/board-600.html','rankings/board-relay-600.mjs','rankings/board-deployment-643.mjs','tests/board-*689.mjs','.github/workflows/board-adminpost-689.yml']
+permissions:
+  contents: read
+jobs:
+  home:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/board-adminpost-689.mjs
+      - run: node tests/board-identity-684.mjs
+      - run: node tests/board-1000-653.mjs
+      - run: node tests/board-600.mjs
+      - run: node tests/board-deployment-643.mjs
+      - name: Original updater exact candidate and isolated HTTP
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');fs.writeFileSync('base-board.zip',Buffer.from(fs.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'))"
+          echo '9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085  base-board.zip' | sha256sum -c
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath 'base-board.zip' -DestinationPath '.' -Force"; else unzip -q base-board.zip; fi
+          node tests/board-integrated-689.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        width: [1480,390,320]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-adminpost-browser-689.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-admin-dashboard-688.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-1000-browser-653.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-browser-600.mjs
