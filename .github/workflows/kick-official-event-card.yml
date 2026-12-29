@@ -1,0 +1,19 @@
+name: Kick official event participant card
+on:
+  pull_request:
+    paths: ['rankings/v23.html','tests/kick-official-event-card.cjs','.github/workflows/kick-official-event-card.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/v23.html','tests/kick-official-event-card.cjs','.github/workflows/kick-official-event-card.yml']
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/event-card --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/event-card/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/event-card/node_modules node tests/kick-official-event-card.cjs
