@@ -1,0 +1,27 @@
+name: Board management dashboard responsive regression
+on:
+  pull_request:
+    paths: ['rankings/board-600.html','rankings/unified-admin.mjs','tests/board-admin-dashboard-688.mjs','tests/board-admin-login-navigation.mjs','.github/workflows/board-management-dashboard-688.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/board-600.html','rankings/unified-admin.mjs','tests/board-admin-dashboard-688.mjs','tests/board-admin-login-navigation.mjs','.github/workflows/board-management-dashboard-688.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        width: [1480,390,320]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-admin-dashboard-688.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-1000-browser-653.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-browser-600.mjs
+      - run: node tests/board-admin-login-navigation.mjs

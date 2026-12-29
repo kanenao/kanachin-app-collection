@@ -18,7 +18,7 @@ const cookie=ok.headers.get('set-cookie');assert.match(cookie,/^__Host-kick_admi
 const header={cookie:cookie.split(';')[0]},request=new Request(base+'/admin',{headers:header});
 assert.equal(await kickAdminAuthorized(request,env),true);
 const page=await kickAdminRoute(request,env,'/admin',null);assert.equal(page.status,200);const html=await page.text();
-assert.match(html,/統合管理者ページ/);assert.match(html,/<p class="admin-links322">[^]*?href="\/admin\/board-check"[^]*?<\/p>/);
+assert.match(html,/統合管理者ページ/);assert.match(html,/<p class="admin-links322">[^]*?href="\/rankings\/board\/admin"[^]*?掲示板管理センターを開く[^]*?<\/p>/);assert.match(html,/<p class="admin-links322">[^]*?href="\/admin\/board-check"[^]*?<\/p>/);
 assert.match(html,/id="admin-pane-tools"[^>]*>[^]*?かなちん掲示板｜接続診断/);
 let called=0;const cfg={env,homeOrigin:'https://fixture-home.invalid',adminReady:adminSecretReady(env.KICK_ADMIN_PASSWORD),fetcher:async(_url,o)=>{called++;assert.equal(JSON.parse(o.body).action,'health');return Response.json({state:'ready',perThread:1000,nextThreads:true});}};
 const diagnostic=new Request(base+'/admin/board-check',{headers:header});
