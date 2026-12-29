@@ -101,6 +101,7 @@ import {unifiedAdminPage322} from "./rankings/unified-admin.mjs";
 import rankingPageHtml from "./rankings/index.html";
 import {publicIndependentEvents625} from "./rankings/independent-event-observations-625.mjs";
 import homePageHtml from "./index.html";
+import {mergeContinuity691,cachedContinuity691,browserOnlyContinuity691} from "./rankings/ranking-continuity-691.mjs";
 import {publicHomeHealth680} from "./rankings/home-status-public-680.mjs";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 // Public ranking adapter; Nico parser ported from the existing Nico recorder.
@@ -2308,7 +2309,7 @@ function directHomeWebhook(d,now=Date.now()){
  return d?.server==="LIVE Ranking Server"&&/^hybrid-v\d+\.\d+\.\d+$/.test(d.mode||"")&&Number.isFinite(age)&&age>=-30000&&age<=45000&&d.kickHomeWebhook?.enabled===true&&d.kickHomeWebhook?.configured===true;
 }
 
-function enhancedHomeFrames(d,now=Date.now()){
+function enhancedHomeFrames(d,now=Date.now(),allowPartial691=false){
  if(d?.server!=="LIVE Ranking Server"||!/^hybrid-v\d+\.\d+\.\d+$/.test(d.mode||"")||!["OK","partial"].includes(d.status))return null;
  const age=now-Date.parse(d.updatedAt);if(!Number.isFinite(age)||age< -30000||age>45000)return null;
  const frames={};const counts={nico:100,kick:50};
@@ -2406,7 +2407,7 @@ function enhancedHomeFrames(d,now=Date.now()){
   if(type==='nico'){const data=publicIndependentEvents625(d,entries,now);if(data)frames[type].independentEvents625=data;}
   if(type==='nico'&&Array.isArray(d.niconicoDiscovery?.diagnostics)&&d.niconicoDiscovery.diagnostics.some(x=>x?.source==='公式放送中一覧（予備）'&&Number.isSafeInteger(x.count)&&x.count>0))frames[type].nicoRecentFallback221=true;
  }
- return Object.keys(frames).length===2?{status:"ok",frames,checkedAt:now,snapshotAt:text(d.updatedAt,50)}:null;
+ return Object.keys(frames).length===2?{status:"ok",frames,checkedAt:now,snapshotAt:text(d.updatedAt,50)}:allowPartial691&&Object.keys(frames).length?{status:"partial",frames,checkedAt:now,snapshotAt:text(d.updatedAt,50)}:null;
 }
 
 function nicoPublicSns265(type,raw){
@@ -2972,10 +2973,10 @@ async function cfGiftEvents121(request,ctx){
 // service, thumbnail candidates, diagnostics and trend samples on phones.
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
- if(!frame||!Array.isArray(frame.entries))return {status:'unavailable',frames:{}};
+ if(!frame||!Array.isArray(frame.entries))return {status:data?.status||'unavailable',frames:{},checkedAt:data?.checkedAt,homeConnected:data?.homeConnected,serverVersion:data?.serverVersion,serverInfo:data?.serverInfo};
  const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified kickChatPattern567 kickChatCoverage588 viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292 editorialThumb551 editorialWebhook552'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
- return {status:data.status,checkedAt:data.checkedAt,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,...(frame.nicoRecentFallback221===true?{nicoRecentFallback221:true}:{}),...(service==='nico'&&frame.independentEvents625?{independentEvents625:frame.independentEvents625}:{}),entries}}};
+ return {status:data.status,checkedAt:data.checkedAt,homeConnected:data.homeConnected,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,...(frame.nicoRecentFallback221===true?{nicoRecentFallback221:true}:{}),...(service==='nico'&&frame.independentEvents625?{independentEvents625:frame.independentEvents625}:{}),entries}}};
 }
 // The badge join uses the same validated feeds as the complete event page.
 // Limit the transferred standings to public IDs on the ranking, never history.
@@ -3029,7 +3030,7 @@ async function enhancedHomeRanking(request,ctx,env){
  async function deliver(data){
   // Only browser consumers which explicitly opt in may receive held frames.
   // Scheduled archive/AI readers must continue seeing an unavailable result.
-  if(data.status==='stale'&&request.headers.get("x-ranking-conditional")!=="1")return json({status:'unavailable',frames:{},checkedAt:data.checkedAt});
+  data=browserOnlyContinuity691(data,request.headers.get("x-ranking-conditional")==="1");
   // A held edge snapshot may still contain obsolete reference-only Kick profile totals.
   // Current official follower profiles are acquired separately by /api/kick-followers.
   const kick=data.frames?.kick;
@@ -3053,8 +3054,7 @@ async function enhancedHomeRanking(request,ctx,env){
  // Keep the edge snapshot for at most 15 minutes, but revalidate on the original
  // 8s/3s cadence. A failed refresh never promotes stored counts to live counts.
  let previous=null;
- const retained420=(saved,now)=>{const frames={};for(const p of ['nico','kick']){const f=saved?.frames?.[p],age=now-Date.parse(f?.fetchedAt);if(f?.home===true&&f.status==='ok'&&Array.isArray(f.entries)&&Number.isFinite(age)&&age>=-30000&&age<=900000)frames[p]={...f,stale:true};}return Object.keys(frames).length?{...saved,status:'stale',frames,checkedAt:now}:null;};
- try{const cached=await caches.default.match(key);if(cached){const saved=await cached.json(),age=Date.now()-saved?.checkedAt,ttl=saved?.status==="ok"?8000:3000;if(Number.isFinite(age)&&age>=0){if(age<ttl){if(saved.status==="ok"||saved.status==="unavailable")return deliver(saved);if(saved.status==="stale"){const held=retained420(saved,Date.now());if(held)return deliver({...held,checkedAt:saved.checkedAt});}}previous=retained420(saved,Date.now());}}}catch{}
+ try{const cached=await caches.default.match(key);if(cached){const saved=await cached.json(),now=Date.now(),age=now-saved?.checkedAt,ttl=saved?.status==="ok"||saved?.status==="partial"?8000:3000;if(Number.isFinite(age)&&age>=0){previous=cachedContinuity691(saved,now);if(age<ttl&&previous)return deliver(previous);}}}catch{}
  let result={status:"unavailable",frames:{},checkedAt:Date.now()};
  try{
   const response=await fetch(HOME_RANKING_ORIGIN+"/api/rankings/compact",{headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(12000)});
@@ -3064,7 +3064,7 @@ async function enhancedHomeRanking(request,ctx,env){
   // ranking projection and sharing the existing short edge cache.
   const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,raw="";
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>4*1024*1024){await reader.cancel();throw Error("home size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
-  const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home)||result;if(result.status==="ok"){result.serverVersion=home.mode;result.serverInfo={version:home.mode,updatedAt:home.updatedAt,nico:{count:result.frames.nico.entries.length,stale:result.frames.nico.stale,fetchedAt:result.frames.nico.fetchedAt},kick:{count:result.frames.kick.entries.length,stale:result.frames.kick.stale,fetchedAt:result.frames.kick.fetchedAt},archiveReady:home.homeArchive308?.ready===true,archiveMigrationComplete:home.homeArchive308?.migrationComplete===true,monitor:publicMonitor312(home.homeArchive308?.monitor312),rankingAcquisition325:safeHomeAcquisition325(home.rankingAcquisition325),compression325:safeHomeCompression325(home.homeArchive308?.compression323),recovery:publicRecoveryStatus315(home.homeArchive308?.recovery315)};}
+  const home=JSON.parse(raw),direct=directHomeWebhook(home);result=enhancedHomeFrames(home,Date.now(),true)||result;if(result.status==="ok"||result.status==="partial"){result.serverVersion=home.mode;result.serverInfo={version:home.mode,updatedAt:home.updatedAt,nico:{count:result.frames.nico?.entries?.length??null,stale:result.frames.nico?.stale??true,fetchedAt:result.frames.nico?.fetchedAt??null},kick:{count:result.frames.kick?.entries?.length??null,stale:result.frames.kick?.stale??true,fetchedAt:result.frames.kick?.fetchedAt??null},archiveReady:home.homeArchive308?.ready===true,archiveMigrationComplete:home.homeArchive308?.migrationComplete===true,monitor:publicMonitor312(home.homeArchive308?.monitor312),rankingAcquisition325:safeHomeAcquisition325(home.rankingAcquisition325),compression325:safeHomeCompression325(home.homeArchive308?.compression323),recovery:publicRecoveryStatus315(home.homeArchive308?.recovery315)};}
   if(result.frames?.kick){result.frames.kick.webhookMode=direct?"home":cloudflareOwnsKickWebhook(env)?"cloudflare":"home-pending";}
   // Reuse the already-read official home snapshot. Scheduled newsroom refreshes also seed the shared history.
   if(ctx?.exports?.RankingLiveHub&&result.frames?.kick){const observations=kickObservationInput(result.frames.kick);if(observations.length)ctx.waitUntil(recordKickObservations288(ctx,env,observations).catch(()=>{}));}
@@ -3073,7 +3073,7 @@ async function enhancedHomeRanking(request,ctx,env){
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  // The last observation retains its actual fetchedAt; checkedAt only records
  // the failed attempt. Expired/invalid snapshots disappear even during outages.
- if(result.status!=="ok"&&previous)result=retained420(previous,Date.now())||result;
+ result=mergeContinuity691(result,previous,Date.now());
  try{await caches.default.put(key,json(result,200,result.status==="unavailable"?"public, max-age=3":"public, max-age=900"));}catch{}
  return deliver(result);
 }
