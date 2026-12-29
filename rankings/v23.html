@@ -5677,7 +5677,7 @@ function annualEventBox627(year,data){
 }
 
 // Future annual views must retain existing results until an exact home API is available.
-const annualNextPrepState=new Map(),annualNextDocs130=new Map(),annualNextBusy130=new Set(),annualNextMode130=new Map(),annualNextPage130=new Map();
+const annualNextPrepState=new Map(),annualNextDocs130=new Map(),annualNextBusy130=new Set(),annualNextMode130=new Map(),annualNextPage130=new Map(),annualNextEffectiveYear130=new Map();
 function annualNextPrepSpec(p,m){
  if(m==='giftUsage')return '全保存期間のギフト種別・件数・贈呈pt（販売価格とは別）';
  if(m==='followers')return '現在の公式フォロワー数・既存の観測推移';
@@ -5731,6 +5731,9 @@ function paintAnnualNextPrep(p,m,now=Date.now()){
  let bar=by('annualNextPrep');if(!bar){bar=el('section',null,'annual-next-prep');bar.id='annualNextPrep';bar.style.cssText='display:grid;gap:5px;margin:8px 0;padding:9px;border:1px solid var(--line,#b9d2e8);border-radius:7px;background:var(--pale,#eef6ff);overflow-wrap:anywhere';const heading=title.closest('.heading');if(heading&&heading.parentElement===main)heading.after(bar);else if(title.parentElement===main)title.after(bar);else main.prepend(bar);}
  const description=annualNextPrepSpec(p,m);bar.hidden=!description;if(!description){bar.style.display='none';return;}bar.style.display='grid';
  const current=annualNextYear(now),key=p+'|'+m,shared=p==='nico'&&m==='overview',chosen=shared?activeYear627(now):annualNextPrepState.get(key),year=chosen==='all'?'all':Number.isSafeInteger(chosen)&&chosen<=current&&chosen>=2007?chosen:current;
+ // Reset pagination only when this view's effective year changes (including implicit JST rollover).
+ if(annualNextEffectiveYear130.has(key)&&annualNextEffectiveYear130.get(key)!==year)annualNextPage130.set(key,1);
+ annualNextEffectiveYear130.set(key,year);
  const kind=annualNextKind130(p,m),mode=kind?(annualNextMode130.get(key)||kind[1][0][0]):null,page=annualNextPage130.get(key)||1,q=kind&&year!=='all'?{platform:p,kind:kind[0],mode,year,page}:null;
  if(q)void loadAnnualNext130(q,now);const doc=q?annualNextDocs130.get(annualNextKey130(q))?.doc:null,busy=q&&annualNextBusy130.has(annualNextKey130(q)),ready=doc?.featureReady===true;
  const sig=JSON.stringify([key,year,current,mode,page,doc,busy]);if(bar.dataset.sig===sig)return;bar.dataset.sig=sig;
