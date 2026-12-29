@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {boardApi600} from '../rankings/board-relay-600.mjs';
+const require=createRequire(import.meta.url),old=require('../rankings/board-home-684.cjs'),mod=require('../rankings/board-home-689.cjs');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'board-adminpost-')),filename=path.join(temp,'board.sqlite'),origin='https://board.test',secret='offline-only-adminpost-fixture-not-a-real-secret';let admin=false,store,accept,last;
+const open=m=>{store=m.createBoard600({filename});accept=m.createBoardRelay600({store,secret})};
+const cfg={enabled:true,secret,homeOrigin:'https://home.test',adminAuthorized:async()=>admin,require1000:true,newCategory:'talk',fetcher:async(_url,r)=>{last=JSON.parse(r.body);try{return Response.json(accept(r.headers,r.body))}catch(e){return Response.json({error:e.message},{status:e.status||503})}}};
+const get=(p,cookie='')=>boardApi600(new Request(origin+'/api/board/'+p,{headers:{cookie}}),cfg);
+const post=(p,v,s)=>boardApi600(new Request(origin+'/api/board/'+p,{method:'POST',headers:{'content-type':'application/json',origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'203.0.113.55',cookie:s.cookie,'x-board-csrf':s.csrf},body:JSON.stringify(v)}),cfg);
+const session=async(cookie='')=>{const r=await get('session',cookie),d=await r.json();return {...d,cookie:r.headers.get('set-cookie')?.split(';')[0]||cookie}};
+try{
+ open(old);const a=await session();assert.equal(a.adminPostingAuthorized,false);
+ assert.equal((await post('new',{title:'不正管理者投稿',body:'拒否',adminPost:true},a)).status,403);
+ assert.equal((await post('new',{title:'通常投稿',body:'保存する投稿',name:'名無しさん'},a)).status,200);admin=true;
+ assert.equal((await post('admin',{action:'approve',id:1},a)).status,200);
+ assert.equal((await post('reply',{id:1,body:'旧版拒否',adminPost:true},a)).status,503);
+ store.close();open(mod);assert.equal(store.handle('health').verifiedAdminPosting,true);
+ const authenticated=await session(a.cookie);assert.equal(authenticated.adminPostingAuthorized,true);
+ admin=false;
+ assert.equal((await post('reply',{id:1,body:'権限失効',adminPost:true},authenticated)).status,403);
+ assert.equal((await post('reply',{id:1,body:'通常名禁止',name:'管理者'},a)).status,400);
+ assert.equal((await post('reply',{id:1,body:'偽装は無効',authorRole:'admin',verifiedAdminPost:true,posterId:'0'.repeat(16),name:'通常投稿者'},a)).status,200);
+ assert.deepEqual(last.payload.verifiedAdminPost,undefined);
+ admin=true;assert.equal((await post('admin',{action:'approve',id:2},a)).status,200);
+ const spoof=(await (await get('thread?id=1')).json()).posts[1];assert.equal(spoof.authorRole,undefined);assert.equal(spoof.posterId,a.posterId);assert.equal(spoof.name,'通常投稿者');
+ assert.equal((await post('reply',{id:1,body:'これは管理者の投稿',adminPost:true,name:'偽名'},authenticated)).status,200);
+ assert.equal(last.payload.verifiedAdminPost,true);assert.equal(last.payload.posterId,undefined);assert.equal(last.payload.name,'');
+ assert.equal((await (await get('thread?id=1')).json()).posts.length,2,'moderation stays in force');
+ const queue=await (await get('admin')).json();assert.equal(queue.pending[0].author_role,'admin');assert.equal(queue.pending[0].name,'管理者');
+ assert.equal((await post('admin',{action:'approve',id:3},a)).status,200);
+ const official=(await (await get('thread?id=1')).json()).posts[2];assert.equal(official.authorRole,'admin');assert.equal(official.posterId,null);assert.equal(official.name,'管理者');assert.equal(official.body,'これは管理者の投稿');
+ assert.equal((await post('new',{title:'管理者スレッド',body:'内容',adminPost:true},authenticated)).status,200);assert.equal((await post('admin',{action:'approve',id:4},a)).status,200);
+ assert.equal((await (await get('thread?id=2')).json()).posts[0].authorRole,'admin');
+ store.close();open(mod);assert.equal((await (await get('thread?id=1')).json()).posts[2].authorRole,'admin');
+ assert.equal((await post('admin',{action:'hide',id:3},a)).status,200);assert.deepEqual((await (await get('thread?id=1')).json()).posts[2],{number:3,state:'hidden'});
+ admin=false;assert.equal((await get('admin')).status,403);
+ console.log('Verified admin posts: existing auth required, spoof ignored, old capability blocked, anonymous choice, pending approval, no linkage to anonymous ID, restart and hidden tombstone PASS');
+}finally{store.close();fs.rmSync(temp,{recursive:true,force:true});}

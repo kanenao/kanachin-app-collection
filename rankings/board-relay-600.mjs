@@ -20,9 +20,9 @@ async function session(request,secret,now){
  const slot=Math.floor(now/DAY),csrf=identity?await sign(secret,'board-csrf-v2:',signed+':'+slot):await sign(secret,'board-csrf-v1:',signed);
  return{uuid:m[1],expiry:Number(m[2]),legacy,actor:await sign(secret,'board-actor-v1:',m[1]),posterId:(await sign(secret,'board-public-id-v1:',m[1])).slice(0,16),csrf,csrfExpiresAt:identity?(slot+1)*DAY:Number(m[2])};
 }
-async function issueSession(secret,uuid,now){
+async function issueSession(secret,uuid,now,adminPostingAuthorized=false){
  const token=uuid+'.'+(now+IDENTITY_TTL),sig=await sign(secret,'board-identity-v2:',token),slot=Math.floor(now/DAY);
- return json({csrf:await sign(secret,'board-csrf-v2:',token+':'+slot),csrfExpiresAt:(slot+1)*DAY,posterId:(await sign(secret,'board-public-id-v1:',uuid)).slice(0,16),authenticated:true},200,{'set-cookie':COOKIE+'='+token+'.'+sig+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=34560000'});
+ return json({csrf:await sign(secret,'board-csrf-v2:',token+':'+slot),csrfExpiresAt:(slot+1)*DAY,posterId:(await sign(secret,'board-public-id-v1:',uuid)).slice(0,16),authenticated:true,adminPostingAuthorized},200,{'set-cookie':COOKIE+'='+token+'.'+sig+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=34560000'});
 }
 async function readLimited(request,max){
  if(Number(request.headers.get('content-length')||0)>max||!request.body)throw Error('size');
@@ -51,9 +51,9 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
  if(path==='/api/board/session'&&get){
   // Same-origin pages can fetch a CSRF token, but it is not accessible to a cross-origin site.
   if(request.headers.get('sec-fetch-site')&&!['same-origin','none'].includes(request.headers.get('sec-fetch-site')))return bad(403,'同じサイトからご利用ください');
-  const existing=await session(request,secret,now);
-  if(existing&&!existing.legacy&&existing.expiry>now+390*DAY)return json({csrf:existing.csrf,csrfExpiresAt:existing.csrfExpiresAt,posterId:existing.posterId,authenticated:true});
-  return issueSession(secret,existing?.uuid||crypto.randomUUID(),now);
+  const existing=await session(request,secret,now);let adminPostingAuthorized=false;try{adminPostingAuthorized=await adminAuthorized(request)===true}catch{}
+  if(existing&&!existing.legacy&&existing.expiry>now+390*DAY)return json({csrf:existing.csrf,csrfExpiresAt:existing.csrfExpiresAt,posterId:existing.posterId,authenticated:true,adminPostingAuthorized});
+  return issueSession(secret,existing?.uuid||crypto.randomUUID(),now,adminPostingAuthorized);
  }
  if(path==='/api/board/health'&&get){action='health';payload={};}
  else if(path==='/api/board/list'&&get){action='list';payload={category:u.searchParams.get('category'),search:(u.searchParams.get('search')||'').slice(0,80),offset:queryInt(u,'offset',0)};}
@@ -78,10 +78,14 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
    if(action==='new'){Object.assign(payload,{category:newCategory||v.category,title:v.title,name:v.name,body:v.body});if(v.previousThreadId!=null){if(!Number.isSafeInteger(v.previousThreadId)||v.previousThreadId<=0)return bad(400,'前スレッドIDが不正です');payload.previousThreadId=v.previousThreadId;}}
    if(action==='reply')Object.assign(payload,{id:v.id,name:v.name,body:v.body});
    if(action==='report')Object.assign(payload,{id:v.id,reason:v.reason});
+   if((action==='new'||action==='reply')&&v.adminPost===true){
+    let authorized=false;try{authorized=await adminAuthorized(request)===true}catch{}if(!authorized)return bad(403,'管理者ID投稿は管理者ログインが必要です');
+    payload.verifiedAdminPost=true;delete payload.posterId;payload.name='';
+   }
   }
  }else return bad(405,'操作が不正です');
  try{
-  if(require1000||action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');}
+  if(require1000||payload.verifiedAdminPost===true||action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');if(payload.verifiedAdminPost===true&&info.verifiedAdminPosting!==true)return bad(503,'管理者ID投稿は自宅更新待ちです');}
   return await relay({homeOrigin,secret,fetcher,now},action,payload)
  }catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
 }
