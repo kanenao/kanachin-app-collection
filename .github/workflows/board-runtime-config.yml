@@ -1,0 +1,18 @@
+name: Board persistent runtime config
+on:
+  pull_request:
+    paths: ['wrangler.jsonc','rankings/board-deployment-643.mjs','rankings/board-relay-600.mjs','tests/board-runtime-config.mjs','.github/workflows/board-runtime-config.yml']
+  push:
+    branches: [main]
+    paths: ['wrangler.jsonc','rankings/board-deployment-643.mjs','rankings/board-relay-600.mjs','tests/board-runtime-config.mjs','.github/workflows/board-runtime-config.yml']
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/board-runtime-config.mjs
+      - run: node tests/board-deployment-643.mjs
