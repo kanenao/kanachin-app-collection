@@ -60,6 +60,7 @@ async function installFixture({root,confirm,manifest,items,key,env,failTrial=fal
   stageBundle(root,'1.4.2',items.oldBundle);stageBundle(root,'1.4.3',items.newBundle);
   for(const [k,f] of [['oldBundle','old.json'],['newBundle','new.json'],['supervisor','candidate.cjs'],['helper','bootstrap.cjs'],['guard','guard.cjs']])atomic(path.join(dir,f),items[k]);
   atomic(path.join(dir,'release.json'),Buffer.from(JSON.stringify(manifest)));atomic(path.join(dir,'legacy-supervisor.cjs.bak'),fs.readFileSync(original));
+  const keyBytes=Buffer.from(key);atomic(path.join(dir,'trusted-public.pem'),keyBytes);atomic(path.join(dir,'launch.json'),Buffer.from(JSON.stringify({schema:1,token:confirm.slice('INSTALL OFFLINE '.length),keySha256:sha(keyBytes)})));
   transition(d,'install','prepared');
   const outcome=await runTrial(root,confirm,{...env,BOOTSTRAP_TEST_PUBLIC_KEY:key},failTrial);
   if(read(d).run!=='idle')throw Error('trial core exit not proven');
@@ -77,4 +78,21 @@ async function recoverFixture({root,confirm,key,port}){
  atomic(original,backup);transition(d,'install','recovered');
  }finally{d.close();guard.close()}
 }
-module.exports={sha,fingerprint,fixture,atomic,verifyPackage,stageBundle,loadPackage,db,read,transition,lock,free,sleep,installFixture,recoverFixture};
+// Exact one-transition offline maintenance gate. No network or activation.
+function coreSigning(m){return Buffer.from(JSON.stringify(['kanachin-core-maintenance-offline-v1',m.service,m.sequence,m.from,m.to,m.sha256]))}
+async function prepareFixtureCore({root,confirm,key,port,manifest,raw}){
+ root=fixture(root,confirm);
+ if(manifest?.service!=='core'||manifest.sequence!==1||manifest.from!=='1.4.2'||manifest.to!=='1.4.3'||manifest.sha256!==DERIVED||sha(raw)!==DERIVED||typeof manifest.signature!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(manifest.signature)||!crypto.verify(null,coreSigning(manifest),crypto.createPublicKey(key),Buffer.from(manifest.signature,'base64')))throw Error('unverified core maintenance');
+ const a=lock(root,'installer-lock.sqlite');let s,d;
+ try{
+  s=lock(root,'supervisor-lock.sqlite');d=db(root);
+  if(read(d).run!=='idle'||read(d).install!=='empty'||!(await free(port)))throw Error('core maintenance not idle');
+  const u=require(path.join(root,'updater.cjs'));if(u.readState(root)!=='1.4.2')throw Error('unexpected active core');
+  const m={schema:1,channel:'stable',version:'1.4.3',bundle:'v1.4.3.json',sha256:DERIVED};let calls=0;
+  const fetcher=async target=>{calls++;if(target===u.BASE+'manifest.json')return new Response(JSON.stringify(m));if(target===u.BASE+m.bundle)return new Response(raw);throw Error('not an approved offline path')};
+  const next=await u.prepare(root,'1.4.2',fetcher,u.testFiles);
+  if(next!=='1.4.3'||u.readState(root)!=='1.4.2'||calls!==2)throw Error('prepare-only invariant failed');
+  return {prepared:next,active:u.readState(root),calls};
+ }finally{d?.close();s?.close();a.close()}
+}
+module.exports={sha,fingerprint,fixture,atomic,verifyPackage,stageBundle,loadPackage,db,read,transition,lock,free,sleep,installFixture,recoverFixture,coreSigning,prepareFixtureCore};
