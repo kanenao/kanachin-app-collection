@@ -35,7 +35,7 @@ const diagnosticReply673=(body,status)=>new Response(body,{status,headers:diagno
 export async function boardDiagnostic673(request,{env={},homeOrigin,adminReady=false,adminAuthorized,fetcher=fetch}={}){
  const u=new URL(request.url);
  let authorized=false;try{authorized=u.protocol==='https:'&&adminReady===true&&typeof adminAuthorized==='function'&&await adminAuthorized(request)===true;}catch{}
- if(!authorized)return diagnosticReply673('管理者ログインが必要です。',403);
+ if(!authorized)return diagnosticReply673('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>管理者ログインが必要です</title><h1>管理者ログインが必要です。</h1><p><a href="/admin">管理者ページからログインする</a></p><p>ログイン後、画面上部の「掲示板の接続を診断する」を押してください。</p></html>',403);
  if(request.method!=='GET')return diagnosticReply673('読み取り専用です。',405);
  const checks=boardConfig673(env,adminReady,adminAuthorized);let state='not_checked';
  if(checks.boardFlag&&checks.keyMeetsRequirements&&checks.adminReady){
