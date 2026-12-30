@@ -20,6 +20,16 @@ const record=make(observed);assert.deepEqual(v.verify(record),{state:'readonly-v
 for(const [object,key,value] of [['observed','supervisor',hash('board')],['observed','active','1.4.1'],['observed','rootIdentity','changed'],['observed','ownerSid','other'],['observed','nodeDigest',hash('board')],['packageHashes','packageDigest',hash('core')],['packageHashes','boardDigest',hash('core')],['pins','review',pins.bootstrap],['keys','core',keys.board],['documents','review','{}']]){
  const bad=structuredClone(record);bad[object][key]=value;assert.throws(()=>v.verify(bad));
 }
+// Exercise the real CLI transport, not just the imported verifier. A synthetic
+// Unicode signed record verifies byte-preserving UTF-8 on both runner OSes.
+const fixtureWire=Buffer.from(JSON.stringify(make({...observed,rootIdentity:'fixture-Japanese-検証'})),'utf8');
+const cli=input=>spawnSync(process.execPath,[path.join(__dirname,'verify-readiness.cjs')],{input,encoding:'utf8',timeout:10000});
+const wireOK=cli(fixtureWire);assert.equal(wireOK.status,0);assert.equal(wireOK.stdout.trim(),'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL');assert.equal(wireOK.stderr,'');
+for(const raw of [Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),fixtureWire]),Buffer.from(fixtureWire.toString('utf8'),'utf16le'),Buffer.concat([fixtureWire,fixtureWire]),fixtureWire.subarray(0,fixtureWire.length-1),Buffer.concat([fixtureWire,Buffer.from([0xff])]),Buffer.concat([fixtureWire,Buffer.from([0])]),Buffer.alloc(1048577,0x20),Buffer.from('')]){
+ const result=cli(raw);assert.notEqual(result.status,0);assert.equal(result.stdout,'');assert.equal(result.stderr,'');
+}
+const extra=cli(Buffer.from(JSON.stringify({...record,unexpected:true})));assert.notEqual(extra.status,0);assert.equal(extra.stdout,'');assert.equal(extra.stderr,'');
+console.log('PASS strict one-document UTF-8 CLI transport, BOM/UTF16/extra/truncated/invalid/oversize refusal, fixed marker only');
 const feed=require('./verify-feed-batch.cjs');
 const feedPair=(service,bytes)=>{const manifest={service,abi:1,sequence:3,...(service==='core'?{from:'1.4.2',to:'1.4.3'}:{}),sha256:v.sha(bytes)};manifest.signature=crypto.sign(null,feed.canonical(manifest),kp[service].privateKey).toString('base64');return {manifest,bytes,publicKey:keys[service]}};
 const batch={approvedPins:{core:pins.core,board:pins.board},approvedDigests:{core:hash('core'),board:hash('board')},core:feedPair('core',bytes.core),board:feedPair('board',bytes.board),states:{core:{floor:1,seen:2,version:'1.4.2'},board:{floor:1,seen:2}}};
