@@ -6738,11 +6738,11 @@ const kickIntel=(function kickIntelligenceFactory(){
    root.append(node('small','報告間隔・経過時間はKickBansの報告時刻から計算した参考値であり、実際の停止期間や現在のアカウント状態ではありません。解除から30日を超えた履歴は非表示です。'));return root;
   }
   function kickBanStatus510(){
-   const section=node('section',null,'kick-ban-status510');section.dataset.sideKey354='kick-ban-status510';section.dataset.banSource510='unsupported';
-   section.append(node('h3','⚠ Kick｜BAN情報・速報'),node('strong','公式公開API非対応・取得未確認','kick-ban-badge510'),node('p','Kick運営によるアカウント停止・BAN・復帰は、公式の公開情報に明示された場合だけ掲載する方針です。現在、公開APIから停止・復帰を特定できません。'),node('h4','BAN速報・保存履歴'),node('p','公式に確認できた停止・復帰情報は未取得です。BANが0件という意味ではありません。','kick-ban-empty510'),node('small','配信終了・チャンネルの非表示・404/403/429・取得失敗・噂はBANと判定しません。チャンネル内のチャットBANはKick運営によるアカウント停止とは別です。'));
-   const sources=node('div',null,'kick-ban-links510');
-   for(const [label,url] of [['Kick公式API仕様','https://api.kick.com/swagger/doc.yaml'],['Kick公式イベント仕様','https://github.com/KickEngineering/KickDevDocs/blob/main/events/event-types.md'],['Kick公式の停止・復帰案内','https://help.kick.com/en/articles/15063615-suspension-and-ban-appeals-process']]){const a=node('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';sources.append(a);}
-   section.append(sources,node('small','公式仕様確認：2026年12月27日 JST（アカウント個別の停止確認時刻ではありません）'),kickBansPanel515());
+   const section=node('section',null,'kick-ban-status510');section.dataset.sideKey354='kick-ban-status510';section.dataset.banSource510='external-only';
+   // The official source is currently unsupported. Do not render an empty
+   // official-status card. A future verified official source can have its own
+   // panel; the existing external reports never become official BAN evidence.
+   section.append(node('h3','⚠ Kick｜BAN情報・速報'),kickBansPanel515());
    return section;
   }
   function raidCoverage559(){
