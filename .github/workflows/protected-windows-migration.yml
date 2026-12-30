@@ -29,5 +29,14 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$tokens,[ref]$errors)
             if($errors.Count -ne 0){throw 'PowerShell parse failed'}
           }
-      - name: Exact signed readonly scope, fixture owned process, atomic backup journal and rollback
+      - name: Exact signed readonly scope, fixture owned process, atomic backup journal and rollback (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:TEMP=$env:RUNNER_TEMP
+          $env:TMP=$env:RUNNER_TEMP
+          node prototypes/protected-windows-migration/protected-test.cjs
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Exact signed scope and transaction (Linux)
+        if: runner.os != 'Windows'
         run: node prototypes/protected-windows-migration/protected-test.cjs
