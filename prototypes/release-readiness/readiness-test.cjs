@@ -20,6 +20,10 @@ const record=make(observed);assert.deepEqual(v.verify(record),{state:'readonly-v
 for(const [object,key,value] of [['observed','supervisor',hash('board')],['observed','active','1.4.1'],['observed','rootIdentity','changed'],['observed','ownerSid','other'],['observed','nodeDigest',hash('board')],['packageHashes','packageDigest',hash('core')],['packageHashes','boardDigest',hash('core')],['pins','review',pins.bootstrap],['keys','core',keys.board],['documents','review','{}']]){
  const bad=structuredClone(record);bad[object][key]=value;assert.throws(()=>v.verify(bad));
 }
+const feed=require('./verify-feed-batch.cjs');
+const feedPair=(service,bytes)=>{const manifest={service,abi:1,sequence:3,...(service==='core'?{from:'1.4.2',to:'1.4.3'}:{}),sha256:v.sha(bytes)};manifest.signature=crypto.sign(null,feed.canonical(manifest),kp[service].privateKey).toString('base64');return {manifest,bytes,publicKey:keys[service]}};
+const batch={approvedPins:{core:pins.core,board:pins.board},approvedDigests:{core:hash('core'),board:hash('board')},core:feedPair('core',bytes.core),board:feedPair('board',bytes.board),states:{core:{floor:1,seen:2,version:'1.4.2'},board:{floor:1,seen:2}}};
+assert.deepEqual(feed.verifyBatch(batch).map(x=>[x.manifestName,x.packageName]),[['core-manifest.json','core-v1.4.3.json'],['board-manifest.json','board-v3.cjs']]);assert.throws(()=>feed.verifyBatch({...batch,states:{...batch.states,board:{floor:1,seen:3}}}));assert.throws(()=>feed.verifyBatch({...batch,approvedDigests:{...batch.approvedDigests,core:hash('board')}}));
 if(process.platform==='win32'){
  assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
  const temp=fs.mkdtempSync(path.join(process.env.ProgramFiles,'protected-maintenance-proof-'));
