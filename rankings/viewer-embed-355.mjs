@@ -14,7 +14,7 @@ export async function viewerEmbed355(request,io,now=Date.now()){
   let session=null;try{session=await io.lookup?.(id);}catch{}if(session?.p!=='nico'||session.id!==id)session=null;
   if(!session)try{session=(await io.sessions()).find(r=>r.p==='nico'&&r.id===id)||null;}catch{}
   if(!session)return reply(base);
-  if(Number.isSafeInteger(session.start)&&session.start>0&&session.start<=now)base.start=session.start;
+  if(Number.isSafeInteger(session.start)&&session.start>0&&session.start<=now){base.start=session.start;if(Number.isSafeInteger(session.scheduledEnd)&&session.scheduledEnd>session.start&&session.scheduledEnd-session.start<=7*86400000)base.scheduledEnd=session.scheduledEnd;}
   const title=typeof session.title==='string'?session.title.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,180):'';
   if(!title)return reply(base);base.title=title;
   if(['user','channel','official'].includes(session.providerKind))base.providerKind=session.providerKind;

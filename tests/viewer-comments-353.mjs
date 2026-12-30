@@ -56,3 +56,11 @@ const samples611=[];await readNicoSample(sampleIO,new URL('https://view.nicovide
 console.log('Nico viewer first sample: ephemeral exact endpoint, never expose it, latest current comment without retrospective fill PASS');
 
 const segment2=pack([[1,pack([[1,BigInt(currentAt-40)]])],[2,pack([[1,BigInt(currentAt-20)]])],[3,enc.encode('https://msg.nicovideo.jp/previous')]]),segment3=pack([[1,pack([[1,BigInt(currentAt-60)]])],[2,pack([[1,BigInt(currentAt-40)]])],[3,enc.encode('https://msg.nicovideo.jp/oldest')]]);let reads703=0;const moreIO={...sampleIO,activityFrames:async function*(u){if(u.hostname==='view.nicovideo.jp'){yield entry;yield new Map([[1,segment2]]);yield new Map([[1,segment3]]);return;}reads703++;yield chunk611;}};const more=[];await readNicoSample(moreIO,new URL('https://view.nicovideo.jp/feed'),new AbortController().signal,more,from611,now611,60,{viewer:true});assert.equal(reads703,2);assert.equal(more.length,2);assert.equal(back611,0);console.log('Nico selected sample bounded to two segments, no retrospective fill after current rows PASS');
+
+const scheduleEnd=start+7200000;
+for(const end of [scheduleEnd,start-1,start+8*86400000,undefined]){
+ const d=await(await viewerComments353(new Request(url.replace(String(start),'auto')),{...io2,lookup:async()=>({p,id,start,scheduledEnd:end})},now)).json();
+ assert.equal(d.scheduledEnd,end===scheduleEnd?end:undefined);
+}
+const noKickEnd=await(await viewerComments353(new Request(kickURL.replace(String(start),'auto')),{...io2,lookup:async()=>({p:'kick',id:'testslug',start,scheduledEnd:scheduleEnd})},now)).json();assert.equal(noKickEnd.scheduledEnd,undefined);
+console.log('Exact selected Nico schedule; future extension accepted, invalid/Kick end omitted PASS');

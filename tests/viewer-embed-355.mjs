@@ -14,3 +14,9 @@ assert.equal(manual.status,'restricted');assert.equal(manual.start,now-60000);as
 const direct=await(await viewerEmbed355(req,{...io,cache:noCache,sessions:async()=>{throw Error('home down')},lookup:async()=>({p:'nico',id,start:now-60000,title:'公式トーク試験',providerKind:'official'})},now)).json();assert.equal(direct.status,'offered');assert.equal(direct.providerKind,'official');assert.equal(direct.title,'公式トーク試験');
 let fetched=false;const song=await(await viewerEmbed355(req,{...io,cache:noCache,lookup:async()=>({p:'nico',id,title:'歌枠試験'}),metadata:async()=>{fetched=true;throw Error('unexpected')}},now)).json();assert.equal(song.status,'official-only');assert.equal(fetched,false);
 const missing=await(await viewerEmbed355(req,{...io,cache:noCache,sessions:async()=>[{p:'nico',id}],metadata:async()=>{throw Error('unexpected')}},now)).json();assert.equal(missing.status,'unknown');
+
+for(const end of [now+3600000,now-120000,now+8*86400000,undefined]){
+ const d=await(await viewerEmbed355(req,{...io,cache:noCache,lookup:async()=>({p:'nico',id,start:now-60000,scheduledEnd:end,title:'通常配信'})},now)).json();
+ assert.equal(d.scheduledEnd,end===now+3600000?end:undefined);
+}
+console.log('Public exact session schedule metadata PASS');
