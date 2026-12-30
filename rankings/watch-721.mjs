@@ -10,6 +10,15 @@ export function watchStandaloneTarget721(raw){
  const ambiguous=q.getAll(pKey).length>1||q.getAll(idKey).length>1||q.has(pKey)&&!q.get(pKey)||old&&(!q.has(pKey)||!q.has(idKey)||q.getAll('watchOnly').length!==1||q.get('watchOnly')!=='1'||q.has('platform')||q.has('id'))||q.has(idKey)&&(!q.has(pKey)||!id);
  return !valid||ambiguous?{p:'nico',id:null,invalid:true}:{p,id:id||null,invalid:false};
 }
+// Redirect only historical player URLs on known ranking paths; never carry
+// arbitrary query data or external addresses into the viewing page.
+export function watchLegacyRedirect728(url){
+ if(!/^\/rankings\/next(?:\.html|\/(?:niconico|nico|kick))?\/?$/.test(url.pathname))return null;
+ if(!url.searchParams.has('watchOnly'))return null;
+ const target=watchStandaloneTarget721(url.search);
+ if(target.invalid||!target.id)return '/rankings/watch?platform=invalid';
+ return '/rankings/watch?'+new URLSearchParams({platform:target.p,id:target.id});
+}
 function sharedPart(raw,kind){
  const a='/* WATCH_SHARED_'+kind+'_BEGIN_721 */',b='/* WATCH_SHARED_'+kind+'_END_721 */';
  if(typeof raw!=='string'||raw.split(a).length!==2||raw.split(b).length!==2)throw Error('shared player boundaries unavailable');

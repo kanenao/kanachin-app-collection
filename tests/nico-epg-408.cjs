@@ -25,7 +25,7 @@ module.exports=async browser=>{
   assert.match(await host.locator('.epg-summary').innerText(),/配信中 75件/);assert.equal(await host.locator('.epg-tv-header').count(),width===1480?24:12);
   const pager=host.locator('.epg-page408 select');await pager.selectOption(String((await pager.locator('option').count())-1));assert.ok(await host.locator('.epg-tv-header').count()>0);
   const search=host.getByRole('searchbox',{name:'配信者・番組検索'});await search.fill('出演者 074');await search.press('Tab');
-  assert.equal(await host.locator('.epg-tv-header').count(),1);assert.match(await host.locator('.epg-tv-header').innerText(),/出演者 074/);assert.equal(await host.locator('a.epg-tv-program').first().getAttribute('href'),'https://live.nicovideo.jp/watch/'+recent[74].id);
+  assert.equal(await host.locator('.epg-tv-header').count(),1);assert.match(await host.locator('.epg-tv-header').innerText(),/出演者 074/);assert.equal(await host.locator('a.epg-tv-program').first().getAttribute('href'),'/rankings/watch?platform=nico&id='+recent[74].id);
   assert.equal(await host.locator('.epg-tv-axis span').count(),24);assert.ok(await host.locator('.epg-tv-scroll').evaluate(n=>n.scrollHeight>n.clientHeight));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width);assert.deepEqual(errors,[]);
   await page.close();console.log('Nico EPG all public pages, dedup, date, search, 24h axis, pagination and viewport',width,'PASS');
