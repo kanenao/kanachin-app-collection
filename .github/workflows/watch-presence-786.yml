@@ -1,0 +1,33 @@
+name: KANACHINTV live page presence and selected metric freshness
+on:
+  pull_request:
+    paths:
+      - 'rankings/watch-presence-786.mjs'
+      - 'rankings/watch-721.mjs'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'worker.js'
+      - 'tests/watch-presence-786.mjs'
+      - 'tests/watch-presence-browser-786.mjs'
+      - 'tests/watch-presence-workerd-786.mjs'
+      - 'tests/watch-program-state-774.mjs'
+      - 'tests/watch-program-state-browser-774.mjs'
+      - '.github/workflows/watch-presence-786.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  presence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check worker.js
+      - run: node tests/watch-presence-786.mjs
+      - run: node tests/watch-program-state-774.mjs
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 esbuild@0.25.12 miniflare@4.20260730.0 && npx playwright install chromium --with-deps
+      - run: node tests/watch-presence-workerd-786.mjs
+      - run: node tests/watch-presence-browser-786.mjs
+      - run: node tests/watch-program-state-browser-774.mjs
