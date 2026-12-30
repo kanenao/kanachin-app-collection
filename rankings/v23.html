@@ -2342,7 +2342,7 @@ function extraData(p,m,doc,now){
  }
  if(m==='revenue'&&p==='kick'){
   if(!['ok','saved'].includes(doc.status))return empty;
-  const rows=uniq(arr(doc.rows,50).filter(r=>positive(r?.rank)&&/^[1-9]\d{0,14}$/.test(r.id||'')&&safeStamp(r.since,now)&&safeStamp(r.lastAt,now)&&r.since<=r.lastAt).map(r=>({id:r.id,rank:r.rank,name:validId('kick',r.slug)?r.slug:'配信者ID '+r.id,url:validId('kick',r.slug)?'https://kick.com/'+r.slug:null,channelId:r.id,...rankingAvatarFields(r,'kick'),score:nonneg(r.yen)!==null?r.yen.toLocaleString('ja-JP')+' 円（参考）':'収益未換算',detail:'累計KICKs '+(nonneg(r.kicks)?.toLocaleString('ja-JP')??'—')+' ／ 累計ギフトサブ '+(nonneg(r.subscriptions)?.toLocaleString('ja-JP')??'—')+' ／ 保存開始 '+new Date(r.since).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})})));
+  const rows=uniq(arr(doc.rows,50).filter(r=>positive(r?.rank)&&/^[1-9]\d{0,14}$/.test(r.id||'')&&safeStamp(r.since,now)&&safeStamp(r.lastAt,now)&&r.since<=r.lastAt).map(r=>({id:r.id,rank:r.rank,name:safeText(r.name,100)||(validId('kick',r.slug)?r.slug:'配信者ID '+r.id),url:validId('kick',r.slug)?'https://kick.com/'+r.slug:null,channelId:r.id,...rankingAvatarFields(r,'kick'),score:nonneg(r.yen)!==null?r.yen.toLocaleString('ja-JP')+' 円（参考）':'収益未換算',detail:'累計KICKs '+(nonneg(r.kicks)?.toLocaleString('ja-JP')??'—')+' ／ 累計ギフトサブ '+(nonneg(r.subscriptions)?.toLocaleString('ja-JP')??'—')+' ／ 保存開始 '+new Date(r.since).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})})));
   return {groups:[{kind:'revenue',title:'Kick｜保存累計ギフト・参考収益',rows,note:doc.status==='saved'?'保存分・最新取得未確認':'公式Webhook保存分'}],note:'実収益ではありません。通常サブスク・KPPは含みません。公式APIが返した順位を維持します。'};
  }
  const checked=safeStamp(doc.checkedAt,now);
@@ -2384,7 +2384,7 @@ function publicBulletins(p,doc,now,direct=null){
   }
  }
  }else if(p==='kick'&&['ok','saved'].includes(doc?.status)){
- for(const e of arr(doc.events,50)){if(typeof e?.id!=='string'||!positive(e.amount)||!['kicks','giftSubs'].includes(e.kind))continue;const slug=validId('kick',e.slug)?e.slug:null;add({key:'kick|'+e.id,type:'gift',label:'Kickギフト速報',name:slug||'配信者ID '+(uid(e.channelId)?e.channelId:'未取得'),channelId:e.channelId,giftKind367:e.kind,giftAmount367:e.amount,giftRank367:e.rankKnown&&positive(e.currentRank)?e.currentRank:null,...rankingAvatarFields(e,'kick'),at:time(e.at),url:slug?'https://kick.com/'+slug:null,detail:'+'+e.amount.toLocaleString('ja-JP')+(e.kind==='kicks'?' KICKs':' ギフトサブ')+(e.rankKnown&&positive(e.currentRank)?' ／ 現在 '+e.currentRank+'位':''),value:nonneg(e.yen)!==null?e.yen.toLocaleString('ja-JP')+' 円（試算）':'収益未換算',stale:doc.status!=='ok'});}
+ for(const e of arr(doc.events,50)){if(typeof e?.id!=='string'||!positive(e.amount)||!['kicks','giftSubs'].includes(e.kind))continue;const slug=validId('kick',e.slug)?e.slug:null;add({key:'kick|'+e.id,type:'gift',label:'Kickギフト速報',name:safeText(e.name,100)||slug||'配信者ID '+(uid(e.channelId)?e.channelId:'未取得'),channelId:e.channelId,giftKind367:e.kind,giftAmount367:e.amount,giftRank367:e.rankKnown&&positive(e.currentRank)?e.currentRank:null,...rankingAvatarFields(e,'kick'),at:time(e.at),url:slug?'https://kick.com/'+slug:null,detail:'+'+e.amount.toLocaleString('ja-JP')+(e.kind==='kicks'?' KICKs':' ギフトサブ')+(e.rankKnown&&positive(e.currentRank)?' ／ 現在 '+e.currentRank+'位':''),value:nonneg(e.yen)!==null?e.yen.toLocaleString('ja-JP')+' 円（試算）':'収益未換算',stale:doc.status!=='ok'});}
  }
  out.sort((a,b)=>b.at-a.at);return p==='nico'?out:out.slice(0,100);
 }
