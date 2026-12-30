@@ -2,24 +2,23 @@
 // The selected service's already-observed live listing is the sole LIVE evidence.
 export function watchFavoriteKeys744(raw){
  if(!Array.isArray(raw))return [];
- const valid=k=>typeof k==='string'&&(/^(?:nico-user|nico-channel)\|[1-9]\d{0,14}$/.test(k)||/^nico\|lv\d{5,15}$/.test(k)||/^kick\|[a-z0-9_-]{1,40}$/.test(k));
- return [...new Set(raw.slice(0,500).filter(valid))].slice(0,300);
+ return [...new Set(raw.slice(0,500).filter(k=>typeof k==='string'&&(/^(?:nico-user|nico-channel)\|[1-9]\d{0,14}$/.test(k)||/^nico\|lv\d{5,15}$/.test(k)||/^kick\|[a-z0-9_-]{1,40}$/.test(k))))].slice(0,300);
 }
+export function watchFavoriteNumeric744(v){return /^[1-9]\d{0,14}$/.test(String(v??''))?String(v):'';}
 export function watchFavoriteIdentity744(r){
  if(!r||!['nico','kick'].includes(r.p))return null;
- const id=v=>/^[1-9]\d{0,14}$/.test(String(v??''))?String(v):'';
  if(r.p==='kick'){
   if(typeof r.id!=='string'||!/^([a-z0-9_-]{1,40})$/.test(r.id)||['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'].includes(r.id)||(r.verified===false||r.kickIdConflict))return null;
-  return {key:'kick|'+r.id,kickId:id(r.kickOfficialId)};
+  return {key:'kick|'+r.id,kickId:watchFavoriteNumeric744(r.kickOfficialId)};
  }
  if(!/^lv\d{5,15}$/.test(r.id||''))return null;
  const rawUser=String(r.userId??''),rawChannel=String(r.channelId??''),directory=String(r.channel??''),profile=String(r.profileId??'');
  if(r.kind==='user'){
-  const u=id(rawUser||directory);if(!u||rawChannel||directory&&directory!==u||profile&&profile!==u)return null;
+  const u=watchFavoriteNumeric744(rawUser||directory);if(!u||rawChannel||directory&&directory!==u||profile&&profile!==u)return null;
   return {key:'nico-user|'+u,kickId:''};
  }
  if(['official','channel'].includes(r.kind)){
-  const c=id(rawChannel.replace(/^ch/,'')||/^ch([1-9]\d{0,14})$/.exec(directory)?.[1]);if(!c||rawUser||directory&&directory!=='ch'+c||profile&&profile!==c&&profile!=='ch'+c)return null;
+  const c=watchFavoriteNumeric744(rawChannel.replace(/^ch/,'')||/^ch([1-9]\d{0,14})$/.exec(directory)?.[1]);if(!c||rawUser||directory&&directory!=='ch'+c||profile&&profile!==c&&profile!=='ch'+c)return null;
   return {key:'nico-channel|'+c,kickId:''};
  }
  return null;
@@ -46,6 +45,7 @@ export function watchFavoriteHref744(key){
  if(watchFavoriteKeys744([key]).length!==1)return null;
  const [p,id]=key.split('|');
  if(p==='kick')return ['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'].includes(id)?null:'/KANACHINTV/creator/kick/'+id;
- if(p==='nico-user'||p==='nico-channel')return '/KANACHINTV/creator/nico/'+(p==='nico-user'?'u':'c')+id;
+ if(p==='nico-user')return '/KANACHINTV/watch/user/'+id;
+ if(p==='nico-channel')return '/KANACHINTV/creator/nico/c'+id;
  return '/KANACHINTV?platform=nico&id='+id;
 }
