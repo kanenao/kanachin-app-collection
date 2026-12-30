@@ -49,3 +49,12 @@ export function watchFavoriteHref744(key){
  if(p==='nico-channel')return '/KANACHINTV/creator/nico/c'+id;
  return '/KANACHINTV?platform=nico&id='+id;
 }
+
+// Account favorites lead to the stable viewer. The legacy programme-only key
+// can resolve a creator only from the same currently verified programme row.
+export function watchFavoriteDestination762(key,row=null,mismatch=false,now=Date.now()){
+ if(mismatch)return null;const href=watchFavoriteHref744(key);if(!href)return null;
+ if(!key.startsWith('nico|'))return {href,fixed:true};
+ if(row?.p==='nico'&&row.id===key.split('|')[1]&&watchFavoriteStatus744(key,[row],null,now).live.length===1){const identity=watchFavoriteIdentity744(row),fixed=identity&&watchFavoriteHref744(identity.key);if(fixed&&identity.key.startsWith('nico-'))return {href:fixed,fixed:true};}
+ return {href,fixed:false};
+}
