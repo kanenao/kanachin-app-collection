@@ -19,17 +19,17 @@ const label=(v,n=160)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').tri
 function timestamp(v){if(typeof v==='number'||/^\d{10,13}$/.test(String(v||''))){const x=Number(v);return Number.isSafeInteger(x)&&x>1e9?x<1e12?x*1000:x:NaN;}return typeof v==='string'?Date.parse(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:\.\d+)?$/.test(v)?v.replace(' ','T')+'Z':v):NaN;}
 export function nicoCreatorLive741(d,id,now){
  if(d?.meta?.status!==200||!Array.isArray(d.data?.programsList)||d.data.programsList.length>20)return null;
- const owner=id.slice(1),kind=id[0],rows=[],seen=new Set();let name='',matched=0,uncertain=false;
+ const owner=id.slice(1),kind=id[0],rows=[],seen=new Set(),ended=[];let name='',matched=0,uncertain=false;
  for(const r of d.data.programsList){
   const o=r?.programProvider,p=r?.program,pr=r?.id?.value,t=o?.type;
   if(String(o?.programProviderId?.value)!==owner||!(kind==='u'?['COMMUNITY','USER'].includes(t):['CHANNEL','OFFICIAL'].includes(t)))continue;
-  matched++;name||=label(o.name);if(r.publicStatus!==0||p?.schedule?.status!=='ON_AIR')continue;
+  matched++;name||=label(o.name);if(r.publicStatus!==0)continue;if(p?.schedule?.status==='ENDED'&&/^lv\d{5,15}$/.test(pr||''))ended.push(pr);if(p?.schedule?.status!=='ON_AIR')continue;
   const start=timestamp(p.schedule.beginTime),end=timestamp(p.schedule.endTime);
   if(!/^lv\d{5,15}$/.test(pr||'')||!Number.isSafeInteger(start)||start>now||seen.has(pr)){uncertain=true;continue;}
   seen.add(pr);rows.push({id:pr,name,title:label(p.title,300),startedAt:new Date(start).toISOString(),scheduledEndAt:Number.isSafeInteger(end)&&end>start&&end-start<=7*86400000?new Date(end).toISOString():null,providerKind:kind==='u'?'user':t==='OFFICIAL'?'official':'channel',...(kind==='u'?{userId:owner}:{channelId:'ch'+owner}),live:true});
  }
  if(!matched||uncertain&&!rows.length)return null;
- return {name:name||id,rows,status:rows.length?'live':'not-found',partial:uncertain||d.data.hasNext!==false,source:'ニコニコ公式公開番組履歴'};
+ return {name:name||id,rows,status:rows.length?'live':'not-found',partial:uncertain||d.data.hasNext!==false,ended,source:'ニコニコ公式公開番組履歴'};
 }
 export function kickCreatorLive741(d,id,now){
  const c=d?.data&&typeof d.data==='object'&&!Array.isArray(d.data)?d.data:d,uid=String(c?.user_id??c?.user?.id??'');
@@ -40,14 +40,31 @@ export function kickCreatorLive741(d,id,now){
  if(!live||live.is_live===false||!Number.isSafeInteger(start)||start>now)return null;
  return {...base,status:'live',rows:[{id,name,title:label(live.session_title??live.title,300),startedAt:new Date(start).toISOString(),kickOfficialId:uid,viewerBroadcasterId288:Number(uid),live:true}]};
 }
-export async function watchCreatorLive741(request,{read,cache,json},now=Date.now()){
+// Fresh cached official new-programme listing fallback, never infer offline
+// from missing rows; exact provider ID and type only, no broad new crawling.
+export function nicoCreatorRecent742(pages,id,now,excluded=[]){
+ const owner=id.slice(1),kind=id[0],rows=[],seen=new Set();let name='';
+ for(const d of pages){
+  if(d?.status!=='ok'||d.source!=='ニコニコ公式 新着放送'||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>now+30000||now-d.checkedAt>90000||!Array.isArray(d.rows)||d.rows.length>70)continue;
+  for(const r of d.rows){
+   if(r?.status!=='live'||!/^lv\d{5,15}$/.test(r.id||'')||seen.has(r.id)||excluded.includes(r.id)||!Number.isSafeInteger(r.start)||r.start>now)continue;
+   if(kind==='u'?r.kind!=='user'||String(r.channel)!==owner:!['channel','official'].includes(r.kind)||String(r.channel)!=='ch'+owner)continue;
+   seen.add(r.id);name||=label(r.name);rows.push({id:r.id,name:label(r.name)||id,title:label(r.title,300),startedAt:new Date(r.start).toISOString(),scheduledEndAt:Number.isSafeInteger(r.end)&&r.end>r.start&&r.end-r.start<=7*86400000?new Date(r.end).toISOString():null,providerKind:r.kind,...(kind==='u'?{userId:owner}:{channelId:'ch'+owner}),live:true});if(rows.length>=20)break;
+  }
+  if(rows.length>=20)break;
+ }
+ return rows.length?{status:'live',name:name||id,rows,partial:true,source:'ニコニコ公式 新着放送（取得範囲）'}:null;
+}
+export async function watchCreatorLive741(request,{read,cache,json,recent},now=Date.now()){
  const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),target=watchCreatorTarget741('/KANACHINTV/creator/'+p+'/'+id);
  if(request.method!=='GET'||!target||u.searchParams.getAll('platform').length!==1||u.searchParams.getAll('id').length!==1||[...u.searchParams.keys()].some(k=>!['platform','id'].includes(k)))return json({status:'error'},400,'no-store');
  const key=new Request(new URL('/__cache/watch-creator-741/'+p+'/'+id,u.origin));
  try{const r=await cache.match(key);if(r){const d=await r.json();if(d.p===p&&d.id===id&&now-d.checkedAt>=0&&now-d.checkedAt<25000)return json(d,200,'no-store');}}catch{}
- try{
+ let result=null;try{
   const url=p==='nico'?'https://live.nicovideo.jp/front/api/v2/user-broadcast-history?providerType='+(id[0]==='c'?'channel':'user')+'&isIncludeNonPublic=false&offset=0&limit=20&withTotalCount=true&providerId='+id.slice(1):'https://kick.com/api/v2/channels/'+encodeURIComponent(id);
-  const data=JSON.parse(await read(url,{headers:{accept:'application/json',...(p==='nico'?{'X-Frontend-Id':'9'}:{})}},p==='nico'?3500000:1048576)),result=p==='nico'?nicoCreatorLive741(data,id,now):kickCreatorLive741(data,id,now);
-  if(!result)throw Error('unverified');const d={...result,p,id,checkedAt:now};try{await cache.put(key,json(d,200,'public,max-age=25'));}catch{}return json(d,200,'no-store');
+  const data=JSON.parse(await read(url,{headers:{accept:'application/json',...(p==='nico'?{'X-Frontend-Id':'9'}:{})}},p==='nico'?3500000:1048576));result=p==='nico'?nicoCreatorLive741(data,id,now):kickCreatorLive741(data,id,now);
+ }catch{}
+ if(p==='nico'&&result?.status!=='live'&&recent){try{const pages=await recent(u.origin);const current=nicoCreatorRecent742(pages,id,now,result?.ended||[]);if(current)result=current;}catch{}}
+ try{if(!result)throw Error('unverified');const {ended,...publicResult}=result,d={...publicResult,p,id,checkedAt:now};try{await cache.put(key,json(d,200,'public,max-age=25'));}catch{}return json(d,200,'no-store');
  }catch{return json({status:'unavailable',p,id,checkedAt:now,rows:[]},200,'no-store');}
 }
