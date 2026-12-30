@@ -1,0 +1,36 @@
+name: Release readiness protected read-only proof
+on:
+  pull_request:
+    paths:
+      - 'prototypes/release-readiness/**'
+      - '.github/workflows/release-readiness-714.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readiness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Extract only immutable public updater bytes
+        shell: bash
+        run: |
+          python - <<'PY'
+          import base64,hashlib,pathlib,zipfile,io
+          raw=base64.b64decode(pathlib.Path("live-ranking-updates/validation/v0.4.7.zip.b64").read_bytes())
+          assert hashlib.sha256(raw).hexdigest()=="9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085"
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              data=z.read("live-ranking-server-v0.4.7/updater.cjs")
+          assert hashlib.sha256(data).hexdigest()=="a6f363e13f1e0c760b8efe3729158fa95c5ce593bde10ecdd92a4140e2b97290"
+          pathlib.Path("readiness-public-updater.cjs").write_bytes(data)
+          PY
+      - name: Verify signed contract, readonly actual Windows handles, no mutation
+        run: node prototypes/release-readiness/readiness-test.cjs readiness-public-updater.cjs
