@@ -26,8 +26,9 @@ async function setup(browser,width,at,offline=false){
  const {page,errors,calls}=await setup(browser,width,'2026-12-29T05:00:00+09:00');
  assert.deepEqual(await page.locator('.portal-platform624').evaluateAll(xs=>xs.map(x=>x.getAttribute('href'))),expected);
  assert.equal(await page.locator('.portal-all624').getAttribute('href'),'/rankings/next');
- assert.equal(await page.locator('.portal-tile624').count(),4);
- assert.deepEqual(await page.locator('.portal-tile624').evaluateAll(xs=>xs.map(x=>x.getAttribute('href'))),['/rankings/creator-search','/rankings/nico-gift-encyclopedia','/rankings/kick-program-archive','/rankings/thumb-history']);
+ assert.equal(await page.locator('.directory-group731').count(),8);
+ assert.deepEqual(await page.locator('.quick-card731').evaluateAll(xs=>xs.map(x=>x.getAttribute('href'))),['/KANACHINTV','/rankings/creator-search','/rankings/board']);
+ assert.deepEqual(await page.locator('.directory-group731 .direct-list731 a').evaluateAll(xs=>xs.map(x=>x.getAttribute('href'))),['/rankings/listener-gifts?platform=nico','/rankings/listener-gifts?platform=kick','/rankings/thumb-history','/rankings/kick-program-archive','/rankings/nico-gift-encyclopedia']);
  assert.equal(await page.locator('.app').count(),3);
  assert.equal(await page.locator('#portal-season624 [data-season-from]:visible').count(),2);
  assert(await page.evaluate(()=>document.querySelector('#rankings').getBoundingClientRect().top<document.querySelector('#apps').getBoundingClientRect().top));
