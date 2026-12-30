@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import {chromium} from 'playwright';import {build} from 'esbuild';import {sharedChatRequest763} from '../rankings/tv-shared-chat-763.mjs';import {fixtureDb763,fixtureProof763} from './tv-shared-store-fixture-763.mjs';
 const bundle=await build({entryPoints:['rankings/watch-721.mjs'],bundle:true,keepNames:true,format:'esm',platform:'browser',write:false});const m=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));const html=m.watchStandaloneHtml721(fs.readFileSync('rankings/v23.html','utf8'));assert.doesNotMatch(html,/\b__name\(/);new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);const origin='https://fixture.test';
-const browser=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
+const browserA=await chromium.launch({headless:true}),browserB=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
  const db=fixtureDb763(),env={TV_SHARED_CHAT_ENABLED:'1',TV_CHAT_SECRET:'ab'.repeat(32),TV_CHAT_DB:db};let live=false;const errors=[],media=[],external=[],requests=[];
  const admin=new Request(origin+'/api/tv-shared-chat/admin',{method:'POST',headers:{origin,'sec-fetch-site':'same-origin','content-type':'application/json','x-tv-chat-admin':'1'},body:JSON.stringify({action:'init',confirm:'TV_CHAT_DB'})});
  assert.equal((await sharedChatRequest763(admin,{env,adminReady:true,adminAuthorized:()=>true,readProof:()=>null})).status,200);
- const a=await browser.newPage({viewport:{width,height:900}}),b=await browser.newPage({viewport:{width,height:900}});
+ const a=await browserA.newPage({viewport:{width,height:900}}),b=await browserB.newPage({viewport:{width,height:900}});
  try{
  async function setup(page,ip){page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date()});page.on('dialog',d=>d.accept());await page.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());if(u.hostname==='fixture.test'&&u.pathname.startsWith('/KANACHINTV/'))return route.fulfill({contentType:'text/html',body:html});
  if(u.pathname.startsWith('/api/tv-shared-chat/')){const headers={...await req.allHeaders(),'cf-connecting-ip':ip};const r=new Request(req.url(),{method:req.method(),headers,...(req.method()==='POST'?{body:req.postData()}: {})});requests.push(u.pathname);const out=await sharedChatRequest763(r,{env,adminReady:true,adminAuthorized:()=>false,readProof:(_,t)=>fixtureProof763(t,Date.now(),live)});return route.fulfill({status:out.status,headers:Object.fromEntries(out.headers),body:await out.text()});}
@@ -28,4 +28,4 @@ const browser=await chromium.launch({headless:true});try{for(const width of [148
  env.TV_SHARED_CHAT_ENABLED='0';await shared(a).getByRole('button',{name:'共有チャットを閉じる'}).click();await shared(a).getByRole('button',{name:'共有チャットを開く'}).click();await a.locator('#tvSharedStatus763').filter({hasText:'未設定・停止中'}).waitFor();assert.ok(await shared(a).getByRole('button',{name:'公開投稿'}).isDisabled());assert.equal(await a.locator('#watchChatList353').getByText('PRIVATE local only',{exact:true}).count(),1);
  assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);console.log('PASS two isolated browser viewers, opt-in public chat, local history separate, offline/live, report, cross room, disabled',width);
  }finally{await a.close();await b.close();db.close();}
-}}finally{await browser.close();}
+}}finally{await browserA.close();await browserB.close();}
