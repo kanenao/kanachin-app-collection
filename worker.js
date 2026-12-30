@@ -113,6 +113,7 @@ import rankingPageHtml from "./rankings/index.html";
 import {publicIndependentEvents625} from "./rankings/independent-event-observations-625.mjs";
 import homePageHtml from "./index.html";
 import {mergeContinuity691,cachedContinuity691,browserOnlyContinuity691} from "./rankings/ranking-continuity-691.mjs";
+import {makeSnapshotGate780} from "./rankings/snapshot-gate-780.mjs";
 import {publicHomeHealth680} from "./rankings/home-status-public-680.mjs";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 // Public ranking adapter; Nico parser ported from the existing Nico recorder.
@@ -2297,10 +2298,12 @@ function rankingHealthPage234(data){
  const checked=Number.isFinite(data.checkedAt)?new Date(data.checkedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"}):"未取得";
  return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自宅サーバー取得状況</title><main><h1>自宅サーバー取得状況</h1><p>接続：'+(data.status==="online"?"オンライン":"接続未確認")+' ／ 強化ランキング：'+(data.rankingReady?"利用可能":"準備中・取得異常")+'</p><p>バージョン：'+version+' ／ 確認時刻：'+checked+'（JST）</p><p>集計：'+age(d.snapshotAge)+' ／ ニコニコ：'+age(d.nicoAge)+'（'+state(d.nicoStale)+'） ／ Kick：'+age(d.kickAge)+'（'+state(d.kickStale)+'）</p><h2>ニコニコ生放送｜取得番組数</h2><table>'+group(d.nico,[["来場者","visitors"],["コメント","comments"],["ギフト","gift"],["広告","advertising"],["全項目が新鮮またはOFF","allFresh"]])+'</table><h2>Kick｜取得番組数</h2><table>'+group(d.kick,[["公式チャット購読確認","subscribed"],["チャット受信","received"],["10分間受信観測","observed10m"],["公開履歴10分","publicHistory10m"]])+'</table><p>未取得は0件と区別しています。受信観測は全件取得の保証ではありません。集計時点の経過秒数を表示します。CPU・メモリ使用量は現行APIから取得できません。</p><p><a href="/admin/ranking-health">再確認（20秒共有キャッシュ）</a> ／ <a href="/admin">管理画面へ戻る</a></p></main></html>';
 }
+const homeHealthGate780=makeSnapshotGate780({leaseMs:14000,waitSteps:[100,200,400,800,1200,1800,2500,2500]});
 async function homeRankingStatus(request,details=false){
  const key=new Request(new URL("/__cache/home-ranking-health-r241",request.url));
  const present=r=>details?r:{status:r.status,rankingReady:r.rankingReady,checkedAt:r.checkedAt,publicHealth680:r.publicHealth680||null};
  try{const hit=await caches.default.match(key);if(hit){const saved=await hit.json();if(["online","offline"].includes(saved.status)&&typeof saved.rankingReady==="boolean"&&Number.isFinite(saved.checkedAt)&&Date.now()-saved.checkedAt>=0&&Date.now()-saved.checkedAt<20000)return present(saved);}}catch{}
+ const result=await homeHealthGate780({usable:s=>["online","offline"].includes(s?.status)&&typeof s.rankingReady==="boolean"&&Number.isFinite(s.checkedAt)&&Date.now()-s.checkedAt>=0&&Date.now()-s.checkedAt<20000, fallback:()=>({status:"offline",rankingReady:false,checkedAt:Date.now(),diagnostics:null,publicHealth680:null}),refresh:async()=>{
  let status="offline",rankingReady=false,diagnostics=null,publicHealth680=null;
  // Older home servers include full event standings in /health. Keep a hard bound,
  // but allow the legacy payload until the lightweight home endpoint is deployed.
@@ -2314,6 +2317,7 @@ async function homeRankingStatus(request,details=false){
  }catch{}
  const result={status,rankingReady,checkedAt:Date.now(),diagnostics,publicHealth680};
  try{await caches.default.put(key,json(result,200,"public, max-age=20"));}catch{}
+ return result;}});
  return present(result);
 }
 
@@ -3037,6 +3041,7 @@ async function recordKickObservations288(ctx,env,observations){
  for(const c of checks){const x=(data?.data||[]).find(r=>r.slug===c.id);if(x?.stream?.is_live===false&&Number.isSafeInteger(x.broadcaster_user_id)&&x.broadcaster_user_id>0)verified.push({key:c.key,id:c.id,lastAt:c.lastAt,checkedAt,broadcaster:x.broadcaster_user_id,offline:true});}
  if(verified.length)await hub.fetch("https://internal/kick-raid-departures",{method:"POST",body:JSON.stringify(verified)});
 }
+const homeRankGate780=makeSnapshotGate780({leaseMs:20000,waitSteps:[100,200,400,800,1200,1800,2500,4500]});
 async function enhancedHomeRanking(request,ctx,env){
  if(request.method!=="GET")return json({status:"error"},405);
  // Opt-in conditional transfer: legacy applications still receive ordinary JSON.
@@ -3068,6 +3073,7 @@ async function enhancedHomeRanking(request,ctx,env){
  // 8s/3s cadence. A failed refresh never promotes stored counts to live counts.
  let previous=null;
  try{const cached=await caches.default.match(key);if(cached){const saved=await cached.json(),now=Date.now(),age=now-saved?.checkedAt,ttl=saved?.status==="ok"||saved?.status==="partial"?8000:3000;if(Number.isFinite(age)&&age>=0){previous=cachedContinuity691(saved,now);if(age<ttl&&previous)return deliver(previous);}}}catch{}
+ const shared=await homeRankGate780({previous,usable:s=>{const age=Date.now()-s?.checkedAt,ttl=s?.status==="ok"||s?.status==="partial"?8000:3000;return Number.isFinite(age)&&age>=0&&age<ttl&&!!cachedContinuity691(s,Date.now());},fallback:prior=>{const now=Date.now(),held=mergeContinuity691({status:"unavailable",frames:{}},cachedContinuity691(prior,now),now);return {...held,checkedAt:Number.isFinite(prior?.checkedAt)?prior.checkedAt:now};},refresh:async(prior)=>{
  let result={status:"unavailable",frames:{},checkedAt:Date.now()};
  try{
   const response=await fetch(HOME_RANKING_ORIGIN+"/api/rankings/compact",{headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(12000)});
@@ -3086,9 +3092,10 @@ async function enhancedHomeRanking(request,ctx,env){
  }catch(e){if(ctx)ctx.waitUntil(cfRecordError191(ctx,request,'home-ranking',e));}
  // The last observation retains its actual fetchedAt; checkedAt only records
  // the failed attempt. Expired/invalid snapshots disappear even during outages.
- result=mergeContinuity691(result,previous,Date.now());
+ result=mergeContinuity691(result,prior,Date.now());
  try{await caches.default.put(key,json(result,200,result.status==="unavailable"?"public, max-age=3":"public, max-age=900"));}catch{}
- return deliver(result);
+ return result;}});
+ return deliver(cachedContinuity691(shared,Date.now())||shared);
 }
 
 // Only bounded public telemetry, already carried by the shared home snapshot.
