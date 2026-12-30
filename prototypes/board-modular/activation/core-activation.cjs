@@ -83,7 +83,7 @@ class CoreActivationProof{
    this.u.unpack(bytes,m);let count=0;
    const fetcher=async target=>{count++;if(target===this.u.BASE+'manifest.json')return new Response(JSON.stringify(m));if(target===this.u.BASE+m.bundle)return new Response(bytes);throw Error('unapproved fixture path')};
    const p=this.compatibility,originalPid=this.child.pid;
-   const integrated=p?await p.adapter.stageIntegrated({root:this.root,manifest:p.manifest,key:p.key,reviewFingerprint:p.reviewFingerprint,engine:this.u,coreFrom:current.version,release:m,raw:bytes}):null;
+   const integrated=p?await p.adapter.stageIntegrated({root:this.root,manifest:p.manifest,key:p.key,reviewFingerprint:p.reviewFingerprint,engine:this.u,coreFrom:current.version,release:m,raw:bytes,authorization:{manifest,floor:s.floor}}):null;
    const staged=integrated?integrated.prepared:await this.u.prepare(this.root,current.version,fetcher,this.u.testFiles);
    if(integrated)count=integrated.fetches;
    if(staged!==manifest.to||count!==(p?.manifest.updaterAbi==='async5-synthetic'?1:2)||this.state().run!=='running'||!this.child||this.child.pid!==originalPid)throw Error('stage invariant');
