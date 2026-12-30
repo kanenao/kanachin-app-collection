@@ -34,7 +34,7 @@ function transition(d,column,value,version=null,pid=null){
 }
 function lock(root,name){let d;try{d=new DatabaseSync(safe(path.join(ensureDir(path.join(root,'.bootstrap-test')),name)));d.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE');return d}catch(e){try{d?.close()}catch{}throw Error('another coordinator or installer owns the fixture')}}
 async function free(port){const s=net.createServer();try{await new Promise((r,j)=>{s.once('error',j);s.listen(port,'127.0.0.1',r)});return true}catch{return false}finally{if(s.listening)await new Promise(r=>s.close(r));}}
-function stageBundle(root,version,bytes){const u=require(path.join(root,'updater.cjs')),files=u.unpack(bytes,{schema:1,channel:'stable',version,bundle:'v'+version+'.json',sha256:sha(bytes)}),dir=path.join(root,'.updates','v'+version);ensureDir(dir);
+function stageBundle(root,version,bytes,engine=null){const u=engine||require(path.join(root,'updater.cjs')),files=u.unpack(bytes,{schema:1,channel:'stable',version,bundle:'v'+version+'.json',sha256:sha(bytes)}),dir=path.join(root,'.updates','v'+version);ensureDir(dir);
  for(const [f,s] of Object.entries(files)){const dest=safe(path.join(dir,f));if(fs.existsSync(dest)){if(!fs.readFileSync(dest).equals(Buffer.from(s)))throw Error('existing core byte mismatch');}else atomic(dest,Buffer.from(s));}
  u.testFiles(dir);return dir;
 }
