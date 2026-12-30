@@ -15,10 +15,10 @@ export function walkingTvHtml753(source){
  let multi=section('walkMulti719');
  multi=replace(multi,'<h2>📺 KANACHINTV専用マルチプレーヤー</h2>','<h2>📺 KANACHINTV専用マルチプレーヤー</h2><button class="btn" id="refresh" type="button" disabled>更新</button>');
  multi=replace(multi,'<span id="walkVideoCount724"></span>','<span id="walkVideoCount724"></span><a class="btn" href="/KANACHINTV">KANACHINTVへ</a>');
- const header='<header><div class="eyebrow">KANACHINTV ｜ 期間限定の特設視聴</div><h1>地獄の極寒ニートウォーキング</h1><p id="tvPhase753" role="status">開催予定 12月31日12:00 JST〜1月1日23:59 JST</p><div id="tvCountdown790" class="tv-countdown790" aria-label="開始予定カウントダウン"><span class="tv-countdown-date790">開始予定：2026年12月31日（木）12:00 JST</span><span id="tvCountdownLabel790">開始予定まで</span><strong id="tvCountdownValue790" role="timer" aria-live="off">時刻確認中</strong></div><div class="links"><a class="btn" href="/KANACHINTV">← KANACHINTV</a><a class="btn" href="/rankings/kick-walking-2026">企画特設・結果を見る →</a></div><p>視聴は確認済みのKick公式プレイヤーを直接表示します。第三者投稿の参考21名＋主催者。マルチ視聴対象のアカウント照合22件。実際の企画参加、現在地は判断しません。映像・音声の再配信、録画、保存を行いません。</p><p id="updated" role="status"></p></header>';
+ const header='<header><div class="eyebrow">KANACHINTV ｜ 期間限定の特設視聴</div><h1>地獄の極寒ニートウォーキング</h1><p id="tvPhase753" role="status">開催予定 12月31日12:00 JST〜1月1日23:59 JST</p><div id="tvCountdown790" class="tv-countdown790" aria-label="開始予定カウントダウン"><span class="tv-countdown-date790">開始予定：2026年12月31日（木）12:00 JST</span><span id="tvCountdownLabel790">開始予定まで</span><strong id="tvCountdownValue790" role="timer" aria-live="off">時刻確認中</strong><span class="tv-countdown-date790" id="tvCountdownBasis792">日本時間（JST）</span></div><div class="links"><a class="btn" href="/KANACHINTV">← KANACHINTV</a><a class="btn" href="/rankings/kick-walking-2026">企画特設・結果を見る →</a></div><p>視聴は確認済みのKick公式プレイヤーを直接表示します。第三者投稿の参考21名＋主催者。マルチ視聴対象のアカウント照合22件。実際の企画参加、現在地は判断しません。映像・音声の再配信、録画、保存を行いません。</p><p id="updated" role="status"></p></header>';
  const info='<section id="eventLive756" aria-label="企画リアルタイム情報"><div class="bar"><h2>企画リアルタイム情報</h2><a href="/rankings/kick-walking-2026">公式告知・結果・地図の特設へ →</a></div><div class="event-info-grid756"><article><h3>主催の公表・開催進行</h3><p id="eventPhase756" role="status">開催前・公式進行発表待ち</p><p class="muted" id="eventCheck756">確認時刻：未取得</p><p class="muted">登録済みの主催公表を約30秒ごとに確認。現在地・個人の行動は推測しません。</p></article><article><h3>気象庁｜予定地域の気象</h3><p id="weatherTemps756" role="status">開催期間中に取得します</p><p id="weatherForecast756" class="muted">天気予報：未取得</p><p id="weatherCheck756" class="muted">確認時刻：未取得</p><p class="muted">約5分ごとに固定観測所の実測と予報を確認。参加者の現在地ではありません。</p></article></div></section>';
  const runtime=String.raw`
- let tvController753=null,tvTimer753=null,tvDue753=0,tvSeq753=0;
+ let hostWatch792=null,hostProof792=false;let tvController753=null,tvTimer753=null,tvDue753=0,tvSeq753=0;
  let eventChecked756=0,eventError756=false,eventLatest756=null,weatherDue756=0,weatherController756=null,weatherDoc756=null,weatherError756=false;
  const stageNames756={started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
  const stationNames756={'54841':'湯沢','54676':'十日町（近隣参考）','54616':'小出','54501':'長岡'};
@@ -47,8 +47,31 @@ export function walkingTvHtml753(source){
   }catch{if(weatherController756===c&&!c.signal.aborted&&inWindow(Date.now())){weatherError756=true;weatherDue756=Date.now()+60000;}}
   finally{if(weatherController756===c){weatherController756=null;tvInfo756();}}
  }
- function tvPhase753(){const now=Date.now();const terminal=['finished','canceled','stopped'].includes(data?.latest?.stage);const seconds=Math.max(0,Math.ceil((start-now)/1000));const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60),secs=seconds%60;const clock=[hours,minutes,secs].map(v=>String(v).padStart(2,'0')).join(':');infoText756('tvCountdownLabel790',terminal?'主催公表':now>=end?'予定期間':now<start?'開始予定まで':'開催予定期間内');infoText756('tvCountdownValue790',terminal?(data.latest.stage==='canceled'?'中止の公表':data.latest.stage==='stopped'?'中断の公表':'終了確認'):now>=end?'予定期間終了':now<start?(days?days+'日 ':'')+clock:eventLatest756?stageNames756[eventLatest756.stage]:'公式進行確認中');$('refresh').disabled=!inWindow(now)||busy;$('tvPhase753').textContent=now<start?'開催前｜12月31日12:00 JST 開始予定':!inWindow(now)?'企画視聴期間終了・結果は特設へ':'開催予定期間中｜LIVE確認済みの配信のみ選局';}
- function tvAbort753(){tvSeq753++;tvController753?.abort();tvController753=null;weatherController756?.abort();weatherController756=null;busy=false;rankFresh=false;rankAt=0;liveRows719=[];batchLive724=null;stopMulti719();paintMulti719();tvPhase753();}
+ function hostObserve792(batch,now){
+  hostProof792=false;
+  if(!inWindow(now)||batch?.schema!==1||typeof batch.partial!=='boolean'||batch.status!=='ok'||batch.source!=='official-user-batch'||batch.requested!==22||!Number.isSafeInteger(batch.checkedAt)||batch.checkedAt<start||batch.checkedAt>now||now-batch.checkedAt>=90000||!Array.isArray(batch.rows)||batch.rows.length>22)return;
+  const hits=batch.rows.filter(r=>r?.slug==='yokoyamamidori'||r?.accountId==='56511144'),r=hits.length===1?hits[0]:null,at=Date.parse(r?.startedAt);
+  const verified=r?.slug==='yokoyamamidori'&&r.accountId==='56511144'&&typeof r.streamKey==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r.streamKey)&&Number.isFinite(at)&&at>0&&at<=batch.checkedAt;
+  if(hostWatch792?.stop||hostWatch792&&batch.checkedAt<hostWatch792.last)return;
+  if(verified){
+   if(hostWatch792&&(hostWatch792.key!==r.streamKey||hostWatch792.at!==at)){if(!batch.partial&&hostWatch792.key!==r.streamKey&&at>=hostWatch792.last){hostWatch792.stop=batch.checkedAt;hostWatch792.reason='配信枠切替の確認時点';}return;}
+   if(!hostWatch792)hostWatch792={key:r.streamKey,at,basis:Math.max(start,at),last:batch.checkedAt,stop:0,reason:''};
+   hostWatch792.last=batch.checkedAt;hostProof792=true;
+  }else if(hits.length===0&&!batch.partial&&hostWatch792&&batch.checkedAt>hostWatch792.last){hostWatch792.stop=batch.checkedAt;hostWatch792.reason='横山緑の配信終了を確認した時点';}
+ }
+ function hostTimer792(now){
+  const terminal=['finished','canceled','stopped'].includes(data?.latest?.stage),h=hostWatch792;
+  if(now<start)return false;
+  if(!h)return false;
+  if(!h.stop&&(terminal||now>=end)){h.stop=terminal?Math.max(h.basis,Math.min(now,Number.isSafeInteger(eventLatest756?.at)?eventLatest756.at:now)):end;h.reason=terminal?'主催公表の時点・計測終了':'開催予定期限・計測終了';}
+  const fresh=hostProof792&&now-h.last<90000&&now>=h.last,point=h.stop|| (fresh?now:h.last),sec=Math.max(0,Math.floor((point-h.basis)/1000)),hours=Math.floor(sec/3600),minutes=Math.floor(sec%3600/60),secs=sec%60;
+  infoText756('tvCountdownLabel790','横山緑 LIVE確認後の経過時間');
+  infoText756('tvCountdownValue790',[hours,minutes,secs].map(v=>String(v).padStart(2,'0')).join(':'));
+  infoText756('tvCountdownBasis792',(h.at<start?'企画開始予定12:00から':'確認済み配信開始時刻から')+' ｜ '+(h.stop?h.reason+' '+fmt(h.stop)+' JST':fresh?'LIVE確認 '+fmt(h.last)+' JST':'最新LIVE未確認・最終確認時点 '+fmt(h.last)+' JST'));
+  return true;
+ }
+ function tvPhase753(){const now=Date.now();const terminal=['finished','canceled','stopped'].includes(data?.latest?.stage);const seconds=Math.max(0,Math.ceil((start-now)/1000));const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60),secs=seconds%60;const clock=[hours,minutes,secs].map(v=>String(v).padStart(2,'0')).join(':');if(!hostTimer792(now)){infoText756('tvCountdownBasis792',now<start?'日本時間（JST）':terminal||now>=end?'主催者の公表は特設ページで確認できます。':'横山緑の公式LIVE情報を確認後、経過時間に切替。');infoText756('tvCountdownLabel790',terminal?'主催公表':now>=end?'予定期間':now<start?'開始予定まで':'開催予定期間内');infoText756('tvCountdownValue790',terminal?(data.latest.stage==='canceled'?'中止の公表':data.latest.stage==='stopped'?'中断の公表':'終了確認'):now>=end?'予定期間終了':now<start?(days?days+'日 ':'')+clock:eventLatest756?stageNames756[eventLatest756.stage]:'公式進行確認中');}$('refresh').disabled=!inWindow(now)||busy;$('tvPhase753').textContent=now<start?'開催前｜12月31日12:00 JST 開始予定':!inWindow(now)?'企画視聴期間終了・結果は特設へ':'開催予定期間中｜LIVE確認済みの配信のみ選局';}
+ function tvAbort753(){tvSeq753++;hostProof792=false;tvController753?.abort();tvController753=null;weatherController756?.abort();weatherController756=null;busy=false;rankFresh=false;rankAt=0;liveRows719=[];batchLive724=null;stopMulti719();paintMulti719();tvPhase753();}
  async function tvLoad753(force=false){
   const now=Date.now();if(!inWindow(now)||document.hidden||busy||!force&&now<tvDue753)return;
   busy=true;tvDue753=now+30000;tvPhase753();const c=new AbortController(),seq=++tvSeq753;tvController753=c;
@@ -58,7 +81,7 @@ export function walkingTvHtml753(source){
    if(seq!==tvSeq753||c.signal.aborted||document.hidden||Date.now()>=end||Date.now()<start)return;
    if(event?.status==='ok'&&Array.isArray(event.updates)){const at=Date.now(),latest=validStage756(event.latest,at);if(event.latest!=null&&!latest||eventLatest756&&(!latest||latest.at<eventLatest756.at||latest.at===eventLatest756.at&&latest.confirmed<eventLatest756.confirmed)){eventError756=true;}else{eventLatest756=latest;eventChecked756=at;eventError756=false;data={latest:latest?{stage:latest.stage}:null};}}else eventError756=true;tvInfo756();
    if(!inWindow(Date.now())){tvAbort753();return;}
-   batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];
+   hostObserve792(batch,Date.now());batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];
    if(!activeBatch724(Date.now())){
     const doc=await get('/api/home-ranking-data?lite=kick');
     if(seq!==tvSeq753||c.signal.aborted||document.hidden||!inWindow(Date.now()))return;
