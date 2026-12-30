@@ -1,3 +1,4 @@
+import {kickProgramState774,nicoProgramState774} from './rankings/watch-program-state-774.mjs';
 import {kickFrameNames720,kickDirectoryNames720,kickNameRow720,exactKickAlias720,verifiedKickName720,kickGiftNames720} from "./rankings/kick-display-names-720.mjs";
 import boardHtml600 from "./rankings/board-600.html";
 import {boardDeployment643,boardDiagnostic673} from "./rankings/board-deployment-643.mjs";
@@ -3352,29 +3353,29 @@ async function creatorOfficialRoute292(request,ctx){
  const base=data?{status:'ok',...data,checkedAt:Date.now()}:{status:'unavailable',rows:[]};const result=json(base,200,data?'public,max-age=300':'public,max-age=60');try{await caches.default.put(cacheKey,result.clone());}catch{}return watchOnly?json(base,200,'no-store'):reservedOnly?reservedResponse(base):joinOfficialRanks299(base,ctx,p,id,handle);
 }
 // Manual Nico user programme selection: verify only the public programme page, not media.
-async function publicViewerNicoSession357(id,origin){
+async function publicViewerNicoSession357(id,origin,includeState774=false){
  if(!/^lv\d{5,15}$/.test(id))return null;
  const key=new Request(new URL('/__cache/viewer-public-session-451/'+id,origin));
- try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<30000)return d.session||null;}}catch{}
- let session=null,identity611=null;try{const html=await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),observedAt=Date.now(),detail=publicNicoDetail(html,id,observedAt),start=Date.parse(detail?.startedAt);
+ try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<30000&&(!includeState774||Object.hasOwn(d,'programState774')))return includeState774&&d.programState774?(d.session?{...d.session,programState774:d.programState774}:d.programState774.state!=='live'?{p:'nico',id,programState774:d.programState774}:null):d.session||null;}}catch{}
+ let session=null,identity611=null,programState774=null;try{const html=await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),observedAt=Date.now(),detail=publicNicoDetail(html,id,observedAt),start=Date.parse(detail?.startedAt);programState774=nicoProgramState774(html,id,observedAt);
   if(detail?.publicViewer&&Number.isSafeInteger(start)&&start>0&&start<=Date.now()){session={p:'nico',id,start,title:detail.title,providerKind:detail.providerKind,music:detail.music===true,...(detail.viewerMeta748?{viewerMeta748:detail.viewerMeta748}:{})};const end=Date.parse(detail.scheduledEndAt);if(Number.isSafeInteger(end)&&end>start&&end-start<=7*86400000)session.scheduledEnd=end;if(detail.statisticsEndpoint)identity611={id,start,endpoint:detail.statisticsEndpoint,verifiedAt:Date.now()};}
  }catch{}
  // Reuse a just-validated anonymous connection address within this request only. Do not cache it.
- try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=30'));}catch{}
- return identity611?{...session,nicoIdentity611:identity611}:session;
+ try{await caches.default.put(key,json({id,checkedAt:Date.now(),session,programState774},200,'public,max-age=30'));}catch{}
+ const result=identity611?{...session,nicoIdentity611:identity611}:session;return includeState774&&programState774?(result?{...result,programState774}:programState774.state!=='live'?{p:'nico',id,programState774}:null):result;
 }
-async function publicViewerKickSession422(id,origin){
+async function publicViewerKickSession422(id,origin,includeState774=false){
  if(!/^[a-z0-9_-]{1,40}$/.test(id))return null;
  const key=new Request(new URL('/__cache/viewer-public-kick-session-603/'+id,origin));
- try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<10000)return d.session||null;}}catch{}
- let session=null;
+ try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<10000&&(!includeState774||Object.hasOwn(d,'programState774')))return includeState774&&d.programState774?(d.session?{...d.session,programState774:d.programState774}:d.programState774.state!=='live'?{p:'kick',id,programState774:d.programState774}:null):d.session||null;}}catch{}
+ let session=null,programState774=null;
  try{const data=JSON.parse(await fetchBounded('https://kick.com/api/v2/channels/'+encodeURIComponent(id),{headers:{accept:'application/json'}},1048576)),c=data?.data&&typeof data.data==='object'&&!Array.isArray(data.data)?data.data:data;
- const live=c?.livestream,start=kickChatTime(live?.start_time??live?.created_at??live?.started_at);
+ programState774=kickProgramState774(c,id,Date.now());const live=c?.livestream,start=kickChatTime(live?.start_time??live?.created_at??live?.started_at);
  if(live&&c?.slug?.toLowerCase()===id&&live.is_live!==false&&c.is_live!==false&&Number.isSafeInteger(start)&&start>0&&start<=Date.now()){
   const identity=kickVerifiedIdentity(data,{id,startedAt:new Date(start).toISOString()}),observedAt=Date.now(),meta=kickViewerMeta748(c,id,start,observedAt);session={p:'kick',id,start,kickIdentity603:{...identity,verifiedAt:observedAt},...(meta?{viewerMeta748:meta}:{})};
  }}catch(e){if(/^HTTP 429\b/.test(String(e?.message)))throw Error('rate-limited');}
- try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=10'));}catch{}
- return session;
+ try{await caches.default.put(key,json({id,checkedAt:Date.now(),session,programState774},200,'public,max-age=10'));}catch{}
+ return includeState774&&programState774?(session?{...session,programState774}:programState774.state!=='live'?{p:'kick',id,programState774}:null):session;
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot),env.NEWSROOM_PAUSED==="1"?null:refresh729(deskHub(ctx),snapshot.frames,{ai:env.AI,comments:wireComments729,history:cfThumbHistory175,backup:p=>emergencyOfficialFrame316(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),env,p)})]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
@@ -3404,7 +3405,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   try{return await source729(request,env,deskHub(ctx),wireComments729);}catch{return new Response(null,{status:503});}
  }
  if(url.pathname==='/api/viewer-comments')return viewerComments353(request,{
-  cache:caches.default,recordEvidence:d=>recordViewerEditorial551(ctx,d),lookup:(id,p)=>p==='kick'?publicViewerKickSession422(id,url.origin):publicViewerNicoSession357(id,url.origin),
+  cache:caches.default,recordEvidence:d=>recordViewerEditorial551(ctx,d),lookup:(id,p)=>p==='kick'?publicViewerKickSession422(id,url.origin,true):publicViewerNicoSession357(id,url.origin,true),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
   comments:session=>reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl},{viewer:true})
  });

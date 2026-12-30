@@ -1,0 +1,30 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {chromium} from 'playwright';import {build} from 'esbuild';
+const bundle=await build({entryPoints:['rankings/watch-721.mjs'],bundle:true,keepNames:true,format:'esm',platform:'browser',write:false});
+const mod=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')),html=mod.watchStandaloneHtml721(fs.readFileSync('rankings/v23.html','utf8')),now=Date.now(),start=now-120000;
+const browser=await chromium.launch({headless:true});
+try{for(const width of [1480,390,320]){
+ const page=await browser.newPage({viewport:{width,height:850}}),errors=[],network=[],media=[];let phase='offline';page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(now)});
+ await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.hostname==='fixture.test'&&u.pathname==='/KANACHINTV')return route.fulfill({contentType:'text/html',body:html});
+  if(u.hostname==='player.kick.com'||u.hostname==='ext.live.nicovideo.jp'){media.push(u.href);return route.fulfill({contentType:'text/html',body:'<title>Mock player only</title>'});}
+  if(u.pathname==='/api/home-ranking-data'){const p=u.searchParams.get('lite'),row={id:p==='kick'?'sample':'lv123456',name:'Fixture',title:'Fixture',startedAt:new Date(start).toISOString(),live:true,...(p==='kick'?{viewerBroadcasterId288:12,viewerObservationVerified287:true,viewerObservedAt287:await page.evaluate(()=>Date.now()),viewers:12}:{userId:'123',providerKind:'user',visitors:12})};return route.fulfill({json:{status:'ok',frames:{[p]:{status:'ok',home:true,stale:false,fetchedAt:new Date(await page.evaluate(()=>Date.now())).toISOString(),entries:[row]}}}});}
+  if(u.pathname==='/api/viewer-comments'){const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),stateOnly=u.searchParams.get('state')==='1',at=await page.evaluate(()=>Date.now());network.push({p,id,stateOnly,phase});if(phase==='unknown')return route.fulfill({status:404,json:{p,id,status:'unavailable',rows:[],checkedAt:at,servedAt:at}});
+   const creator=p==='kick'?{uid:'12'}:{kind:'user',userId:'123'},programState774={state:phase,p,id,checkedAt:at,start,creator};
+   return route.fulfill({json:{p,id,start:phase==='live'?start:null,status:phase==='live'?'ok':'not-live',checkedAt:at,servedAt:at,refreshMs:30000,rows:[],programState774,...(phase==='live'?{viewerMeta748:{start,observedAt:at,...(p==='kick'?{userId:'12'}:{kind:'user',userId:'123'})}}:{})}});}
+  if(u.pathname==='/api/creator-official-history')return route.fulfill({json:{status:'unavailable',rows:[]}});
+  if(u.pathname==='/api/viewer-embed-status')return route.fulfill({json:{id:u.searchParams.get('id'),status:'official-only'}});
+  if(route.request().resourceType()==='image')return route.abort();return route.fulfill({json:{status:'unavailable',rows:[]}});
+ });
+ const card=()=>page.locator('#watchProgramUnavailable774'),panel=()=>page.locator('#siteWatchPanel347');
+ // Unknown does not imply ended nor auto-play from an otherwise present ranking row.
+ phase='unknown';await page.goto('https://fixture.test/KANACHINTV?platform=kick&id=sample');await page.locator('#watchChat353').getByText(/公開放送を確認できません/).waitFor();assert.equal(await card().count(),0);assert.equal(media.length,0);
+ phase='offline';await page.goto('https://fixture.test/KANACHINTV?platform=kick&id=sample');await card().getByText('現在放送していません',{exact:true}).waitFor();assert.equal(await panel().isVisible(),false);assert.equal(await page.locator('iframe').count(),0);assert.equal(media.length,0);assert.equal(await card().getByRole('link',{name:'配信者の固定視聴ページへ'}).getAttribute('href'),'/KANACHINTV/creator/kick/sample');let k=network.length;await page.clock.fastForward(10000);assert.equal(network.length,k);
+ // Failed follow-up is explicitly unknown, does not expose playback or chat.
+ phase='unknown';await card().getByRole('button',{name:'今すぐ確認'}).click();await card().getByText('最新の放送状況を確認中',{exact:true}).waitFor();assert.equal(await panel().isVisible(),false);
+ phase='live';await card().getByRole('button',{name:'今すぐ確認'}).click();await panel().waitFor({state:'visible'});await page.locator('#creatorCommentStorage760').waitFor();assert.equal(await card().count(),0);assert.equal(page.url(),'https://fixture.test/KANACHINTV?platform=kick&id=sample');assert.ok(network.some(n=>n.stateOnly&&n.phase==='live'));assert.equal(await page.locator('iframe').count(),0);
+ // Own-comment mode must not fetch public chat to check status; a state-only poll hides the now ended LIVE.
+ await page.locator('[data-chat-mode355="own"]').click();phase='offline';await page.clock.fastForward(31000);await card().waitFor({state:'visible'});assert.equal(await panel().isVisible(),false);assert.ok(network.some(n=>n.stateOnly&&n.phase==='offline'));
+ phase='scheduled';await page.goto('https://fixture.test/KANACHINTV?platform=nico&id=lv123456');await card().getByText('放送開始前です',{exact:true}).waitFor();assert.equal(await panel().isVisible(),false);assert.equal(await card().getByRole('link',{name:'配信者の固定視聴ページへ'}).getAttribute('href'),'/KANACHINTV/watch/user/123');
+ phase='live';await page.clock.fastForward(31000);await panel().waitFor({state:'visible'});assert.equal(await card().count(),0);assert.equal(await page.locator('#nicoEntryDirect763').count(),1);
+ phase='ended';await page.goto('https://fixture.test/KANACHINTV?platform=nico&id=lv123456');await card().getByText('この番組は終了しました',{exact:true}).waitFor();assert.equal(await panel().isVisible(),false);k=network.length;await page.clock.fastForward(65000);assert.equal(network.length,k);assert.equal(await page.locator('iframe').count(),0);assert.equal(media.length,0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);await page.close();console.log('PASS ordinary programme offline/scheduled/ended, unknown distinct, selected reappearance and own-only state metadata',width);
+}}finally{await browser.close();}
