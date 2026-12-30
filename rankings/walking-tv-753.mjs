@@ -16,10 +16,47 @@ export function walkingTvHtml753(source){
  multi=replace(multi,'<h2>📺 参加予定者のマルチLIVE視聴</h2>','<h2>📺 参加予定者のマルチLIVE視聴</h2><button class="btn" id="refresh" type="button" disabled>更新</button>');
  multi=replace(multi,'<span id="walkVideoCount724"></span>','<span id="walkVideoCount724"></span><a class="btn" href="/KANACHINTV">KANACHINTVへ</a>');
  const header='<header><div class="eyebrow">KANACHINTV ｜ 期間限定の特設視聴</div><h1>地獄の極寒ニートウォーキング</h1><p id="tvPhase753" role="status">開催予定 12月31日12:00 JST〜1月1日23:59 JST</p><div class="links"><a class="btn" href="/KANACHINTV">← KANACHINTV</a><a class="btn" href="/rankings/kick-walking-2026">企画特設・結果を見る →</a></div><p>視聴は確認済みのKick公式プレイヤーを直接表示します。主催者・第三者投稿の参考参加予定者（23名＋主催者）のうちアカウント照合22件。実際の企画参加、現在地は判断しません。映像・音声の再配信、録画、保存を行いません。</p><p id="updated" role="status"></p></header>';
+ const info='<section id="eventLive756" aria-label="企画リアルタイム情報"><div class="bar"><h2>企画リアルタイム情報</h2><a href="/rankings/kick-walking-2026">公式告知・結果・地図の特設へ →</a></div><div class="event-info-grid756"><article><h3>主催の公表・開催進行</h3><p id="eventPhase756" role="status">開催前・公式進行発表待ち</p><p class="muted" id="eventCheck756">確認時刻：未取得</p><p class="muted">登録済みの主催公表を約30秒ごとに確認。現在地・個人の行動は推測しません。</p></article><article><h3>気象庁｜予定地域の気象</h3><p id="weatherTemps756" role="status">開催期間中に取得します</p><p id="weatherForecast756" class="muted">天気予報：未取得</p><p id="weatherCheck756" class="muted">確認時刻：未取得</p><p class="muted">約5分ごとに固定観測所の実測と予報を確認。参加者の現在地ではありません。</p></article></div></section>';
+ const ownChat='<section id="tvOwnChat756" aria-label="KANACHINTV専用コメント"><h2>💬 KANACHINTV専用コメント</h2><p class="muted">このタブ内だけの独自コメントです。ほかの視聴者やKickには送信されません。再読み込みで消えます。配信元のコメント欄とは別です。</p><ol id="tvOwnChatRows756" aria-label="独自コメント一覧"></ol><form id="tvOwnChatForm756"><label>名前（任意） <input id="tvOwnName756" maxlength="32" placeholder="名無し" disabled></label><label>コメント <input id="tvOwnBody756" maxlength="80" required placeholder="80文字まで" disabled></label><button id="tvOwnSend756" class="btn primary" type="submit" disabled>投稿</button><button id="tvOwnClear756" class="btn" type="button">このタブの履歴を消去</button></form><p id="tvOwnStatus756" class="muted" role="status">開催期間中に利用できます。</p></section>';
  const runtime=String.raw`
  let tvController753=null,tvTimer753=null,tvDue753=0,tvSeq753=0;
+ let eventChecked756=0,eventError756=false,eventLatest756=null,weatherDue756=0,weatherController756=null,weatherDoc756=null,weatherError756=false;
+ let ownRows756=[],ownLast756=0;
+ const cleanOwn756=(v,max)=>String(v||'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,max);
+ function ownAllowed756(){return inWindow(Date.now())&&!document.hidden&&!videoOnly724;}
+ function ownControls756(){const allowed=ownAllowed756();for(const id of ['tvOwnName756','tvOwnBody756','tvOwnSend756'])$(id).disabled=!allowed;if(!allowed)infoText756('tvOwnStatus756','開催期間・通常視聴モードで利用できます。');else if($('tvOwnStatus756').textContent==='開催期間・通常視聴モードで利用できます。')infoText756('tvOwnStatus756','このタブ内だけに表示します。');}
+ function ownDraw756(){const l=$('tvOwnChatRows756');l.replaceChildren(...ownRows756.map(row=>{const li=node('li');li.append(node('small',fmt(row.at)+' JST ｜ '+row.name),node('p',row.body));return li;}));l.scrollTop=l.scrollHeight;}
+ $('tvOwnChatForm756').onsubmit=e=>{e.preventDefault();if(!ownAllowed756())return;const now=Date.now(),body=cleanOwn756($('tvOwnBody756').value,80),name=cleanOwn756($('tvOwnName756').value,32)||'名無し';if(!body){infoText756('tvOwnStatus756','コメントを入力してください。');return;}if(ownLast756&&now-ownLast756<1200){infoText756('tvOwnStatus756','少し間隔を空けて投稿してください。');return;}ownLast756=now;ownRows756.push({at:now,name,body});ownRows756=ownRows756.slice(-80);ownDraw756();$('tvOwnBody756').value='';infoText756('tvOwnStatus756','このタブに表示しました。共有・Kickへの送信はしていません。');};
+ $('tvOwnClear756').onclick=()=>{ownRows756=[];ownDraw756();infoText756('tvOwnStatus756','このタブの独自コメント履歴を消去しました。');};
+ const stageNames756={started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
+ const stationNames756={'54841':'湯沢','54676':'十日町（近隣参考）','54616':'小出','54501':'長岡'};
+ function infoText756(id,v){const n=$(id);if(n.textContent!==v)n.textContent=v;}
+ function validStage756(v,now){const at=v?.reportedAt,confirmed=v?.confirmedAt;return Object.hasOwn(stageNames756,v?.stage||'')&&Number.isSafeInteger(at)&&Number.isSafeInteger(confirmed)&&at>=Date.parse('2026-12-17T00:00:00+09:00')&&at<=now+30000&&confirmed>=at&&confirmed<=now+30000?{stage:v.stage,at,confirmed}:null;}
+ function tvInfo756(){
+  ownControls756();const now=Date.now(),before=now<start,ended=now>=end||['finished','canceled','stopped'].includes(data?.latest?.stage),at=eventLatest756?.at;
+  infoText756('eventPhase756',before?'開催前｜12月31日12:00 JST 開始予定':at?stageNames756[eventLatest756.stage]+' ｜ 公表 '+fmt(at)+' JST'+(eventError756?'（前回確認）':''):ended?'予定期間終了・公式結果未確認':eventError756?'主催の公表情報を取得できません':'予定期間中・主催の公表待ち');
+  infoText756('eventCheck756','確認時刻：'+(eventChecked756?fmt(eventChecked756)+' JST':'未取得')+(eventError756?' ／ 最新取得失敗':'')+(ended?' ／ 取得終了':'')+(eventLatest756?' ／ 登録確認 '+fmt(eventLatest756.confirmed)+' JST':''));
+  const w=weatherDoc756,obs=w?.observation,observed=Date.parse(obs?.observedAt),f=w?.forecast,issued=Date.parse(f?.issuedAt),day=new Date(now+9*3600000).toISOString().slice(0,10),today=f?.today?.date===day?f.today:null;
+  const validObs=Number.isFinite(observed)&&observed<=now+300000&&now-observed<=21600000,validF=Number.isFinite(issued)&&issued<=now+300000&&now-issued<=129600000;
+  const temps=validObs&&Array.isArray(obs.rows)?Object.entries(stationNames756).map(([code,name])=>{const hits=obs.rows.filter(r=>r?.code===code),v=hits.length===1?hits[0].temp:null;return name+' '+(Number.isFinite(v)&&v>=-60&&v<=60?v+'℃':'未取得');}):[];
+  infoText756('weatherTemps756',before?'開催期間中に取得します':temps.length?'実測 '+temps.join(' ／ ')+' ｜ 観測 '+fmt(observed)+' JST'+(obs.stale||now-observed>1800000||weatherError756?'（前回観測・最新未確認）':''):'AMeDAS実測：未取得');
+  const weather=validF&&today&&['中越','新潟県（週間）'].includes(today.area)&&typeof today.weather==='string'&&today.weather.length<=160?today.area+' '+today.weather:null;
+  infoText756('weatherForecast756',weather?'今日の予報：'+weather+' ｜ 発表 '+fmt(issued)+' JST'+(f.stale||now-issued>64800000||weatherError756?'（前回予報・最新未確認）':''):'天気予報：未取得');
+  infoText756('weatherCheck756','確認時刻：'+(Number.isSafeInteger(w?.checkedAt)?fmt(w.checkedAt)+' JST':'未取得')+(weatherError756?' ／ 最新取得失敗':w?.status==='partial'?' ／ 一部未取得':'')+(ended?' ／ 取得終了':''));
+ }
+ async function tvWeatherLoad756(){
+  const now=Date.now();if(!inWindow(now)||document.hidden||weatherController756||now<weatherDue756)return;
+  weatherDue756=now+300000;const c=new AbortController();weatherController756=c;
+  try{
+   const r=await fetch('/api/kick-walking-weather',{cache:'no-store',signal:AbortSignal.any([c.signal,AbortSignal.timeout(18000)])}),w=r.ok?await r.json():null,t=Date.now();
+   if(weatherController756!==c||c.signal.aborted||document.hidden||!inWindow(t))return;
+   if(!w||!['ok','partial','unavailable'].includes(w.status)||!Number.isSafeInteger(w.checkedAt)||w.checkedAt>t+300000||t-w.checkedAt>300000||w.status==='unavailable')throw Error('weather');
+   weatherDoc756=w;weatherError756=false;
+  }catch{if(weatherController756===c&&!c.signal.aborted&&inWindow(Date.now())){weatherError756=true;weatherDue756=Date.now()+60000;}}
+  finally{if(weatherController756===c){weatherController756=null;tvInfo756();}}
+ }
  function tvPhase753(){const now=Date.now();$('refresh').disabled=!inWindow(now)||busy;$('tvPhase753').textContent=now<start?'開催前｜12月31日12:00 JST 開始予定':!inWindow(now)?'企画視聴期間終了・結果は特設へ':'開催予定期間中｜LIVE確認済みの配信のみ選局';}
- function tvAbort753(){tvSeq753++;tvController753?.abort();tvController753=null;busy=false;rankFresh=false;rankAt=0;liveRows719=[];batchLive724=null;stopMulti719();paintMulti719();tvPhase753();}
+ function tvAbort753(){tvSeq753++;tvController753?.abort();tvController753=null;weatherController756?.abort();weatherController756=null;busy=false;rankFresh=false;rankAt=0;liveRows719=[];batchLive724=null;stopMulti719();paintMulti719();tvPhase753();}
  async function tvLoad753(force=false){
   const now=Date.now();if(!inWindow(now)||document.hidden||busy||!force&&now<tvDue753)return;
   busy=true;tvDue753=now+30000;tvPhase753();const c=new AbortController(),seq=++tvSeq753;tvController753=c;
@@ -27,7 +64,7 @@ export function walkingTvHtml753(source){
   try{
    const [event,batch]=await Promise.all([get('/api/kick-walking-2026'),get('/api/kick-walking-live')]);
    if(seq!==tvSeq753||c.signal.aborted||document.hidden||Date.now()>=end||Date.now()<start)return;
-   if(event?.status==='ok'&&Array.isArray(event.updates))data={latest:event.latest||null};
+   if(event?.status==='ok'&&Array.isArray(event.updates)){const at=Date.now(),latest=validStage756(event.latest,at);if(event.latest!=null&&!latest||eventLatest756&&(!latest||latest.at<eventLatest756.at||latest.at===eventLatest756.at&&latest.confirmed<eventLatest756.confirmed)){eventError756=true;}else{eventLatest756=latest;eventChecked756=at;eventError756=false;data={latest:latest?{stage:latest.stage}:null};}}else eventError756=true;tvInfo756();
    if(!inWindow(Date.now())){tvAbort753();return;}
    batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];
    if(!activeBatch724(Date.now())){
@@ -41,11 +78,11 @@ export function walkingTvHtml753(source){
   }finally{if(seq===tvSeq753){busy=false;tvController753=null;paintMulti719();tvPhase753();}}
  }
  $('refresh').onclick=()=>void tvLoad753(true);
- function tvTick753(){if(document.hidden)return;if(!inWindow(Date.now())){if(tvController753||multiOpen719.size||multiAll719||batchLive724||rankFresh)tvAbort753();else{paintMulti719();tvPhase753();}return;}paintMulti719();tvPhase753();void tvLoad753();void loadChat719();}
+ function tvTick753(){if(document.hidden)return;tvInfo756();if(!inWindow(Date.now())){if(tvController753||weatherController756||multiOpen719.size||multiAll719||batchLive724||rankFresh)tvAbort753();else{paintMulti719();tvPhase753();}return;}paintMulti719();tvPhase753();void tvLoad753();void tvWeatherLoad756();void loadChat719();}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)tvAbort753();else{tvDue753=0;tvTick753();}});
  window.addEventListener('pagehide',()=>{clearInterval(tvTimer753);tvAbort753();});
  window.addEventListener('pageshow',e=>{if(e.persisted){clearInterval(tvTimer753);tvTimer753=setInterval(tvTick753,1000);tvDue753=0;tvTick753();}});
  tvTimer753=setInterval(tvTick753,1000);tvTick753();
  })();</script>`;
- return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KANACHINTV｜地獄の極寒ニートウォーキング</title><style>'+style+'[hidden]{display:none!important}main{max-width:1450px}#walkVideoBar724 a{font-size:12px}body[data-walk-video724="true"] #walkVideoBar724 a{color:#175e40}</style></head><body data-walking-tv753="true"><main>'+header+roster+multi+'</main>'+shared+runtime+'</body></html>';
+ return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KANACHINTV｜地獄の極寒ニートウォーキング</title><style>'+style+'[hidden]{display:none!important}main{max-width:1450px}.event-info-grid756{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.event-info-grid756 article{min-width:0;border:1px solid var(--line);border-radius:8px;padding:9px;background:#f2f8fb;overflow-wrap:anywhere}.event-info-grid756 h3{margin:0 0 3px}#tvOwnChatRows756{max-height:190px;min-height:64px;overflow-y:auto;overflow-x:hidden;padding:7px 12px 7px 28px;border:1px solid var(--line);border-radius:6px;margin:7px 0;overflow-wrap:anywhere}#tvOwnChatRows756 li{border-bottom:1px solid var(--line);padding:4px}#tvOwnChatRows756 li p{margin:2px 0}#tvOwnChatForm756{display:flex;flex-wrap:wrap;align-items:end;gap:7px}#tvOwnChatForm756 label{display:grid;flex:1;min-width:130px;font-size:12px}#tvOwnChatForm756 label:nth-child(2){flex:3}#tvOwnChatForm756 input{min-width:0;max-width:100%;padding:7px;border:1px solid var(--line);border-radius:5px;font:inherit}.event-info-grid756 p{font-size:13px;margin:3px 0}@media(max-width:650px){.event-info-grid756{grid-template-columns:1fr}.event-info-grid756 article{padding:7px}}#walkVideoBar724 a{font-size:12px}body[data-walk-video724="true"] #walkVideoBar724 a{color:#175e40}</style></head><body data-walking-tv753="true"><main>'+header+info+ownChat+roster+multi+'</main>'+shared+runtime+'</body></html>';
 }
