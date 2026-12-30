@@ -1,0 +1,23 @@
+name: Read-only signing preparation and fixed-feed plan
+on:
+  pull_request:
+    paths:
+      - 'prototypes/signing-preparation/**'
+      - '.github/workflows/signing-preparation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node prototypes/signing-preparation/preparation-test.cjs
