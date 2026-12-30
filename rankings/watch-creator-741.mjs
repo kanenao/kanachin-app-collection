@@ -1,0 +1,53 @@
+// A creator's fixed page resolves the current public broadcast only. No capture,
+// media URLs, archived comment bodies or private profile records.
+export function watchCreatorTarget741(path){
+ const m=/^\/KANACHINTV\/creator\/(nico|kick)\/([a-z0-9_-]{1,41})\/?$/.exec(path);
+ if(!m)return null;
+ const [,p,id]=m;
+ if(p==='nico'?!/^[uc][1-9]\d{0,14}$/.test(id):!/^[a-z0-9_-]{1,40}$/.test(id)||['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'].includes(id))return null;
+ return {p,id};
+}
+export function watchCreatorHref741(r){
+ if(r?.p==='kick'&&/^[a-z0-9_-]{1,40}$/.test(r.id||''))return '/KANACHINTV/creator/kick/'+r.id;
+ if(r?.p!=='nico')return null;
+ const user=String(r.userId||r.channel||''),ch=String(r.channelId||r.channel||'').replace(/^ch/,'');
+ if(r.kind==='user'&&/^[1-9]\d{0,14}$/.test(user)&&!r.channelId)return '/KANACHINTV/creator/nico/u'+user;
+ if(['official','channel'].includes(r.kind)&&/^[1-9]\d{0,14}$/.test(ch)&&!r.userId)return '/KANACHINTV/creator/nico/c'+ch;
+ return null;
+}
+const label=(v,n=160)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,n):'';
+function timestamp(v){if(typeof v==='number'||/^\d{10,13}$/.test(String(v||''))){const x=Number(v);return Number.isSafeInteger(x)&&x>1e9?x<1e12?x*1000:x:NaN;}return typeof v==='string'?Date.parse(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:\.\d+)?$/.test(v)?v.replace(' ','T')+'Z':v):NaN;}
+export function nicoCreatorLive741(d,id,now){
+ if(d?.meta?.status!==200||!Array.isArray(d.data?.programsList)||d.data.programsList.length>20)return null;
+ const owner=id.slice(1),kind=id[0],rows=[],seen=new Set();let name='',matched=0,uncertain=false;
+ for(const r of d.data.programsList){
+  const o=r?.programProvider,p=r?.program,pr=r?.id?.value,t=o?.type;
+  if(String(o?.programProviderId?.value)!==owner||!(kind==='u'?['COMMUNITY','USER'].includes(t):['CHANNEL','OFFICIAL'].includes(t)))continue;
+  matched++;name||=label(o.name);if(r.publicStatus!==0||p?.schedule?.status!=='ON_AIR')continue;
+  const start=timestamp(p.schedule.beginTime),end=timestamp(p.schedule.endTime);
+  if(!/^lv\d{5,15}$/.test(pr||'')||!Number.isSafeInteger(start)||start>now||seen.has(pr)){uncertain=true;continue;}
+  seen.add(pr);rows.push({id:pr,name,title:label(p.title,300),startedAt:new Date(start).toISOString(),scheduledEndAt:Number.isSafeInteger(end)&&end>start&&end-start<=7*86400000?new Date(end).toISOString():null,providerKind:kind==='u'?'user':t==='OFFICIAL'?'official':'channel',...(kind==='u'?{userId:owner}:{channelId:'ch'+owner}),live:true});
+ }
+ if(!matched||uncertain&&!rows.length)return null;
+ return {name:name||id,rows,status:rows.length?'live':'not-found',partial:uncertain||d.data.hasNext!==false,source:'ニコニコ公式公開番組履歴'};
+}
+export function kickCreatorLive741(d,id,now){
+ const c=d?.data&&typeof d.data==='object'&&!Array.isArray(d.data)?d.data:d,uid=String(c?.user_id??c?.user?.id??'');
+ if(c?.slug?.toLowerCase()!==id||!/^[1-9]\d{0,14}$/.test(uid))return null;
+ const name=label(c.user?.username)||id,base={name,uid,source:'Kick公式公開チャンネル'};
+ if(c.livestream===null||c.is_live===false)return {...base,status:'offline',rows:[]};
+ const live=c.livestream,start=timestamp(live?.start_time??live?.created_at??live?.started_at);
+ if(!live||live.is_live===false||!Number.isSafeInteger(start)||start>now)return null;
+ return {...base,status:'live',rows:[{id,name,title:label(live.session_title??live.title,300),startedAt:new Date(start).toISOString(),kickOfficialId:uid,viewerBroadcasterId288:Number(uid),live:true}]};
+}
+export async function watchCreatorLive741(request,{read,cache,json},now=Date.now()){
+ const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),target=watchCreatorTarget741('/KANACHINTV/creator/'+p+'/'+id);
+ if(request.method!=='GET'||!target||u.searchParams.getAll('platform').length!==1||u.searchParams.getAll('id').length!==1||[...u.searchParams.keys()].some(k=>!['platform','id'].includes(k)))return json({status:'error'},400,'no-store');
+ const key=new Request(new URL('/__cache/watch-creator-741/'+p+'/'+id,u.origin));
+ try{const r=await cache.match(key);if(r){const d=await r.json();if(d.p===p&&d.id===id&&now-d.checkedAt>=0&&now-d.checkedAt<25000)return json(d,200,'no-store');}}catch{}
+ try{
+  const url=p==='nico'?'https://live.nicovideo.jp/front/api/v2/user-broadcast-history?providerType='+(id[0]==='c'?'channel':'user')+'&isIncludeNonPublic=false&offset=0&limit=20&withTotalCount=true&providerId='+id.slice(1):'https://kick.com/api/v2/channels/'+encodeURIComponent(id);
+  const data=JSON.parse(await read(url,{headers:{accept:'application/json',...(p==='nico'?{'X-Frontend-Id':'9'}:{})}},p==='nico'?3500000:1048576)),result=p==='nico'?nicoCreatorLive741(data,id,now):kickCreatorLive741(data,id,now);
+  if(!result)throw Error('unverified');const d={...result,p,id,checkedAt:now};try{await cache.put(key,json(d,200,'public,max-age=25'));}catch{}return json(d,200,'no-store');
+ }catch{return json({status:'unavailable',p,id,checkedAt:now,rows:[]},200,'no-store');}
+}
