@@ -59,6 +59,8 @@ import {walkingFeed418} from "./rankings/kick-walking-418.mjs";
 import {walkingWeather595} from "./rankings/walking-weather-595.mjs";
 import {nationalWeather634} from "./rankings/national-weather-634.mjs";
 import walkingPage439 from "./rankings/kick-walking-2026.html";
+import {walkingTvHtml753} from "./rankings/walking-tv-753.mjs";
+let walkingTvCache753=null;
 import {makeWalkingLive724} from "./rankings/kick-walking-live-724.mjs";
 const getWalkingLive724=makeWalkingLive724();
 let nicoCountsPending417=null;
@@ -3454,6 +3456,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/kick-raid-commands'){if(request.method!=='GET')return json({status:'error',rows:[]},405,'no-store');const slug=url.searchParams.get('slug'),cursor=url.searchParams.get('before');if(slug!==null&&!/^[a-z0-9_-]{1,40}$/.test(slug)||cursor!==null&&(!cursor.startsWith(slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':')||!/^\d{13}:[a-f0-9]{64}$/.test(cursor.slice((slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':').length))))return json({status:'error',rows:[]},400,'no-store');return await relayHomeArchive308(request,'kick-raid-commands')||json({status:'unavailable',rows:[]},503,'no-store');}
 
  if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request,ctx);
+ if(url.pathname==='/KANACHINTV/kick-walking-2026'||url.pathname==='/KANACHINTV/kick-walking-2026/'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});try{const body=walkingTvCache753??(walkingTvCache753=walkingTvHtml753(walkingPage439));return new Response(request.method==='HEAD'?null:body,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src https://player.kick.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}catch{return Response.redirect(new URL('/rankings/kick-walking-2026',url),302);}}
  if(url.pathname==='/rankings/kick-walking-2026'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:walkingPage439,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https://kickers.tokyo https://cyberjapandata.gsi.go.jp https://www.google.com/maps/d/thumbnail https://files.kick.com/images/user/; frame-src https://www.google.com https://player.kick.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/api/kick-walking-weather')return walkingWeather595(request);
  if(url.pathname==='/api/national-weather')return nationalWeather634(request);
