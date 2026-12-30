@@ -1,4 +1,4 @@
-name: Offline dual ABI actual companion contract
+name: Offline public async candidate and legacy companion
 on:
   pull_request:
     paths:
@@ -43,6 +43,7 @@ jobs:
           node prototypes/board-modular/compatibility/contract-test.cjs abi-offline-base/live-ranking-server-v0.4.7
           node prototypes/board-modular/compatibility/feed-contract-test.cjs
           node prototypes/board-modular/compatibility/reviewed-input-contract-test.cjs
+          node prototypes/board-modular/compatibility/public-async-adapter-test.cjs abi-offline-base/live-ranking-server-v0.4.7
       - name: Keep existing actual-core trial, signed companion, drain and rollback gate intact
         shell: bash
         run: |

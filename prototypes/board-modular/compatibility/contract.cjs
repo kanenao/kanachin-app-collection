@@ -36,7 +36,7 @@ async function stage({root,token,engine,engineBytes,scope,raw,key,trustedSynthet
  if(engine.readState(root)!==scope.from)throw Error('active version differs from signed from');
  return stageAuthorized({root,engine,from:scope.from,legacyActive:scope.from,release:scope.release,raw,abi,validateSync,validateAsync});
 }
-async function stageAuthorized({root,engine,from,legacyActive,release:rawRelease,raw,abi,validateSync,validateAsync}){
+async function stageAuthorized({root,engine,from,legacyActive,release:rawRelease,raw,abi,validateSync,validateAsync,authorization=null}){
  if(engine.readState(root)!==legacyActive)throw Error('legacy active differs from signed expectation');
  const active=path.join(root,'.updates','active.json');
  if(!fs.lstatSync(active).isFile())throw Error('unsafe active pointer');
@@ -56,7 +56,7 @@ async function stageAuthorized({root,engine,from,legacyActive,release:rawRelease
   }else{
    if(typeof validateAsync!=='function')throw Error('async validation required');
    let completed=false;
-   next=await engine.prepare(root,from,mockFetch,async dir=>{await validateAsync(dir);completed=true},release);
+   next=await engine.prepare(root,from,mockFetch,async dir=>{await validateAsync(dir);completed=true},authorization?{...release,authorization}:release);
    if(!completed)throw Error('asynchronous validation was not awaited');
   }
   if(next!==release.version)throw Error('staged version mismatch');
@@ -80,7 +80,7 @@ function cadence(start=0){
 // Exact signed integrated fixture profile. This list mirrors the bootstrap
 // envelope and the loader independently verifies every signed module byte.
 const INTEGRATED_NAMES=['oldBundle','gatedBundle','launcher','coordinator','feeds','guard','coreKey','boardKey','runtimeConfig','runtimeController','status','feedConfig','compatibility'];
-const EXTRA_NAMES=['inputReview','inputReviewKey','fixtureEngine','publicLegacy'];
+const EXTRA_NAMES=['inputReview','inputReviewKey','publicAdapter','publicLegacy'];
 function profileNames(m){return m.updaterAbi==='async5-synthetic'?[...INTEGRATED_NAMES,...EXTRA_NAMES]:INTEGRATED_NAMES}
 function integratedCanonical(m){return Buffer.from(JSON.stringify(['kanachin-operational-integrated-offline-companion-v2',m.schema,m.sequence,m.oldSupervisor,m.oldUpdater,m.oldLauncher,m.updaterAbi,m.legacyActive,m.firstDelayMs,m.checkMs,m.failedVersionCooldownMs,m.boardCheckMs,...(m.updaterAbi==='async5-synthetic'?[m.reviewFingerprint]:[]),...profileNames(m).map(k=>m[k])]))}
 function readRegular(file){const st=fs.lstatSync(file);if(!st.isFile()||st.size<1||st.size>262144)throw Error('unsafe exact input');return fs.readFileSync(file)}
@@ -97,16 +97,16 @@ function verifiedIntegratedProfile({root,manifest,key,reviewFingerprint,items=nu
   if(manifest.oldUpdater!==OLD||manifest.oldSupervisor!=='cb3d5710ebe0a52c977b236c3ce455c7e2057805fc17227c6fe990002db3b1eb'||manifest.oldLauncher!=='d5126f9571da3049de599df91e06003f86bd79eef28d1ae534b043bc6f0da14e')throw Error('unrecognized public legacy pin');
  }else{
   const get=(k,n)=>items?items[k]:readRegular(path.join(root,'.integrated-proof','compatibility',n));
-  const reviewBytes=get('inputReview','input-review.json'),reviewKey=get('inputReviewKey','input-review-public.pem'),engineBytes=get('fixtureEngine','fixture-engine.cjs'),legacy=get('publicLegacy','public-legacy.cjs');
-  for(const [k,b] of Object.entries({inputReview:reviewBytes,inputReviewKey:reviewKey,fixtureEngine:engineBytes,publicLegacy:legacy}))if(!Buffer.isBuffer(b)||sha(b)!==manifest[k])throw Error('reviewed module digest mismatch');
+  const reviewBytes=get('inputReview','input-review.json'),reviewKey=get('inputReviewKey','input-review-public.pem'),engineBytes=get('publicAdapter','public-async-adapter.cjs'),legacy=get('publicLegacy','public-legacy.cjs');
+  for(const [k,b] of Object.entries({inputReview:reviewBytes,inputReviewKey:reviewKey,publicAdapter:engineBytes,publicLegacy:legacy}))if(!Buffer.isBuffer(b)||sha(b)!==manifest[k])throw Error('reviewed module digest mismatch');
   if(!DIGEST.test(reviewFingerprint||'')||manifest.reviewFingerprint!==reviewFingerprint||fingerprint(reviewKey)!==reviewFingerprint||fingerprint(key)===reviewFingerprint||['core-public.pem','board-public.pem'].some((n,i)=>fingerprint(items?items[i===0?'coreKey':'boardKey']:readRegular(path.join(root,'.integrated-proof',n)))===reviewFingerprint)||sha(legacy)!==OLD)throw Error('independent review pin rejected');
   const m=JSON.parse(reviewBytes);if(Object.keys(m).length!==INPUT_FIELDS.length||INPUT_FIELDS.some(k=>!Object.hasOwn(m,k))||m.schema!==1||m.purpose!=='synthetic-async5-input-only'||m.sequence!==1||m.engineVersion!=='1.1.0'||m.updaterAbi!==manifest.updaterAbi||m.expectedActive!==manifest.legacyActive||m.targetVersion!=='1.4.3'||m.supervisorSha256!==manifest.oldSupervisor||m.updaterSha256!==manifest.oldUpdater||m.launcherSha256!==manifest.oldLauncher||typeof m.signature!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(m.signature)||!crypto.verify(null,inputCanonical(m),crypto.createPublicKey(reviewKey),Buffer.from(m.signature,'base64')))throw Error('reviewed exact input rejected');
  }
  return {abi:manifest.updaterAbi,legacyActive:manifest.legacyActive};
 }
-async function stageIntegrated({root,manifest,key,reviewFingerprint,engine,coreFrom,release,raw}){
+async function stageIntegrated({root,manifest,key,reviewFingerprint,engine,coreFrom,release,raw,authorization}){
  const scope=verifiedIntegratedProfile({root,manifest,key,reviewFingerprint,installed:true});
  if(sha(raw)!==release.sha256)throw Error('integrated bundle digest mismatch');
- return stageAuthorized({root,engine,from:coreFrom,legacyActive:scope.legacyActive,release,raw,abi:scope.abi,validateSync:engine.testFiles,validateAsync:engine.testFilesAsync});
+ return stageAuthorized({root,engine,from:coreFrom,legacyActive:scope.legacyActive,release,raw,abi:scope.abi,validateSync:engine.testFiles,validateAsync:engine.testFilesAsync,authorization});
 }
 module.exports={OLD,POLICY,sha,canonical,stage,cadence,integratedCanonical,verifiedIntegratedProfile,stageIntegrated,profileNames,inputCanonical,fingerprint};

@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const adapter=require('./public-async-adapter.cjs'),{canonical}=require('../feeds/signed-feeds.cjs');
+process.env.RANKING_OFFLINE_TEST='1';const publicPath=path.resolve(process.argv[2],'updater.cjs'),legacy=require(publicPath),keys=crypto.generateKeyPairSync('ed25519'),key=keys.publicKey.export({type:'spki',format:'pem'});
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'public-async-adapter-')),engine=adapter(legacy,publicPath,key),hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+const version='1.4.4',raw=Buffer.from(JSON.stringify({schema:1,version,files:Object.fromEntries(legacy.FILES.map(n=>[n,'// inert fixture only\n']))}));
+const m={service:'core',abi:1,sequence:2,from:'1.4.3',to:version,sha256:hash(raw)};m.signature=crypto.sign(null,canonical(m),keys.privateKey).toString('base64');
+const release={schema:1,channel:'stable',version,bundle:'v'+version+'.json',sha256:m.sha256},authorization={manifest:m,floor:1};let fetches=0;
+const fetcher=async target=>{assert.equal(target,legacy.BASE+release.bundle);fetches++;return new Response(raw)};
+(async()=>{
+ fs.mkdirSync(path.join(root,'.updates','v1.4.2'),{recursive:true});fs.writeFileSync(path.join(root,'.updates','v1.4.2','server.cjs'),'// legacy fixture');legacy.activate(root,'1.4.2');
+ const active=fs.readFileSync(path.join(root,'.updates','active.json'));
+ await assert.rejects(engine.prepare(root,'1.4.3',fetcher,async()=>{},release),/authorization/);
+ await assert.rejects(engine.prepare(root,'1.4.3',fetcher,async()=>{},{...release,authorization:{...authorization,manifest:{...m,signature:Buffer.alloc(64).toString('base64')}}}),/signature/);assert.equal(fetches,0);
+ await assert.rejects(engine.prepare(root,'1.4.3',fetcher,async d=>fs.appendFileSync(path.join(d,legacy.FILES[0]),'altered'),{...release,authorization}),/changed during validation/);assert(!fs.existsSync(legacy.codeDir(root,version)));
+ let validated=false;assert.equal(await engine.prepare(root,'1.4.3',fetcher,async d=>{await new Promise(r=>setTimeout(r,5));assert.equal(fs.readdirSync(d).length,legacy.FILES.length);validated=true},{...release,authorization}),version);assert(validated);assert.equal(fetches,2);
+ assert.deepEqual(fs.readFileSync(path.join(root,'.updates','active.json')),active);assert.equal(legacy.readState(root),'1.4.2');
+ await assert.rejects(engine.prepare(root,'1.4.3',fetcher,async()=>{},{...release,authorization}),/already exists/);
+ console.log('PASS public async adapter independently requires signed core scope, exactly one package fetch per attempt, awaited validation, exact files and active preservation');
+})().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>fs.rmSync(root,{recursive:true,force:true,maxRetries:5,retryDelay:100}));
