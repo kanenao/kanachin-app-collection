@@ -8,7 +8,7 @@ export async function viewerComments353(request,io,now=Date.now()){
  if(request.method!=='GET')return response({status:'error',rows:[]},405);
  if(!valid(p,id)||(!auto&&(!Number.isSafeInteger(start)||start<=0||start>now))||request.headers.get('sec-fetch-site')==='cross-site')return response({status:'error',rows:[]},400);
  const refreshMs=p==='kick'?3000:8000,retryMs=20000;
- const key=new Request(new URL('/__cache/viewer-comments-603/'+p+'/'+id+'/'+(auto?'auto':start),url.origin));
+ const key=new Request(new URL('/__cache/viewer-comments-703/'+p+'/'+id+'/'+(auto?'auto':start),url.origin));
  try{const hit=await io.cache.match(key);if(hit){const d=await hit.json();if(d.p===p&&d.id===id&&(auto||d.start===start)&&now-d.checkedAt>=0&&now-d.checkedAt<(d.refreshMs||retryMs))return response(d);}}catch{}
  if(pending422.has(key.url)){const d=await pending422.get(key.url);return response(d,d.code===404?404:200);}
  if(pending422.size>=32)return response({status:'unavailable',p,id,start,checkedAt:now,refreshMs:retryMs,rows:[],source:'取得混雑中'});
@@ -24,12 +24,12 @@ export async function viewerComments353(request,io,now=Date.now()){
   // Upstream reporting sample already strips links, contact details and mentions.
   // Revalidate and expose only a time and at most 64 characters of public text.
   const seen=new Set(),rows=[];
-  for(const r of raw.slice(-90).filter(r=>Number.isSafeInteger(r?.at)).sort((a,b)=>b.at-a.at)){
+  for(const r of raw.slice(-120).filter(r=>Number.isSafeInteger(r?.at)).sort((a,b)=>b.at-a.at)){
    if(!Number.isSafeInteger(r?.at)||r.at<from||r.at>sampledTo||typeof r.body!=='string')continue;
    const body=r.body.normalize('NFKC').replace(/https?:\/\/\S+|\S+@\S+|@[\w.-]+|\d[0-9 -]{6,}\d|[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/gi,' ').trim().slice(0,64),k=r.at+'|'+body;
-   if(!body||seen.has(k))continue;seen.add(k);rows.push({at:r.at,body});if(rows.length>=30)break;
+   if(!body||seen.has(k))continue;seen.add(k);rows.push({at:r.at,body});if(rows.length>=60)break;
   }
-  d={...d,status:'ok',refreshMs,rows:rows.sort((a,b)=>a.at-b.at),source:'配信元公開コメントの取得分（全件・時刻同期ではない）'};
+  d={...d,status:'ok',refreshMs,rows:rows.sort((a,b)=>a.at-b.at),sampleLimit:60,source:'配信元公開コメントの取得分（全件・時刻同期ではない）'};
  }catch(e){if(e?.message==='rate-limited'){d.source='配信元の取得制限中';d.refreshMs=45000;}}
  d.checkedAt=Math.max(now,Date.now());
  // Reuse this existing, verified sample; only a bounded aggregate leaves the request.
