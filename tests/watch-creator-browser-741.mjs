@@ -33,3 +33,31 @@ try{for(const width of [1480,390,320]){
  await page.addInitScript(k=>{for(const name of ['getItem','setItem','removeItem']){const method=Storage.prototype[name];Storage.prototype[name]=function(key,...args){if(key===k)throw new DOMException('fixture storage disabled','SecurityError');return method.call(this,key,...args);};}},key);await page.reload();await page.locator('#creatorCommentStorage760').filter({hasText:/保存できません/}).waitFor();await page.locator('#watchChatInput353').fill('保存拒否でも書ける');await page.getByRole('button',{name:'投稿',exact:true}).click();await page.locator('#watchChatList353').getByText('保存拒否でも書ける',{exact:true}).waitFor();await page.reload();await page.locator('#creatorCommentStorage760').filter({hasText:/保存できません/}).waitFor();assert.equal(await page.locator('#watchChatList353').getByText('保存拒否でも書ける',{exact:true}).count(),0);assert.deepEqual(errors,[]);
  await page.goto('https://fixture.test/KANACHINTV?platform=kick&id=sample');assert.equal(await page.locator('#creatorStage754').count(),0);assert.equal(await page.locator('#creatorCommentStorage760').count(),0);await page.close();console.log('PASS fixed creator persistent own comments, reload/clear/isolation/corruption/denial, source stopped',width);
 }}finally{await browser.close();}
+
+// Ordinary selected programme and fixed creator share only verified *local* rooms.
+const commonBrowser773=await chromium.launch({headless:true}),stableStart773=Date.now()-180000;
+try{for(const width of [1480,390,320]){
+ const context=await commonBrowser773.newContext({viewport:{width,height:850}}),requests=[],errors=[];let flavor='valid';
+ await context.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());assert.equal(req.method(),'GET');requests.push(u.pathname);
+  if(u.hostname==='fixture.test'&&(u.pathname==='/KANACHINTV'||u.pathname.startsWith('/KANACHINTV/creator/')||u.pathname.startsWith('/KANACHINTV/watch/user/')))return route.fulfill({contentType:'text/html',body:html});
+  if(u.pathname==='/api/watch-creator-live'){const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),now=Date.now();return route.fulfill({json:{p,id,name:'Fixture',status:p==='kick'?'offline':'not-found',checkedAt:now,rows:[],partial:false,source:p==='kick'?'Kick公式公開チャンネル':'ニコニコ公式公開番組履歴',...(p==='kick'?{uid:id==='sample'?'12':'34'}:{})}});}
+  if(u.pathname==='/api/viewer-comments'){const p=u.searchParams.get('platform'),id=u.searchParams.get('id'),at=Date.now(),st=stableStart773,observedAt=flavor==='stale'?at-120000:at;const meta=p==='kick'?{userId:id==='sample'?(flavor==='wrong-uid'?'99':'12'):'34'}:{kind:'user',userId:id==='lv123456'?'123':'999'};return route.fulfill({json:{p,id,start:st,checkedAt:at,servedAt:at,status:'ok',rows:[],refreshMs:8000,...(flavor==='unknown'?{}:{viewerMeta748:{start:st,observedAt,...meta}})}});}
+  if(u.pathname==='/api/home-ranking-data'||u.pathname==='/api/ranking-fallback')return route.fulfill({json:{status:'unavailable',frames:{}}});
+  if(u.pathname==='/api/creator-official-history')return route.fulfill({json:{status:'unavailable',rows:[]}});
+  if(req.resourceType()==='image')return route.abort();if(u.hostname==='player.kick.com'||u.hostname==='ext.live.nicovideo.jp')return route.fulfill({contentType:'text/html',body:'<title>Fixture only</title>'});return route.fulfill({json:{status:'unavailable',rows:[]}});
+ });
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const listed=()=>page.locator('#watchChatList353'),label=()=>page.locator('#creatorCommentStorage760');const post=async text=>{await page.locator('#watchChatInput353').fill(text);await page.getByRole('button',{name:'投稿',exact:true}).click();await listed().getByText(text,{exact:true}).waitFor();};
+ for(const [p,fixed,ordinary,other] of [['kick','/KANACHINTV/creator/kick/sample','/KANACHINTV?platform=kick&id=sample','/KANACHINTV?platform=kick&id=other'],['nico','/KANACHINTV/watch/user/123','/KANACHINTV?platform=nico&id=lv123456','/KANACHINTV?platform=nico&id=lv123457']]){
+  const first='FIXED-'+p,second='PROGRAM-'+p,programOnly='UNKNOWN-'+p;
+  flavor='valid';await page.goto('https://fixture.test'+fixed);await page.locator('#creatorStage754[data-state=offline]').waitFor();await post(first);
+  await page.goto('https://fixture.test'+ordinary);await label().filter({hasText:/このブラウザー内に保存/}).waitFor();await listed().getByText(first,{exact:true}).waitFor();assert.equal(await page.locator('#creatorStage754').count(),0);await post(second);
+  await page.reload();await listed().getByText(second,{exact:true}).waitFor();
+  await page.goto('https://fixture.test'+fixed);await listed().getByText(second,{exact:true}).waitFor();assert.equal(await listed().getByText(first,{exact:true}).count(),1);
+  await page.goto('https://fixture.test'+other);await label().waitFor();assert.equal(await listed().getByText(first,{exact:true}).count(),0);await post('OTHER-'+p);
+  for(const mode of [p==='kick'?'wrong-uid':'unknown','stale']){flavor=mode;await page.goto('https://fixture.test'+ordinary);await page.waitForFunction(()=>!!siteWatchState347?.verifiedStart357);assert.equal(await label().count(),0);assert.equal(await listed().getByText(first,{exact:true}).count(),0);await post(programOnly);}
+  flavor='valid';await page.goto('https://fixture.test'+ordinary);await label().waitFor();await listed().getByText(second,{exact:true}).waitFor();assert.equal(await listed().getByText(programOnly,{exact:true}).count(),0);await page.getByRole('button',{name:'自分の履歴を消去',exact:true}).click();assert.equal(await listed().getByText(first,{exact:true}).count(),0);
+  await page.goto('https://fixture.test'+fixed);await page.locator('#creatorStage754[data-state=offline]').waitFor();assert.equal(await listed().getByText(first,{exact:true}).count(),0);assert.equal(await listed().getByText(second,{exact:true}).count(),0);
+ }
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);await context.close();console.log('PASS browser-local same verified creator sharing, stale/wrong identity separation, no external POST, fixed/selected reload and clear',width);
+}}finally{await commonBrowser773.close();}
