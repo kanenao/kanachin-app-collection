@@ -1,0 +1,21 @@
+name: Kick official event multi viewer 788
+on:
+  pull_request:
+    paths: ['rankings/watch-multi-785.mjs','rankings/v23.html','tests/watch-multi-event-788.mjs','.github/workflows/watch-multi-event-788.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/watch-multi-785.mjs','rankings/v23.html','tests/watch-multi-event-788.mjs','.github/workflows/watch-multi-event-788.yml']
+permissions:
+  contents: read
+jobs:
+  event-multi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 esbuild@0.25.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/watch-multi-event-788.mjs
