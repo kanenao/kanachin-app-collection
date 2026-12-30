@@ -49,12 +49,12 @@ export function roster729(frames,now=Date.now()){
   for(const x of f.rows.slice(0,p==='nico'?100:50)){
    const r=raw.get(x.id);
    if(!r||r.isPrivate||r.private||r.membersOnly||r.isMemberOnly)continue;
-   const excluded=p==='nico'&&(['official','channel'].includes(r.providerKind)||['official','channel'].includes(r.programKind)||!!r.channelId&&String(r.channelId)!=='0');
-   const row={p,id:x.id,start:x.start,sig:titleStamp(x.title),at:f.at,home:f.home,
+   const excluded=!!frames[p].simple316||p==='nico'&&(['official','channel'].includes(r.providerKind)||['official','channel'].includes(r.programKind)||!!r.channelId&&String(r.channelId)!=='0');
+   const row={p,id:x.id,start:x.start,sig:titleStamp(x.title),at:f.at,home:f.home,simple:!!frames[p].simple316,
     V:x.V,G:x.G,S:x.S,comments:x.comments,permitted:!excluded,
     hasPhoto:!excluded&&r.editorialThumb551?.start===x.start&&valid(r.editorialThumb551.lastAt,Math.max(x.start,now-6*minute),now)};
    const c=validateEditorialComment551(r.editorialWebhook552,now);
-   if(c&&c.p===p&&c.id===x.id&&c.start===x.start)row.comment=c;
+   if(!excluded&&c&&c.p===p&&c.id===x.id&&c.start===x.start)row.comment=c;
    rows.push(row);
   }
  }
@@ -69,18 +69,20 @@ function strongest(r,prev){
  for(const [k,label,unit,min] of fields){
   const value=r[k];if(!valid(value,0,Number.MAX_SAFE_INTEGER))continue;
   current.push(label+(k==='V'&&r.p==='kick'?'':'累計')+' '+fmt(value)+unit);
-  if(!(minutes>=1&&minutes<=10)||prev.home!==r.home||!valid(prev[k],0,Number.MAX_SAFE_INTEGER))continue;
+  if(!(minutes>=1&&minutes<=10)||prev.home!==r.home||!!prev.simple!==r.simple||!valid(prev[k],0,Number.MAX_SAFE_INTEGER))continue;
   const v=value-prev[k];if(!v||v<0&&!(r.p==='kick'&&k==='V'))continue;
-  diff.push({k,score:Math.abs(v)/minutes/min,phrase:label+'が'+fmt(Math.abs(v))+unit+(v>0?'増加':'減少')});
+  diff.push({k,v,label,unit,score:Math.abs(v)/minutes/min,phrase:label+'が'+fmt(Math.abs(v))+unit+(v>0?'増加':'減少')});
  }
  const main=diff.sort((a,b)=>b.score-a.score)[0];
- return {current,main:main?.phrase||'',category:main?.k==='comments'?'視聴者の反応':main&&['G','S'].includes(main.k)?'ギフト・広告':'順位・勢い',
+ const comparable=main&&prev.detail?.field===main.k&&Math.sign(main.v)===Math.sign(prev.detail.delta);
+ const prior=comparable&&prev.detail?.from>=r.at-15*minute?stamp(prev.detail.from)+'からの2区間で'+main.label+'は計'+fmt(Math.abs(prev.detail.delta+main.v))+main.unit+(main.v>0?'増えました。':'減りました。'):'';
+ return {current,field:main?.k||'',delta:main?.v||0,from:main?prev.at:0,prior,main:main?.phrase||'',category:main?.k==='comments'?'視聴者の反応':main&&['G','S'].includes(main.k)?'ギフト・広告':'順位・勢い',
   significant:main?.score>=1,range:main?stamp(prev.at)+'〜'+stamp(r.at):''};
 }
 function write729(r,topic,spot,now){
  const c=r.comment&&now-r.comment.at<4*minute?r.comment:null;
  const reaction=c?Object.entries(c.counts).sort((a,b)=>b[1]-a[1])[0]:null;
- const chat=reaction?stamp(c.from)+'〜'+stamp(c.to)+'の公開コメントの取得分'+c.n+'件のうち、'+reactions[reaction[0]]+'を表す投稿は'+reaction[1]+'件でした。':'';
+ const chat=c?stamp(c.from)+'〜'+stamp(c.to)+'に取得した公開コメント'+c.n+'件'+(reaction?'のうち、'+reactions[reaction[0]]+'を表す投稿は'+reaction[1]+'件でした。':'を集計しました。掲載基準を満たす反応の分類はありませんでした。'):'';
  const seen=r.seen&&valid(r.seen.at,Math.max(r.start,now-lifetime),now)?r.seen:null;
  const scene=seen?.scene?scenes[seen.scene]:'',voice=seen?.voice?voices[seen.voice]:'';
  const visual=scene?(seen.source==='clip'?'提供映像':'公式の公開画像')+'（'+stamp(seen.at)+'）には'+scene+'。':'';
@@ -91,16 +93,16 @@ function write729(r,topic,spot,now){
  const numbers=d.current.length?stamp(r.at)+'時点で'+d.current.slice(0,2).join('、')+'。':'';
  const change=d.main?d.range+'に'+d.main+'しました。':'';
  const intro=visual+speech;
- const body=[intro,change,numbers,chat].filter(Boolean);
+ const body=[intro,change,d.prior,numbers,chat].filter(Boolean);
  const estimate=theme?'番組名から「'+theme+'」に分類しました。':'';
  if(!body.length&&estimate)body.push(estimate);
  if(!body.length&&!theme)return null;
- const sources=[scene?(seen.source==='clip'?'提供映像':'公式静止画'):'',voice?'発話':'',chat?'コメント集計':'',theme?'番組名のAI分類':'',d.current.length?'公開数値':''].filter(Boolean);
+ const sources=[spot?'AI注目枠':'',scene?(seen.source==='clip'?'提供映像':'公式静止画'):'',voice?'発話':'',chat?'コメント集計':'',theme?'番組名のAI分類':'',d.current.length?(r.simple?'公式予備の公開数値':'公開数値'):''].filter(Boolean);
  const at=Math.max(r.at,seen?.at||0,chat?c.at:0);
  const attention=!!(seen||spot||d.significant);
  const scope=scene||voice?'AIの観測は取得時点に限ります。':'';
- return {id:r.id,start:r.start,p:r.p,sig:r.sig,at,heading,flash:visual||speech||change||chat||numbers||estimate,
-  paper:[intro,change||numbers,chat].filter(Boolean).join('')||estimate,article:body.join('\n'),
+ return {id:r.id,start:r.start,p:r.p,sig:r.sig,at,simple:!!r.simple,heading,flash:visual||speech||change||chat||numbers||estimate,
+  paper:[intro,d.prior||change||numbers,reaction?chat:''].filter(Boolean).join('')||estimate||chat,article:body.join('\n'),
   sources,scope,rank:seen?3:spot?2:d.significant?1:0,focus:attention,
   breaking:!!(seen&&now-seen.at<6*minute||d.significant),category:seen?'配信の展開':d.category,
   ai:!!(theme||spot||seen),voice:!!voice,scene:!!scene,comment:!!chat};
@@ -125,7 +127,7 @@ export async function wireStorage729(store,op,data={},now=Date.now()){
   const old=new Map(state.rows.map(r=>[key(r),r]));
   const rows=data.rows.map(r=>{
    const last=old.get(key(r));
-   const comment=r.comment||last?.comment,seen=last?.seen;
+   const comment=r.permitted&&(r.comment||last?.comment),seen=last?.seen;
    return {...r,detail:strongest(r,last),lastPhoto:last?.lastPhoto||0,clipAt:last?.clipAt||0,lastTry:last?.lastTry||0,
     ...(comment&&now-comment.at<4*minute?{comment}:{}),...(r.permitted&&seen&&now-seen.at<lifetime?{seen}:{})};
   });
@@ -146,7 +148,7 @@ export async function wireStorage729(store,op,data={},now=Date.now()){
   return {lease:now,work};
  }
  if(op==='reserveClip'){
-  const r=state.rows.find(v=>v.permitted&&latest(v,now)&&v.id===data.id&&v.p===data.p&&v.start===data.start);
+  const r=state.rows.find(v=>v.permitted&&latest(v,now)&&v.id===data.id&&v.p===data.p&&v.start===data.start&&v.sig===data.sig);
   if(!r||now-(state.lastClip||0)<120000||now-(r.clipAt||0)<300000)return {};
   state.lastClip=r.clipAt=now;
   await store.put('wire729',state);
@@ -212,8 +214,17 @@ async function post729(hub,op,d){
  if(!res.ok)throw Error('desk unavailable');
  return res.json();
 }
-export async function refresh729(hub,frames,{ai,comments,history}){
- const rows=roster729(frames);
+export async function refresh729(hub,frames,{ai,comments,history,backup}){
+ const sources={...frames};
+ if(backup){
+  const primary=sampleDesk(sources,null,Date.now());
+  await Promise.all(platforms.map(async p=>{
+   if(primary[p])return;
+   const f=await settled(()=>backup(p),22000);
+   if(f?.status==='ok')sources[p]={...f,simple316:true,home:false};
+  }));
+ }
+ const rows=roster729(sources);
  if(!rows.length)return;
  const {lease,work}=await post729(hub,'begin',{rows});
  if(!lease||!work)return;
@@ -235,10 +246,10 @@ export async function source729(request,env,hub,comments){
  if(request.method!=='POST'||request.headers.get('content-type')!=='application/json'||
     !valid(Number(request.headers.get('content-length')),1,990000))return reply(400);
  let d;try{d=await request.json();}catch{return reply(400);}
- if(d?.speechOnly!==true||d?.authorized!==true||!valid(d.start,1,Date.now())||!validMedia(d,Date.now())||
+ if(d?.speechOnly!==true||d?.authorized!==true||!valid(d.sig,0,4294967295)||!valid(d.start,1,Date.now())||!validMedia(d,Date.now())||
   typeof d.id!=='string'||!(d.p==='kick'?/^[a-z0-9_-]{1,40}$/.test(d.id):d.p==='nico'&&/^lv\d{5,15}$/.test(d.id)))return reply(400);
  if(!env.AI?.run)return reply(503);
- const row=await post729(hub,'reserveClip',{p:d.p,id:d.id,start:d.start});
+ const row=await post729(hub,'reserveClip',{p:d.p,id:d.id,start:d.start,sig:d.sig});
  if(!row.lease)return reply(409);
  const [scene,voice,comment]=await Promise.all([
   settled(()=>classify729(env.AI,'data:image/jpeg;base64,'+d.jpeg,scenes,true),42000),

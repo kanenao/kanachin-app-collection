@@ -49,7 +49,7 @@ assert.equal((await dispatch('read',{},now+480000)).items.length,0);
 const env={NEWSROOM_SOURCE_KEY:'e'.repeat(64),AI:ai};
 const wav=Buffer.alloc(384044);wav.write('RIFF');wav.write('WAVEfmt ',8);wav.write('data',36);
 wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);wav.writeUInt16LE(16,34);wav.writeUInt32LE(384000,40);
-const input={p:'kick',id:'c0',start,from:now-16000,to:now-4000,wav:wav.toString('base64'),jpeg:Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(500),Buffer.from([255,217])]).toString('base64'),speechOnly:true,authorized:true};
+const input={p:'kick',id:'c0',sig:rows.find(r=>r.p==='kick'&&r.id==='c0').sig,start,from:now-16000,to:now-4000,wav:wav.toString('base64'),jpeg:Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(500),Buffer.from([255,217])]).toString('base64'),speechOnly:true,authorized:true};
 const send=(patch={},token=env.NEWSROOM_SOURCE_KEY)=>{
  const body=JSON.stringify({...input,...patch});
  return source729(new Request('https://fixture.local/api/ai-broadcast-source',{method:'POST',body,headers:{'content-type':'application/json','content-length':String(body.length),authorization:'Bearer '+token}}),env,hub,comments);
@@ -57,6 +57,8 @@ const send=(patch={},token=env.NEWSROOM_SOURCE_KEY)=>{
 assert.equal((await send({},'x')).status,403);
 assert.equal((await send({speechOnly:false})).status,400);
 assert.equal((await send({start:start+1})).status,409);
+assert.equal((await send({sig:input.sig+1})).status,409);
+assert.equal((await send({sig:null})).status,400);
 assert.equal((await send()).status,200);
 assert.equal((await send()).status,409);
 const both=(await dispatch('read')).items.find(x=>x.id==='c0');
@@ -80,4 +82,30 @@ assert.equal(desktop(wire,frames.kick,'kick',now+1000).size,50);
 for(const change of [{startedAt:start+1},{live:false},{title:'changed'},{providerKind:'official'}])
  assert.equal(desktop(wire,{...f,entries:[{...r,...change}]},'nico',now+1000).size,0);
 assert.equal(desktop(wire,{...f,stale:true},'nico',now+1000).size,0);
+store.delete('wire729');
+await dispatch('begin',{rows:second.map(x=>({...x,at:t+180000,comments:x.p==='nico'?x.comments:null}))},t+180000);
+const third=(await dispatch('read',{},t+180000)).items[0];
+assert.ok(!third.article.includes('2区間'));
+const series=second.slice(0,1).map(x=>({...x,at:t+360000,comments:x.comments+20}));
+await dispatch('begin',{rows:series},t+360000);
+await dispatch('begin',{rows:series.map(x=>({...x,at:x.at+180000,comments:x.comments+63}))},t+540000);
+const consecutive=(await dispatch('read',{},t+540000)).items[0];
+assert.match(consecutive.article,/2区間でコメントは計83件/);
+assert.match(consecutive.paper,/2区間でコメントは計83件/);
+assert.match(consecutive.flash,/63件増加/);
+// The backup may publish metrics only and must not infer a change across primary and backup feeds.
+store.delete('wire729');
+const fallbacks=[];
+await refresh729(hub,{nico:{...f,stale:true}},{ai,history,comments,backup:async p=>{
+ fallbacks.push(p);if(p==='kick')throw Error('offline');return f;
+}});
+const fallback=await dispatch('read');
+assert.equal(fallback.items.length,1);
+assert.deepEqual(fallbacks,['nico','kick']);
+assert.ok(fallback.items[0].simple&&!fallback.items[0].scene&&!fallback.items[0].comment);
+assert.deepEqual(counts,{ai:7,read:3});
+assert.equal(desktop(fallback,{...f,simple316:true},'nico',Date.now()).size,1);
+assert.equal(desktop(wire,{...f,simple316:true},'nico',Date.now()).size,0);
+await dispatch('begin',{rows:[{...rows[0],at:t,comments:10000}]},t);
+assert.equal((await dispatch('read',{},t)).items[0].breaking,false);
 console.log('Autopublish for 100 Nico and 50 Kick broadcasts, bounded collection, exact sessions, restart, authenticated voice, privacy and UI PASS');
