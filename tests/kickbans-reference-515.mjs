@@ -20,3 +20,17 @@ const verified551=account551(payload551,ban551,moment551);assert.equal(verified5
 assert.equal(account551({...payload551,slug:'wrong'},ban551,moment551),null);assert.equal(account551({...payload551,profilePicture:ban551.profileIcon.replace('57830692','999')},ban551,moment551),null);
 assert.equal(account551({...payload551,isBanned:true},ban551,moment551),null);assert.equal(account551({...payload551,actions:[]},ban551,moment551),null);
 console.log('KickBans latest report retention, exact account, explicit newer UNBAN and conflict checks PASS');
+
+const {episodes697,history697}=new Function(code551+';return {episodes697:kickBansEpisodes697,history697:retainKickBansHistory697};')();
+const day697=86400000,now697=Date.parse('2026-12-30T08:00:00Z'),ev697=(type,at,over={})=>({...ban551,type,reportedAt:at,...over});
+const b697=ev697('ban-report',now697-55*day697),u697=ev697('unban-report',now697-30*day697);
+let list697=episodes697([b697,u697],now697);assert.equal(list697.length,1);assert.equal(list697[0].ban.reportedAt,b697.reportedAt);assert.equal(list697[0].release.reportedAt,u697.reportedAt);
+assert.equal(episodes697([b697,u697],now697+1).length,0);
+assert.equal(episodes697([b697],now697+100*day697)[0].release,null);
+const reb697=ev697('ban-report',now697-10*day697),rel697=ev697('unban-report',now697-2*day697),reb2697=ev697('ban-report',now697-1000);
+list697=episodes697([b697,u697,reb697,rel697,reb2697],now697);assert.equal(list697.length,3);assert.equal(list697[0].ban.reportedAt,reb2697.reportedAt);assert.equal(list697[0].release,null);assert.equal(list697[1].ban.reportedAt,reb697.reportedAt);
+assert.equal(episodes697([rel697],now697)[0].ban,null);assert.equal(episodes697([reb697,{...rel697,accountId:'999'}],now697)[0].release,null);
+assert.equal(episodes697([reb697,rel697,{...rel697,type:'ban-report'}],now697)[0].release,null);
+assert.deepEqual(history697(history697([reb697,rel697],[],now697),[],now697).map(x=>x.reportedAt),[reb697.reportedAt,rel697.reportedAt]);assert.equal(verified551.events697.length,2);
+console.log('KickBans 30-day exact boundary, older BAN paired to release, unresolved retained, reban, missing/conflicting identity, account history and persistence PASS');
+

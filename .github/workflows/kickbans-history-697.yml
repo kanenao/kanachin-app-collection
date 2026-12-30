@@ -1,0 +1,30 @@
+name: KickBans 30-day observed history
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'tests/kickbans-reference-515.mjs'
+      - 'tests/kick-viewer-ranking-browser-502.cjs'
+      - '.github/workflows/kickbans-history-697.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/v23.html'
+      - 'tests/kickbans-reference-515.mjs'
+      - 'tests/kick-viewer-ranking-browser-502.cjs'
+      - '.github/workflows/kickbans-history-697.yml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/kickbans-reference-515.mjs
+      - run: npm install --prefix /tmp/kickban697 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/kickban697/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/kickban697/node_modules node tests/kick-viewer-ranking-browser-502.cjs
