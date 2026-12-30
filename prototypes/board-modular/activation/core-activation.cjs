@@ -2,7 +2,7 @@
 // OFFLINE fixture only. No production updater, no real keys or installed data.
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),crypto=require('node:crypto'),{spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
 const {inspect}=require('../feeds/signed-feeds.cjs');
-const BASELINE='e5db382e6e88c5ecd6e0d4ee0ff7c9c228c3c54cead3dadc8c3c3eba596e290e',GATED_BASELINE='72fc834d7733f40e6257ff92b3c199ea7dd8f40a485278378b5adf3a6ab7f74c',MAX=2097152;
+const BASELINE='e5db382e6e88c5ecd6e0d4ee0ff7c9c228c3c54cead3dadc8c3c3eba596e290e',GATED_BASELINE='72fc834d7733f40e6257ff92b3c199ea7dd8f40a485278378b5adf3a6ab7f74c',OPERATIONAL_BASELINE='75dfe6bc39011d97629548c7ab83d6b27741e16c9fc781deb385376bebbe5dae',MAX=2097152;
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function dir(p){fs.mkdirSync(p,{recursive:true,mode:0o700});if(!fs.lstatSync(p).isDirectory())throw Error('unsafe fixture directory');return p}
 function file(p){try{if(!fs.lstatSync(p).isFile())throw Error('unsafe fixture file')}catch(e){if(e.code!=='ENOENT')throw e}return p}
@@ -13,7 +13,7 @@ class CoreActivationProof{
  constructor({root,confirm,baseline,key,env,baselineKind='standard'}){
   if(process.env.RANKING_OFFLINE_TEST!=='1'||env.RANKING_OFFLINE_TEST!=='1')throw Error('offline fixture only');
   root=fs.realpathSync(root);const marker=JSON.parse(fs.readFileSync(file(path.join(root,'core-activation-fixture.json')),'utf8'));
-  this.baselineHash=baselineKind==='standard'?BASELINE:baselineKind==='trial-gate'?GATED_BASELINE:null;this.gated=baselineKind==='trial-gate';
+  this.baselineHash=baselineKind==='standard'?BASELINE:baselineKind==='trial-gate'?GATED_BASELINE:baselineKind==='operational'?OPERATIONAL_BASELINE:null;this.operational=baselineKind==='operational';this.gated=baselineKind==='trial-gate'||this.operational;
   if(marker.schema!==1||!/^[a-f0-9]{32}$/.test(marker.token)||confirm!=='CORE OFFLINE '+marker.token||hash(baseline)!==this.baselineHash)throw Error('fixture confirmation or baseline invalid');
   this.root=root;this.data=dir(path.join(root,'core-data-fixture'));this.env={...env,RANKING_DATA_DIR:this.data,RANKING_AUTO_UPDATE:'0',RANKING_OFFLINE_TEST:'1',RANKING_BOARD_MODULAR_STAGE_TEST:'1'};
   this.port=Number(env.RANKING_PORT);if(!Number.isInteger(this.port)||this.port<1024||this.port>65535)throw Error('fixture port');
@@ -30,6 +30,7 @@ class CoreActivationProof{
  event(name){this.db.prepare('INSERT INTO events(at,event) VALUES(?,?)').run(Date.now(),name)}
  active(){return this.release(this.state().active)}
  feedState(){const s=this.state(),a=this.active(),p=s.pending!==null?this.release(s.pending):null;return {floor:s.floor,seen:s.seen,version:a.version,pending:s.pending,pendingSha:p?hash(p.bytes):null,pendingVersion:p?.version||null}}
+ statusState(){const s=this.state(),a=this.db.prepare('SELECT version FROM releases WHERE seq=?').get(s.active),retained=this.db.prepare('SELECT count(*) AS n FROM releases WHERE length(raw)>0').get().n;return {state:s.run==='quarantined'?'quarantined':s.run==='running'&&['idle','staged'].includes(s.phase)?'running':s.phase==='idle'?'offline':'updating',activeVersion:a?.version||null,activationFloor:s.floor,seenSequence:s.seen,pendingSequence:s.pending,retainedPackages:retained}}
  release(seq){
   const r=this.db.prepare('SELECT * FROM releases WHERE seq=?').get(seq);if(!r)throw Error('release missing');
   const bytes=Buffer.from(r.raw);if(!bytes.length||bytes.length>MAX)throw Error('release archived or oversized');
@@ -117,9 +118,23 @@ class CoreActivationProof{
   }
   return null;
  }
+  async drainBoard(child){
+  const token=crypto.randomBytes(16).toString('hex');
+  if(!child.connected)throw Error('board drain IPC unavailable');
+  await new Promise((resolve,reject)=>{
+   let timer;const clean=()=>{clearTimeout(timer);child.off('message',message);child.off('exit',exit);child.off('error',error)};
+   const message=m=>{if(m?.kind!=='ranking-board-drained'||m.token!==token)return;clean();m.ok===true?resolve():reject(Error('board drain rejected'))};
+   const exit=()=>{clean();reject(Error('core exited before board drain confirmation'))},error=()=>{clean();reject(Error('board drain IPC error'))};
+   timer=setTimeout(()=>{clean();reject(Error('board drain unconfirmed'))},10000);
+   child.on('message',message);child.once('exit',exit);child.once('error',error);
+   try{child.send({kind:'ranking-board-drain',token},e=>{if(e){clean();reject(Error('board drain send failed'))}})}catch{clean();reject(Error('board drain send failed'))}
+  });
+  this.event('board-drain-confirmed');
+ }
  async stopCore(){
   const child=this.child;if(!child){if(this.state().run!=='idle')throw Error('no owned child');return;}
   this.expectedExit=true;let exited=child.exitCode!==null||child.signalCode!==null;
+  if(this.operational){try{if(exited)throw Error('core already exited without drain');await this.drainBoard(child)}catch(e){tx(this.db,()=>{this.db.prepare("UPDATE state SET run='quarantined' WHERE id=1").run();this.event('board-drain-unconfirmed')});throw e}exited=child.exitCode!==null||child.signalCode!==null}
   if(!exited){let timer,deadline;const end=new Promise(r=>child.once('exit',()=>{exited=true;r()}));if(child.connected)try{child.send('ranking-shutdown',()=>{})}catch{}else child.kill();
    try{timer=setTimeout(()=>{try{child.kill()}catch{}},3000);await Promise.race([end,new Promise(r=>{deadline=setTimeout(r,6000)})])}finally{clearTimeout(timer);clearTimeout(deadline)}
   }
@@ -171,11 +186,11 @@ class CoreActivationProof{
    return {...rollback,updated:false,localTransitionMs:Date.now()-at};
   }finally{this.busy=false}
  }
- async cycle(feeds){
+ async cycle(feeds,{beforeApply=null}={}){
   if(this.closed||!this.autoCoreRequested)return {state:'disabled'};
   if(this.cycleBusy)return {state:'busy'};this.cycleBusy=true;
   try{const feedsStatus=await feeds.tick(),s=this.state();
-   if(!this.closed&&feedsStatus.core?.state==='pending'&&feedsStatus.core.sequence===s.pending&&s.phase==='staged'&&s.run==='running')return {state:'checked',feeds:feedsStatus,activation:await this.applyPending()};
+   if(!this.closed&&feedsStatus.core?.state==='pending'&&feedsStatus.core.sequence===s.pending&&s.phase==='staged'&&s.run==='running'){if(beforeApply)await beforeApply();return {state:'checked',feeds:feedsStatus,activation:await this.applyPending()};}
    return {state:'checked',feeds:feedsStatus,activation:null};
   }finally{this.cycleBusy=false}
  }
