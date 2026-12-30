@@ -1,0 +1,28 @@
+name: Event peak viewer read coalescing
+on:
+  pull_request:
+    paths:
+      - 'rankings/snapshot-gate-780.mjs'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'rankings/watch-creator-741.mjs'
+      - 'rankings/walking-weather-595.mjs'
+      - 'tests/edge-viewer-load-812.mjs'
+      - 'tests/edge-viewer-load-worker-812.mjs'
+      - '.github/workflows/edge-viewer-load-812.yml'
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund miniflare@4.20251210.0
+      - run: node tests/edge-viewer-load-812.mjs
+      - run: node tests/viewer-comments-353.mjs
+      - run: node tests/watch-program-state-774.mjs
+      - run: node tests/watch-creator-741.mjs
+      - run: node tests/walking-weather-595.mjs

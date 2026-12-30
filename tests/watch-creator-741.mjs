@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {watchCreatorTarget741 as target,watchCreatorHref741 as href,nicoFixedAddress743 as fixed,nicoCreatorLive741 as nico,nicoCreatorRecent742 as recent,kickCreatorLive741 as kick,watchCreatorLive741 as api} from '../rankings/watch-creator-741.mjs';
+import {watchCreatorTarget741 as target,watchCreatorHref741 as href,nicoFixedAddress743 as fixed,nicoCreatorLive741 as nico,nicoCreatorRecent742 as recent,kickCreatorLive741 as kick,watchCreatorLive741 as api,makeWatchCreatorLive812} from '../rankings/watch-creator-741.mjs';
 const now=Date.now(),start=now-60000,end=now+3600000;
 assert.deepEqual(target('/KANACHINTV/creator/nico/u123'),{p:'nico',id:'u123'});
 assert.deepEqual(target('/KANACHINTV/creator/nico/c123'),{p:'nico',id:'c123'});
@@ -25,8 +25,8 @@ assert.equal(recent([listing],'u123',now).rows.length,1);
 assert.equal(recent([listing],'u123',now,['lv123456']),null);
 assert.equal(recent([{...listing,checkedAt:now-91000}],'u123',now),null);
 assert.equal(recent([listing],'c123',now),null);
-const fallback=await(await api(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>{throw Error('history unavailable')},recent:async()=>[listing]},now)).json();assert.equal(fallback.status,'live');assert.equal(fallback.rows[0].id,'lv123456');
-const endedFallback=await(await api(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>JSON.stringify(doc([row('lv123456','123','ENDED')])),recent:async()=>[listing]},now)).json();assert.equal(endedFallback.status,'not-found');assert.equal(endedFallback.ended,undefined);
+const fallback=await(await makeWatchCreatorLive812()(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>{throw Error('history unavailable')},recent:async()=>[listing]},now)).json();assert.equal(fallback.status,'live');assert.equal(fallback.rows[0].id,'lv123456');
+const endedFallback=await(await makeWatchCreatorLive812()(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>JSON.stringify(doc([row('lv123456','123','ENDED')])),recent:async()=>[listing]},now)).json();assert.equal(endedFallback.status,'not-found');assert.equal(endedFallback.ended,undefined);
 console.log('PASS bounded fresh official listing fallback, exact provider, ended exclusion, no false offline');
 
 const art='https://files.kick.com/images/channel/55382785/banner_image/f4df90ad-a925-44f3-bf7e-58006fb971c9';

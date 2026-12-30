@@ -1,6 +1,7 @@
 // A creator's fixed page resolves the current public broadcast only. No capture,
 // media URLs, archived comment bodies or private profile records.
 import {kickNameRow720} from './kick-display-names-720.mjs';
+import {makeKeyedSnapshotGate812} from './snapshot-gate-780.mjs';
 import {nicoHistoryCounts748,kickUid748,kickProfilePicture748,kickViewerMeta748} from './viewer-meta-748.mjs';
 export function watchCreatorTarget741(path){
  const user=/^\/KANACHINTV\/watch\/user\/([1-9]\d{0,14})\/?$/.exec(path);if(user)return {p:'nico',id:'u'+user[1]};
@@ -81,16 +82,24 @@ export function nicoCreatorRecent742(pages,id,now,excluded=[]){
  }
  return rows.length?{status:'live',name:name||id,rows,partial:true,source:'ニコニコ公式 新着放送（取得範囲）'}:null;
 }
-export async function watchCreatorLive741(request,{read,cache,json,recent,clock=Date.now},now=Date.now()){
+export function makeWatchCreatorLive812(){
+ const creatorGate812=makeKeyedSnapshotGate812({maxKeys:96,maxActive:6,leaseMs:30000}),creatorPause812=new Map();
+ return async function watchCreatorLive741(request,{read,cache,json,recent,clock=Date.now},now=Date.now()){
  const u=new URL(request.url),p=u.searchParams.get('platform'),id=u.searchParams.get('id'),target=watchCreatorTarget741('/KANACHINTV/creator/'+p+'/'+id);
  if(request.method!=='GET'||!target||u.searchParams.getAll('platform').length!==1||u.searchParams.getAll('id').length!==1||[...u.searchParams.keys()].some(k=>!['platform','id'].includes(k)))return json({status:'error'},400,'no-store');
  const key=new Request(new URL('/__cache/watch-creator-741/'+p+'/'+id,u.origin));
- try{const r=await cache.match(key);if(r){const d=await r.json();if(d.p===p&&d.id===id&&now-d.checkedAt>=0&&now-d.checkedAt<25000)return json(d,200,'no-store');}}catch{}
+ const current=()=>Math.max(now,clock()),unavailable=()=>({status:'unavailable',p,id,checkedAt:current(),rows:[]}),usable=d=>d?.p===p&&d.id===id&&Number.isSafeInteger(d.checkedAt)&&current()-d.checkedAt>=0&&current()-d.checkedAt<(d.status==='unavailable'?15000:25000);
+ const d=await creatorGate812({key:key.url,usable,fallback:unavailable,refresh:async()=>{
+ try{const r=await cache.match(key);if(r){const d=await r.json();if(usable(d))return d;}}catch{}
+ if(current()<(creatorPause812.get(p)||0))return unavailable();
  let result=null;try{
   const url=p==='nico'?'https://live.nicovideo.jp/front/api/v2/user-broadcast-history?providerType='+(id[0]==='c'?'channel':'user')+'&isIncludeNonPublic=false&offset=0&limit=20&withTotalCount=true&providerId='+id.slice(1):'https://kick.com/api/v2/channels/'+encodeURIComponent(id);
   const data=JSON.parse(await read(url,{headers:{accept:'application/json',...(p==='nico'?{'X-Frontend-Id':'9'}:{})}},p==='nico'?3500000:1048576));const observedAt=clock();result=p==='nico'?nicoCreatorLive741(data,id,now,observedAt):kickCreatorLive741(data,id,now,observedAt);
- }catch{}
- if(p==='nico'&&result?.status!=='live'&&recent){try{const pages=await recent(u.origin);const current=nicoCreatorRecent742(pages,id,now,result?.ended||[]);if(current)result=current;}catch{}}
- try{if(!result)throw Error('unverified');const {ended,...publicResult}=result,d={...publicResult,p,id,checkedAt:now};try{await cache.put(key,json(d,200,'public,max-age=25'));}catch{}return json(d,200,'no-store');
- }catch{return json({status:'unavailable',p,id,checkedAt:now,rows:[]},200,'no-store');}
+ }catch(e){if(/^HTTP 429\b/.test(String(e?.message))||e?.message==='rate-limited')creatorPause812.set(p,current()+45000);}
+ if(p==='nico'&&result?.status!=='live'&&recent&&current()>=(creatorPause812.get(p)||0)){try{const pages=await recent(u.origin);const current=nicoCreatorRecent742(pages,id,now,result?.ended||[]);if(current)result=current;}catch{}}
+ let d;try{if(!result)throw Error('unverified');const {ended,...publicResult}=result;d={...publicResult,p,id,checkedAt:now};}catch{d=unavailable();}
+ try{await cache.put(key,json(d,200,'public,max-age='+(d.status==='unavailable'?15:25)));}catch{}return d;
+ }});return json(d,200,'no-store');
 }
+}
+export const watchCreatorLive741=makeWatchCreatorLive812();

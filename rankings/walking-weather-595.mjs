@@ -1,6 +1,7 @@
 // Fixed official planned-route regions only. No person location input or route tracking.
 // Public JMA forecast/AMeDAS site; source labels are intentionally different for
 // the Chuuetsu forecast, Niigata prefecture week forecast, and named stations.
+import {makeSnapshotGate780} from './snapshot-gate-780.mjs';
 export const WALK_WEATHER_SOURCES595=Object.freeze({forecast:'https://www.jma.go.jp/bosai/forecast/data/forecast/150000.json',forecastPage:'https://www.data.jma.go.jp/multi/yoho/yoho_detail.html?code=150020&lang=jp',amedas:'https://www.jma.go.jp/bosai/amedas/',latest:'https://www.jma.go.jp/bosai/amedas/data/latest_time.txt',stationTable:'https://www.jma.go.jp/bosai/amedas/const/amedastable.json'});
 const H=3600000,M=60000,DAY=24*H,END=Date.parse('2027-01-02T00:00:00+09:00');
 export const WALK_STATIONS595=Object.freeze([{area:'越後湯沢',station:'湯沢',code:'54841'},{area:'南魚沼周辺・参考',station:'十日町',code:'54676',note:'南魚沼の塩沢観測所は雨量のみ。十日町は近隣参考で南魚沼市内の気温ではありません。'},{area:'魚沼',station:'小出',code:'54616'},{area:'長岡',station:'長岡',code:'54501'}]);
@@ -37,25 +38,31 @@ async function read595(url,limit=2097152,mode='json'){
  const p=await fetch(url,{headers:{accept:mode==='text'?'text/plain':'application/json'},redirect:'manual',signal:AbortSignal.timeout(7000)});if(!p.ok||!p.body||Number(p.headers.get('content-length')||0)>limit)throw Error('weather fetch');
  const reader=p.body.getReader(),d=new TextDecoder();let n=0,out='';try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>limit){await reader.cancel();throw Error('weather size');}out+=d.decode(value,{stream:true});}}finally{reader.releaseLock();}out+=d.decode();return mode==='text'?out:JSON.parse(out);
 }
-async function collectObservation595(now){
- const latest=await read595(WALK_WEATHER_SOURCES595.latest,200,'text'),at=parseTime(latest.trim());if(!Number.isFinite(at)||at>now+5*M||now-at>6*H)return null;
+async function collectObservation595(now,read=read595){
+ const latest=await read(WALK_WEATHER_SOURCES595.latest,200,'text'),at=parseTime(latest.trim());if(!Number.isFinite(at)||at>now+5*M||now-at>6*H)return null;
  const path=new Date(at+9*H).toISOString().slice(0,19).replace(/[-:T]/g,'');
- return parseWalkObservation595(latest,await read595('https://www.jma.go.jp/bosai/amedas/data/map/'+path+'.json'),now);
+ return parseWalkObservation595(latest,await read('https://www.jma.go.jp/bosai/amedas/data/map/'+path+'.json'),now);
 }
 const response595=(d,ttl)=>new Response(JSON.stringify(d),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age='+ttl}});
-let pending595=null;
-export async function walkingWeather595(request,now=Date.now()){
+export function makeWalkingWeather812(){
+ const weatherGate812=makeSnapshotGate780({leaseMs:22000,waitSteps:[100,200,400,800,1200,1800,2500,2500]});
+ return async function walkingWeather595(request,now=Date.now(),{read=read595,cache=()=>caches.default}={}){
  if(request.method!=='GET')return new Response(null,{status:405});
  if(now>=END)return response595({status:'ended',checkedAt:now,sources:WALK_WEATHER_SOURCES595},300);
  const key=new Request(new URL('/__cache/walk-weather-595',request.url)),prevKey=new Request(new URL('/__cache/walk-weather-last595',request.url));
- try{const r=await caches.default.match(key);if(r)return r;}catch{}
- if(!pending595)pending595=(async()=>{
-  let prior=null;try{const p=await caches.default.match(prevKey);if(p)prior=await p.json();}catch{}
-  const [f,o]=await Promise.all([read595(WALK_WEATHER_SOURCES595.forecast,200000).then(d=>parseWalkForecast595(d,now)).catch(()=>null),collectObservation595(now).catch(()=>null)]);
+ const usable=d=>d&&['ok','partial','unavailable'].includes(d.status)&&Number.isSafeInteger(d.checkedAt)&&now-d.checkedAt>=0&&now-d.checkedAt<(d.status==='ok'?300000:60000);
+ const unavailable=()=>({status:'unavailable',checkedAt:now,forecast:null,observation:null,refreshSeconds:60,sources:WALK_WEATHER_SOURCES595});
+ const d=await weatherGate812({usable,fallback:()=>unavailable(),refresh:async memo=>{
+  try{const r=await cache().match(key);if(r){const d=await r.json();if(usable(d))return d;}}catch{}
+  let prior=memo;
+  try{const p=await cache().match(prevKey);if(p){const d=await p.json();if(!prior||d.checkedAt>prior.checkedAt)prior=d;}}catch{}
+  const [f,o]=await Promise.all([read(WALK_WEATHER_SOURCES595.forecast,200000).then(d=>parseWalkForecast595(d,now)).catch(()=>null),collectObservation595(now,read).catch(()=>null)]);
   const forecast=f||((now-Date.parse(prior?.forecast?.issuedAt)<=36*H)?prior.forecast:null),observation=o||((now-Date.parse(prior?.observation?.observedAt)<=6*H)?prior.observation:null);
   const forecastStale=!!forecast&&(!f||now-Date.parse(forecast.issuedAt)>18*H),observationStale=!!observation&&(!o||now-Date.parse(observation.observedAt)>30*M);
   const d={status:forecast&&observation&&!forecastStale&&!observationStale?'ok':forecast||observation?'partial':'unavailable',checkedAt:now,forecast:forecast?{...forecast,today:forecast.today?.date===dayKey(now)?forecast.today:null,days:(forecast.days||[]).filter(x=>x.date>=dayKey(now)),stale:forecastStale}:null,observation:observation?{...observation,stale:observationStale}:null,refreshSeconds:300,sources:WALK_WEATHER_SOURCES595};
-  try{if(f||o)await caches.default.put(prevKey,response595(d,21600));await caches.default.put(key,response595(d,d.status==='ok'?300:60));}catch{}return d;
- })().finally(()=>{pending595=null;});
- return response595(await pending595,60);
+  try{if(f||o)await cache().put(prevKey,response595(d,21600));await cache().put(key,response595(d,d.status==='ok'?300:60));}catch{}return d;
+ }});
+ return response595(d,60);
 }
+}
+export const walkingWeather595=makeWalkingWeather812();
