@@ -1,0 +1,42 @@
+name: Offline shared KickBans SQLite history
+on:
+  pull_request:
+    paths:
+      - 'prototypes/kickbans-shared-697/**'
+      - '.github/workflows/kickbans-shared-697.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exact immutable original updater and baseline
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/0fc86be14a14dca6a49c46258a3411f2b4992b39/live-ranking-updates/v1.4.2.json -o exact-v142.json
+          python - <<'PY'
+          import base64,hashlib,pathlib,zipfile,io
+          assert hashlib.sha256(pathlib.Path("exact-v142.json").read_bytes()).hexdigest()=="c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b"
+          b=base64.b64decode(pathlib.Path("live-ranking-updates/validation/v0.4.7.zip.b64").read_bytes())
+          assert hashlib.sha256(b).hexdigest()=="9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085"
+          zipfile.ZipFile(io.BytesIO(b)).extractall("offline-base")
+          PY
+      - name: Actual home archive and original updater proof (no live source)
+        shell: bash
+        run: |
+          node prototypes/kickbans-shared-697/build-offline.cjs exact-v142.json offline-ban.json
+          python - <<'PY'
+          import hashlib,pathlib
+          assert hashlib.sha256(pathlib.Path("offline-ban.json").read_bytes()).hexdigest()=="39e2b9e1e31c37ea119ad5a2533f06884366fe867c267784b20e3b28bd688f70"
+          PY
+          node prototypes/kickbans-shared-697/shared-test.cjs offline-base/live-ranking-server-v0.4.7 offline-ban.json
