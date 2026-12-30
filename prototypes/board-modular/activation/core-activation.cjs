@@ -1,0 +1,155 @@
+'use strict';
+// OFFLINE fixture only. No production updater, no real keys or installed data.
+const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),crypto=require('node:crypto'),{spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
+const {inspect}=require('../feeds/signed-feeds.cjs');
+const BASELINE='e5db382e6e88c5ecd6e0d4ee0ff7c9c228c3c54cead3dadc8c3c3eba596e290e',MAX=2097152;
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function dir(p){fs.mkdirSync(p,{recursive:true,mode:0o700});if(!fs.lstatSync(p).isDirectory())throw Error('unsafe fixture directory');return p}
+function file(p){try{if(!fs.lstatSync(p).isFile())throw Error('unsafe fixture file')}catch(e){if(e.code!=='ENOENT')throw e}return p}
+function exclusive(p){let d;try{d=new DatabaseSync(file(p));d.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE');return d}catch(e){try{d?.close()}catch{}throw Error('owner lock unavailable')}}
+async function portFree(port){const s=net.createServer();try{await new Promise((r,j)=>{s.once('error',j);s.listen(port,'127.0.0.1',r)});return true}catch{return false}finally{if(s.listening)await new Promise(r=>s.close(r))}}
+function tx(db,fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}
+class CoreActivationProof{
+ constructor({root,confirm,baseline,key,env}){
+  if(process.env.RANKING_OFFLINE_TEST!=='1'||env.RANKING_OFFLINE_TEST!=='1')throw Error('offline fixture only');
+  root=fs.realpathSync(root);const marker=JSON.parse(fs.readFileSync(file(path.join(root,'core-activation-fixture.json')),'utf8'));
+  if(marker.schema!==1||!/^[a-f0-9]{32}$/.test(marker.token)||confirm!=='CORE OFFLINE '+marker.token||hash(baseline)!==BASELINE)throw Error('fixture confirmation or baseline invalid');
+  this.root=root;this.data=dir(path.join(root,'core-data-fixture'));this.env={...env,RANKING_DATA_DIR:this.data,RANKING_AUTO_UPDATE:'0',RANKING_OFFLINE_TEST:'1',RANKING_BOARD_MODULAR_STAGE_TEST:'1'};
+  this.port=Number(env.RANKING_PORT);if(!Number.isInteger(this.port)||this.port<1024||this.port>65535)throw Error('fixture port');
+  this.url='http://127.0.0.1:'+this.port;this.key=crypto.createPublicKey(key);this.u=require(path.join(root,'updater.cjs'));this.store=dir(path.join(root,'.core-activation-proof'));
+  this.lease=exclusive(path.join(this.store,'owner.sqlite'));
+  try{
+   this.db=new DatabaseSync(file(path.join(this.store,'journal.sqlite')));
+   this.db.exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS releases(seq INTEGER PRIMARY KEY,version TEXT UNIQUE NOT NULL,manifest TEXT,raw BLOB NOT NULL,status TEXT NOT NULL); CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1),active INTEGER NOT NULL,previous INTEGER,floor INTEGER NOT NULL,seen INTEGER NOT NULL,pending INTEGER,phase TEXT NOT NULL,run TEXT NOT NULL,pid INTEGER); CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,at INTEGER NOT NULL,event TEXT NOT NULL);");
+   tx(this.db,()=>{this.db.prepare('INSERT OR IGNORE INTO releases VALUES(1,?,?,?,?)').run('1.4.3',null,baseline,'active');this.db.exec("INSERT OR IGNORE INTO state VALUES(1,1,NULL,1,1,NULL,'idle','idle',NULL)")});
+   this.child=null;this.expectedExit=false;this.closed=false;this.busy=false;this.cycleBusy=false;this.autoCoreRequested=env.RANKING_AUTO_UPDATE!=='0';this.timer=null;
+  }catch(e){try{this.db?.close()}catch{}this.lease.close();throw e}
+ }
+ state(){return this.db.prepare('SELECT * FROM state WHERE id=1').get()}
+ event(name){this.db.prepare('INSERT INTO events(at,event) VALUES(?,?)').run(Date.now(),name)}
+ active(){return this.release(this.state().active)}
+ release(seq){
+  const r=this.db.prepare('SELECT * FROM releases WHERE seq=?').get(seq);if(!r)throw Error('release missing');
+  const bytes=Buffer.from(r.raw);if(bytes.length>MAX)throw Error('release oversized');
+  if(seq===1){if(r.version!=='1.4.3'||hash(bytes)!==BASELINE||r.manifest!==null)throw Error('baseline changed')}
+  else{const m=JSON.parse(r.manifest);if(m.sequence!==seq||m.to!==r.version||hash(bytes)!==m.sha256||!inspect(m,'core',this.key,{floor:1,version:m.from}))throw Error('release verification failed')}
+  const files=this.u.unpack(bytes,{schema:1,channel:'stable',version:r.version,bundle:'v'+r.version+'.json',sha256:hash(bytes)});
+  return {seq,version:r.version,bytes,files};
+ }
+ verifyFiles(release){
+  const base=path.join(this.root,'.updates','v'+release.version);
+  if(!fs.lstatSync(base).isDirectory())throw Error('unsafe version directory');
+  for(const [name,source] of Object.entries(release.files)){const f=file(path.join(base,name));if(!fs.readFileSync(f).equals(Buffer.from(source)))throw Error('staged core bytes changed')}
+  return path.join(base,'server.cjs');
+ }
+ async stage(manifest,bytes){
+  if(this.closed||this.busy)throw Error('coordinator busy');this.busy=true;
+  try{
+   const s=this.state(),current=this.active();
+   if(s.phase!=='idle'||s.run!=='running'||!this.child||manifest.sequence<=s.seen||bytes.length>MAX||hash(bytes)!==manifest.sha256||!inspect(manifest,'core',this.key,{floor:s.floor,version:current.version}))throw Error('stage not authorized');
+   if(this.db.prepare('SELECT seq FROM releases WHERE version=?').get(manifest.to))throw Error('immutable version already used');
+   const m={schema:1,channel:'stable',version:manifest.to,bundle:'v'+manifest.to+'.json',sha256:manifest.sha256};
+   this.u.unpack(bytes,m);let count=0;
+   const fetcher=async target=>{count++;if(target===this.u.BASE+'manifest.json')return new Response(JSON.stringify(m));if(target===this.u.BASE+m.bundle)return new Response(bytes);throw Error('unapproved fixture path')};
+   const staged=await this.u.prepare(this.root,current.version,fetcher,this.u.testFiles);
+   if(staged!==manifest.to||count!==2||this.state().run!=='running'||!this.child)throw Error('stage invariant');
+   tx(this.db,()=>{this.db.prepare("INSERT INTO releases VALUES(?,?,?,?, 'staged')").run(manifest.sequence,manifest.to,JSON.stringify(manifest),bytes);this.db.prepare("UPDATE state SET seen=?,pending=?,phase='staged' WHERE id=1").run(manifest.sequence,manifest.sequence);this.event('staged')});
+   return {prepared:staged,active:current.version,pid:this.child.pid};
+  }finally{this.busy=false}
+ }
+ async writerFree(){
+  const folder=dir(path.join(this.data,'board-modular')),end=Date.now()+4000;
+  while(Date.now()<end){let lease;try{lease=exclusive(path.join(folder,'writer.sqlite'));lease.close();return true}catch{}await sleep(100)}
+  return false;
+ }
+ boardEnvelope(){
+  const body=JSON.stringify({action:'health',payload:{}}),time=String(Date.now()),nonce=crypto.randomUUID(),sig=crypto.createHmac('sha256','kanachin:board-relay:v1:'+this.env.BOARD_HOME_LINK_SECRET).update(time+'\n'+nonce+'\n'+body).digest('hex');
+  return {method:'POST',headers:{'connection':'close','content-type':'application/json','x-board-time':time,'x-board-nonce':nonce,'x-board-signature':sig},body,signal:AbortSignal.timeout(1500)};
+ }
+ async launch(release,{trial=false,failHealth=false,allowBoardDegraded=false}={}){
+  if(this.child||this.state().run!=='idle'||!(await portFree(this.port)))throw Error('core ownership uncertain');
+  const script=this.verifyFiles(release),requestBoard=this.env.RANKING_BOARD_ENABLED==='1';
+  const boardEnabled=requestBoard&&await this.writerFree();
+  if(requestBoard&&!boardEnabled&&!allowBoardDegraded)throw Error('board ownership not free');
+  tx(this.db,()=>{this.db.prepare("UPDATE state SET run='starting',pid=NULL WHERE id=1").run();this.event('starting:'+release.version)});
+  const env={...this.env,RANKING_BOARD_ENABLED:boardEnabled?'1':'0'};
+  if(failHealth)delete env.BOARD_TEST_MODULE_PUBLIC_KEY; // explicit fixture fault
+  const child=spawn(process.execPath,[script],{cwd:this.root,env,stdio:['ignore','ignore','ignore','ipc']});
+  this.child=child;this.expectedExit=false;let exited=false,spawnError=false,ready=false;
+  child.once('error',()=>{spawnError=true});
+  child.once('exit',()=>{exited=true;if(ready&&!this.expectedExit&&this.child===child){tx(this.db,()=>{this.db.prepare("UPDATE state SET run='quarantined' WHERE id=1").run();this.event('unexpected-exit')})}});
+  this.db.prepare('UPDATE state SET pid=? WHERE id=1').run(child.pid||null);
+  const until=Date.now()+7000;let successes=0;
+  while(!exited&&!spawnError&&Date.now()<until){
+   try{
+    const r=await fetch(this.url+'/health?summary=1',{headers:{connection:'close'},signal:AbortSignal.timeout(1500)}),j=await r.json();let ok=r.ok&&j.mode==='hybrid-v'+release.version;
+    if(ok&&boardEnabled){const br=await fetch(this.url+'/api/internal/board-v1',this.boardEnvelope()),bj=await br.json();ok=br.ok&&bj.hardThreadDeletion===true&&bj.boardModule?.state==='ready'}
+    if(ok){if(++successes>=3){ready=true;tx(this.db,()=>{this.db.prepare("UPDATE state SET run=?,pid=? WHERE id=1").run(trial?'trial':'running',child.pid);this.event('healthy:'+release.version)});return {version:release.version,pid:child.pid,boardEnabled}}}else successes=0;
+   }catch{successes=0}
+   await sleep(100);
+  }
+  return null;
+ }
+ async stopCore(){
+  const child=this.child;if(!child){if(this.state().run!=='idle')throw Error('no owned child');return;}
+  this.expectedExit=true;let exited=child.exitCode!==null||child.signalCode!==null;
+  if(!exited){let timer,deadline;const end=new Promise(r=>child.once('exit',()=>{exited=true;r()}));if(child.connected)try{child.send('ranking-shutdown',()=>{})}catch{}else child.kill();
+   try{timer=setTimeout(()=>{try{child.kill()}catch{}},3000);await Promise.race([end,new Promise(r=>{deadline=setTimeout(r,6000)})])}finally{clearTimeout(timer);clearTimeout(deadline)}
+  }
+  if(!exited){this.db.prepare("UPDATE state SET run='quarantined' WHERE id=1").run();throw Error('core exit uncertain')}
+  this.child=null;tx(this.db,()=>{this.db.prepare("UPDATE state SET run='idle',pid=NULL WHERE id=1").run();this.event('core-exit-confirmed')});
+ }
+ rejectPending(reason){
+  tx(this.db,()=>{const s=this.state();if(s.pending!==null)this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(s.pending);this.db.prepare("UPDATE state SET pending=NULL,phase='idle' WHERE id=1").run();this.event(reason)});
+ }
+ async start({failHealth=false}={}){
+  if(this.closed||this.busy||this.child||this.state().run!=='idle')throw Error('dirty or busy core journal');
+  this.busy=true;try{
+   const s=this.state();
+   if(['stopping','stopped','trial'].includes(s.phase))this.rejectPending('interrupted-confirmed-stop-rollback');
+   else if(!['idle','staged'].includes(s.phase))throw Error('uncertain transition');
+   let selected=this.active(),result=null;
+   try{result=await this.launch(selected,{allowBoardDegraded:true,failHealth})}catch(e){if(this.state().run==='quarantined')throw e}
+   if(result)return result;
+   await this.stopCore();const now=this.state();if(now.previous===null)throw Error('no verified startup rollback');
+   const previous=this.release(now.previous);result=await this.launch(previous,{allowBoardDegraded:true});if(!result){await this.stopCore();throw Error('startup rollback failed')}
+   tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(now.active);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(previous.seq);if(now.pending!==null)this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(now.pending);this.db.prepare("UPDATE state SET active=?,previous=NULL,pending=NULL,phase='idle' WHERE id=1").run(previous.seq);this.event('startup-rollback')});
+   return result;
+  }finally{this.busy=false}
+ }
+ async applyPending({failHealth=false,interruptAfterStop=false}={}){
+  if(this.closed||this.busy)throw Error('coordinator busy');const s=this.state();
+  if(s.phase!=='staged'||s.pending===null||s.run!=='running'||!this.child)throw Error('no ready staged core');
+  // Re-verify immutable signed stored package and exact staged files BEFORE stopping.
+  const current=this.active(),candidate=this.release(s.pending);this.verifyFiles(candidate);this.busy=true;
+  const at=Date.now();try{
+   tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='stopping' WHERE id=1").run();this.event('prepare-stop')});
+   await this.stopCore();tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='stopped' WHERE id=1").run();this.event('stop-confirmed')});
+   if(interruptAfterStop)throw Error('fixture interruption after confirmed stop');
+   let next=null;
+   try{tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='trial' WHERE id=1").run();this.event('trial')});next=await this.launch(candidate,{trial:true,failHealth})}catch(e){if(this.state().run==='quarantined')throw e}
+   if(next){
+    try{
+     // Selected version, previous, floor and run state commit in a single transaction.
+     tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='previous' WHERE seq=?").run(current.seq);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(candidate.seq);this.db.prepare("UPDATE state SET active=?,previous=?,floor=?,pending=NULL,phase='idle',run='running' WHERE id=1").run(candidate.seq,current.seq,candidate.seq);this.event('commit-active')});
+     return {...next,updated:true,localTransitionMs:Date.now()-at};
+    }catch(e){await this.stopCore();throw e}
+   }
+   await this.stopCore();this.rejectPending('trial-rejected');
+   const rollback=await this.launch(current,{allowBoardDegraded:true});if(!rollback){await this.stopCore();throw Error('verified rollback failed')}
+   return {...rollback,updated:false,localTransitionMs:Date.now()-at};
+  }finally{this.busy=false}
+ }
+ async cycle(feeds){
+  if(this.closed||!this.autoCoreRequested)return {state:'disabled'};
+  if(this.cycleBusy)return {state:'busy'};this.cycleBusy=true;
+  try{const feedsStatus=await feeds.tick(),s=this.state();
+   if(!this.closed&&feedsStatus.core?.state==='pending'&&feedsStatus.core.sequence===s.pending&&s.phase==='staged'&&s.run==='running')return {state:'checked',feeds:feedsStatus,activation:await this.applyPending()};
+   return {state:'checked',feeds:feedsStatus,activation:null};
+  }finally{this.cycleBusy=false}
+ }
+ startAuto(feeds){if(this.timer||!this.autoCoreRequested||this.closed)return;const check=()=>{void this.cycle(feeds).catch(()=>{})};check();this.timer=setInterval(check,30000);this.timer.unref()}
+ stopAuto(){clearInterval(this.timer);this.timer=null}
+ async close(){if(this.closed)return;if(this.busy||this.cycleBusy)throw Error('busy coordinator');this.stopAuto();this.closed=true;try{await this.stopCore()}finally{this.db.close();this.lease.close()}}
+}
+module.exports={CoreActivationProof};
