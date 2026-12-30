@@ -4,6 +4,8 @@ on:
     paths:
       - 'rankings/newsroom-quality-804.mjs'
       - 'rankings/auto-news-729.mjs'
+      - 'rankings/newsroom-preview-804.mjs'
+      - 'tests/newsroom-preview-browser-804.mjs'
       - 'tests/newsroom-quality-804.mjs'
       - '.github/workflows/newsroom-quality-804.yml'
 jobs:
@@ -15,3 +17,6 @@ jobs:
         with:
           node-version: 22
       - run: node tests/newsroom-quality-804.mjs
+      - run: npm install --prefix /tmp/newsroom804 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/newsroom804/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/newsroom804/node_modules node tests/newsroom-preview-browser-804.mjs

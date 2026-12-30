@@ -149,18 +149,23 @@ export async function wireStorage729(store,op,data={},now=Date.now()){
   });
   const work=[];
   const round=state.round+1;
+  // Alternate actual image attempts, not cron parity: a cooldown can span an
+  // even number of cycles. Fall through to the other platform if no new frame.
+  const imageCandidates=rows.filter(r=>r.permitted&&r.hasPhoto&&r.photoLatestAt>r.lastPhotoSeen);
+  const cooling=!!state.photoAt&&now-state.photoAt<8*minute;
+  const preferred=state.photoPlatform804==='nico'?'kick':'nico';
+  const imagePool=cooling?[]:(imageCandidates.some(r=>r.p===preferred)?imageCandidates.filter(r=>r.p===preferred):imageCandidates);
+  const imagePick=imagePool.sort((a,b)=>a.lastPhoto-b.lastPhoto||a.lastTry-b.lastTry||a.start-b.start||a.id.localeCompare(b.id))[0];
   for(const p of platforms){
    const pool=rows.filter(r=>r.p===p&&r.permitted).sort((a,b)=>a.lastTry-b.lastTry||Number(b.detail.significant)-Number(a.detail.significant)||a.start-b.start||a.id.localeCompare(b.id));
-   // Alternate the service receiving detailed image analysis. Preserve rotation even when a channel fails.
-   const photo=(round%2===(p==='nico'?1:0)||!rows.some(x=>x.p!==p&&x.hasPhoto))&&(!state.photoAt||now-state.photoAt>=8*minute);
-   const picked=photo?pool.filter(r=>r.hasPhoto&&r.photoLatestAt>r.lastPhotoSeen).sort((a,b)=>(old.get(key(a))?.lastPhoto||0)-(old.get(key(b))?.lastPhoto||0))[0]||pool[0]:pool[0];
+   const picked=imagePick?.p===p?imagePick:pool[0];
    if(!picked)continue;
-   const image=!!(photo&&picked.hasPhoto&&picked.photoLatestAt>picked.lastPhotoSeen);
-   if(image)state.photoAt=picked.lastPhoto=now;
+   const image=picked===imagePick;
+   if(image){state.photoAt=picked.lastPhoto=now;state.photoPlatform804=p;}
    picked.lastTry=now;
    work.push({p,id:picked.id,start:picked.start,sig:picked.sig,image,lastPhotoSeen:picked.lastPhotoSeen,titleChangedAt:picked.titleChangedAt,chat:!picked.comment});
   }
-  const evidence={at:now,photoAttempts:work.filter(w=>w.image).length,commentAttempts:work.filter(w=>w.chat).length,photoCandidates804:rows.filter(r=>r.hasPhoto&&r.photoLatestAt>r.lastPhotoSeen).length,photoCooldown804:!!state.photoAt&&now-state.photoAt<8*minute,reusedComments:rows.filter(r=>r.comment).length,photoResults:{},commentResults:{}};
+  const evidence={at:now,photoAttempts:work.filter(w=>w.image).length,commentAttempts:work.filter(w=>w.chat).length,photoCandidates804:imageCandidates.length,photoCooldown804:cooling,photoService804:imagePick?.p||null,reusedComments:rows.filter(r=>r.comment).length,photoResults:{},commentResults:{}};
   await store.put('wire729',{...state,at:now,rows,round,evidence});
   return {lease:now,work};
  }

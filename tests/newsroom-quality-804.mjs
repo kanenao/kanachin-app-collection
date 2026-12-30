@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {renderQualityPreview804} from '../rankings/newsroom-preview-804.mjs';
 import {roster729,wireStorage729,refresh729} from '../rankings/auto-news-729.mjs';
 import {commentSample804,qualityPreview804} from '../rankings/newsroom-quality-804.mjs';
 import {EDITORIAL_PAUSED803} from '../rankings/editorial-pause-803.mjs';
@@ -17,7 +18,7 @@ const hub={fetch:async(url,init)=>Response.json(await dispatch(new URL(url).path
 const rows=roster729(frames,now);
 assert.equal(rows.length,150);
 await dispatch('begin',{rows},now);
-let preview=await dispatch('quality-preview804',{},now);
+export let preview=await dispatch('quality-preview804',{},now);
 assert.deepEqual(preview.coverage,{observed:150,excluded:2,awaitingEvidence:148,article:0,paper:0,breaking:0,numericOnly:0});
 stored.delete('wire729');
 let modelCalls=0,commentReads=0;
@@ -46,3 +47,27 @@ assert.equal(numeric.articles.length,0);assert.equal(numeric.papers.length,0);as
 assert.equal(qualityPreview804([{...plain,at:t,detail:{from:now,significant:true,main:'unverified claim'}}],t).breaking.length,0);
 assert.equal(qualityPreview804([first],now+8*60000).articles.length,0);
 console.log('PASS: quality preview separate outputs, 150 observed / zero unsupported stories, exact static and aggregate evidence, duplicate cap, title/session/freshness, no raw data, gate paused');
+
+const html=renderQualityPreview804(preview);
+assert.match(html,/記事 2件｜新聞 1件｜速報 2件/);
+assert.match(html,/公式保存静止画 1枚/);
+assert.match(html,/公開コメントの匿名集計 12件/);
+assert.match(html,/非公開開発プレビュー/);
+const blank=renderQualityPreview804({at:now,mode:'offline-quality-preview',coverage:{observed:150,awaitingEvidence:150,excluded:0},articles:[{...first,heading:'Fake',body:'Fake',evidence:{}}],papers:[],breaking:[]});
+assert.match(blank,/記事 0件｜新聞 0件｜速報 0件/);
+assert.doesNotMatch(blank,/Fake/);
+const encoded=renderQualityPreview804({...preview,articles:[{...preview.articles[0],heading:'<script>alert(1)</script>'}]});
+assert.doesNotMatch(encoded,/<script>/);
+assert.match(encoded,/&lt;script&gt;/);
+assert.match(renderQualityPreview804(numeric),/速報 1件（数値速報のみ 1件）/);
+stored.delete('wire729');
+const chosen=[];
+for(let cycle=0;cycle<13;cycle++){
+ const at=now+cycle*150000;
+ const work=await dispatch('begin',{rows:rows.map(r=>({...r,at,photoLatestAt:at-1000}))},at);
+ assert.ok(work.work.filter(w=>w.image).length<=1);
+ assert.ok(work.work.filter(w=>w.chat).length<=2);
+ const image=work.work.find(w=>w.image);if(image)chosen.push(image.p);
+}
+assert.deepEqual(chosen,['nico','kick','nico','kick']);
+console.log('PASS: image platform alternation across even cooldown cycles, no increased work budget, evidence-qualified presentation, unknown/empty excluded, escaped text');

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import editorialEnabledFixture803 from './editorial-enabled-fixture-803.cjs';
 import {makeAuthorizedReport530} from '../rankings/authorized-local-material-530.mjs';
 import {publicEvidence520} from '../rankings/editorial-evidence-520.mjs';
 import {reportStore} from '../rankings/live-reporter.mjs';
 const now=Date.now(),start=now-600000,from=now-25000,to=now-1000;
 export const edition600={headline:'刻んだ野菜が並ぶまな板',flash:'まな板の上に細かく刻んだ野菜が並んだ',paper:'刻んだ野菜がまな板に並び、切る順番について説明があった',article:'まな板の上に刻んだ野菜が並んでいる。発話では野菜を切る順番を説明している',focus:'video',reaction:'cheer',checked:true};
 export const draft={schema:1,kind:'authorized-local-530',p:'nico',id:'lv123456',start,from,to,materialKind:'video-audio',claims:{video:'まな板の上に刻んだ野菜が並ぶ',audio:'野菜を切る順番を説明している'},analysis:{model:'gemma3:4b',whisper:'local-faster-whisper',frames:4,audioSeconds:24,speechSegments:2,doubleChecked:true},commentSummary:{source:'authorized-local-comments-v1',n:10,from,to,counts:{cheer:5,question:3,thanks:1}},edition600};
-const src=fs.readFileSync('rankings/v23.html','utf8').split('<script id="ranking-next-core">')[1].split('</script>')[0],render=new Function(src+';return (reports,f,p,t)=>{liveDesk={reports};return journalismItems(null,f,p,t)};')();
+const src=editorialEnabledFixture803(fs.readFileSync('rankings/v23.html','utf8')).split('<script id="ranking-next-core">')[1].split('</script>')[0],render=new Function(src+';return (reports,f,p,t)=>{liveDesk={reports};return journalismItems(null,f,p,t)};')();
 for(const patch of [{checked:false},{focus:'image'},{reaction:'thanks'},{reaction:'toString'},{paper:edition600.article},{article:'電話で野菜の注文をする'},{flash:'資料の入手先を探している'},{headline:'まな板<野菜>が並ぶ台所'},{raw:'text'}])
  assert.equal(makeAuthorizedReport530({...draft,edition600:{...edition600,...patch}},now),null);
 for(const patch of [{commentSummary:{...draft.commentSummary,from:from-1}},{commentSummary:null},{rawAudio:'x'},{analysis:{...draft.analysis,frames:3}},{claims:{audio:draft.claims.audio}}])

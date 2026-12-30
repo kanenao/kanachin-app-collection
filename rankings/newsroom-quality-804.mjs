@@ -31,7 +31,7 @@ export function qualityPreview804(rows,now){
   const chatText=c?time(c.from)+'〜'+time(c.to)+'の匿名公開コメント取得分'+c.n+'件：'+Object.entries(c.counts).map(([k,v])=>labels[k]+' '+v+'件').join('、')+'。':'';
   const detail=r.detail||{};
   const numeric=detail.significant===true&&n(detail.from,Math.max(start,r.at-10*M),r.at-M)&&typeof detail.main==='string'&&/^(?:コメント|ギフト|ニコニ広告|来場者|同時視聴者|KICKs|ギフトサブスク)が[0-9,]+(?:件|pt|人|KICKs)(?:増加|減少)$/.test(detail.main)?time(detail.from)+'〜'+time(r.at)+'に'+detail.main+'しました。':'';
-  const base={p:r.p,id:r.id,start:r.start,sig:r.sig,at:r.at,scope:'公開静止画・匿名コメント集計の範囲。映像・音声・因果関係は未確認。',evidence:{imageAt:image?.at||null,commentFrom:c?.from||null,commentTo:c?.to||null,numericFrom:numeric?detail.from:null}};
+  const base={p:r.p,id:r.id,start:r.start,sig:r.sig,at:r.at,scope:'公開静止画・匿名コメント集計の範囲。映像・音声・因果関係は未確認。',evidence:{imageAt:image?.at||null,commentFrom:c?.from||null,commentTo:c?.to||null,commentCount:c?.n||0,commentSource:c?.source||null,imageSource:image?.frameKind||null,numericFrom:numeric?detail.from:null,numericTo:numeric?r.at:null}};
   if(image||c){
     result.articles.push({...base,heading:image?'公式静止画で確認：'+scenes[image.scene]:'公開コメントの反応を集計：'+Object.keys(c.counts).map(k=>labels[k]).join('・'),body:[imageText,chatText,numeric].filter(Boolean).join('\n')});
   }else result.coverage.awaitingEvidence++;

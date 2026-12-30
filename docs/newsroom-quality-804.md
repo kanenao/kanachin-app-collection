@@ -37,6 +37,22 @@ No further public raw content was fetched or stored.
 ## Still required before any release
 No live upstream coverage or model accuracy is asserted from fixtures. Need
 review of output quality, real source availability under existing limits,
-a reviewed frontend that does not recreate metadata-only articles, a publication
+integration and review of the isolated responsive preview renderer without recreating metadata-only articles, a publication
 decision from the owner, and an independent production rollout plan. The pause
 gate must not be removed in this draft.
+
+## Offline preview second pass
+The renderer is an isolated fixture-only module, not imported by the Worker or
+existing public routes. It derives each section count from eligible distinct
+content, not from observed slots, and shows checked-at JST, evidence source/time
+and collected comment count. 1480, 390, and 320px Chromium passed with zero
+requests and zero horizontal overflow. The preview is explicitly labelled as
+synthetic / paused. It does not render actual thumbnails, comments or media.
+
+Image attempts now alternate the last actually selected platform, not cron
+round parity. Across 13 synthetic cycles at 150-second spacing (four cycles per
+8-minute cooldown), the attempted platforms alternated Nico/Kick/Nico/Kick;
+maximum one image and two comment reads per cycle remains unchanged. No attempt
+is made for a platform without a new eligible frame; other platform may use the
+existing budget. The existing image classification/anonymous count collection
+limitations and production OFF gate are unchanged.
