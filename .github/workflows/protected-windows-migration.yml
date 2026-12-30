@@ -33,10 +33,29 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          $env:TEMP=$env:RUNNER_TEMP
-          $env:TMP=$env:RUNNER_TEMP
-          node prototypes/protected-windows-migration/protected-test.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          # A GitHub-hosted D:\a temporary tree can grant broad ancestor
+          # delete/manage permissions. Keep the verifier's ancestor ACL gate
+          # intact and create only a fresh disposable fixture under an already
+          # protected system parent on the isolated hosted runner.
+          if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'hosted fixture only'}
+          $parent=[IO.Path]::GetFullPath($env:ProgramFiles)
+          if((Get-Item -LiteralPath $parent).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'unsafe fixture parent'}
+          $fixture=Join-Path $parent ('KANACHIN-Offline-Proof-'+[Guid]::NewGuid().ToString('N'))
+          if(Test-Path -LiteralPath $fixture){throw 'fixture already exists'}
+          [void](New-Item -ItemType Directory -Path $fixture -ErrorAction Stop)
+          $oldTemp=$env:TEMP;$oldTmp=$env:TMP
+          try{
+            $env:TEMP=$fixture;$env:TMP=$fixture
+            node prototypes/protected-windows-migration/protected-test.cjs
+            if($LASTEXITCODE -ne 0){throw 'protected fixture test failed'}
+          }finally{
+            $env:TEMP=$oldTemp;$env:TMP=$oldTmp
+            # Never recurse through an unknown/replaced tree. The harness
+            # removes its own generated child; remove only our empty parent.
+            $item=Get-Item -LiteralPath $fixture -ErrorAction Stop
+            if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or @(Get-ChildItem -LiteralPath $fixture -Force).Count -ne 0){throw 'fixture cleanup requires review'}
+            Remove-Item -LiteralPath $fixture -ErrorAction Stop
+          }
       - name: Exact signed scope and transaction (Linux)
         if: runner.os != 'Windows'
         run: node prototypes/protected-windows-migration/protected-test.cjs
