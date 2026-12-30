@@ -1,0 +1,10 @@
+# REVIEW TEMPLATE ONLY — not a GitHub Actions workflow.
+# Deliberately inert: no dispatch, no environment/secrets, no publishing step.
+# Proposed flow after separate approval:
+# 1 immutable exact release commit and Windows/Linux gate verified from successful run
+# 2 separate protected approval for core or board, role-specific signing environment and key
+# 3 sign canonical bytes only; never sign arbitrary unreviewed input or consume PR workflow secrets
+# 4 verify exact approved pin, digest, durable floor + seen using verify-feed-batch.cjs
+# 5 separate publish-only identity creates an atomic reviewed change at fixed paths
+# 6 verify public bytes+signature, record result, never include private input review/bootstrap documents
+# No actual secret, key, manifest, or feed is configured by this file.
