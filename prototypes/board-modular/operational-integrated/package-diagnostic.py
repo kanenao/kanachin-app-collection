@@ -3,7 +3,8 @@ from pathlib import Path
 import zipfile,hashlib,sys
 here=Path(__file__).resolve().parent
 files={
- 'migration-preflight.cmd':here.parent/'operational/migration-preflight.cmd',
+ 'migration-diagnostic.cmd':here/'migration-diagnostic.cmd',
+ 'migration-diagnostic-launch.ps1':here/'migration-diagnostic-launch.ps1',
  'migration-preflight.ps1':here.parent/'operational/migration-preflight.ps1',
  'preflight-readonly.ps1':here.parent/'bootstrap/preflight-readonly.ps1',
  'README.txt':here/'diagnostic-readme.txt'

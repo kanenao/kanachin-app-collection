@@ -51,7 +51,7 @@ jobs:
           python prototypes/board-modular/operational-integrated/package-diagnostic.py migration-diagnostic-draft.zip
           python - <<'PY2'
           import hashlib,pathlib
-          assert hashlib.sha256(pathlib.Path("migration-diagnostic-draft.zip").read_bytes()).hexdigest()=="6375e2bf49b8e46d54f21ea3d0f982ed0ed26b5075814658379b221afee09744"
+          assert hashlib.sha256(pathlib.Path("migration-diagnostic-draft.zip").read_bytes()).hexdigest()=="4b33337232a931fff41389ccb4c90a6955feca60c1545485971f1d4d1125e397"
           PY2
       - name: Actual Windows read-only CMD fixture
         if: runner.os == 'Windows'

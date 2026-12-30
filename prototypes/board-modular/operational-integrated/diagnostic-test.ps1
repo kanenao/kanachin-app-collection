@@ -3,18 +3,25 @@ $ErrorActionPreference='Stop'
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('diag693-'+[Guid]::NewGuid().ToString('N'))
 try {
  New-Item -ItemType Directory -Path $fixture | Out-Null
- foreach($name in @('supervisor.cjs','updater.cjs','start.cmd')) { Copy-Item -LiteralPath (Join-Path $Base $name) -Destination $fixture }
- Expand-Archive -LiteralPath $Zip -DestinationPath $fixture
- $names=@('supervisor.cjs','updater.cjs','start.cmd','migration-preflight.cmd','migration-preflight.ps1','preflight-readonly.ps1','README.txt')
- $before=@{}; foreach($name in $names){$before[$name]=(Get-FileHash (Join-Path $fixture $name)).Hash}
- Push-Location $fixture
- try { $capture=(& cmd.exe /d /s /c 'call migration-preflight.cmd <nul' 2>&1 | Out-String) } finally { Pop-Location }
- foreach($expected in @('supervisor.cjs_match=YES','updater.cjs_match=YES','start.cmd_match=YES','supervisor.cjs_hash=MATCH','updater.cjs_hash=MATCH','start.cmd_hash=MATCH','bootstrap_public_key=EXPECTED_FINGERPRINT_NOT_PROVISIONED','autostart_stop_proof=OPERATOR_VERIFICATION_REQUIRED','read_only_result=NOT_INSTALL_APPROVAL')) {
+ $diagnostics=Join-Path $fixture 'separate diagnostic files'; $server=Join-Path $fixture 'original server'
+ New-Item -ItemType Directory -Path $diagnostics,$server | Out-Null
+ foreach($name in @('supervisor.cjs','updater.cjs','start.cmd')) { Copy-Item -LiteralPath (Join-Path $Base $name) -Destination $server }
+ Expand-Archive -LiteralPath $Zip -DestinationPath $diagnostics
+ $names=@('supervisor.cjs','updater.cjs','start.cmd')|ForEach-Object {Join-Path $server $_}
+ $names+=@('migration-diagnostic.cmd','migration-diagnostic-launch.ps1','migration-preflight.ps1','preflight-readonly.ps1','README.txt')|ForEach-Object {Join-Path $diagnostics $_}
+ $before=@{}; foreach($name in $names){$before[$name]=(Get-FileHash $name).Hash}
+ Push-Location $diagnostics
+ try { $capture=(& cmd.exe /d /s /c ('call migration-diagnostic.cmd "'+$server+'" <nul') 2>&1 | Out-String) } finally { Pop-Location }
+ foreach($expected in @('supervisor.cjs_match=YES','updater.cjs_match=YES','start.cmd_match=YES','supervisor.cjs_hash=MATCH','updater.cjs_hash=MATCH','start.cmd_hash=MATCH','bootstrap_public_key=EXPECTED_FINGERPRINT_NOT_PROVISIONED','autostart_stop_proof=OPERATOR_VERIFICATION_REQUIRED','read_only_result=NOT_INSTALL_APPROVAL','diagnostic=FINISHED_READ_ONLY')) {
   if(-not $capture.Contains($expected)){throw "Diagnostic expected marker absent: $expected"}
  }
  if($capture.Contains($fixture)){throw 'Diagnostic unexpectedly emitted fixture path'}
- foreach($name in $names){if((Get-FileHash (Join-Path $fixture $name)).Hash -ne $before[$name]){throw 'Diagnostic modified input'}}
- $after=@(Get-ChildItem -LiteralPath $fixture -Force -File).Count
+ foreach($name in $names){if((Get-FileHash $name).Hash -ne $before[$name]){throw 'Diagnostic modified input'}}
+ $after=@(Get-ChildItem -LiteralPath $fixture -Force -File -Recurse).Count
  if($after -ne $names.Count){throw 'Diagnostic generated unexpected file'}
+ $tokens=$null;$errors=$null;[void][Management.Automation.Language.Parser]::ParseFile((Join-Path $diagnostics 'migration-diagnostic-launch.ps1'),[ref]$tokens,[ref]$errors)
+ if($errors.Count -ne 0){throw 'file selector syntax invalid'}
+ $invalid=(& powershell.exe -NoProfile -NonInteractive -File (Join-Path $diagnostics 'migration-diagnostic-launch.ps1') -Root $diagnostics 2>&1|Out-String)
+ if(-not $invalid.Contains('diagnostic=INVALID_SERVER_FOLDER')){throw 'invalid path not rejected'}
  Write-Host 'Windows one-click diagnostic ran actual original file fixture; exact hash checks, no key provision, no mutation, no path output'
 }finally{if(Test-Path -LiteralPath $fixture){Remove-Item -LiteralPath $fixture -Recurse -Force}}
