@@ -94,6 +94,7 @@ import rankingNextHtml from "./rankings/next.html";
 import rankingV23Html from "./rankings/v23.html";
 import {watchStandaloneHtml721,watchEntryRedirect729,watchStandaloneTarget721} from "./rankings/watch-721.mjs";
 import {watchHomeHtml731} from "./rankings/watch-home-731.mjs";
+import {watchCreatorTarget741,watchCreatorLive741} from "./rankings/watch-creator-741.mjs";
 import combinedRanking581 from "./rankings/combined-581.html";
 import {validKickChatPattern567,validKickChatCoverage588} from "./rankings/kick-chat-pattern-validation-567.mjs";
 import {createRankingUiVersion565,withRankingUiVersion565} from "./rankings/ranking-ui-version-565.mjs";
@@ -3381,6 +3382,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==='/rankings/kick-program-archive'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:kickArchive496,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://web.kick.com; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/api/kick-program-archive'){if(request.method!=='GET')return json({status:'error'},405);const page=Number(url.searchParams.get('page')||0),q=url.searchParams.get('q')||'';if(!Number.isSafeInteger(page)||page<0||page>2000||q.length>80)return json({status:'error'},400);try{const params=new URLSearchParams({page:String(page),q}),d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/kick-program-archive?'+params,{headers:{accept:'application/json'}},131072));if(d?.status!=='ok'||!Array.isArray(d.records)||d.records.length>60||!Number.isSafeInteger(d.total))throw Error();return json(d,200,'no-store');}catch{return json({status:'unavailable',records:[]},503,'no-store');}}
+ if(url.pathname==='/api/watch-creator-live')return watchCreatorLive741(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==='/api/nico-epg')return nicoEpg408(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==='/api/viewer-embed-status')return viewerEmbed355(request,{
   cache:caches.default,lookup:id=>publicViewerNicoSession357(id,url.origin),
@@ -3504,8 +3506,9 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(oldWatch728){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});return new Response(null,{status:302,headers:{location:oldWatch728,'cache-control':'no-store'}});}
  const platformRanking541=rankingPathPlatform541(url);
  const mainRanking=["/rankings","/rankings/","/live-ranking","/live-ranking/","/api/ranking-page"].includes(url.pathname)&&!url.search;
- if(url.pathname==="/KANACHINTV"){
-  const selection=watchStandaloneTarget721(url.search),home=!selection.invalid&&!selection.id;
+ if(url.pathname==="/KANACHINTV"||url.pathname.startsWith("/KANACHINTV/creator/")){
+  const fixed=watchCreatorTarget741(url.pathname);if(url.pathname!=="/KANACHINTV"&&!fixed)return new Response("配信者ページのURLが無効です",{status:404});
+  const selection=watchStandaloneTarget721(url.search),home=!fixed&&!selection.invalid&&!selection.id;
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://files.kick.com https://img.nicoprofile.nimg.jp https://secure-dcdn.cdn.nimg.jp https://img.cdn.nimg.jp; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,allow:'GET, HEAD'}});
   if(home)headers['content-security-policy']="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://cdn.kick.com https://content.kick.com https://img.nicoprofile.nimg.jp https://secure-dcdn.cdn.nimg.jp https://img.cdn.nimg.jp https://nicolive-img.cdn.nimg.jp https://nicolive.cdn.nimg.jp https://*.dlive.nicovideo.jp https://listing-thumbnail.live.nicovideo.jp; media-src 'none'; frame-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
