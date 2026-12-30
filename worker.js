@@ -85,6 +85,7 @@ import {publicEvidence520} from "./rankings/editorial-evidence-520.mjs";
 import { reportComments } from "./rankings/report-comments.mjs";
 import { giftAuthorRoute358, giftAuthorProfilePage359,giftAuthorProfile358 } from "./rankings/gift-authors-358.mjs";
 import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
+import { nicoViewerMeta748,kickViewerMeta748 } from "./rankings/viewer-meta-748.mjs";
 import { editorialCommentSample551, editorialCommentMemory551, safeEditorialThumb551, validateEditorialComment551 } from './rankings/editorial-references-551.mjs';
 import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
 import { refresh729, wireStorage729, source729 } from "./rankings/auto-news-729.mjs";
@@ -971,7 +972,7 @@ async function fetchNicoStatistics(endpoint,wantActivity=false,startedAt="",onPr
  }catch(e){try{ws?.close(1000,"statistics unavailable");}catch{}return {watchStage:"視聴接続: "+diagnostic(e)};}
 }
 
-function publicNicoDetail(html,id){
+function publicNicoDetail(html,id,selectedObservedAt748){
  for(const tag of String(html||"").matchAll(/<[^>]+\bid\s*=\s*(["'])embedded-data\1[^>]*>/gi)){
   const attr=tag[0].match(/\bdata-props\s*=\s*(["'])([\s\S]*?)\1/i)?.[2];if(!attr)continue;
   try{const data=JSON.parse(attr.replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"));
@@ -982,7 +983,9 @@ function publicNicoDetail(html,id){
    const posters=nicoMetaImageValues(html,id,true).map(rankingImageUrl).filter(url=>url&&!brand.has(url)&&!nicoBrandImage(url));
    const screenshotThumbnails=imageCandidates(p.screenshot?.urlSet,p.screenshot?.urls,p.screenshot,p.thumbnail?.screenshot).map(rankingImageUrl).filter(url=>url&&!brand.has(url)&&!nicoBrandImage(url));
    const programThumbnails=[...new Set([...screenshotThumbnails,...posters,...nicoProgramThumbnails(p,data),...imageCandidates(p.thumbnail?.large,p.thumbnail?.middle,p.thumbnail?.small).map(rankingImageUrl).filter(v=>v&&!brand.has(v)&&!nicoBrandImage(v))])].slice(0,12);
-   return {channelOwner:nicoChannelOwner(p,data),providerKind:nicoProviderKind(p,data),title:clean(p.title,180),publicViewer:['ON_AIR','ONAIR','LIVE','ON AIR'].includes(status)&&p.isPrivate!==true&&p.isTest!==true&&p.isFollowerOnly!==true,music:/歌枠|歌ってみた|カラオケ|歌唱|音楽|楽曲|演奏|music concert|singing|karaoke/i.test([p.title,...(Array.isArray(p.tags)?p.tags.map(t=>typeof t==='string'?t:t?.text??t?.name??''):[])].join(' ')),programThumbnails,profileUrl:nicoProfile(p),historyOwner:nicoOwnerForHistory(p),name:clean(p.supplier?.name??p.programProvider?.name,80),advertising:v.advertising,gift:v.gift,visitors:count(stats.watchCount??stats.visitorCount??stats.viewers??stats.viewCount??p.watchCount),comments:count(stats.commentCount??stats.comments??p.commentCount),startedAt:time(p.schedule?.beginTime??p.beginTime??p.beginAt??p.startTime??p.startedAt),scheduledEndAt:time(p.schedule?.endTime??p.schedule?.endAt??p.endTime??p.endAt),thumbnailUrl:images[0]||"",thumbnailCandidates:images,statisticsEndpoint:statisticsEndpoint(data,id)};
+   const detail={channelOwner:nicoChannelOwner(p,data),providerKind:nicoProviderKind(p,data),title:clean(p.title,180),publicViewer:['ON_AIR','ONAIR','LIVE','ON AIR'].includes(status)&&p.isPrivate!==true&&p.isTest!==true&&p.isFollowerOnly!==true,music:/歌枠|歌ってみた|カラオケ|歌唱|音楽|楽曲|演奏|music concert|singing|karaoke/i.test([p.title,...(Array.isArray(p.tags)?p.tags.map(t=>typeof t==='string'?t:t?.text??t?.name??''):[])].join(' ')),programThumbnails,profileUrl:nicoProfile(p),historyOwner:nicoOwnerForHistory(p),name:clean(p.supplier?.name??p.programProvider?.name,80),advertising:v.advertising,gift:v.gift,visitors:count(stats.watchCount??stats.visitorCount??stats.viewers??stats.viewCount??p.watchCount),comments:count(stats.commentCount??stats.comments??p.commentCount),startedAt:time(p.schedule?.beginTime??p.beginTime??p.beginAt??p.startTime??p.startedAt),scheduledEndAt:time(p.schedule?.endTime??p.schedule?.endAt??p.endTime??p.endAt),thumbnailUrl:images[0]||"",thumbnailCandidates:images,statisticsEndpoint:statisticsEndpoint(data,id)};
+   if(Number.isSafeInteger(selectedObservedAt748)){const meta=nicoViewerMeta748(p,data,detail,selectedObservedAt748,Date.parse(detail.startedAt));if(meta)detail.viewerMeta748=meta;}
+   return detail;
   }catch{}
  }
  return null;
@@ -3351,8 +3354,8 @@ async function publicViewerNicoSession357(id,origin){
  if(!/^lv\d{5,15}$/.test(id))return null;
  const key=new Request(new URL('/__cache/viewer-public-session-451/'+id,origin));
  try{const hit=await caches.default.match(key);if(hit){const d=await hit.json();if(d?.id===id&&Date.now()-d.checkedAt>=0&&Date.now()-d.checkedAt<30000)return d.session||null;}}catch{}
- let session=null,identity611=null;try{const detail=publicNicoDetail(await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),id),start=Date.parse(detail?.startedAt);
-  if(detail?.publicViewer&&Number.isSafeInteger(start)&&start>0&&start<=Date.now()){session={p:'nico',id,start,title:detail.title,providerKind:detail.providerKind,music:detail.music===true};const end=Date.parse(detail.scheduledEndAt);if(Number.isSafeInteger(end)&&end>start&&end-start<=7*86400000)session.scheduledEnd=end;if(detail.statisticsEndpoint)identity611={id,start,endpoint:detail.statisticsEndpoint,verifiedAt:Date.now()};}
+ let session=null,identity611=null;try{const html=await fetchBounded('https://live.nicovideo.jp/watch/'+id,{headers:{accept:'text/html'}},3500000),observedAt=Date.now(),detail=publicNicoDetail(html,id,observedAt),start=Date.parse(detail?.startedAt);
+  if(detail?.publicViewer&&Number.isSafeInteger(start)&&start>0&&start<=Date.now()){session={p:'nico',id,start,title:detail.title,providerKind:detail.providerKind,music:detail.music===true,...(detail.viewerMeta748?{viewerMeta748:detail.viewerMeta748}:{})};const end=Date.parse(detail.scheduledEndAt);if(Number.isSafeInteger(end)&&end>start&&end-start<=7*86400000)session.scheduledEnd=end;if(detail.statisticsEndpoint)identity611={id,start,endpoint:detail.statisticsEndpoint,verifiedAt:Date.now()};}
  }catch{}
  // Reuse a just-validated anonymous connection address within this request only. Do not cache it.
  try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=30'));}catch{}
@@ -3366,7 +3369,7 @@ async function publicViewerKickSession422(id,origin){
  try{const data=JSON.parse(await fetchBounded('https://kick.com/api/v2/channels/'+encodeURIComponent(id),{headers:{accept:'application/json'}},1048576)),c=data?.data&&typeof data.data==='object'&&!Array.isArray(data.data)?data.data:data;
  const live=c?.livestream,start=kickChatTime(live?.start_time??live?.created_at??live?.started_at);
  if(live&&c?.slug?.toLowerCase()===id&&live.is_live!==false&&c.is_live!==false&&Number.isSafeInteger(start)&&start>0&&start<=Date.now()){
-  const identity=kickVerifiedIdentity(data,{id,startedAt:new Date(start).toISOString()});session={p:'kick',id,start,kickIdentity603:{...identity,verifiedAt:Date.now()}};
+  const identity=kickVerifiedIdentity(data,{id,startedAt:new Date(start).toISOString()}),observedAt=Date.now(),meta=kickViewerMeta748(c,id,start,observedAt);session={p:'kick',id,start,kickIdentity603:{...identity,verifiedAt:observedAt},...(meta?{viewerMeta748:meta}:{})};
  }}catch(e){if(/^HTTP 429\b/.test(String(e?.message)))throw Error('rate-limited');}
  try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=10'));}catch{}
  return session;

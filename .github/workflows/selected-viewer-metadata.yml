@@ -1,0 +1,33 @@
+name: Selected official viewer metadata
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'rankings/viewer-meta-748.mjs'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'rankings/watch-creator-741.mjs'
+      - 'tests/viewer-meta-748.mjs'
+      - '.github/workflows/selected-viewer-metadata.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/viewer-meta-748.mjs'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'rankings/watch-creator-741.mjs'
+      - 'tests/viewer-meta-748.mjs'
+      - '.github/workflows/selected-viewer-metadata.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --check worker.js
+      - run: node tests/viewer-meta-748.mjs
+      - run: node tests/viewer-comments-353.mjs
+      - run: node tests/watch-creator-741.mjs

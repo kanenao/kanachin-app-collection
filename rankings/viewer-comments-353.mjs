@@ -1,5 +1,6 @@
 // Bounded public chat samples only; no platform posting, credentials, sender IDs,
 // media requests or persistent comment storage. Selected live session is verified.
+import {validateViewerMeta748} from './viewer-meta-748.mjs';
 const valid=(p,id)=>p==='nico'?/^lv\d{5,15}$/.test(id):p==='kick'?/^[a-z0-9_-]{1,40}$/.test(id):false;
 const response=(d,status=200,cache='no-store')=>new Response(JSON.stringify({...d,servedAt:Date.now()}),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cache,'x-content-type-options':'nosniff'}});
 const pending422=new Map();
@@ -9,7 +10,7 @@ export async function viewerComments353(request,io,now=Date.now()){
  if(!valid(p,id)||(!auto&&(!Number.isSafeInteger(start)||start<=0||start>now))||request.headers.get('sec-fetch-site')==='cross-site')return response({status:'error',rows:[]},400);
  const refreshMs=p==='kick'?3000:8000,retryMs=20000;
  const key=new Request(new URL('/__cache/viewer-comments-703/'+p+'/'+id+'/'+(auto?'auto':start),url.origin));
- try{const hit=await io.cache.match(key);if(hit){const d=await hit.json();if(d.p===p&&d.id===id&&(auto||d.start===start)&&now-d.checkedAt>=0&&now-d.checkedAt<(d.refreshMs||retryMs))return response(d);}}catch{}
+ try{const hit=await io.cache.match(key);if(hit){const d=await hit.json();if(d.p===p&&d.id===id&&(auto||d.start===start)&&now-d.checkedAt>=0&&now-d.checkedAt<(d.refreshMs||retryMs)){const viewerMeta=validateViewerMeta748(p,d.viewerMeta748,d.start,now);const {viewerMeta748,...rest}=d;return response({...rest,...(viewerMeta?{viewerMeta748:viewerMeta}:{})});}}}catch{}
  if(pending422.has(key.url)){const d=await pending422.get(key.url);return response(d,d.code===404?404:200);}
  if(pending422.size>=32)return response({status:'unavailable',p,id,start,checkedAt:now,refreshMs:retryMs,rows:[],source:'取得混雑中'});
  const work=(async()=>{let d={status:'unavailable',p,id,start,checkedAt:now,refreshMs:retryMs,rows:[],source:'公開コメント取得待ち'};
@@ -17,7 +18,7 @@ export async function viewerComments353(request,io,now=Date.now()){
   let session=auto?await io.lookup?.(id,p):null;try{if(!session)session=(await io.sessions()).find(r=>r.p===p&&r.id===id&&(auto||r.start===start));}catch{}
   if(!session&&!auto)session=await io.lookup?.(id,p);
   if(!session||session.p!==p||session.id!==id||!Number.isSafeInteger(session.start)||session.start<=0||session.start>now||(!auto&&session.start!==start))return {...d,code:404,source:'現在の公開配信を確認できません'};
-  d.start=session.start;if(p==='nico'&&Number.isSafeInteger(session.scheduledEnd)&&session.scheduledEnd>session.start&&session.scheduledEnd-session.start<=7*86400000)d.scheduledEnd=session.scheduledEnd;
+  d.start=session.start;const viewerMeta=validateViewerMeta748(p,session.viewerMeta748,session.start,Math.max(now,Date.now()));if(viewerMeta)d.viewerMeta748=viewerMeta;if(p==='nico'&&Number.isSafeInteger(session.scheduledEnd)&&session.scheduledEnd>session.start&&session.scheduledEnd-session.start<=7*86400000)d.scheduledEnd=session.scheduledEnd;
   const from=Math.max(session.start,now-90000),raw=await io.comments({...session,from,to:now});
   const sampledTo=Math.max(now,Date.now());
   if(!Array.isArray(raw))throw Error('invalid comment sample');
@@ -33,7 +34,7 @@ export async function viewerComments353(request,io,now=Date.now()){
  }catch(e){if(e?.message==='rate-limited'){d.source='配信元の取得制限中';d.refreshMs=45000;}}
  d.checkedAt=Math.max(now,Date.now());
  // Reuse this existing, verified sample; only a bounded aggregate leaves the request.
- try{io.recordEvidence?.({...d,rows:d.rows.slice(-30)});}catch{}
+ try{const {viewerMeta748,...evidence}=d;io.recordEvidence?.({...evidence,rows:d.rows.slice(-30)});}catch{}
  try{await io.cache.put(key,response(d,200,'public, max-age='+Math.ceil(d.refreshMs/1000)));}catch{}
  return d;})();pending422.set(key.url,work);
  try{const d=await work;return response(d,d.code===404?404:200);}finally{if(pending422.get(key.url)===work)pending422.delete(key.url);}
