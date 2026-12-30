@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import cp from 'node:child_process';import crypto from 'node:crypto';import {createRequire} from 'node:module';
+import {sharedChatHomeRequest770} from '../rankings/tv-shared-chat-home-edge-770.mjs';
+const require=createRequire(import.meta.url),{buildHomeTvChat770,BASE_SHA,OUT}=require('../tools/build-home-tv-chat-770.cjs'),{relaySignature770}=require('../rankings/tv-shared-chat-home-770.cjs');
+const digest=x=>crypto.createHash('sha256').update(x).digest('hex'),baseRaw=fs.readFileSync('live-ranking-updates/v1.4.2.json'),raw=fs.readFileSync(OUT),code=fs.readFileSync('rankings/tv-shared-chat-home-770.cjs','utf8');
+assert.equal(digest(baseRaw),BASE_SHA);assert.equal(digest(raw),'c9f524555acb34f7c4e061c1273c1ab608ccf86f8fc8a83255f1fcec8a6005a0');assert.equal(digest(buildHomeTvChat770(baseRaw,code)),digest(raw));assert.equal(digest(buildHomeTvChat770(baseRaw,code.replace(/\r?\n/g,'\r\n'))),digest(raw));
+const original=JSON.parse(baseRaw),next=JSON.parse(raw);assert.deepEqual(Object.keys(next.files),Object.keys(original.files));for(const k of Object.keys(original.files))if(k!=='live-stats.cjs')assert.equal(next.files[k],original.files[k].replaceAll('1.4.2','1.4.3'));
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'tv-home-integrated-')),root=path.join(tmp,'base'),data=path.join(tmp,'data'),base=path.resolve(process.env.BOARD600_ORIGINAL||'live-ranking-server-v0.4.7');
+fs.cpSync(base,root,{recursive:true,filter:p=>!p.split(path.sep).includes('.updates')});fs.mkdirSync(data,{recursive:true});const sentinel=path.join(data,'board-v1.sqlite');fs.writeFileSync(sentinel,'fixture untouched existing board');
+const u=require(path.join(root,'updater.cjs')),oldStage=u.codeDir(root,'1.4.2'),stage=u.codeDir(root,'1.4.3');for(const [bundle,bytes,folder] of [[original,baseRaw,oldStage],[next,raw,stage]]){fs.mkdirSync(folder,{recursive:true});for(const [k,v] of Object.entries(u.unpack(bytes,{version:bundle.version,sha256:digest(bytes)})))fs.writeFileSync(path.join(folder,k),v);}
+const link='cd'.repeat(32),secret='ab'.repeat(32),port=Number(process.env.TV_HOME_TEST_PORT||31583),local='http://127.0.0.1:'+port,origin='https://fixture.test',db=path.join(data,'tv-shared-chat-v1.sqlite');let app;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function start(folder,version,enabled){
+ const env={...process.env,RANKING_PORT:String(port),RANKING_OFFLINE_TEST:'1',RANKING_DATA_DIR:data,RANKING_BOARD_ENABLED:'0',RANKING_TV_CHAT_ENABLED:enabled?'1':'0',TV_CHAT_HOME_LINK_SECRET:link};delete env.KICK_CLIENT_ID;delete env.KICK_CLIENT_SECRET;delete env.BOARD_HOME_LINK_SECRET;delete env.REPORTER_HOME_LINK_SECRET;
+ app=cp.spawn(process.execPath,[path.join(folder,'server.cjs')],{cwd:folder,env,stdio:['ignore','ignore','pipe']});let error='';app.stderr.on('data',d=>error+=d);
+ for(let i=0;i<100;i++){try{const r=await fetch(local+'/health?summary=1');assert.equal((await r.json()).mode,'hybrid-v'+version);assert.equal((await fetch(local+'/api/rankings/compact')).status,200);return;}catch(e){if(app.exitCode!=null)throw Error(error||e.message);await sleep(200);}}
+ throw Error('isolated home not ready '+error);
+}
+async function stop(){if(!app)return;if(app.exitCode==null){app.kill();await new Promise(r=>app.once('close',r));}app=null;}
+const env={TV_SHARED_CHAT_ENABLED:'1',TV_CHAT_SECRET:secret,TV_CHAT_HOME_LINK_SECRET:link};
+const deps={env,adminReady:true,homeOrigin:'https://home.fixture.test',readProof:async(_,t)=>({p:t.p,id:t.id,checkedAt:Date.now(),source:'ニコニコ公式公開番組履歴',rows:[],status:'not-found',partial:false}),fetcher:(url,opt)=>{assert.equal(new URL(url).origin,'https://home.fixture.test');assert.equal(new URL(url).pathname,'/api/internal/tv-shared-chat-v1');return fetch(local+'/api/internal/board-v1'.replace('board-v1','tv-shared-chat-v1'),opt);}};
+async function call(op,method,payload,session,admin=false){const headers={'cf-connecting-ip':'192.0.2.10','sec-fetch-site':'same-origin'};if(method==='POST'){headers.origin=origin;headers['content-type']='application/json';}if(admin)headers['x-tv-chat-admin']='1';if(session){headers.cookie=session.cookie;headers['x-tv-chat-ticket']=session.ticket;}const r=await sharedChatHomeRequest770(new Request(origin+'/api/tv-shared-chat/'+op,{method,headers,...(payload?{body:JSON.stringify(payload)}:{})}),{...deps,adminAuthorized:async()=>admin});return {status:r.status,d:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};}
+async function session(id){const r=await call('session','POST',{platform:'nico',id});assert.equal(r.status,200);return {cookie:r.cookie,ticket:r.d.ticket};}
+try{
+ // Original updater executes its own strict exact candidate checks in isolation.
+ u.testFiles(stage);assert.equal(fs.existsSync(db),false);assert.equal(fs.readFileSync(sentinel,'utf8'),'fixture untouched existing board');
+ await start(stage,'1.4.3',false);assert.equal((await call('session','POST',{platform:'nico',id:'u123'})).status,503);assert.equal(fs.existsSync(db),false);await stop();
+ await start(stage,'1.4.3',true);assert.equal((await fetch(local+'/api/internal/tv-shared-chat-v1',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401);assert.equal((await call('session','POST',{platform:'nico',id:'u123'})).status,503);assert.equal(fs.existsSync(db),false);
+ assert.equal((await call('admin','POST',{action:'init',confirm:'TV_CHAT_HOME'})).status,403);assert.equal((await call('admin','POST',{action:'init',confirm:'TV_CHAT_HOME'},null,true)).status,200);assert.ok(fs.existsSync(db));
+ const a=await session('u123'),b=await session('u123');let p=await call('post','POST',{text:'fixture home public A'},a);assert.equal(p.status,200);const id=p.d.rows[0].id;assert.equal((await call('read','GET',null,b)).d.rows[0].body,'fixture home public A');assert.equal((await call('post','POST',{text:'fixture home public B'},b)).status,200);
+ assert.equal((await call('post','POST',{text:'rapid'},a)).status,429);assert.equal((await call('report','POST',{id,reason:'abuse'},b)).status,200);
+ assert.equal((await call('admin','GET')).status,403);assert.equal((await call('admin','GET',null,null,true)).d.rows.find(x=>x.id===id).reports,1);
+ assert.equal((await call('admin','POST',{action:'block',id,confirm:'BLOCK '+id},null,true)).status,200);assert.equal((await call('admin','POST',{action:'remove',id,confirm:'REMOVE '+id},null,true)).status,200);
+ assert.equal((await call('read','GET',null,a)).d.rows.length,1);
+ const at=String(Date.now()),nonce='77'.repeat(16),rawPost=JSON.stringify({action:'post',payload:{room:'nico:u999',actor:'11'.repeat(32),net:'22'.repeat(32),alias:'視聴者 01010101',body:'signed nonce fixture'}}),headers={'content-type':'application/json','x-tv-home-time':at,'x-tv-home-nonce':nonce,'x-tv-home-signature':relaySignature770(link,at,nonce,rawPost)};
+ assert.equal((await fetch(local+'/api/internal/tv-shared-chat-v1',{method:'POST',headers,body:rawPost})).status,200);assert.equal((await fetch(local+'/api/internal/tv-shared-chat-v1',{method:'POST',headers,body:rawPost})).status,409);
+ assert.equal(fs.readFileSync(sentinel,'utf8'),'fixture untouched existing board');await stop();
+ const saved=digest(fs.readFileSync(db));await start(oldStage,'1.4.2',false);assert.equal((await call('session','POST',{platform:'nico',id:'u123'})).status,503);assert.equal(digest(fs.readFileSync(db)),saved);assert.equal(fs.readFileSync(sentinel,'utf8'),'fixture untouched existing board');await stop();
+ await start(stage,'1.4.3',true);const c=await session('u123');const rows=(await call('read','GET',null,c)).d.rows;assert.equal(rows.length,1);assert.equal(rows[0].body,'fixture home public B');assert.equal(fs.readFileSync(sentinel,'utf8'),'fixture untouched existing board');
+ console.log('PASS exact original updater 12 files, isolated server HTTP, signed nonce/room, moderation, dedicated DB persistence and old version rollback');
+}finally{await stop();fs.rmSync(tmp,{recursive:true,force:true});}
