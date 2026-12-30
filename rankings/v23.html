@@ -3403,7 +3403,7 @@ let siteWatch347=null,siteWatchFrame347=null,siteWatchTimer347=null,siteWatchSta
 // Browser-only KANACHIN-style comments. Independent posts stay in this tab;
 // public source samples are read-only, bounded and never stored on the server.
 let siteWatchActive357=false,watchChatPulse357=null;
-let watchChatCount355=0,watchChat353=null,watchChatRoom353='',watchChatSession353='',watchChatSource353=[],watchChatSeen353=new Set(),watchChatRooms353=new Map(),watchChatDue353=0,watchChatRequest353=null,watchChatFlowTimers353=new Set(),watchChatLanes353=[];
+let watchChatCount355=0,watchChat353=null,watchChatRoom353='',watchChatSession353='',watchChatSource353=[],watchChatSeen353=new Set(),watchChatRooms353=new Map(),watchChatDue353=0,watchChatRequest353=null,watchChatFlowTimers353=new Set(),watchChatLanes353=[],watchChatQueue703=[],watchChatQueueTimer703=null,watchChatSkipped703=0;
 function watchChatSetup353(v){
  if(watchChat353)return;
  const box=el('section',null,'watch-chat353');box.id='watchChat353';box.setAttribute('aria-label','ランキング視聴コメント');
@@ -3412,25 +3412,25 @@ function watchChatSetup353(v){
  const flowLabel=el('label'),flow=el('input');flow.type='checkbox';flow.checked=true;flow.id='watchChatFlow353';flowLabel.append(flow,document.createTextNode(' 流れるコメント'));
  const status=el('p','配信元コメント：番組選択後すぐ取得','watch-chat-status353');status.id='watchChatStatus353';status.setAttribute('role','status');
  const tools=el('div',null,'watch-chat-tools355'),reconnect=el('button','コメント再接続','site-watch-secondary347'),source=el('a','接続確認（公式サイト） ↗','site-watch-secondary347');reconnect.type='button';reconnect.onclick=()=>{if(watchChatRequest353||document.hidden||!siteWatchActive357)return;watchChatDue353=0;void watchChatTick353(Date.now());};source.target='_blank';source.rel='noopener noreferrer';tools.append(reconnect,source);
- const list=el('ol',null,'watch-chat-list353');list.id='watchChatList353';list.setAttribute('aria-label','コメント一覧');
+ const flowStatus=el('small','流し表示：新着のみ・混雑時は一覧で確認','watch-chat-note353');flowStatus.id='watchChatFlowStatus703';const list=el('ol',null,'watch-chat-list353');list.id='watchChatList353';list.setAttribute('aria-label','コメント一覧');
  const post=el('div',null,'watch-chat-post355'),name=el('input');name.type='text';name.maxLength=32;name.placeholder='名前（任意・未入力は名無し）';name.setAttribute('aria-label','独自コメントの名前');
  const form=el('form',null,'watch-chat-form353'),input=el('input');input.type='text';input.id='watchChatInput353';input.maxLength=80;input.placeholder='コメントを入力（80文字まで）';input.setAttribute('aria-label','独自コメント本文');const submit=el('button','投稿','site-watch-primary347');submit.type='submit';form.append(input,submit);
  const options=el('div',null,'watch-post-options355'),autoLabel=el('label'),auto=el('input');auto.type='checkbox';auto.checked=true;autoLabel.append(auto,document.createTextNode(' 自動スクロール'));const count=el('span','0 / 80'),clear=el('button','自分の履歴を消去','site-watch-secondary347');clear.type='button';clear.onclick=()=>{watchChatRooms353.delete(watchChatRoom353);watchChatRender353();};input.addEventListener('input',()=>rightText354(count,input.value.length+' / 80'));options.append(autoLabel,count,clear,flowLabel);post.append(name,form,options);
  const note=el('small','独自コメントはこのタブ内のみ。配信元は閲覧専用・匿名の公開取得分。公式ユーザー名・IDや映像との完全な同期は未確認です。','watch-chat-note353');
- box.append(head,controls,status,tools,list,post,note);(v.chatColumn||v.panel).append(box);
- watchChat353={box,mode,flow,status,list,input,form,tabs,name,submit,source,count,auto};
+ box.append(head,controls,status,tools,flowStatus,list,post,note);(v.chatColumn||v.panel).append(box);
+ watchChat353={box,mode,flow,status,list,input,form,tabs,name,submit,source,count,auto,flowStatus};
  function modeState(){for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.chatMode355===mode.value));const disabled=mode.value==='source';name.disabled=input.disabled=submit.disabled=disabled;}
  mode.onchange=()=>{modeState();watchChatClearFlow353();if(mode.value==='own'){watchChatCancel603();status.textContent='配信元コメント：取得停止（独自コメント表示中）';}else{watchChatDue353=0;void watchChatTick353(Date.now());}watchChatRender353();};
  flow.onchange=()=>{if(!flow.checked)watchChatClearFlow353();};
  form.onsubmit=e=>{e.preventDefault();const s=siteWatchState347;if(!s||v.panel.hidden||mode.value==='source')return;const body=input.value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,80);if(!body)return;const room=watchChatRoom353;if(!room)return;const rows=watchChatRooms353.get(room)||[];const nick=name.value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,32)||'名無し',row={at:Date.now(),body,type:'own',nick};rows.push(row);watchChatRooms353.delete(room);watchChatRooms353.set(room,rows.slice(-50));while(watchChatRooms353.size>20)watchChatRooms353.delete(watchChatRooms353.keys().next().value);input.value='';rightText354(count,'0 / 80');watchChatRender353();watchChatFlowOne353(row);};modeState();
 }
 function watchChatRender353(){
- const c=watchChat353;if(!c)return;const own=watchChatRooms353.get(watchChatRoom353)||[],rows=[...(c.mode.value!=='own'?watchChatSource353:[]),...(c.mode.value!=='source'?own:[])].sort((a,b)=>a.at-b.at).slice(-60),sig=JSON.stringify(rows);
+ const c=watchChat353;if(!c)return;const own=watchChatRooms353.get(watchChatRoom353)||[],rows=[...(c.mode.value!=='own'?watchChatSource353:[]),...(c.mode.value!=='source'?own:[])].sort((a,b)=>a.at-b.at).slice(-120),sig=JSON.stringify(rows);
  if(siteWatch347?.obtainedValue)rightText354(siteWatch347.obtainedValue,fmt(watchChatCount355)+'件');if(c.list._sig353===sig)return;c.list._sig353=sig;const near=c.list.scrollHeight-c.list.clientHeight-c.list.scrollTop<35,draft=rightDraft354();
  const occurrences355=new Map();for(const r of rows){const k=JSON.stringify([r.type,r.at,r.body,r.nick]),i=occurrences355.get(k)||0;occurrences355.set(k,i+1);const row=rightRow354(el('li'),k+'|'+i),meta=el('small',editorialTime(r.at)+' ｜ '+(r.type==='own'?'自分・'+(r.nick||'名無し'):'配信元（匿名取得）')),body=el('span',r.body);row.dataset.kind353=r.type;row.append(meta,body);draft.append(row);}
  if(!rows.length)draft.append(el('li','コメント取得待ち・未投稿','muted'));rightCommit354(c.list,[...draft.children]);if(c.auto.checked&&(near||rows.at(-1)?.type==='own'))c.list.scrollTop=c.list.scrollHeight;
 }
-function watchChatClearFlow353(){for(const t of watchChatFlowTimers353)clearTimeout(t);watchChatFlowTimers353.clear();watchChatLanes353=[];siteWatch347?.stage.querySelector('.watch-chat-flow353')?.replaceChildren();}
+function watchChatClearFlow353(){clearTimeout(watchChatQueueTimer703);watchChatQueueTimer703=null;watchChatQueue703=[];watchChatSkipped703=0;watchChatFlowLabel703();for(const t of watchChatFlowTimers353)clearTimeout(t);watchChatFlowTimers353.clear();watchChatLanes353=[];siteWatch347?.stage.querySelector('.watch-chat-flow353')?.replaceChildren();}
 function watchChatCancel603(){const pending=watchChatRequest353;watchChatRequest353=null;pending?.abort();watchChatClearFlow353();}
 function watchChatStop353(){clearInterval(watchChatPulse357);watchChatPulse357=null;watchChatCancel603();watchChatDue353=0;}
 function watchChatSelect353(s){
@@ -3440,12 +3440,15 @@ function watchChatBegin611(){if(!siteWatchState347||!siteWatch347||siteWatch347.
 function watchChatFrame353(){
  const v=siteWatch347;if(!v)return;const flow=el('div',null,'watch-chat-flow353');flow.setAttribute('aria-hidden','true');v.stage.append(flow);watchChatBegin611();
 }
+function watchChatFlowLabel703(){if(watchChat353?.flowStatus)watchChat353.flowStatus.textContent='流し表示：新着のみ'+(watchChatQueue703.length?' ／ 待機 '+watchChatQueue703.length+'件':'')+(watchChatSkipped703?' ／ 混雑で流し省略 '+watchChatSkipped703+'件（一覧に保持した取得分を確認）':'・混雑時は一覧で確認');}
+function watchChatFlowQueue703(rows){const c=watchChat353;if(!rows.length||!c?.flow.checked||!siteWatchFrame347||!siteWatch347?.stage.querySelector('.watch-chat-flow353')||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const expires=performance.now()+20000;watchChatQueue703.push(...rows.map(row=>({row,expires})));if(watchChatQueue703.length>80){watchChatSkipped703+=watchChatQueue703.length-80;watchChatQueue703=watchChatQueue703.slice(-80);}watchChatFlowLabel703();if(watchChatQueueTimer703===null)watchChatDrain703();}
+function watchChatDrain703(){watchChatQueueTimer703=null;const c=watchChat353;if(!siteWatchActive357||!c?.flow.checked||c.mode.value==='own'||document.hidden||!siteWatchFrame347){watchChatClearFlow353();return;}const now=performance.now();while(watchChatQueue703.length&&watchChatQueue703[0].expires<=now){watchChatQueue703.shift();watchChatSkipped703++;}if(watchChatQueue703.length&&watchChatFlowOne353(watchChatQueue703[0].row))watchChatQueue703.shift();watchChatFlowLabel703();if(watchChatQueue703.length)watchChatQueueTimer703=setTimeout(watchChatDrain703,200);}
 function watchChatFlowOne353(row){
  const c=watchChat353,v=siteWatch347,flow=v?.stage.querySelector('.watch-chat-flow353');if(!c?.flow.checked||!flow||!siteWatchFrame347||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  if(c.mode.value==='source'&&row.type==='own'||c.mode.value==='own'&&row.type==='source')return;
  const width=flow.clientWidth,height=flow.clientHeight;if(width<80||height<40)return;
  const size=Math.min(36,Math.max(20,Math.round(width*.045))),count=Math.max(1,Math.min(7,Math.floor(height*.65/(size+5)))),now=performance.now();const lane=Array.from({length:count},(_,i)=>i).find(i=>(watchChatLanes353[i]||0)<=now);if(lane===undefined||flow.children.length>=12)return;
- const node=el('span',row.body,'watch-chat-moving353');node.dataset.kind353=row.type;node.style.fontSize=size+'px';node.style.top=(5+lane*(size+5))+'px';flow.append(node);node.style.setProperty('--chat-travel353',(width+node.offsetWidth+12)+'px');watchChatLanes353[lane]=now+5500;node.addEventListener('animationend',()=>node.remove(),{once:true});const timer=setTimeout(()=>{watchChatFlowTimers353.delete(timer);node.remove();},7000);watchChatFlowTimers353.add(timer);
+ const node=el('span',row.body,'watch-chat-moving353');node.dataset.kind353=row.type;node.style.fontSize=size+'px';node.style.top=(5+lane*(size+5))+'px';flow.append(node);node.style.setProperty('--chat-travel353',(width+node.offsetWidth+12)+'px');watchChatLanes353[lane]=now+5500;node.addEventListener('animationend',()=>node.remove(),{once:true});const timer=setTimeout(()=>{watchChatFlowTimers353.delete(timer);node.remove();},7000);watchChatFlowTimers353.add(timer);return true;
 }
 async function watchChatTick353(now){
  const c=watchChat353,s=siteWatchState347;
@@ -3463,13 +3466,13 @@ async function watchChatTick353(now){
   const dateHeader=Date.parse(res.headers.get('date')||''),serverNow=Number.isSafeInteger(d?.servedAt)&&d.servedAt>0?d.servedAt:Number.isSafeInteger(dateHeader)&&dateHeader>0?dateHeader+1000:Date.now();
   if(!res.ok||d?.status!=='ok'||d.p!==s.p||d.id!==s.id||!Number.isSafeInteger(d.start)||d.start<=0||d.start>serverNow||(start!=='auto'&&d.start!==Number(start))||!Number.isSafeInteger(d.checkedAt)||d.checkedAt<=0||d.checkedAt>serverNow+1000||serverNow-d.checkedAt>Math.max(30000,next+5000)||!Array.isArray(d.rows)){watchChatDue353=performance.now()+Math.max(5000,next);c.status.textContent='配信元コメント：'+(d?.source==='配信元の取得制限中'?'取得制限中':'取得待ち・未確認')+'（'+Math.ceil(next/1000)+'秒後再確認）・前回取得分を保持';return;}
   s.verifiedStart357=d.start;
-  const key=s.p+'|'+s.id+'|'+d.start;if(key!==watchChatSession353){watchChatSession353=key;watchChatClearFlow353();watchChatSource353=[];watchChatSeen353.clear();watchChatCount355=0;}
+  const key=s.p+'|'+s.id+'|'+d.start,initial=key!==watchChatSession353;if(initial){watchChatSession353=key;watchChatClearFlow353();watchChatSource353=[];watchChatSeen353.clear();watchChatCount355=0;}
   watchChatDue353=performance.now()+Math.max(1000,next-Math.max(0,serverNow-d.checkedAt));
-  const fresh=[];for(const r of d.rows.slice(0,30).sort((a,b)=>a.at-b.at)){if(!Number.isSafeInteger(r.at)||r.at<d.start||r.at>serverNow+1000||r.at>d.checkedAt+1000||serverNow-r.at>150000||typeof r.body!=='string')continue;const body=r.body.trim().slice(0,64),k=r.at+'|'+body;if(!body||watchChatSeen353.has(k))continue;watchChatSeen353.add(k);fresh.push({at:r.at,body,type:'source'});}
-  while(watchChatSeen353.size>250)watchChatSeen353.delete(watchChatSeen353.values().next().value);
-  watchChatCount355+=fresh.length;watchChatSource353=[...watchChatSource353,...fresh].slice(-50);
-  const latest=watchChatSource353.at(-1),age=latest?Math.max(0,Math.floor((serverNow-latest.at)/1000)):null,empty=d.rows.length===0?' ／ 公開サンプル0件（未取得や無新着の可能性）':'',lag=age!==null&&age>30?' ／ 最新取得は約'+age+'秒前（無新着または配信元の遅延）':'';c.status.textContent=(s.p==='kick'?'Kick公開コメント（視聴中の1番組）：':'配信元コメント：')+'新着 '+fresh.length+'件 ／ 取得 '+editorialTime(d.checkedAt)+(latest?' ／ 最新コメント '+editorialTime(latest.at):'')+empty+lag+'（約'+Math.ceil(next/1000)+'秒確認・公開取得分のみ／全件・映像同期ではない）';watchChatRender353();
-  fresh.forEach((r,i)=>{const timer=setTimeout(()=>{watchChatFlowTimers353.delete(timer);if(watchChatSession353===key)watchChatFlowOne353(r);},i*180);watchChatFlowTimers353.add(timer);});
+  const fresh=[];for(const r of d.rows.slice(-60).sort((a,b)=>a.at-b.at)){if(!Number.isSafeInteger(r.at)||r.at<d.start||r.at>serverNow+1000||r.at>d.checkedAt+1000||serverNow-r.at>150000||typeof r.body!=='string')continue;const body=r.body.trim().slice(0,64),k=r.at+'|'+body;if(!body||watchChatSeen353.has(k))continue;watchChatSeen353.add(k);fresh.push({at:r.at,body,type:'source'});}
+  while(watchChatSeen353.size>600)watchChatSeen353.delete(watchChatSeen353.values().next().value);
+  watchChatCount355+=fresh.length;watchChatSource353=[...watchChatSource353,...fresh].sort((a,b)=>a.at-b.at).slice(-120);
+  const latest=watchChatSource353.at(-1),age=latest?Math.max(0,Math.floor((serverNow-latest.at)/1000)):null,empty=d.rows.length===0?' ／ 公開サンプル0件（未取得や無新着の可能性）':'',lag=age!==null&&age>30?' ／ 最新取得は約'+age+'秒前（無新着または配信元の遅延）':'';c.status.textContent=(s.p==='kick'?'Kick公開コメント（視聴中の1番組）：':'配信元コメント：')+(initial?'初回取得 ':'新着 ')+fresh.length+'件 ／ 取得 '+editorialTime(d.checkedAt)+(latest?' ／ 最新コメント '+editorialTime(latest.at):'')+empty+lag+'（約'+Math.ceil(next/1000)+'秒確認・公開取得分のみ／全件・映像同期ではない）';watchChatRender353();
+  if(!initial)watchChatFlowQueue703(fresh);
  }catch{if(watchChatRequest353===ctrl&&siteWatchState347===s){watchChatDue353=performance.now()+20000;c.status.textContent='配信元コメント：未取得・20秒後に再確認（前回取得分を保持）';}}
  finally{clearTimeout(timer);if(watchChatRequest353===ctrl)watchChatRequest353=null;}
 }
