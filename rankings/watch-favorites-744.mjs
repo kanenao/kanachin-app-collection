@@ -1,0 +1,51 @@
+// Shared ranking favorites keys only. All data stays in the same-origin browser.
+// The selected service's already-observed live listing is the sole LIVE evidence.
+export function watchFavoriteKeys744(raw){
+ if(!Array.isArray(raw))return [];
+ const valid=k=>typeof k==='string'&&(/^(?:nico-user|nico-channel)\|[1-9]\d{0,14}$/.test(k)||/^nico\|lv\d{5,15}$/.test(k)||/^kick\|[a-z0-9_-]{1,40}$/.test(k)&&!['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'].includes(k.slice(5)));
+ return [...new Set(raw.slice(0,500).filter(valid))].slice(0,300);
+}
+export function watchFavoriteIdentity744(r){
+ if(!r||!['nico','kick'].includes(r.p))return null;
+ const id=v=>/^[1-9]\d{0,14}$/.test(String(v??''))?String(v):'';
+ if(r.p==='kick'){
+  if(watchFavoriteKeys744(['kick|'+r.id]).length!==1||r.verified===false)return null;
+  return {key:'kick|'+r.id,kickId:id(r.kickOfficialId)};
+ }
+ if(!/^lv\d{5,15}$/.test(r.id||''))return null;
+ const rawUser=String(r.userId??''),rawChannel=String(r.channelId??''),directory=String(r.channel??''),profile=String(r.profileId??'');
+ if(r.kind==='user'){
+  const u=id(rawUser||directory);if(!u||rawChannel||directory&&directory!==u||profile&&profile!==u)return null;
+  return {key:'nico-user|'+u,kickId:''};
+ }
+ if(['official','channel'].includes(r.kind)){
+  const c=id(rawChannel.replace(/^ch/,'')||/^ch([1-9]\d{0,14})$/.exec(directory)?.[1]);if(!c||rawUser||directory&&directory!=='ch'+c||profile&&profile!==c&&profile!=='ch'+c)return null;
+  return {key:'nico-channel|'+c,kickId:''};
+ }
+ return null;
+}
+export function watchFavoriteMeta744(raw,keys){
+ const out={};if(!raw||Array.isArray(raw)||typeof raw!=='object')return out;
+ for(const k of keys){if(!Object.hasOwn(raw,k))continue;const x=raw[k];if(!x||typeof x!=='object')continue;
+  const name=typeof x.name==='string'?x.name.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,100):'',kickId=k.startsWith('kick|')&&/^[1-9]\d{0,14}$/.test(String(x.kickId??''))?String(x.kickId):'';
+  if(name||kickId)out[k]={name,kickId};
+ }return out;
+}
+export function watchFavoriteStatus744(key,rows,meta,now){
+ const live=[],seen=new Set();let mismatch=false;
+ for(const r of rows){
+  const ident=watchFavoriteIdentity744(r),legacy=r.p==='nico'?'nico|'+r.id:null;
+  if(ident?.key!==key&&legacy!==key)continue;
+  if(key.startsWith('kick|')&&meta?.kickId&&ident?.kickId!==meta.kickId){mismatch=true;continue;}
+  if(!Number.isFinite(r.start)||r.start<=0||r.start>now||seen.has(r.id))continue;
+  seen.add(r.id);live.push(r);
+ }
+ live.sort((a,b)=>b.start-a.start||a.id.localeCompare(b.id));return {live,mismatch};
+}
+export function watchFavoriteHref744(key){
+ if(watchFavoriteKeys744([key]).length!==1)return null;
+ const [p,id]=key.split('|');
+ if(p==='kick')return '/KANACHINTV/creator/kick/'+id;
+ if(p==='nico-user'||p==='nico-channel')return '/KANACHINTV/creator/nico/'+(p==='nico-user'?'u':'c')+id;
+ return '/KANACHINTV?platform=nico&id='+id;
+}
