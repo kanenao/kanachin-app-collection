@@ -83,6 +83,7 @@ function Read-Protected([string]$Path,[int]$Max){
 }
 function Digest([byte[]]$Bytes){$sha=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}}
 $streams=New-Object 'System.Collections.Generic.List[System.IO.FileStream]'
+$phase='protected-inputs'
 try{
  $rootPath=Lock-Tree $Root;$reviewPath=Lock-Tree $ReviewFolder
  $rootHandle=[ReadinessHandle]::Open($rootPath,$true);$handles.Add($rootHandle)
@@ -94,17 +95,20 @@ try{
  $selected=([Text.Encoding]::UTF8.GetString($active))|ConvertFrom-Json
  if($selected.version -notmatch '^\d{1,4}\.\d{1,4}\.\d{1,4}$'){throw 'invalid active selection'}
  $observed.active=[string]$selected.version;$observed.activeDigest=Digest $active
+ $phase='protected-runtime'
  $node=[IO.Path]::GetFullPath($NodePath);$null=Lock-Tree ([IO.Path]::GetDirectoryName($node))
  $verifier=Join-Path $PSScriptRoot 'verify-readiness.cjs';$null=Lock-Tree $PSScriptRoot
  $observed.nodeDigest=Digest (Read-Protected $node 268435456)
  $observed.verifierDigest=Digest (Read-Protected $verifier 262144)
  if($observed.nodeDigest -cne $NodeSha256 -or $observed.verifierDigest -cne $VerifierSha256){throw 'independently pinned verifier runtime mismatch'}
+ $phase='protected-records'
  $record=[ordered]@{observed=$observed;pins=[ordered]@{review=$ReviewFingerprint;bootstrap=$BootstrapFingerprint;core=$CoreFingerprint;board=$BoardFingerprint};keys=[ordered]@{};documents=[ordered]@{};packageHashes=[ordered]@{}}
- foreach($n in @('review','bootstrap','core','board')){$record.keys[$n]=[Text.Encoding]::UTF8.GetString((Read-Protected (Join-Path $reviewPath ($n+'-public.pem')) 4096))}
- foreach($n in @('review','bootstrap','release')){$record.documents[$n]=[Text.Encoding]::UTF8.GetString((Read-Protected (Join-Path $reviewPath ($n+'.json')) 262144))}
- foreach($pair in @(@('packageDigest','installer-package.bin'),@('coreDigest','core-bundle.json'),@('boardDigest','board-module.cjs'),@('adapterDigest','public-async-adapter.cjs'),@('legacyDigest','public-legacy.cjs'))){$record.packageHashes[$pair[0]]=Digest (Read-Protected (Join-Path $reviewPath $pair[1]) 33554432)}
+ foreach($n in @('review','bootstrap','core','board')){$record['keys'][$n]=[Text.Encoding]::UTF8.GetString((Read-Protected (Join-Path $reviewPath ($n+'-public.pem')) 4096))}
+ foreach($n in @('review','bootstrap','release')){$record['documents'][$n]=[Text.Encoding]::UTF8.GetString((Read-Protected (Join-Path $reviewPath ($n+'.json')) 262144))}
+ foreach($pair in @(@('packageDigest','installer-package.bin'),@('coreDigest','core-bundle.json'),@('boardDigest','board-module.cjs'),@('adapterDigest','public-async-adapter.cjs'),@('legacyDigest','public-legacy.cjs'))){$record['packageHashes'][$pair[0]]=Digest (Read-Protected (Join-Path $reviewPath $pair[1]) 33554432)}
  # Prevent inherited Node preload flags from running unrelated code. This process
  # is only an independently pinned hash/signature checker, not a candidate loader.
+ $phase='signature-check'
  $oldOptions=$env:NODE_OPTIONS;$oldPath=$env:NODE_PATH
  try{
   Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue;Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
@@ -114,5 +118,5 @@ try{
  Write-Output 'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL'
 }catch{
  # No private file hashes, actual paths, process arguments or keys in output.
- Write-Error 'Read-only preparation rejected; leave the running server untouched.' -ErrorAction Continue;exit 1
+ Write-Error ('Read-only preparation rejected at '+$phase+'; leave the running server untouched.') -ErrorAction Continue;exit 1
 }finally{foreach($s in $streams){$s.Dispose()};foreach($h in $handles){$h.Dispose()}}
