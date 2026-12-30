@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const b=require('../bootstrap/bootstrap.cjs'),{POLICY,integratedCanonical,verifiedIntegratedProfile,profileNames}=require('../compatibility/contract.cjs');
 const OLD_SUP='cb3d5710ebe0a52c977b236c3ce455c7e2057805fc17227c6fe990002db3b1eb',OLD_UP='a6f363e13f1e0c760b8efe3729158fa95c5ce593bde10ecdd92a4140e2b97290',OLD_CMD='d5126f9571da3049de599df91e06003f86bd79eef28d1ae534b043bc6f0da14e',OLD_BUNDLE='c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b',GATED='75dfe6bc39011d97629548c7ab83d6b27741e16c9fc781deb385376bebbe5dae';
 const names={oldBundle:'old.json',gatedBundle:'gated.json',launcher:'launcher.cjs',coordinator:'activation/core-activation.cjs',feeds:'feeds/signed-feeds.cjs',guard:'staged/supervisor-guard.cjs',coreKey:'core-public.pem',boardKey:'board-public.pem',runtimeConfig:'operational/runtime-config.cjs',runtimeController:'operational/runtime-controller.cjs',status:'operational/service-status.cjs',feedConfig:'operational/feed-config.json',compatibility:'compatibility/contract.cjs'};
-const extraNames={inputReview:'compatibility/input-review.json',inputReviewKey:'compatibility/input-review-public.pem',fixtureEngine:'compatibility/fixture-engine.cjs',publicLegacy:'compatibility/public-legacy.cjs'};
+const extraNames={inputReview:'compatibility/input-review.json',inputReviewKey:'compatibility/input-review-public.pem',publicAdapter:'compatibility/public-async-adapter.cjs',publicLegacy:'compatibility/public-legacy.cjs'};
 const selected=m=>Object.fromEntries(profileNames(m).map(k=>[k,names[k]||extraNames[k]]));
 const canonical=integratedCanonical;
 function verify(m,items,key){
@@ -33,7 +33,7 @@ async function install({root,confirm,manifest,items,key,env,failTrial=false,inte
   // Existing exact legacy pointer must already identify the approved rollback.
   const profile=verifiedIntegratedProfile({root,manifest,key,reviewFingerprint,items});
   for(const [k,f] of Object.entries(selected(manifest))){const dest=path.join(dir,f);ensure(path.dirname(dest));b.atomic(dest,items[k])}
-  const publicPath=path.join(dir,extraNames.publicLegacy),u=profile.abi==='sync4'?require(path.join(root,'updater.cjs')):require(path.join(dir,extraNames.fixtureEngine))(require(publicPath),publicPath);
+  const publicPath=path.join(dir,extraNames.publicLegacy),u=profile.abi==='sync4'?require(path.join(root,'updater.cjs')):require(path.join(dir,extraNames.publicAdapter))(require(publicPath),publicPath,items.coreKey);
   if(u.readState(root)!==profile.legacyActive)throw Error('legacy active does not match signed scope');
   b.stageBundle(root,'1.4.2',items.oldBundle,u);
   b.stageBundle(root,'1.4.3',items.gatedBundle,u);
