@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'prototypes/board-modular/compatibility/**'
+      - 'prototypes/board-modular/activation/**'
+      - 'prototypes/board-modular/feeds/**'
+      - 'prototypes/board-modular/operational/**'
+      - 'prototypes/board-modular/operational-integrated/**'
       - '.github/workflows/updater-abi-compatibility.yml'
   workflow_dispatch:
 permissions:
@@ -37,6 +41,7 @@ jobs:
         shell: bash
         run: |
           node prototypes/board-modular/compatibility/contract-test.cjs abi-offline-base/live-ranking-server-v0.4.7
+          node prototypes/board-modular/compatibility/feed-contract-test.cjs
       - name: Keep existing actual-core trial, signed companion, drain and rollback gate intact
         shell: bash
         run: |
