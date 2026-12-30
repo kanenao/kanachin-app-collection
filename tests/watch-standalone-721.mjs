@@ -21,5 +21,8 @@ assert.equal(entry(url('/KANACHINTV?platform=kick&id=nogi20110821')),null);
 assert.equal(entry(url('/rankings/kick-walking-2026')),null);
 const raw=fs.readFileSync('rankings/v23.html','utf8'),html=build(raw);
 assert.ok(html.length<150000);assert.match(html,/LIVE視聴専用ページ/);assert.match(html,/watchChatTick353/);assert.match(html,/slice\(-60\)/);assert.match(html,/slice\(-120\)/);assert.match(html,/siteWatchCheckEligibility355/);assert.match(html,/watchStandaloneTarget721/);assert.match(html,/● KANACHIN TV/);assert.match(html,/<b>▶ KANACHINTV<\/b>/);assert.match(html,/<title>KANACHINTV｜LIVE視聴専用ページ<\/title>/);assert.doesNotMatch(html,/kickWalkingTop418|AI総合ランキング|● サイト内 LIVE 視聴|streamlink/);
-const shared=raw.split('/* WATCH_SHARED_JS_BEGIN_721 */')[1].split('/* WATCH_SHARED_JS_END_721 */')[0];assert.ok(html.includes(shared));new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.throws(()=>build(raw.replace('/* WATCH_SHARED_JS_BEGIN_721 */','removed')));
+const shared=raw.split('/* WATCH_SHARED_JS_BEGIN_721 */')[1].split('/* WATCH_SHARED_JS_END_721 */')[0];const oldHook="if(typeof standaloneWatch721!=='undefined'&&standaloneWatch721&&res.ok)watchViewerAccept748(d,serverNow,false);";
+const stateHook="if(typeof standaloneWatch721!=='undefined'&&standaloneWatch721&&res.ok){if(watchProgramStateAccept774(d,serverNow))return;watchViewerAccept748(d,serverNow,false);}";
+// The standalone-only state adapter may wrap precisely one selected-session hook; all other shared player/chat bytes must remain identical.
+assert.equal(shared.split(oldHook).length,2);assert.ok(html.includes(shared.replace(oldHook,stateHook)));assert.equal(html.split(stateHook).length,2);new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.throws(()=>build(raw.replace('/* WATCH_SHARED_JS_BEGIN_721 */','removed')));
 console.log('PASS exact shared standalone source, URL validation, no ranking/AI runtime or additional player/comment implementation');
