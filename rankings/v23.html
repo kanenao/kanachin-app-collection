@@ -3462,7 +3462,7 @@ async function watchChatTick353(now){
  try{
   const res=await fetch('/api/viewer-comments?'+new URLSearchParams({platform:s.p,id:s.id,start}),{cache:'no-store',signal:ctrl.signal});const d=await res.json();
   if(watchChatRequest353!==ctrl||!siteWatchActive357||siteWatch347?.panel.hidden||document.hidden||c.mode.value==='own'||siteWatchState347!==s)return;
-  if(res.status===404){s.autoChat422=true;watchChatDue353=performance.now()+10000;c.status.textContent='公開放送を確認できません（終了・未取得の可能性、10秒後再確認）・前回取得分を保持';return;}
+  if(res.status===404){s.autoChat422=true;watchChatDue353=performance.now()+10000;c.status.textContent=typeof standaloneWatch721!=='undefined'&&standaloneWatch721?'公開放送を確認できません（終了・未取得の可能性、10秒後再確認）・前回取得分を保持':'配信状態を再確認中（10秒後）・前回取得分を保持';return;}
   const next=Math.max(interval,Math.min(60000,Number(d?.refreshMs)||(d?.status==='ok'?interval:20000)));
   // Freshness and comment timestamps share the selected API edge clock. A Windows
   // clock correction must not discard every valid comment or stall polling.
@@ -3500,7 +3500,7 @@ function siteWatchOfficialPopup451(s){const urls=siteWatchUrls347(s?.p,s?.id);if
  if(s.p!=='nico'||siteWatchState347!==s||!siteWatch347)return;
  // This is a top-level official view, never an iframe. Stop our existing
  // external player only, leaving selected-program comment polling intact.
- siteWatchClosePlayer611();const v=siteWatch347,box=el('div',null,'watch-restricted357'),fallback=el('a','公式小窓を別タブで開く ↗','site-watch-primary347');fallback.id='nicoOfficialPopupFallback684';fallback.href=url;fallback.target='_blank';fallback.rel='noopener noreferrer';box.append(el('strong','ニコニコ公式小窓（別ウィンドウ）'),el('p','公式ページを別窓で開く操作を行いました。開かない場合は下のリンクをご利用ください。'),fallback,el('p','コメント取得は、このページを表示している間は継続します。音量・画質・ログインは公式ページで操作してください。'));v.stage.replaceChildren(box);v.status.textContent='公式小窓への切替・選局コメント継続';v.availability.hidden=true;v.start.disabled=false;v.start.textContent='サイト内公式プレイヤーを再確認';watchChatBegin611();
+ siteWatchClosePlayer611();const v=siteWatch347,box=el('div',null,'watch-restricted357'),fallback=el('a','公式小窓を別タブで開く ↗','site-watch-primary347');fallback.id='nicoOfficialPopupFallback684';fallback.href=url;fallback.target='_blank';fallback.rel='noopener noreferrer';box.append(el('strong','ニコニコ公式小窓（別ウィンドウ）'),el('p','公式ページを別窓で開く操作を行いました。開かない場合は下のリンクをご利用ください。'),fallback,el('p','ランキング側のコメント取得は、このページを表示している間は継続します。音量・画質・ログインは公式ページで操作してください。'));v.stage.replaceChildren(box);v.status.textContent='公式小窓への切替・選局コメント継続';v.availability.hidden=true;v.start.disabled=false;v.start.textContent='サイト内公式プレイヤーを再確認';watchChatBegin611();
 }
 function siteWatchPanel347(){
  if(siteWatch347)return siteWatch347;const main=document.querySelector('.wrap>main'),wrap=main?.parentElement;if(!wrap)return null;
@@ -3559,7 +3559,7 @@ function siteWatchStart347(){
 function siteWatchOfficialFallback451(s,frame,status,reason){
  if(siteWatchState347!==s||frame&&siteWatchFrame347!==frame)return;
  clearTimeout(siteWatchTimer347);frame?.remove();siteWatchFrame347=null;const v=siteWatch347;watchChatClearFlow353();
- const fallback=el('div',null,'watch-restricted357'),official=el('a','▶ 公式視聴ページを開く ↗','site-watch-primary347'),popup=el('button',s.p==='nico'?'公式小窓（別窓）・コメント継続 ↗':'公式別窓・コメント継続','site-watch-secondary347');popup.type='button';popup.onclick=()=>siteWatchOfficialPopup451(s);official.href=s.urls.official;official.target='_blank';official.rel='noopener noreferrer';fallback.append(el('strong',s.p==='nico'?'ニコニコ公式視聴ページで再生':'Kick公式視聴ページで再生'),el('p',reason),official,popup,el('p','この視聴ページの公開コメントは引き続き取得します。'));v.stage.replaceChildren(fallback);v.status.textContent=status;v.start.disabled=false;v.start.textContent='公式プレイヤー再確認';
+ const fallback=el('div',null,'watch-restricted357'),official=el('a','▶ 公式視聴ページを開く ↗','site-watch-primary347'),popup=el('button',s.p==='nico'?'公式小窓（別窓）・コメント継続 ↗':'公式別窓・コメント継続','site-watch-secondary347');popup.type='button';popup.onclick=()=>siteWatchOfficialPopup451(s);official.href=s.urls.official;official.target='_blank';official.rel='noopener noreferrer';fallback.append(el('strong',s.p==='nico'?'ニコニコ公式視聴ページで再生':'Kick公式視聴ページで再生'),el('p',reason),official,popup,el('p','ランキングの公開コメントは引き続き取得します。'));v.stage.replaceChildren(fallback);v.status.textContent=status;v.start.disabled=false;v.start.textContent='公式プレイヤー再確認';
 }
 function siteWatchUnknown422(s,frame){siteWatchOfficialFallback451(s,frame,'外部視聴未確認・公式サイトへ','公式プレイヤーの接続を確認できません。');}
 function siteWatchMountFrame422(s,iframe){
