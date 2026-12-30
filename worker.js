@@ -97,6 +97,7 @@ import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
 import rankingV23Html from "./rankings/v23.html";
 import {watchStandaloneHtml721,watchEntryRedirect729,watchStandaloneTarget721} from "./rankings/watch-721.mjs";
+import {watchPresenceRoute786,watchPresenceInternal786,createWatchPresence786,watchPresenceHtml786} from "./rankings/watch-presence-786.mjs";
 import {watchHomeHtml731} from "./rankings/watch-home-731.mjs";
 import {watchMultiHtml785} from "./rankings/watch-multi-785.mjs";
 import {watchCreatorTarget741,watchCreatorLive741} from "./rankings/watch-creator-741.mjs";
@@ -3412,6 +3413,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   if(env.NEWSROOM_PAUSED==="1")return new Response(null,{status:503});
   try{return await source729(request,env,deskHub(ctx),wireComments729);}catch{return new Response(null,{status:503});}
  }
+ if(url.pathname==='/api/watch-presence')return watchPresenceRoute786(request,ctx);
  if(url.pathname==='/api/viewer-comments')return viewerComments353(request,{
   cache:caches.default,recordEvidence:d=>recordViewerEditorial551(ctx,d),lookup:(id,p)=>p==='kick'?publicViewerKickSession422(id,url.origin,true):publicViewerNicoSession357(id,url.origin,true),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
@@ -3465,7 +3467,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/kick-raid-commands'){if(request.method!=='GET')return json({status:'error',rows:[]},405,'no-store');const slug=url.searchParams.get('slug'),cursor=url.searchParams.get('before');if(slug!==null&&!/^[a-z0-9_-]{1,40}$/.test(slug)||cursor!==null&&(!cursor.startsWith(slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':')||!/^\d{13}:[a-f0-9]{64}$/.test(cursor.slice((slug===null?'kick-command-319:':'kick-command-channel-319:'+slug+':').length))))return json({status:'error',rows:[]},400,'no-store');return await relayHomeArchive308(request,'kick-raid-commands')||json({status:'unavailable',rows:[]},503,'no-store');}
 
  if(url.pathname==='/api/creator-official-history')return creatorOfficialRoute292(request,ctx);
- if(url.pathname==='/KANACHINTV/kick-walking-2026'||url.pathname==='/KANACHINTV/kick-walking-2026/'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});try{const body=walkingTvCache753??(walkingTvCache753=walkingTvHtml753(walkingPage439));return new Response(request.method==='HEAD'?null:body,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://files.kick.com/images/user/; frame-src https://player.kick.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}catch{return Response.redirect(new URL('/rankings/kick-walking-2026',url),302);}}
+ if(url.pathname==='/KANACHINTV/kick-walking-2026'||url.pathname==='/KANACHINTV/kick-walking-2026/'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});try{const body=walkingTvCache753??(walkingTvCache753=watchPresenceHtml786(walkingTvHtml753(walkingPage439)));return new Response(request.method==='HEAD'?null:body,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://files.kick.com/images/user/; frame-src https://player.kick.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}catch{return Response.redirect(new URL('/rankings/kick-walking-2026',url),302);}}
  if(url.pathname==='/rankings/kick-walking-2026'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:walkingPage439,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https://kickers.tokyo https://cyberjapandata.gsi.go.jp https://www.google.com/maps/d/thumbnail https://files.kick.com/images/user/; frame-src https://www.google.com https://player.kick.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/api/kick-walking-weather')return walkingWeather595(request);
  if(url.pathname==='/api/national-weather')return nationalWeather634(request);
@@ -3529,7 +3531,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/KANACHINTV/multi'||url.pathname==='/KANACHINTV/multi/'){
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,allow:'GET, HEAD'}});
-  return new Response(request.method==='HEAD'?null:watchMultiHtml785(),{headers});
+  return new Response(request.method==='HEAD'?null:watchPresenceHtml786(watchMultiHtml785()),{headers});
  }
  if(url.pathname==="/KANACHINTV"||url.pathname.startsWith("/KANACHINTV/creator/")||url.pathname.startsWith("/KANACHINTV/watch/user/")){
   const fixed=watchCreatorTarget741(url.pathname);if(url.pathname!=="/KANACHINTV"&&!fixed)return new Response("配信者ページのURLが無効です",{status:404});
@@ -3537,7 +3539,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://files.kick.com https://web.kick.com https://img.nicoprofile.nimg.jp https://secure-dcdn.cdn.nimg.jp https://img.cdn.nimg.jp https://nicolive.cdn.nimg.jp https://*.dlive.nicovideo.jp; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,allow:'GET, HEAD'}});
   if(home)headers['content-security-policy']="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://cdn.kick.com https://content.kick.com https://img.nicoprofile.nimg.jp https://secure-dcdn.cdn.nimg.jp https://img.cdn.nimg.jp https://nicolive-img.cdn.nimg.jp https://nicolive.cdn.nimg.jp https://*.dlive.nicovideo.jp https://listing-thumbnail.live.nicovideo.jp; media-src 'none'; frame-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
-  try{const page=home?watchHomeHtml731():watchStandaloneHtml721(rankingV23Html);return new Response(request.method==='HEAD'?null:page,{headers});}
+  try{const page=watchPresenceHtml786(home?watchHomeHtml731():watchStandaloneHtml721(rankingV23Html));return new Response(request.method==='HEAD'?null:page,{headers});}
   catch{return new Response(request.method==='HEAD'?null:'<!doctype html><html lang="ja"><meta charset="utf-8"><title>視聴ページ準備中</title><p>視聴専用ページを準備しています。</p><a href="/rankings/next">ランキングへ戻る</a>',{status:503,headers});}
  }
  if(url.pathname==="/rankings/next"||url.pathname==="/rankings/next.html"||platformRanking541||mainRanking){if(!["GET","HEAD"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:legacyNotice622(url.searchParams.get("lite")==="1"&&!platformRanking541?rankingAudienceHtml(rankingNextHtml,await rankingAnalyticsEnv(env),"next"):withRankingUiVersion565(rankingEntryHtml541(rankingAudienceHtml(festivalPage448(rankingV23Html,festivalFeed416(kouhakuSetlist404),"ranking"),await rankingAnalyticsEnv(env),"next"),url),await rankingUiVersion565()),{mode:"new",url}),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.kickbans.app wss://api.p2pquake.net; img-src 'self' https:; media-src 'self'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; form-action 'none'"}});}
@@ -3909,6 +3911,7 @@ export class RankingLiveHub extends DurableObject{
  }
  async fetch(request){
   const internal=new URL(request.url);
+  if(internal.hostname==='internal'&&internal.pathname==='/watch-presence-786')return watchPresenceInternal786(request,this.watchPresence786??(this.watchPresence786=createWatchPresence786()));
   if(internal.hostname==='internal'&&internal.pathname==='/festival-poll-432'&&request.method==='GET'){
    if(!this.festivalMode432){this.festivalMode432=true;await this.ctx.storage.put('festival432-mode',true);}
    const prior=await this.ctx.storage.get('festival432-state')||initialPoll430(),now=Date.now();if(now>=FESTIVAL_START416&&now<FESTIVAL_END416+60000&&!this.festivalBusy432&&now-(prior.lastAttempt||0)>=(prior.status==='unavailable'&&prior.errorStage==='制限・休止'?60000:20000)){await this.ctx.storage.setAlarm(now+20000);this.ctx.waitUntil(this.festivalTick432());}return Response.json(prior);
