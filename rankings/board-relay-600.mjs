@@ -84,10 +84,24 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
     let authorized=false;try{authorized=await adminAuthorized(request)===true}catch{}if(!authorized)return bad(403,'管理者ID投稿は管理者ログインが必要です');
     payload.verifiedAdminPost=true;delete payload.posterId;payload.name='';
    }
+   if((action==='new'||action==='reply')&&!payload.verifiedAdminPost){
+    // Only this edge receives the secret. Split on the first delimiter, and forward a
+    // domain-separated derived display value; never forward, log or persist the secret.
+    if(v.name!=null&&typeof v.name!=='string')return bad(400,'名前の形式が不正です');
+    const rawName=v.name??'',delimiter=rawName.search(/[#＃]/u),display=(delimiter<0?rawName:rawName.slice(0,delimiter)).normalize('NFKC').trim();
+    if(/[◆◇◈◊⬥⬦♦♢]/u.test(display))return bad(400,'識別記号を名前に直接入力できません');
+    if([...display].length>40)return bad(400,'名前は40文字以内です');
+    payload.name=display;
+    if(delimiter>=0){
+     const pass=rawName.slice(delimiter+1);
+     if([...pass].length<8||[...pass].length>64||!pass.trim()||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(pass))return bad(400,'トリップの合言葉は8〜64文字で入力してください');
+     payload.tripToken=(await sign(secret,'board-tripcode-v1:',pass)).slice(0,16);
+    }
+   }
   }
  }else return bad(405,'操作が不正です');
  try{
-  if(require1000||payload.verifiedAdminPost===true||action==='admin'&&['remove-thread','restore-thread','hard-delete-thread','delete-individual-post','thread-posts'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');if(payload.verifiedAdminPost===true&&info.verifiedAdminPosting!==true)return bad(503,'管理者ID投稿は自宅更新待ちです');if(action==='admin'&&payload.action==='hard-delete-thread'&&info.hardThreadDeletion!==true)return bad(503,'完全削除機能は自宅更新待ちです');if(action==='admin'&&['delete-individual-post','thread-posts'].includes(payload.action)&&info.adminPostModeration!==true)return bad(503,'個別レス管理は自宅更新待ちです');}
+  if(require1000||payload.verifiedAdminPost===true||payload.tripToken!=null||action==='admin'&&['remove-thread','restore-thread','hard-delete-thread','delete-individual-post','thread-posts'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');if(payload.verifiedAdminPost===true&&info.verifiedAdminPosting!==true)return bad(503,'管理者ID投稿は自宅更新待ちです');if(action==='admin'&&payload.action==='hard-delete-thread'&&info.hardThreadDeletion!==true)return bad(503,'完全削除機能は自宅更新待ちです');if(action==='admin'&&['delete-individual-post','thread-posts'].includes(payload.action)&&info.adminPostModeration!==true)return bad(503,'個別レス管理は自宅更新待ちです');if(payload.tripToken!=null&&info.tripcode!==true)return bad(503,'トリップ機能は自宅更新待ちです');}
   return await relay({homeOrigin,secret,fetcher,now},action,payload)
  }catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
 }
