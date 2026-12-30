@@ -1,0 +1,25 @@
+name: KANACHINTV paced selected comment flow
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/watch-721.mjs'
+      - 'tests/watch-flow-792.mjs'
+      - 'tests/watch-comment-layout-725.mjs'
+      - '.github/workflows/watch-flow-792.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 && npx playwright install chromium --with-deps
+      - run: node tests/watch-standalone-721.mjs
+      - run: node tests/watch-flow-792.mjs
+      - run: node tests/watch-comment-layout-725.mjs

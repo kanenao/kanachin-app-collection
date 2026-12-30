@@ -30,21 +30,20 @@ try{for(const [width,height] of [[1399,757],[1480,620],[390,844],[320,568]]){for
    const moving=page.locator('.watch-chat-moving353[data-kind353="own"]').first();await moving.waitFor({state:'attached'});
    const typography=await moving.evaluate(n=>{const flow=n.parentElement,c=getComputedStyle(n),source=n.cloneNode(true);source.dataset.kind353='source';flow.append(source);const sourceColor=getComputedStyle(source).color;source.remove();return {size:parseFloat(c.fontSize),expected:Math.min(40,Math.max(20,Math.round(flow.clientWidth*.05))),weight:c.fontWeight,color:c.color,sourceColor,stroke:parseFloat(c.webkitTextStrokeWidth),strokeColor:c.webkitTextStrokeColor,spacing:c.letterSpacing,shadow:c.textShadow,text:n.textContent};});
    assert.equal(typography.size,typography.expected);assert.equal(typography.weight,'800');assert.equal(typography.color,'rgb(255, 255, 255)');assert.equal(typography.sourceColor,'rgb(255, 255, 255)');assert.ok(Math.abs(typography.stroke-typography.size*.035)<.1);assert.equal(typography.strokeColor,'rgb(23, 23, 23)');assert.ok(['normal','0px'].includes(typography.spacing));assert.notEqual(typography.shadow,'none');assert.equal(typography.text,'独自テスト');console.log('KANACHINTV outlined white text',width,typography.size,'px');
-   assert.equal(await moving.evaluate(n=>getComputedStyle(n).animationDuration),'4.5s');
-   // Exercise dense short/long comments on the same stage. Every occupied
-   // lane is kept separate; a short comment can reuse a lane before exit, but
-   // a faster long one cannot cross the previous comment's trailing edge.
+   const speed=await moving.evaluate(n=>({actual:parseFloat(n.style.getPropertyValue('--chat-travel353'))/(parseFloat(getComputedStyle(n).animationDuration)*1000),expected:Math.max(.095,Math.min(.235,n.parentElement.clientWidth/6000))}));assert.ok(Math.abs(speed.actual-speed.expected)<.0002,JSON.stringify(speed));
+   // Exercise dense short/long comments on the same stage. All lengths use
+   // the same pixel speed, so a lane can be reused only after the tail/gap.
    const burst=await page.evaluate(()=>{
     watchChatClearFlow353();const flow=document.querySelector('.watch-chat-flow353');
-    const size=Math.min(40,Math.max(20,Math.round(flow.clientWidth*.05))),pitch=Math.ceil(size*1.1)+5,count=Math.max(1,Math.min(14,Math.floor((flow.clientHeight-10)/pitch)));
+    const size=Math.min(40,Math.max(20,Math.round(flow.clientWidth*.05))),pitch=Math.ceil(size*1.1)+5,reserve=Math.max(28,Math.min(74,Math.ceil(flow.clientHeight*.15))),count=Math.max(1,Math.min(14,Math.floor((flow.clientHeight-reserve-10)/pitch))),gap=Math.max(16,Math.ceil(size*.65));
     const row={type:'own',body:'テスト',at:Date.now()};
     for(let i=0;i<count;i++)if(!watchChatFlowOne353(row))throw Error('free lane not used '+i);
-    const tops=[...flow.children].map(n=>parseFloat(n.style.top));return {count,tops,bottom:tops.at(-1)+size*1.1,height:flow.clientHeight,full:!watchChatFlowOne353(row)};
+    const tops=[...flow.children].map(n=>parseFloat(n.style.top));return {count,tops,bottom:tops.at(-1)+size*1.1,height:flow.clientHeight,reserve,wait:Math.ceil(Math.max(...watchChatLanes353.map(x=>(x.width+gap)/x.velocity)))+100,full:!watchChatFlowOne353(row)};
    });
-   assert.equal(new Set(burst.tops).size,burst.count);assert.ok(burst.bottom<=burst.height);assert.ok(burst.full);
-   await page.clock.runFor(1200);
-   const reuse=await page.evaluate(()=>{const flow=document.querySelector('.watch-chat-flow353'),n=flow.children.length;const blocked=!watchChatFlowOne353({type:'own',body:'長いコメント'.repeat(12)});const short=watchChatFlowOne353({type:'own',body:'あ'});return {blocked,short,added:flow.children.length-n};});
-   assert.ok(reuse.blocked&&reuse.short&&reuse.added===1,JSON.stringify(reuse));
+   assert.equal(new Set(burst.tops).size,burst.count);assert.ok(burst.bottom<=burst.height-burst.reserve);assert.ok(burst.full);
+   await page.clock.runFor(burst.wait);
+   const reuse=await page.evaluate(()=>{const flow=document.querySelector('.watch-chat-flow353'),n=flow.children.length;const long=!!watchChatFlowOne353({type:'own',body:'長いコメント'.repeat(12)});const short=!!watchChatFlowOne353({type:'own',body:'あ'});const added=[...flow.children].slice(n),velocity=added.map(x=>parseFloat(x.style.getPropertyValue('--chat-travel353'))/(parseFloat(getComputedStyle(x).animationDuration)*1000));return {long,short,added:added.length,velocity,tops:added.map(x=>x.style.top)};});
+   assert.ok(reuse.long&&reuse.added===Math.min(2,burst.count),JSON.stringify(reuse));if(burst.count>1){assert.ok(reuse.short);assert.equal(new Set(reuse.tops).size,2);assert.ok(Math.abs(reuse.velocity[0]-reuse.velocity[1])<.0002,JSON.stringify(reuse));}
    await page.locator('#watchChatFlow353').uncheck();assert.equal(await page.locator('.watch-chat-moving353').count(),0);await page.locator('#watchChatFlow353').check();
 
   }assert.ok(polled.every(x=>x==='fixture_kick'));assert.deepEqual(errors,[]);
