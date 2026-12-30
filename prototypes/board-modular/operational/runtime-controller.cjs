@@ -6,7 +6,7 @@ const status=require('./service-status.cjs');
 class OperationalRuntimeProof {
  constructor({coordinator,feeds,readBoardStatus,data}){
   if(process.env.RANKING_OFFLINE_TEST!=='1'||!coordinator||!feeds||typeof readBoardStatus!=='function')throw Error('offline runtime fixture only');
-  this.c=coordinator;this.feeds=feeds;this.readBoardStatus=readBoardStatus;this.data=data;this.timer=null;this.busy=false;this.stopped=false;
+  this.c=coordinator;this.feeds=feeds;this.readBoardStatus=readBoardStatus;this.data=data;this.timer=null;this.firstTimer=null;this.busy=false;this.stopped=false;
  }
  async publish(override=null){
   let core,board;try{core=this.c.statusState()}catch{core={state:'unknown'}}
@@ -21,7 +21,7 @@ class OperationalRuntimeProof {
   catch(e){try{await this.publish()}catch{}throw e}
   finally{this.busy=false}
  }
- start(){if(this.timer||this.stopped)return;const cycle=()=>{void this.tick().catch(()=>{})};cycle();this.timer=setInterval(cycle,30000);this.timer.unref()}
- async stop(){this.stopped=true;clearInterval(this.timer);this.timer=null;const until=Date.now()+30000;while(this.busy&&Date.now()<until)await new Promise(r=>setTimeout(r,50));if(this.busy)throw Error('runtime cycle still busy')}
+ start(){if(this.timer||this.firstTimer||this.stopped)return;const cycle=()=>{void this.tick().catch(()=>{})};cycle();const repeat=()=>{this.timer=setInterval(cycle,30000);this.timer.unref()};if(this.feeds.compatPolicy){this.firstTimer=setTimeout(()=>{this.firstTimer=null;if(!this.stopped){cycle();repeat()}},this.feeds.compatPolicy.coreFirstDelayMs);this.firstTimer.unref()}else repeat()}
+ async stop(){this.stopped=true;clearInterval(this.timer);clearTimeout(this.firstTimer);this.timer=null;this.firstTimer=null;const until=Date.now()+30000;while(this.busy&&Date.now()<until)await new Promise(r=>setTimeout(r,50));if(this.busy)throw Error('runtime cycle still busy')}
 }
 module.exports={OperationalRuntimeProof};
