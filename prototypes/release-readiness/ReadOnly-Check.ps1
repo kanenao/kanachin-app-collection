@@ -109,15 +109,38 @@ try{
  # Prevent inherited Node preload flags from running unrelated code. This process
  # is only an independently pinned hash/signature checker, not a candidate loader.
  $phase='signature-check'
- $oldOptions=$env:NODE_OPTIONS;$oldPath=$env:NODE_PATH
+ # Do not use PowerShell's native command pipeline: Windows PowerShell 5.1
+ # can transcode native stdin. Send one exact UTF-8 JSON document directly to
+ # the already pinned Node executable and verifier, without BOM or temp file.
+ $json=ConvertTo-Json -InputObject $record -Depth 8 -Compress
+ $utf8=[Text.UTF8Encoding]::new($false,$true)
+ $wire=$utf8.GetBytes($json)
+ if($wire.Length -lt 1 -or $wire.Length -gt 1048576){throw 'signed preparation rejected'}
+ $psi=[Diagnostics.ProcessStartInfo]::new()
+ $psi.FileName=$node;$psi.Arguments='-- "'+$verifier+'"'
+ $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true
+ $psi.RedirectStandardInput=$true;$psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
+ $psi.StandardOutputEncoding=$utf8;$psi.StandardErrorEncoding=$utf8
+ $psi.EnvironmentVariables.Remove('NODE_OPTIONS');$psi.EnvironmentVariables.Remove('NODE_PATH')
+ $proc=[Diagnostics.Process]::new();$proc.StartInfo=$psi;$started=$false
  try{
-  Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue;Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
   $phase='verifier-start'
-  $out=$record|ConvertTo-Json -Depth 8 -Compress| & $node $verifier
+  if(-not $proc.Start()){throw 'signed preparation rejected'};$started=$true
+  $outTask=$proc.StandardOutput.ReadToEndAsync();$errTask=$proc.StandardError.ReadToEndAsync()
+  $phase='verifier-input'
+  $stdin=$proc.StandardInput.BaseStream
+  try{$stdin.Write($wire,0,$wire.Length);$stdin.Flush()}finally{$stdin.Close()}
   $phase='verifier-response'
-  if($LASTEXITCODE -ne 0){$phase='verifier-exit-'+[string]$LASTEXITCODE;throw 'signed preparation rejected'}
-  if(($out -join '') -cne 'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL'){throw 'signed preparation rejected'}
- }finally{$env:NODE_OPTIONS=$oldOptions;$env:NODE_PATH=$oldPath}
+  if(-not $proc.WaitForExit(30000)){throw 'signed preparation rejected'}
+  if($proc.ExitCode -ne 0){$phase='verifier-exit-'+[string]$proc.ExitCode;throw 'signed preparation rejected'}
+  if(-not $outTask.Wait(1000) -or -not $errTask.Wait(1000)){throw 'signed preparation rejected'}
+  # Only the fixed ASCII success marker and its one trailing line ending.
+  if($outTask.Result -cnotmatch '\\AREADONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL(?:\\r?\\n)\\z' -or $errTask.Result.Length -ne 0){throw 'signed preparation rejected'}
+ }finally{
+  # Stop only the exact read-only verifier child we just started on timeout.
+  if($started){try{if(-not $proc.HasExited){$proc.Kill();[void]$proc.WaitForExit(1000)}}catch{}}
+  try{$proc.Dispose()}catch{}
+ }
  Write-Output 'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL'
 }catch{
  # No private file hashes, actual paths, process arguments or keys in output.
