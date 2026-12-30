@@ -4,6 +4,7 @@ param([string]$Root='')
 $ErrorActionPreference='Stop'
 # Process-only policy is allowed only when no Windows group policy applies.
 try {
+ Import-Module ([IO.Path]::Combine($PSHOME,'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1')) -ErrorAction Stop
  if((Get-ExecutionPolicy -Scope MachinePolicy) -ne 'Undefined' -or (Get-ExecutionPolicy -Scope UserPolicy) -ne 'Undefined'){Write-Output 'diagnostic=MANAGED_POLICY_BLOCKED; no changes made';exit 3}
 } catch {Write-Output 'diagnostic=POLICY_CHECK_FAILED; no changes made';exit 3}
 try {
