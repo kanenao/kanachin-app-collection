@@ -1,4 +1,4 @@
-name: Favorite ranking entry 751
+name: KANACHINTV favorites direct entry 752
 on:
   pull_request:
     paths:
@@ -16,5 +16,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-audit --no-fund --no-save playwright@1.56.1 && npx playwright install chromium --with-deps
+      - run: npm install --no-audit --no-fund --no-save playwright@1.56.1 esbuild@0.25.0 && npx playwright install chromium --with-deps
       - run: node tests/ranking-favorites-751.mjs
