@@ -17,7 +17,7 @@ function request(action,payload={}){const body=JSON.stringify({action,payload}),
 async function raw(req){const r=await fetch(url+'/api/internal/board-v1',{...req,signal:AbortSignal.timeout(10000)});return {status:r.status,data:await r.json()}}
 async function call(a,p){const x=await raw(request(a,p));assert.equal(x.status,200,JSON.stringify(x.data));return x.data}
 async function health(version){const r=await fetch(url+'/health?summary=1',{headers:{connection:'close'},signal:AbortSignal.timeout(10000)});assert.equal(r.status,200);assert.equal((await r.json()).mode,'hybrid-v'+version)}
-async function boardSeq(n,open=true){const end=Date.now()+12000;while(Date.now()<end){try{const r=await call('health');if(r.boardModule?.sequence===n&&r.boardModule.state==='ready'&&r.boardModule.externalBoardOpen===open)return r.boardModule.testChildPid}catch{}await sleep(100)}throw Error('board gate/sequence timeout')}
+async function boardSeq(n,open=true){const end=Date.now()+12000;while(Date.now()<end){try{const r=await call('health');if(r.boardModule?.sequence===n&&r.boardModule.state==='ready'&&r.boardModule.externalBoardOpen===open&&(n===1||r.tripcode===true&&r.adminPostModeration===true))return r.boardModule.testChildPid}catch{}await sleep(100)}throw Error('board gate/sequence timeout')}
 async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p}
 (async()=>{
  try{
