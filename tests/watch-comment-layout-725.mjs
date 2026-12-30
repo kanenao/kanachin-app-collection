@@ -1,0 +1,30 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {chromium} from 'playwright';import {watchStandaloneHtml721} from '../rankings/watch-721.mjs';
+const ranking=fs.readFileSync('rankings/v23.html','utf8'),standalone=watchStandaloneHtml721(ranking),now=Date.now(),start=now-600000;
+const kick={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:'fixture_kick',name:'Fixture',title:'通常配信',live:true,startedAt:new Date(start).toISOString(),viewerBroadcasterId288:123,viewers:23,viewerObservedAt287:now,viewerObservationVerified287:true}]},nico={...kick,entries:[]};
+const browser=await chromium.launch({headless:true});
+try{for(const [width,height] of [[1399,757],[1480,620],[390,844],[320,568]]){for(const mode of ['standalone','legacy']){
+ const page=await browser.newPage({viewport:{width,height}});let batch=0,polled=[],errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(now)});
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='fixture.test'&&u.pathname==='/rankings/watch')return r.fulfill({contentType:'text/html',body:standalone});
+ if(u.hostname==='fixture.test'&&u.pathname==='/rankings/next')return r.fulfill({contentType:'text/html',body:ranking});
+ if(u.hostname==='player.kick.com')return r.fulfill({contentType:'text/html',body:'<title>公式映像なしテスト</title>'});
+ if(u.pathname==='/api/home-ranking-data'){const p=u.searchParams.get('lite');return r.fulfill({json:{status:'ok',frames:p?{[p]:p==='nico'?nico:kick}:{nico,kick}}});}
+ if(u.pathname==='/api/viewer-comments'){assert.equal(r.request().method(),'GET');assert.equal(u.searchParams.get('platform'),'kick');assert.equal(u.searchParams.get('id'),'fixture_kick');polled.push('fixture_kick');const n=batch++,at=now+n*3000;return r.fulfill({json:{status:'ok',p:'kick',id:'fixture_kick',start,checkedAt:at,servedAt:at,refreshMs:3000,rows:Array.from({length:60},(_,i)=>({at:at-800+i,body:'長文'+n+'-'+i+' '+('あいうえおABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(3))}))}});}
+ if(r.request().resourceType()==='image'||r.request().resourceType()==='media')return r.abort();return r.fulfill({json:{status:'unavailable',rows:[]}});
+ });
+ try{
+  const path=mode==='standalone'?'/rankings/watch?platform=kick&id=fixture_kick':'/rankings/next?watchOnly=1&watchPlatform=kick&watchId=fixture_kick';await page.goto('https://fixture.test'+path);await page.locator('#siteWatchFrame347').waitFor();await page.waitForFunction(()=>document.querySelectorAll('#watchChatList353 li[data-kind353=source]').length===60);
+  await page.clock.fastForward(4100);await page.waitForFunction(()=>document.querySelectorAll('#watchChatList353 li[data-kind353=source]').length===120);
+  const g=await page.evaluate(()=>{
+   const list=document.querySelector('#watchChatList353'),chat=document.querySelector('#watchChat353'),post=chat.querySelector('.watch-chat-post355'),name=post.querySelector(':scope>input'),form=post.querySelector('form'),input=form.querySelector('input'),button=form.querySelector('button'),opts=post.querySelector('.watch-post-options355'),note=chat.lastElementChild,stage=document.querySelector('.site-watch-stage347'),flow=stage.querySelector('.watch-chat-flow353'),c=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height}};return {list:c(list),post:c(post),name:c(name),form:c(form),input:c(input),button:c(button),opts:c(opts),note:c(note),stage:c(stage),overflow:getComputedStyle(list).overflowY,overflowX:getComputedStyle(list).overflowX,padding:getComputedStyle(list).paddingTop,rows:list.children.length,scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,flowPosition:getComputedStyle(flow).position,flowPointer:getComputedStyle(flow).pointerEvents,formDisplay:getComputedStyle(form).display,moving:stage.querySelector('.watch-chat-moving353')?getComputedStyle(stage.querySelector('.watch-chat-moving353')).animationName:null,bodyWidth:document.documentElement.scrollWidth,window:innerWidth}
+  });
+  assert.equal(g.overflow,'auto',JSON.stringify(g));assert.equal(g.overflowX,'hidden');assert.equal(g.padding,'0px');assert.ok(g.scrollHeight>g.clientHeight+100);assert.equal(g.rows,120);
+  assert.ok(g.list.bottom<=g.post.top+1&&g.name.bottom<=g.form.top+1&&g.form.bottom<=g.opts.top+1&&g.post.bottom<=g.note.top+1,JSON.stringify(g));
+  assert.ok(g.input.right<=g.button.left+1&&g.button.right<=g.post.right+1,JSON.stringify(g));assert.equal(g.formDisplay,'flex');
+  assert.equal(g.flowPosition,'absolute');assert.equal(g.flowPointer,'none');if(g.moving)assert.equal(g.moving,'watchChatMove353');assert.ok(Math.abs(g.stage.width/g.stage.height-16/9)<.04,JSON.stringify(g.stage));assert.ok(g.bodyWidth<=g.window+1,JSON.stringify(g));
+  // Preserve manual scrolling, then auto-follow only when requested.
+  const list=page.locator('#watchChatList353'),auto=page.getByLabel('自動スクロール',{exact:true});await auto.uncheck();await list.evaluate(x=>x.scrollTop=210);const manualBefore=await list.evaluate(x=>x.scrollTop);await page.clock.fastForward(4100);await list.getByText(/長文2-59/).waitFor({state:'attached'});const manual=await list.evaluate(x=>({top:x.scrollTop,bottom:x.scrollHeight-x.clientHeight}));assert.ok(Math.abs(manual.top-manualBefore)<30&&manual.top<manual.bottom-50,JSON.stringify(manual));
+  await auto.check();await list.evaluate(x=>x.scrollTop=x.scrollHeight);await page.clock.fastForward(4100);await list.getByText(/長文3-59/).waitFor({state:'attached'});assert.ok(await list.evaluate(x=>x.scrollHeight-x.clientHeight-x.scrollTop<5));
+  await page.locator('#watchChatInput353').fill('独自テスト');await page.getByRole('button',{name:'投稿',exact:true}).click();assert.ok(await list.locator('[data-kind353=own]').count());assert.ok(polled.every(x=>x==='fixture_kick'));assert.deepEqual(errors,[]);
+  console.log('PASS comment geometry/120/independent scroll/manual/auto/overlay',mode,width,height,'list',Math.round(g.list.height),'post',Math.round(g.post.height),'overflow',g.overflow);
+ }finally{await page.close();}
+ }}finally{await browser.close();}
