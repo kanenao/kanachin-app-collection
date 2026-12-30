@@ -1,0 +1,25 @@
+name: Offline reviewed exact-input contract
+on:
+  pull_request:
+    paths:
+      - 'prototypes/board-modular/compatibility/reviewed-input-contract.cjs'
+      - 'prototypes/board-modular/compatibility/reviewed-input-contract-test.cjs'
+      - '.github/workflows/reviewed-input-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reviewed-input:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Independent ephemeral signatures, exact inert inputs and fail-closed async contract
+        run: node prototypes/board-modular/compatibility/reviewed-input-contract-test.cjs
