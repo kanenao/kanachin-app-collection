@@ -40,6 +40,9 @@ jobs:
           node prototypes/board-modular/trial-gate/build-trial-gate.cjs derived-board-offline-test.json gated-board-offline-test.json
           node prototypes/board-modular/operational/build-operational.cjs gated-board-offline-test.json operational-board-offline-test.json
           node prototypes/board-modular/staged/validate-stage.cjs operational-offline-base/live-ranking-server-v0.4.7 operational-board-offline-test.json
+      - name: Existing external trial gate and rollback proof
+        shell: bash
+        run: node prototypes/board-modular/trial-gate/trial-gate-test.cjs operational-offline-base/live-ranking-server-v0.4.7 gated-board-offline-test.json exact-board-142-test.json exact-board-143-test.json
       - name: Fetch exact reviewed module source bytes
         shell: bash
         run: |
