@@ -22,18 +22,18 @@ for(const [object,key,value] of [['observed','supervisor',hash('board')],['obser
 }
 if(process.platform==='win32'){
  assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
- const temp=fs.mkdtempSync(path.join(process.env.ProgramFiles,'KANACHIN-Readiness-Fixture-'));
+ const temp=fs.mkdtempSync(path.join(process.env.ProgramFiles,'protected-maintenance-proof-'));
  const root=path.join(temp,'install'),folder=path.join(temp,'review'),tool=path.join(temp,'tool');
- const ps=(script,args=[])=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,...args],{encoding:'utf8',timeout:120000,env:{...process.env,RANKING_PROTECTED_MIGRATION_FIXTURE:'1',PSModulePath:path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','Modules')}});
+ const ps=(script,args=[])=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,...args],{encoding:'utf8',timeout:120000,env:{...process.env,RANKING_PROTECTED_MIGRATION_FIXTURE:'1',TEMP:process.env.ProgramFiles,TMP:process.env.ProgramFiles,PSModulePath:path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','Modules')}});
  try{
-  fs.mkdirSync(path.join(root,'.updates'),{recursive:true});fs.mkdirSync(folder);fs.mkdirSync(tool);
   const orig=path.join(__dirname,'../protected-windows-migration'),token=crypto.randomBytes(16).toString('hex');
+  const protectedAcl=ps(path.join(orig,'protect-test-folder.ps1'),[temp]);assert.equal(protectedAcl.status,0,protectedAcl.stderr);
+  fs.mkdirSync(path.join(root,'.updates'),{recursive:true});fs.mkdirSync(folder);fs.mkdirSync(tool);
   const write=(d,n,b)=>fs.writeFileSync(path.join(d,n),b);
   write(root,'supervisor.cjs',bytes.supervisor);write(root,'updater.cjs',bytes.updater);write(root,'start.cmd',bytes.launcher);write(root,'.updates/active.json',bytes.active);write(root,'offline-protected-fixture.json',JSON.stringify({token}));write(root,'autostart-fixture.json','inert startup');write(root,'board.sqlite','preserve');write(root,'ban.sqlite','preserve');
   for(const f of ['ReadOnly-Check.ps1','verify-readiness.cjs'])fs.copyFileSync(path.join(__dirname,f),path.join(tool,f));
   const node=path.join(tool,'node.exe');fs.copyFileSync(process.execPath,node);
   const pin=v.sha(fs.readFileSync(node)),verifier=v.sha(fs.readFileSync(path.join(tool,'verify-readiness.cjs')));
-  const protectedAcl=ps(path.join(orig,'protect-test-folder.ps1'),[temp]);assert.equal(protectedAcl.status,0,protectedAcl.stderr);
   const snap=ps(path.join(orig,'protected-readonly.ps1'),['-Root',root,'-ReviewFolder',folder,'-FixtureToken',token,'-Snapshot']);assert.equal(snap.status,0,snap.stderr);
   const info=JSON.parse(snap.stdout.trim()),signed=make({...observed,rootIdentity:info.rootIdentity,ownerSid:info.ownerSid,nodeDigest:pin,verifierDigest:verifier});
   for(const [name,key] of Object.entries(keys))write(folder,name+'-public.pem',key);
