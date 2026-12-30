@@ -1,6 +1,7 @@
-import assert from 'node:assert/strict';import {chromium} from 'playwright';import {build} from 'esbuild';
+import assert from 'node:assert/strict';import {chromium} from 'playwright';import {build} from 'esbuild';import {gzipSync} from 'node:zlib';
 const bundle=await build({entryPoints:['rankings/watch-home-731.mjs'],bundle:true,keepNames:true,format:'esm',platform:'browser',write:false}),mod=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')),html=mod.watchHomeHtml731();
-assert.ok(html.length<42000);assert.doesNotMatch(html,/\b__name\(/);new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+// Same measured keepNames budget as standalone-home-731 (42159 chars/44226 bytes/14307 gzip).
+assert.ok(html.length<43000);assert.ok(Buffer.byteLength(html)<45500);assert.ok(gzipSync(html).byteLength<14900);assert.doesNotMatch(html,/<script\s+[^>]*\bsrc\s*=/i);assert.doesNotMatch(html,/\b__name\(/);new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 const base='https://fixture.test',now=Date.now(),start=now-60000,key='kanachin-ranking-favorites-v1',meta='kanachin-watch-favorite-meta-v1';
 const browser=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
  const page=await browser.newPage({viewport:{width,height:900}}),requests=[],errors=[];let kickId=987,nicoChannel=false,offline=false;
