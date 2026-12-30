@@ -71,6 +71,7 @@ export function walkingTvHtml753(source){
   return true;
  }
  function tvPhase753(){const now=Date.now();const terminal=['finished','canceled','stopped'].includes(data?.latest?.stage);const seconds=Math.max(0,Math.ceil((start-now)/1000));const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60),secs=seconds%60;const clock=[hours,minutes,secs].map(v=>String(v).padStart(2,'0')).join(':');if(!hostTimer792(now)){infoText756('tvCountdownBasis792',now<start?'日本時間（JST）':terminal||now>=end?'主催者の公表は特設ページで確認できます。':'横山緑の公式LIVE情報を確認後、経過時間に切替。');infoText756('tvCountdownLabel790',terminal?'主催公表':now>=end?'予定期間':now<start?'開始予定まで':'開催予定期間内');infoText756('tvCountdownValue790',terminal?(data.latest.stage==='canceled'?'中止の公表':data.latest.stage==='stopped'?'中断の公表':'終了確認'):now>=end?'予定期間終了':now<start?(days?days+'日 ':'')+clock:eventLatest756?stageNames756[eventLatest756.stage]:'公式進行確認中');}$('refresh').disabled=!inWindow(now)||busy;$('tvPhase753').textContent=now<start?'開催前｜12月31日12:00 JST 開始予定':!inWindow(now)?'企画視聴期間終了・結果は特設へ':'開催予定期間中｜LIVE確認済みの配信のみ選局';}
+ function tvPause806(){tvSeq753++;tvController753?.abort();tvController753=null;weatherController756?.abort();weatherController756=null;busy=false;pauseWalk806();paintMulti719();tvPhase753();}
  function tvAbort753(){tvSeq753++;hostProof792=false;tvController753?.abort();tvController753=null;weatherController756?.abort();weatherController756=null;busy=false;rankFresh=false;rankAt=0;liveRows719=[];batchLive724=null;stopMulti719();paintMulti719();tvPhase753();}
  async function tvLoad753(force=false){
   const now=Date.now();if(!inWindow(now)||document.hidden||busy||!force&&now<tvDue753)return;
@@ -93,9 +94,9 @@ export function walkingTvHtml753(source){
   }finally{if(seq===tvSeq753){busy=false;tvController753=null;paintMulti719();tvPhase753();}}
  }
  $('refresh').onclick=()=>void tvLoad753(true);
- function tvTick753(){if(document.hidden)return;tvInfo756();if(!inWindow(Date.now())){if(tvController753||weatherController756||multiOpen719.size||multiAll719||batchLive724||rankFresh)tvAbort753();else{paintMulti719();tvPhase753();}return;}paintMulti719();tvPhase753();void tvLoad753();void tvWeatherLoad756();void loadChat719();}
- document.addEventListener('visibilitychange',()=>{if(document.hidden)tvAbort753();else{tvDue753=0;tvTick753();}});
- window.addEventListener('pagehide',()=>{clearInterval(tvTimer753);tvAbort753();});
+ function tvTick753(){if(document.hidden){paintMulti719();return;}tvInfo756();if(!inWindow(Date.now())){if(tvController753||weatherController756||multiOpen719.size||multiAll719||batchLive724||rankFresh)tvAbort753();else{paintMulti719();tvPhase753();}return;}paintMulti719();tvPhase753();void tvLoad753();void tvWeatherLoad756();void loadChat719();}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)tvPause806();else{tvDue753=0;tvTick753();}});
+ window.addEventListener('pagehide',()=>{clearInterval(tvTimer753);tvPause806();});
  window.addEventListener('pageshow',e=>{if(e.persisted){clearInterval(tvTimer753);tvTimer753=setInterval(tvTick753,1000);tvDue753=0;tvTick753();}});
  tvTimer753=setInterval(tvTick753,1000);tvTick753();
  })();</script>`;
