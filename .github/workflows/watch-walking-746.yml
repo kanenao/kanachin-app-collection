@@ -1,0 +1,20 @@
+name: KANACHINTV walking promotion 746
+on:
+  pull_request:
+    paths:
+      - 'rankings/watch-home-731.mjs'
+      - 'tests/watch-walking-746.mjs'
+      - '.github/workflows/watch-walking-746.yml'
+permissions:
+  contents: read
+jobs:
+  walking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund --no-save playwright@1.56.1 esbuild@0.25.0 && npx playwright install chromium --with-deps
+      - run: node tests/watch-walking-746.mjs
