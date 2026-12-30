@@ -1,5 +1,6 @@
 // A creator's fixed page resolves the current public broadcast only. No capture,
 // media URLs, archived comment bodies or private profile records.
+import {kickNameRow720} from './kick-display-names-720.mjs';
 import {nicoHistoryCounts748,kickUid748,kickProfilePicture748,kickViewerMeta748} from './viewer-meta-748.mjs';
 export function watchCreatorTarget741(path){
  const user=/^\/KANACHINTV\/watch\/user\/([1-9]\d{0,14})\/?$/.exec(path);if(user)return {p:'nico',id:'u'+user[1]};
@@ -40,11 +41,11 @@ export function nicoCreatorLive741(d,id,now,observedAt=now){
 export function kickCreatorLive741(d,id,now,observedAt=now){
  const c=d?.data&&typeof d.data==='object'&&!Array.isArray(d.data)?d.data:d,uid=kickUid748(c);
  if(c?.slug?.toLowerCase()!==id||!/^[1-9]\d{0,14}$/.test(uid))return null;
- const name=label(c.user?.username)||id,profilePicture=kickProfilePicture748(c.user?.profile_pic,uid),base={name,uid,...(profilePicture?{profilePicture}:{}),source:'Kick公式公開チャンネル'};
+ const profilePicture=kickProfilePicture748(c.user?.profile_pic,uid),named=kickNameRow720({id,viewerBroadcasterId288:uid,name:label(c.user?.username)||id,profilePicture}),name=named.name,reference=named.kickNameReference720?{kickOriginalName:named.kickOriginalName,kickNameReference720:named.kickNameReference720}:{},base={name,uid,...reference,...(profilePicture?{profilePicture}:{}),source:'Kick公式公開チャンネル'};
  if(c.livestream===null||c.is_live===false)return {...base,status:'offline',rows:[]};
  const live=c.livestream,start=timestamp(live?.start_time??live?.created_at??live?.started_at);
  if(!live||live.is_live===false||!Number.isSafeInteger(start)||start>now)return null;
- const meta=kickViewerMeta748(c,id,start,observedAt);return {...base,status:'live',rows:[{id,name,title:label(live.session_title??live.title,300),startedAt:new Date(start).toISOString(),kickOfficialId:uid,viewerBroadcasterId288:Number(uid),...(meta?.viewers!==undefined?{viewers:meta.viewers,viewerObservationVerified287:true,viewerObservedAt287:meta.observedAt}:{}),...(profilePicture?{profilePicture}:{}),live:true}]};
+ const meta=kickViewerMeta748(c,id,start,observedAt);return {...base,status:'live',rows:[{id,name,...reference,title:label(live.session_title??live.title,300),startedAt:new Date(start).toISOString(),kickOfficialId:uid,viewerBroadcasterId288:Number(uid),...(meta?.viewers!==undefined?{viewers:meta.viewers,viewerObservationVerified287:true,viewerObservedAt287:meta.observedAt}:{}),...(profilePicture?{profilePicture}:{}),live:true}]};
 }
 // Fresh cached official new-programme listing fallback, never infer offline
 // from missing rows; exact provider ID and type only, no broad new crawling.

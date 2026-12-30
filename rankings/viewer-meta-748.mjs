@@ -1,5 +1,6 @@
 // Public programme metadata from the already-read exact selected session.
 // Never query upstream here; omit values/identity not explicitly verified.
+import {kickNameRow720} from './kick-display-names-720.mjs';
 const safeId=v=>typeof v==='string'||typeof v==='number'?(/^[1-9]\d{0,14}$/.test(String(v))?String(v):''):'';
 export function viewerCount748(v){if(typeof v==='string'&&/^\d{1,12}$/.test(v))v=Number(v);return Number.isSafeInteger(v)&&v>=0&&v<=999999999999?v:undefined;}
 const text=v=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,80):'';
@@ -36,7 +37,7 @@ export function nicoViewerMeta748(p,data,detail,observedAt,start){
 }
 export function kickViewerMeta748(c,id,start,observedAt){
  const live=c?.livestream;if(!live||c?.slug?.toLowerCase()!==id||live.is_live===false||c.is_live===false||!stamp(start)||!stamp(observedAt)||start>observedAt||timestamp(live.start_time??live.created_at??live.started_at)!==start)return undefined;
- const viewers=viewerCount748(live.viewer_count),uid=kickUid748(c),name=text(c.user?.username),profilePicture=kickProfilePicture748(c.user?.profile_pic,uid);
+ const viewers=viewerCount748(live.viewer_count),uid=kickUid748(c),profilePicture=kickProfilePicture748(c.user?.profile_pic,uid),name=text(kickNameRow720({id,viewerBroadcasterId288:uid,name:text(c.user?.username),profilePicture}).name);
  return {observedAt,start,...(viewers!==undefined?{viewers}:{}),...(uid?{userId:uid}:{}),...(uid&&name?{name}:{}),...(profilePicture?{profilePicture}:{})};
 }
 export function validateViewerMeta748(p,m,start,now=Date.now()){
