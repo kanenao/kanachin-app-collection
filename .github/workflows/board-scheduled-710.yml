@@ -1,0 +1,54 @@
+name: Board scheduled deletion independent candidate
+on:
+  pull_request:
+    paths: ['rankings/board-home-697.cjs','rankings/board-600.html','rankings/board-relay-600.mjs','rankings/board-deployment-643.mjs','tests/board-tripcode-697.mjs','tests/board-tripcode-browser-697.mjs','tests/board-scheduled-710.cjs','tests/board-scheduled-browser-710.mjs','.github/workflows/board-scheduled-710.yml']
+permissions:
+  contents: read
+jobs:
+  module:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Fetch exact previous module for rollback proof
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/e97096686e2e952f9cacf6aee5247fbf4d48b451/rankings/board-home-697.cjs -o old-board-697.cjs
+          python - <<'PY'
+          import hashlib,pathlib
+          b=pathlib.Path("old-board-697.cjs").read_bytes()
+          assert hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()=="99380b176b57f5027d09acf7f8fb7acf290b5428"
+          PY
+      - run: node tests/board-scheduled-710.cjs old-board-697.cjs
+      - run: node tests/board-tripcode-697.mjs
+      - run: node tests/board-individual-delete-696.mjs
+      - run: node tests/board-harddelete-691.mjs
+      - run: node tests/board-adminpost-689.mjs
+      - run: node tests/board-identity-684.mjs
+      - run: node tests/board-1000-653.mjs
+      - run: node tests/board-600.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        width: [1480,390,320]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-scheduled-browser-710.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-tripcode-browser-697.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-individual-delete-browser-696.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-harddelete-browser-691.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-1000-browser-653.mjs
+      - run: TEST_WIDTH=${{ matrix.width }} node tests/board-adminpost-browser-689.mjs
