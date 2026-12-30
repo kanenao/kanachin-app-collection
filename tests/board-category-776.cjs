@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite');
+const next=require('../rankings/board-home-697.cjs'),old=require(path.resolve(process.argv[2])),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'board-categories-')),filename=path.join(tmp,'board.sqlite');let now=Date.parse('2026-12-31T03:00:00+09:00'),allow=false,store;
+const actor=i=>({actor:i.toString(16).padStart(64,'0'),bucket:(i+1000).toString(16).padStart(64,'0')});
+const admin=(action,p={})=>store.handle('admin',{admin:true,action,...p}),fail=(f,status)=>assert.throws(f,e=>e.status===status),open=(m,g=true)=>{store=m.createBoard600({filename,clock:()=>now,...(g?{allowCategoryPosting:()=>allow}:{})});},close=()=>{store?.close();store=null;},db=f=>{const d=new DatabaseSync(filename);try{return f(d)}finally{d.close()}};
+function create(i,category,previousThreadId){store.handle('new',{category,title:'fixture-'+i,body:'body-'+i,...actor(i),...(previousThreadId?{previousThreadId}:{})});const p=admin('queue').pending.find(r=>r.title==='fixture-'+i);admin('approve',{id:p.id});return p.thread_id}
+function thread(id){return store.handle('thread',{id}).thread}
+function reply(id,i){return store.handle('reply',{id,body:'reply-'+i,...actor(i)})}
+try{
+ open(old,false);const talk=create(1,'talk');const archived=db(d=>{const r=d.prepare("INSERT INTO board_threads(category,title,created,updated,state,last_num) VALUES('nico','old archive',?,?,'public',1)").run(now,now);d.prepare("INSERT INTO board_posts(thread_id,num,name,body,created,state) VALUES(?,1,'fixture','historic unchanged',?,'public')").run(r.lastInsertRowid,now);return Number(r.lastInsertRowid)});close();
+ open(next);assert.equal(store.handle('health').activeCategoryPosting,undefined);assert.equal(thread(archived).locked,true);assert.equal(thread(talk).locked,false);fail(()=>create(2,'nico'),503);fail(()=>create(3,'random'),400);fail(()=>reply(archived,4),423);
+ allow=true;assert.equal(store.handle('health').activeCategoryPosting,true);assert.equal(thread(archived).locked,true);fail(()=>admin('unlock',{id:archived}),423);const ids={};for(const [i,c] of ['nico','kick','site'].entries()){const id=ids[c]=create(10+i,c);assert.equal(thread(id).category,c);assert.equal(thread(id).locked,false);assert.equal(thread(id).categoryWritable,true);reply(id,20+i);const p=admin('queue').pending.find(r=>r.thread_id===id&&r.num===2);admin('approve',{id:p.id});assert.equal(store.handle('thread',{id}).posts.length,2);}
+ assert.equal(store.handle('list',{category:'nico'}).threads.length,2);assert.equal(store.handle('list',{category:'kick'}).threads.length,1);
+ admin('lock',{id:ids.kick});fail(()=>reply(ids.kick,29),423);admin('unlock',{id:ids.kick});reply(ids.kick,30);
+ db(d=>d.prepare('UPDATE board_threads SET last_num=1000 WHERE id=?').run(ids.nico));fail(()=>create(31,'kick',ids.nico),409);const successor=create(32,'nico',ids.nico);assert.equal(thread(successor).category,'nico');fail(()=>create(33,'nico',ids.nico),409);
+ allow=false;assert.equal(store.handle('health').activeCategoryPosting,undefined);assert.equal(thread(ids.site).locked,true);fail(()=>reply(ids.site,34),423);fail(()=>create(35,'site'),503);assert.equal(thread(talk).locked,false);close();
+ open(old,false);assert.equal(thread(ids.site).locked,true);fail(()=>reply(ids.site,36),423);assert.equal(store.handle('thread',{id:archived}).posts[0].body,'historic unchanged');assert.equal(store.handle('thread',{id:ids.nico}).posts[0].body,'body-10');close();
+ allow=true;open(next);assert.equal(thread(ids.site).locked,false);reply(ids.site,37);assert.equal(store.handle('thread',{id:archived}).posts[0].body,'historic unchanged');assert.equal(thread(archived).locked,true);assert.equal(store.handle('health').perThread,1000);assert.equal(store.handle('health').scheduledThreadDeletion,undefined);
+ console.log('PASS isolated category posting, existing archives stay locked, same-category successors, admin lock/unlock, absent/false gate and rollback');
+}finally{close();fs.rmSync(tmp,{recursive:true,force:true})}
