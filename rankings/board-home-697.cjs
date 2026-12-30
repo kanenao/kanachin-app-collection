@@ -15,7 +15,7 @@ function clean(v,max,{optional=false,lines=false}={}){
  if(/(?:https?:|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|(?:\+?81[- ]?)?0\d{1,3}[- ]\d{2,4}[- ]\d{3,4}|(?:\+81|0)\d{9,10})/i.test(v))throw err(400,'URL・連絡先等の個人情報は投稿できません');
  return v;
 }
-function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
+function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null,allowCategoryPosting=null}){
  if(typeof filename!=='string'||!filename)throw Error('explicit board file path required');
  const db=new DatabaseSync(filename);
  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=200; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA max_page_count=32768; PRAGMA journal_size_limit=4194304; PRAGMA wal_autocheckpoint=100;');
@@ -35,6 +35,7 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
   if(!cols.has('last_num'))db.exec('ALTER TABLE board_threads ADD COLUMN last_num INTEGER NOT NULL DEFAULT 0');
   if(!cols.has('previous_thread_id'))db.exec('ALTER TABLE board_threads ADD COLUMN previous_thread_id INTEGER');
   if(!cols.has('removed'))db.exec('ALTER TABLE board_threads ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
+  if(!cols.has('category_write_v1'))db.exec('ALTER TABLE board_threads ADD COLUMN category_write_v1 INTEGER NOT NULL DEFAULT 0 CHECK(category_write_v1 IN (0,1))');
   if(!cols.has('scheduled_delete_at'))db.exec('ALTER TABLE board_threads ADD COLUMN scheduled_delete_at INTEGER');
   if(!cols.has('permanent_deleted'))db.exec('ALTER TABLE board_threads ADD COLUMN permanent_deleted INTEGER NOT NULL DEFAULT 0');
   if(!all('PRAGMA table_info(board_posts)').some(x=>x.name==='poster_id'))db.exec('ALTER TABLE board_posts ADD COLUMN poster_id TEXT');
@@ -53,6 +54,8 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
  }catch(e){db.exec('ROLLBACK');throw e;}
  let lastPurge=0,readMinute=-1,reads=0,searches=0;
  function readBudget(action,p,now){const minute=Math.floor(now/60000);if(readMinute!==minute){readMinute=minute;reads=searches=0;}if(++reads>240)throw err(429,'掲示板の閲覧が混雑しています');if(action==='list'&&typeof p.search==='string'&&p.search.trim()&&++searches>30)throw err(429,'検索回数の上限です。時間をおいてください');}
+ function categoryReady(){try{return typeof allowCategoryPosting==='function'&&allowCategoryPosting()===true}catch{return false}}
+ function categoryWritable(t){return !!t&&(t.category==='talk'||CATEGORIES.includes(t.category)&&t.category_write_v1===1&&categoryReady());}
  function scheduledReady(){try{return typeof allowScheduledDeletion==='function'&&allowScheduledDeletion()===true}catch{return false}}
  function hardDelete(t){
   const linked=t.previous_thread_id!=null||!!one('SELECT id FROM board_threads WHERE previous_thread_id=? LIMIT 1',t.id);
@@ -94,7 +97,7 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
   if((one('SELECT count FROM board_limits WHERE bucket=? AND kind=? AND period=?',global,'global',p)?.count||0)>=100)throw err(429,'ただいま投稿受付が混雑しています');
   run('INSERT INTO board_limits(bucket,kind,period,expires,count) VALUES(?,?,?,?,1) ON CONFLICT(bucket,kind,period) DO UPDATE SET count=count+1',global,'global',p,(p+1)*span);
  }
- const threadPublic=r=>({id:r.id,category:r.category,title:r.title,createdAt:r.created,updatedAt:r.updated,locked:!!r.locked||r.category!=='talk',posts:r.posts??0,maxNumber:r.last_num,perThread:LIMITS.perThread,ended:r.last_num>=LIMITS.perThread});
+ const threadPublic=r=>({id:r.id,category:r.category,title:r.title,createdAt:r.created,updatedAt:r.updated,locked:!!r.locked||!categoryWritable(r),categoryWritable:categoryWritable(r),posts:r.posts??0,maxNumber:r.last_num,perThread:LIMITS.perThread,ended:r.last_num>=LIMITS.perThread});
  function list(p){
   const category=CATEGORIES.includes(p.category)?p.category:null,search=typeof p.search==='string'?p.search.normalize('NFKC').trim().slice(0,80):'',offset=n(p.offset,0,1000)||0;
   const term='%'+search.replace(/[\\%_]/g,'\\$&')+'%';
@@ -118,7 +121,7 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
   if(!adminPost&&p.tripToken!=null&&!tripToken)throw err(400,'識別文字列が不正です');
   const name=adminPost?'管理者':typedName||'名無しさん',body=clean(p.body,1000,{lines:true}),title=create?clean(p.title,80):null;
   if(!adminPost&&/^(?:公式[・:： ]*)?(?:管理者(?:ID)?|admin|administrator)$/iu.test(name))throw err(400,'管理者専用の名前は使用できません');
-  if(create&&p.category!=='talk')throw err(400,'掲示板のみ新規投稿できます');
+  if(create&&!CATEGORIES.includes(p.category))throw err(400,'カテゴリが不正です');if(create&&p.category!=='talk'&&!categoryReady())throw err(503,'カテゴリ投稿は準備中です');
   const posterId=!adminPost&&typeof p.posterId==='string'&&/^[a-f0-9]{16}$/.test(p.posterId)?p.posterId:null;
   const previous=create&&p.previousThreadId!=null?n(p.previousThreadId):null;if(create&&p.previousThreadId!=null&&!previous)throw err(400,'前スレッドIDが不正です');
   return tx(()=>{
@@ -126,15 +129,16 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
    if(count('board_posts')>=LIMITS.posts||count('board_posts',"state='pending'")>=LIMITS.pending)throw err(503,'投稿受付上限です。管理者確認をお待ちください');
    let id,num;
    if(create){
+    if(p.category!=='talk'&&!categoryReady())throw err(503,'カテゴリ投稿は準備中です');
     if(count('board_threads')>=LIMITS.threads)throw err(503,'スレッド数上限に達しました');
     if(previous){
-     const parent=one("SELECT id,category,last_num FROM board_threads WHERE id=? AND state='public' AND removed=0",previous);if(!parent||parent.category!=='talk'||parent.last_num<LIMITS.perThread)throw err(409,'終了済みの掲示板スレッドのみ次スレ作成可能です');
+     const parent=one("SELECT id,category,last_num,category_write_v1 FROM board_threads WHERE id=? AND state='public' AND removed=0",previous);if(!parent||parent.category!==p.category||!categoryWritable(parent)||parent.last_num<LIMITS.perThread)throw err(409,'終了済みの掲示板スレッドのみ次スレ作成可能です');
      const existing=one("SELECT state FROM board_threads WHERE previous_thread_id=? AND (state IN ('pending','public') OR removed=1)",previous);if(existing)throw err(409,existing.state==='pending'?'次スレは管理者確認待ちです':'次スレは作成済みです');
     }
-    id=Number(run("INSERT INTO board_threads(category,title,created,updated,state,last_num,previous_thread_id) VALUES(?,?,?,?,'pending',1,?)",p.category,title,now,now,previous).lastInsertRowid);num=1;
+    id=Number(run("INSERT INTO board_threads(category,title,created,updated,state,last_num,previous_thread_id,category_write_v1) VALUES(?,?,?,?,'pending',1,?,?)",p.category,title,now,now,previous,p.category==='talk'?0:1).lastInsertRowid);num=1;
    }else{
     id=n(p.id);const t=id&&one("SELECT * FROM board_threads WHERE id=? AND state='public' AND removed=0",id);
-    if(!t)throw err(404,'スレッドが見つかりません');if(t.category!=='talk'||t.locked)throw err(423,'スレッドは書き込み停止中です');
+    if(!t)throw err(404,'スレッドが見つかりません');if(!categoryWritable(t)||t.locked)throw err(423,'スレッドは書き込み停止中です');
     const last=t.last_num;if(!Number.isSafeInteger(last)||last<1)throw err(503,'レス番号を確認できません');if(last>=LIMITS.perThread)throw err(423,'1000件到達・受付終了です');num=last+1;
     if(!run("UPDATE board_threads SET last_num=? WHERE id=? AND last_num=? AND locked=0 AND state='public' AND removed=0",num,id,last).changes)throw err(409,'レス番号が更新されました。再確認してください');
    }
@@ -160,11 +164,11 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
    return {thread:{id:t.id,title:t.title,category:t.category,state:t.state,locked:!!t.locked,removed:!!t.removed,maxNumber:t.last_num,scheduledDeletionAt:t.scheduled_delete_at??null},posts:rows.slice(0,100).map(r=>r.state==='deleted'?{number:r.num,state:'deleted'}:{id:r.id,number:r.num,state:r.state,name:r.name,body:r.body,createdAt:r.created,posterId:r.author_role==='admin'?null:/^[a-f0-9]{16}$/.test(r.poster_id||'')?r.poster_id:null,...(r.author_role==='admin'?{authorRole:'admin'}:{...(typeof r.trip_token==='string'&&/^[a-f0-9]{16}$/.test(r.trip_token)?{tripToken:r.trip_token}:{})})}),next:rows.length>100?offset+100:null};
   }
   if(p.action==='queue'){
-   const threadOffset=n(p.threadOffset,0,LIMITS.threads)||0,threads=all('SELECT id,category,title,state,locked,updated,last_num,removed,scheduled_delete_at AS scheduledDeletionAt FROM board_threads WHERE permanent_deleted=0 ORDER BY updated DESC,id DESC LIMIT 51 OFFSET ?',threadOffset);
+   const threadOffset=n(p.threadOffset,0,LIMITS.threads)||0,threads=all('SELECT id,category,title,state,locked,updated,last_num,removed,category_write_v1,scheduled_delete_at AS scheduledDeletionAt FROM board_threads WHERE permanent_deleted=0 ORDER BY updated DESC,id DESC LIMIT 51 OFFSET ?',threadOffset);
    return{
    pending:all("SELECT p.id,p.thread_id,p.num,p.name,p.body,p.created,p.author_role,p.trip_token,t.title,t.category FROM board_posts p JOIN board_threads t ON t.id=p.thread_id WHERE p.state='pending' AND t.removed=0 ORDER BY p.created,p.id LIMIT 30"),
    reports:all("SELECT r.id,r.post_id,r.reason,r.created,p.thread_id,p.num,p.body FROM board_reports r JOIN board_posts p ON p.id=r.post_id ORDER BY r.created LIMIT 30"),
-   threads:threads.slice(0,50).map(t=>({...t,ended:t.last_num>=LIMITS.perThread})),threadOffset,threadsNext:threads.length>50?threadOffset+50:null
+   threads:threads.slice(0,50).map(({category_write_v1,...t})=>({...t,categoryWritable:categoryWritable({...t,category_write_v1}),ended:t.last_num>=LIMITS.perThread})),threadOffset,threadsNext:threads.length>50?threadOffset+50:null
   };}
   if(!n(p.id))throw err(400,'対象IDが不正です');
   return tx(()=>{
@@ -199,7 +203,7 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
      run("UPDATE board_threads SET removed=0,state='public',scheduled_delete_at=NULL WHERE id=?",p.id);
     }return {state:'ok'};
    }
-   if(['lock','unlock'].includes(p.action)){const t=one('SELECT last_num,category FROM board_threads WHERE id=?',p.id);if(!t)throw err(404,'対象がありません');if(p.action==='unlock'&&(t.last_num>=LIMITS.perThread||t.category!=='talk'))throw err(423,'終了・旧保存スレは再開できません');run('UPDATE board_threads SET locked=? WHERE id=?',p.action==='lock'?1:0,p.id);return {state:'ok'};}
+   if(['lock','unlock'].includes(p.action)){const t=one('SELECT last_num,category,category_write_v1 FROM board_threads WHERE id=?',p.id);if(!t)throw err(404,'対象がありません');if(p.action==='unlock'&&(t.last_num>=LIMITS.perThread||!categoryWritable(t)))throw err(423,'終了・旧保存スレは再開できません');run('UPDATE board_threads SET locked=? WHERE id=?',p.action==='lock'?1:0,p.id);return {state:'ok'};}
    if(p.action==='dismiss-report'){run('DELETE FROM board_reports WHERE id=?',p.id);return {state:'ok'};}
    const r=one('SELECT * FROM board_posts WHERE id=?',p.id);if(!r)throw err(404,'対象がありません');
    if(p.action==='approve'){
@@ -226,7 +230,7 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
   if(action==='new')return submit(p,now,true);if(action==='reply')return submit(p,now,false);
   if(action==='report')return report(p,now);
   if(action==='admin')return admin(p,now);
-  if(action==='health')return {state:'ready',schema:1,perThread:LIMITS.perThread,nextThreads:true,persistentPosterId:true,reversibleThreadRemoval:true,verifiedAdminPosting:true,hardThreadDeletion:true,adminPostModeration:true,tripcode:true,...(scheduledReady()?{scheduledThreadDeletion:true}:{})};
+  if(action==='health')return {state:'ready',schema:1,perThread:LIMITS.perThread,nextThreads:true,persistentPosterId:true,reversibleThreadRemoval:true,verifiedAdminPosting:true,hardThreadDeletion:true,adminPostModeration:true,tripcode:true,...(scheduledReady()?{scheduledThreadDeletion:true}:{}),...(categoryReady()?{activeCategoryPosting:true}:{})};
   throw err(400,'操作が不正です');
  }
  // Runtime owner must provide a committed writer gate. No automatic destructive
