@@ -6,6 +6,20 @@ const base=path.resolve(process.argv[3]),baseline=fs.readFileSync(process.argv[4
 assert.equal(sha(baseline),'75dfe6bc39011d97629548c7ab83d6b27741e16c9fc781deb385376bebbe5dae');assert.equal(sha(candidate),'b9b94f275cbd2f60c2610540f09074ed4fe03235e188ad77d6b42e7e339810b7');assert.equal(sha(old),'c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b');assert.equal(sha(source),'79088f9b1772ca024fb361a161a07ed223d8907aad756e89fe852f1281f761d7');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ban-core-proof-')),root=path.join(tmp,'install'),data=path.join(root,'core-data-fixture');
 fs.cpSync(base,root,{recursive:true,force:false,errorOnExist:true});fs.mkdirSync(data);
+// Keep exact original updater test command/env/timeout/status; only capture
+// its otherwise suppressed stdout/stderr if a fixture child fails.
+const cp=require('node:child_process'),originalSpawnSync=cp.spawnSync,updates=path.join(root,'.updates')+path.sep;
+function safeTail(f,env){const bytes=fs.readFileSync(f);let out=bytes.subarray(Math.max(0,bytes.length-16384)).toString('utf8');for(const [k,v] of Object.entries(env||{}))if(/SECRET|TOKEN|PASSWORD|PRIVATE_KEY/i.test(k)&&typeof v==='string'&&v.length>=8)out=out.split(v).join('[REDACTED]');return out;}
+cp.spawnSync=function(exe,args,opts){
+ const target=Array.isArray(args)?args.find(v=>typeof v==='string'&&path.isAbsolute(v)&&v.startsWith(updates)):null;
+ if(exe!==process.execPath||!target||opts?.stdio!=='ignore')return originalSpawnSync(exe,args,opts);
+ const scratch=fs.mkdtempSync(path.join(tmp,'test-output-')),out=path.join(scratch,'out'),err=path.join(scratch,'err');let a,b,r;
+ try{a=fs.openSync(out,'wx',0o600);b=fs.openSync(err,'wx',0o600);r=originalSpawnSync(exe,args,{...opts,stdio:['ignore',a,b]});fs.closeSync(a);a=null;fs.closeSync(b);b=null;
+  if(r.status!==0){console.error('ORIGINAL UPDATER CHILD FAILURE',path.basename(target),r.status,r.signal||'none',r.error?.code||'none');console.error(safeTail(out,opts.env||process.env));console.error(safeTail(err,opts.env||process.env));}return r;
+ }finally{if(a!=null)fs.closeSync(a);if(b!=null)fs.closeSync(b);fs.rmSync(scratch,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
+};
+require(path.join(root,'updater.cjs'));cp.spawnSync=originalSpawnSync;
+
 const token=crypto.randomBytes(16).toString('hex'),confirm='CORE OFFLINE '+token;fs.writeFileSync(path.join(root,'core-activation-fixture.json'),JSON.stringify({schema:1,token}));
 const incoming=path.join(root,'incoming');fs.mkdirSync(incoming);
 const corePair=crypto.generateKeyPairSync('ed25519'),boardPair=crypto.generateKeyPairSync('ed25519'),keys={core:Buffer.from(corePair.publicKey.export({type:'spki',format:'pem'})),board:Buffer.from(boardPair.publicKey.export({type:'spki',format:'pem'}))},secret=crypto.randomBytes(32).toString('hex');
