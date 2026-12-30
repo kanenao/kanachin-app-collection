@@ -59,6 +59,8 @@ import {walkingFeed418} from "./rankings/kick-walking-418.mjs";
 import {walkingWeather595} from "./rankings/walking-weather-595.mjs";
 import {nationalWeather634} from "./rankings/national-weather-634.mjs";
 import walkingPage439 from "./rankings/kick-walking-2026.html";
+import {makeWalkingLive724} from "./rankings/kick-walking-live-724.mjs";
+const getWalkingLive724=makeWalkingLive724();
 let nicoCountsPending417=null;
 async function nicoCounts417(request){const key=new Request(new URL("/__cache/nico-live-counts-417",request.url));try{const hit=await caches.default.match(key);if(hit)return await hit.json();}catch{}if(!nicoCountsPending417){nicoCountsPending417=(async()=>{let data;try{data=parseNicoLiveCounts417(await fetchBounded(NICO_COUNTS_SOURCE417,{headers:{accept:"text/html"}},1500000));}catch{}if(!data)data={status:"unavailable",entries:[]};try{await caches.default.put(key,json(data,200,data.status==="ok"?"public,max-age=15":"public,max-age=30"));}catch{}return data;})().finally(()=>{nicoCountsPending417=null;});}return await nicoCountsPending417;}
 // Optional broadcast counts refresh separately; official vote/award feed never waits for this upstream.
@@ -3436,6 +3438,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/kick-walking-weather')return walkingWeather595(request);
  if(url.pathname==='/api/national-weather')return nationalWeather634(request);
  if(url.pathname==='/api/jma-earthquake')return jmaEarthquakeResponse622(request);
+ if(url.pathname==='/api/kick-walking-live'){if(request.method!=='GET'||url.search)return json({status:'invalid',rows:[]},400,'no-store');const now=Date.now(),event=walkingFeed418(now),active=!['finished','canceled','stopped'].includes(event.latest?.stage);const result=await getWalkingLive724(request,{cache:caches.default,readCachedToken:()=>token&&typeof token.value==='string'&&token.expires>Date.now()+60000?token.value:null,active});return json(result,200,'no-store');}
  if(url.pathname==='/api/kick-walking-2026'){if(request.method!=='GET')return json({status:'error'},405);return json(walkingFeed418(),200,'public,max-age=5');}
  if(url.pathname==='/api/nico-live-counts'){if(request.method!=='GET')return json({status:'error'},405);return json(await nicoCounts417(request),200,'public,max-age=10');}
  if(url.pathname==='/api/nico-festival-2026-results'){if(request.method!=='GET')return json({status:'error'},405);const now=Date.now();let feed=festivalFeed416(kouhakuSetlist404,now),broadcast=null,officialTextCheckedAt=null,officialTextStatus='scheduled',poll=null;
