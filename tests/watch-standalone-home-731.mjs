@@ -5,7 +5,8 @@ import {watchStandaloneTarget721,watchStandaloneHtml721,watchKickOfficialFallbac
 const bundle=await build({entryPoints:['rankings/watch-home-731.mjs'],bundle:true,keepNames:true,format:'esm',platform:'browser',write:false});
 const bundled=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const now=Date.now(),start=now-600000,base='https://fixture.test',home=bundled.watchHomeHtml731(),player=watchStandaloneHtml721(fs.readFileSync('rankings/v23.html','utf8'));
-assert.ok(home.length<30000);assert.doesNotMatch(home,/\b__name\(/);assert.doesNotMatch(watchHomeHtml731(),/\b__name\(/);assert.doesNotMatch(home,/<iframe|watchChatTick353|AI新聞|クルーズ|googletagmanager|kicktrends\.jp/);new Function(home.match(/<script>([\s\S]*?)<\/script>/)[1]);
+// The favorite panel is bounded and self-contained; no extra script or network polls.
+assert.ok(home.length<42000);assert.doesNotMatch(home,/\b__name\(/);assert.doesNotMatch(watchHomeHtml731(),/\b__name\(/);assert.doesNotMatch(home,/<iframe|watchChatTick353|AI新聞|クルーズ|googletagmanager|kicktrends\.jp/);new Function(home.match(/<script>([\s\S]*?)<\/script>/)[1]);
 assert.deepEqual(watchHomeTarget731('https://kick.com/nogi20110821','nico'),{platform:'kick',id:'nogi20110821'});
 assert.deepEqual(watchHomeTarget731('https://live.nicovideo.jp/watch/lv352117158?popup=on','kick'),{platform:'nico',id:'lv352117158'});
 assert.deepEqual(watchHomeTarget731('nogi20110821','kick'),{platform:'kick',id:'nogi20110821'});
