@@ -1,4 +1,4 @@
-import {watchCreatorTarget741,watchCreatorHref741} from './watch-creator-741.mjs';
+import {watchCreatorTarget741,watchCreatorHref741,nicoFixedAddress743} from './watch-creator-741.mjs';
 // First-party standalone viewing workspace. The exact same audited ranking
 // player/chat/directory code and CSS is shared via explicit source boundaries.
 // No ranking scripts, AI, event data, media capture/relay or background fanout.
@@ -47,7 +47,7 @@ function sharedPart(raw,kind){
 }
 const adapter=String.raw`
 const standaloneWatch721=true,frames={nico:null,kick:null};
-const fixedCreator741=watchCreatorTarget741(location.pathname);let creatorTimer741=null,creatorRequest741=null,creatorUid741=null,creatorKey741='',creatorClosed741='',creatorUi741=null;
+const fixedCreator741=watchCreatorTarget741(location.pathname);let creatorTimer741=null,creatorRequest741=null,creatorUid741=null,creatorKey741='',creatorClosed741='',creatorUi741=null,watchCreatorAutoPlayback743=true;
 let platform='nico',watchStandaloneTimer721=null,watchStandaloneDirectoryAbort721=null,watchClockTimer739=null,watchBar739=null;
 const watchStandalonePending721=new Map(),watchStandaloneDue721=new Map();
 const reserved721=new Set(['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api']);
@@ -104,10 +104,53 @@ function watchStandaloneClock739(){
  b.track.hidden=!scheduled;if(scheduled){const percent=Math.max(0,Math.min(100,(clock-start)/(end-start)*100));b.progress.style.width=percent+'%';b.track.setAttribute('aria-valuenow',String(Math.floor(percent)));}else{b.progress.style.width='0%';b.track.removeAttribute('aria-valuenow');}
  const flow=watchChat353?.flow?.checked===true;rightText354(b.flow,flow?'コメント ON':'コメント OFF');b.flow.setAttribute('aria-pressed',String(flow));b.flow.disabled=!s;b.screen.disabled=!siteWatchFrame347;rightText354(b.toggle,siteWatchFrame347?'■ 停止':'▶ 視聴');b.toggle.disabled=!s||(!siteWatchFrame347&&siteWatch347?.start.disabled===true);
 }
-function watchCreatorLink741(){const a=document.getElementById('watchCreatorLink741'),s=siteWatchState347;if(!a||!s||fixedCreator741)return;const row=(frames[s.p]?.entries||[]).find(r=>r.id===s.id);const href=watchCreatorHref741({p:s.p,id:s.id,kind:row?.providerKind||row?.programKind||(row?.userId?'user':row?.channelId?'channel':null),userId:row?.userId,channelId:row?.channelId});a.hidden=!href;if(href)a.href=href;}
+// Selected account's official programme history only. Nothing is replayed or
+// captured locally; links are rebuilt from exact programme/VOD identities.
+let watchHistory743=null;
+function watchHistoryKey743(p,id){return p+'|'+id;}
+function watchHistoryOpen743(p,id){
+ if(!['nico','kick'].includes(p)||(p==='nico'?!/^[uc][1-9]\d{0,14}$/.test(id):!validId('kick',id)))return;
+ const key=watchHistoryKey743(p,id);if(watchHistory743?.key===key)return;
+ if(watchHistory743){watchHistory743.ctrl?.abort();watchHistory743.box.remove();}
+ const box=el('section',null,'watch-history743'),heading=el('h2','配信履歴・過去の配信'),status=el('p','公式の公開履歴を取得中…'),list=el('div',null,'watch-history-list743'),actions=el('div',null,'watch-history-tools743'),filter=el('select'),refresh=el('button','履歴更新','refresh'),more=el('button','さらに過去の配信','refresh'),official=el('a','公式の配信履歴 ↗');
+ status.setAttribute('role','status');filter.setAttribute('aria-label','過去の配信の表示条件');for(const [value,title] of [['all','すべての公開履歴'],['available','現在視聴可能な公式アーカイブ']]){const o=el('option',title);o.value=value;filter.append(o);}
+ refresh.type=more.type='button';more.hidden=true;official.href=p==='kick'?'https://kick.com/'+id+'/videos':id[0]==='u'?'https://www.nicovideo.jp/user/'+id.slice(1)+'/live_programs':'https://ch.nicovideo.jp/ch'+id.slice(1);official.target='_blank';official.rel='noopener noreferrer';
+ actions.append(filter,refresh,official);box.append(heading,el('p','公式タイムシフト・公開VODのみ。視聴期限やログインなどの公式条件があります。','muted'),actions,status,list,more);
+ document.querySelector('.wrap>main').before(box);const state=watchHistory743={key,box,status,list,filter,refresh,more,p,id,rows:[],offset:0,hasNext:false,ctrl:null,loaded:false};
+ filter.onchange=()=>watchHistoryPaint743(state);refresh.onclick=()=>void watchHistoryLoad743(state,false);more.onclick=()=>void watchHistoryLoad743(state,true);void watchHistoryLoad743(state,false);
+}
+function watchHistoryPaint743(s){
+ const now=Date.now();s.list.replaceChildren();let available=0;
+ for(const r of s.rows){
+  if(r.live===true)continue;const a=r.archive||{},fresh=Number.isSafeInteger(a.checkedAt)&&a.checkedAt<=now+30000&&now-a.checkedAt<=600000;
+  const liveLink=s.p==='nico'?/^lv\d{5,15}$/.test(r.program)?'https://live.nicovideo.jp/watch/'+r.program:null:/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(r.program)?'https://kick.com/'+s.id+'/videos/'+r.program:null;
+  if(!liveLink||r.url!==liveLink||!Number.isSafeInteger(r.startedAt)||r.startedAt<=0||r.startedAt>now+30000)continue;
+  const playable=fresh&&(s.p==='kick'?a.kind==='kick-vod'&&a.state==='public-vod':a.kind==='nico-timeshift'&&a.state==='available-period'&&Number.isSafeInteger(a.until)&&a.until>now);
+  if(playable)available++;if(s.filter.value==='available'&&!playable)continue;
+  const row=el('article',null,'watch-history-row743'),body=el('div'),title=el('b',safeText(r.title,300)||'番組タイトル未取得'),date=el('p',editorialTime(r.startedAt)+' 開始'+(Number.isSafeInteger(r.endedAt)&&r.endedAt>=r.startedAt&&r.endedAt<=now?' ／ '+editorialTime(r.endedAt)+' 終了':''),'muted');
+  body.append(title,date);let label=playable?(s.p==='kick'?'公式公開VOD':'公式タイムシフト・公開期間内'):'公開状態未確認';
+  if(!playable&&s.p==='nico'&&a.kind==='nico-timeshift'){if(Number.isSafeInteger(a.until)&&a.until<=now||a.state==='expired'&&fresh)label='公開終了';else if(fresh&&a.state==='no-timeshift')label='公式履歴のみ';else if(fresh&&a.state==='scheduled')label='公開前・予約確認';}
+  const note=el('small',label+(s.p==='nico'&&Number.isSafeInteger(a.until)?' ｜ 視聴期限 '+editorialTime(a.until):'')+(a.loginRequired?' ｜ ログイン条件あり':'')+(a.reservationRequired?' ｜ 予約条件あり':'')+(a.memberOnly?' ｜ 会員限定':''));body.append(note);
+  const link=el('a',playable?(s.p==='kick'?'▶ 公式VODを見る':'▶ 公式タイムシフトを見る'):'公式番組ページ ↗','refresh');link.href=liveLink;link.target='_blank';link.rel='noopener noreferrer';row.append(body,link);s.list.append(row);
+ }
+ rightText354(s.status,s.loaded?'取得済み '+s.rows.filter(r=>!r.live).length+'件 ／ 公式公開アーカイブ '+available+'件（視聴条件あり）':'公式の公開履歴を取得中…');
+ if(!s.list.children.length&&s.loaded)s.list.append(el('p','条件に一致する公式公開履歴はありません。','muted'));
+ s.more.hidden=!s.hasNext;
+}
+async function watchHistoryLoad743(s,older){
+ if(watchHistory743!==s||s.ctrl||document.hidden||older&&!s.hasNext)return;const ctrl=new AbortController();s.ctrl=ctrl;s.refresh.disabled=s.more.disabled=true;if(!s.loaded)rightText354(s.status,'公式の公開履歴を取得中…');
+ const offset=older?s.offset:0,query=new URLSearchParams({platform:s.p,id:s.p==='nico'?s.id:'s'+s.id,offset:String(offset)});if(s.p==='kick')query.set('slug',s.id);
+ try{const res=await fetch('/api/creator-official-history?'+query,{cache:'no-store',signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(20000)])}),d=await res.json();if(watchHistory743!==s||ctrl.signal.aborted)return;
+  const expected=s.p==='nico'?'ニコニコ公式公開番組履歴':'Kick公式公開VOD一覧（公開中のみ）';if(!res.ok||d?.status!=='ok'||d.source!==expected||!Array.isArray(d.rows)||d.rows.length>100)throw Error('history');
+  const map=new Map((older?s.rows:[]).map(row=>[row.program,row]));for(const row of d.rows)if(row&&typeof row.program==='string')map.set(row.program,row);s.rows=[...map.values()].slice(0,300);s.offset=offset+20;s.hasNext=s.p==='nico'&&d.hasNext===true&&s.rows.length<300;s.loaded=true;watchHistoryPaint743(s);
+ }catch{if(watchHistory743===s&&!ctrl.signal.aborted)rightText354(s.status,s.loaded?'公式履歴の更新待ち・前回取得分':'公式履歴を取得できません。公式プロフィールの履歴をご確認ください。');}
+ finally{if(s.ctrl===ctrl){s.ctrl=null;s.refresh.disabled=s.more.disabled=false;}}
+}
+
+function watchCreatorLink741(){const a=document.getElementById('watchCreatorLink741'),s=siteWatchState347;if(!a||!s||fixedCreator741)return;const row=(frames[s.p]?.entries||[]).find(r=>r.id===s.id);const href=watchCreatorHref741({p:s.p,id:s.id,kind:row?.providerKind||row?.programKind||(row?.userId?'user':row?.channelId?'channel':null),userId:row?.userId,channelId:row?.channelId});a.hidden=!href;if(href){a.href=href;const target=watchCreatorTarget741(href);if(target)watchHistoryOpen743(target.p,target.id);}}
 function watchStandaloneSelection721(p,id){
  platform=p;document.body.dataset.platform=p;document.getElementById('watchBack721').href='/KANACHINTV?platform='+p;document.getElementById('watchRank731').href=rankingPlatformPath541(p);
- const status=document.getElementById('watchSelection721');status.textContent=(p==='nico'?'ニコニコ':'Kick')+' ｜ 選局中 '+id+'（放送・視聴状態は公式の確認結果をご覧ください）';
+ if(!fixedCreator741&&watchHistory743){watchHistory743.ctrl?.abort();watchHistory743.box.remove();watchHistory743=null;}const status=document.getElementById('watchSelection721');status.textContent=(p==='nico'?'ニコニコ':'Kick')+' ｜ 選局中 '+id+'（放送・視聴状態は公式の確認結果をご覧ください）';
  if(!fixedCreator741)history.replaceState(null,'','/KANACHINTV?'+new URLSearchParams({platform:p,id}));watchStandaloneClock739();if(!fixedCreator741){watchCreatorLink741();void watchStandaloneFrames721(p);}
 }
 function watchStandaloneClosed721(){
@@ -120,7 +163,7 @@ function watchStandalonePause721(){for(const x of watchStandalonePending721.valu
 function creatorSelect741(row,p){
  const key=row.id+'|'+row.startedAt;if(creatorKey741===key&&siteWatchState347){siteWatchRefresh347(Date.now());return;}
  if(siteWatchState347)siteWatchClose347();creatorKey741=key;creatorClosed741='';
- siteWatchOpen347(row,p,true);const v=siteWatch347;v.panel.before(creatorUi741.box);v.directory.hidden=true;v.address.closest('form').hidden=true;v.status.textContent='公式の視聴ボタンから開始できます。固定URLのまま番組情報を更新します。';
+ siteWatchOpen347(row,p,true);const v=siteWatch347;v.panel.before(creatorUi741.box);v.directory.hidden=true;v.address.closest('form').hidden=true;v.status.textContent='固定URLのまま番組情報を更新します。';if(watchCreatorAutoPlayback743&&!document.hidden)siteWatchStart347();else v.status.textContent='公式の視聴ボタンから開始できます。固定URLのまま番組情報を更新します。';
 }
 function creatorRow741(row,target){
  if(!row||row.live!==true||!validId(target.p,row.id)||typeof row.name!=='string'||typeof row.title!=='string'||!Number.isFinite(Date.parse(row.startedAt))||Date.parse(row.startedAt)>Date.now()+30000)return false;
@@ -148,23 +191,23 @@ async function creatorRefresh741(){
 function creatorInit741(t){
  platform=t.p;document.body.dataset.platform=t.p;const wrap=document.querySelector('.wrap'),box=el('section',null,'creator-fixed741'),name=el('h1','配信者専用ページ '+t.id),status=el('p','公式の放送状況を確認中…'),list=el('div',null,'creator-live-list741'),tools=el('div',null,'creator-live-tools741'),refresh=el('button','放送状況を更新','refresh'),official=el('a','公式プロフィール ↗'),copy=el('button','固定URLをコピー','refresh');
  official.href=t.p==='kick'?'https://kick.com/'+t.id:t.id[0]==='u'?'https://www.nicovideo.jp/user/'+t.id.slice(1):'https://ch.nicovideo.jp/ch'+t.id.slice(1);official.target='_blank';official.rel='noopener noreferrer';refresh.type=copy.type='button';refresh.onclick=()=>void creatorRefresh741();copy.onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);copy.textContent='コピーしました';}catch{copy.textContent='アドレスバーのURLをコピーしてください';}};
- tools.append(official,refresh,copy);box.append(name,status,tools,list,el('small','このアドレスは番組が変わっても同じです。選んだ番組だけコメント取得します。'));wrap.prepend(box);creatorUi741={box,name,status,list,refresh};status.setAttribute('role','status');
+ const auto=el('button','自動再生 ON','refresh');auto.type='button';auto.setAttribute('aria-pressed','true');auto.onclick=()=>{watchCreatorAutoPlayback743=!watchCreatorAutoPlayback743;auto.setAttribute('aria-pressed',String(watchCreatorAutoPlayback743));auto.textContent=watchCreatorAutoPlayback743?'自動再生 ON':'自動再生 OFF';if(watchCreatorAutoPlayback743&&siteWatchState347&&!siteWatchFrame347&&!siteWatch347?.start.disabled&&!document.hidden)siteWatchStart347();};tools.append(official,auto);if(t.p==='nico'&&t.id[0]==='u'){const fixed=el('a','ニコ生公式固定視聴 ↗');fixed.href='https://live.nicovideo.jp/watch/user/'+t.id.slice(1);fixed.target='_blank';fixed.rel='noopener noreferrer';tools.append(fixed);}tools.append(refresh,copy);box.append(name,status,tools,list,el('small','このアドレスは番組が変わっても同じです。1番組のみ確認できた場合は公式プレイヤーの自動再生を開始します。ブラウザーや公式の視聴条件により手動操作が必要な場合があります。'));wrap.prepend(box);creatorUi741={box,name,status,list,refresh};status.setAttribute('role','status');
  document.getElementById('watchBack721').href='/KANACHINTV?platform='+t.p;document.getElementById('watchRank731').href=rankingPlatformPath541(t.p);rightText354(document.getElementById('watchSelection721'),'配信者固定ページ ｜ '+t.id);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){creatorRequest741?.abort();creatorRequest741=null;refresh.disabled=false;watchChatCancel603();}else{void creatorRefresh741();if(siteWatchActive357&&siteWatchState347)watchChatDue353=0;}});
- window.addEventListener('pagehide',()=>{clearInterval(creatorTimer741);clearInterval(watchClockTimer739);creatorRequest741?.abort();creatorRequest741=null;siteWatchCloseFrame347();});
+ window.addEventListener('pagehide',()=>{watchHistory743?.ctrl?.abort();clearInterval(creatorTimer741);clearInterval(watchClockTimer739);creatorRequest741?.abort();creatorRequest741=null;siteWatchCloseFrame347();});
  window.addEventListener('pageshow',e=>{if(e.persisted){creatorTimer741=setInterval(creatorRefresh741,30000);watchClockTimer739=setInterval(()=>{if(!document.hidden)watchStandaloneClock739();},1000);void creatorRefresh741();}});
- void creatorRefresh741();creatorTimer741=setInterval(creatorRefresh741,30000);watchClockTimer739=setInterval(()=>{if(!document.hidden)watchStandaloneClock739();},1000);
+ watchHistoryOpen743(t.p,t.id);void creatorRefresh741();creatorTimer741=setInterval(creatorRefresh741,30000);watchClockTimer739=setInterval(()=>{if(!document.hidden)watchStandaloneClock739();},1000);
 }
 
 function watchStandaloneInit721(){
  if(fixedCreator741){creatorInit741(fixedCreator741);return;}
  const target=watchStandaloneTarget721(location.search);platform=target.p;document.body.dataset.platform=platform;document.getElementById('watchBack721').href='/KANACHINTV?platform='+platform;document.getElementById('watchRank731').href=rankingPlatformPath541(platform);
- const v=siteWatchPanel347();if(!v)return;
+ const v=siteWatchPanel347();if(!v)return;v.address.closest('form').addEventListener('submit',e=>{const fixed=nicoFixedAddress743(v.address.value);if(fixed){e.preventDefault();e.stopImmediatePropagation();location.assign(fixed);}},{capture:true});
  if(target.invalid){document.getElementById('watchSelection721').textContent='選局URLが無効です。放送中の番組または公式URLから選び直してください。';siteWatchDirectoryOpen422(platform);}
  else if(target.id){siteWatchOpen347({id:target.id,name:target.id,title:'選局した配信 '+target.id},platform,true);const selected=siteWatchState347;void watchStandaloneFrames721(platform).then(()=>{if(target.p!=='kick'||document.hidden||siteWatchState347!==selected||!siteWatchActive357||siteWatchFrame347)return;const f=frames.kick,r=(f?.entries||[]).find(x=>x.id===target.id&&!x.held&&!x.stale&&x.live!==false);if(!r||!validFrame(f,Date.now())||staleFrame(f,Date.now())){v.status.textContent='放送中の確認待ち。公式プレイヤーを手動で開くか、公式サイトをご利用ください。';return;}selected.title=safeText(r.title,180)||target.id;selected.name=safeText(r.name,100)||target.id;siteWatchStart347();});}
  else{siteWatchDirectoryOpen422(platform);void watchStandaloneFrames721(platform);}
  document.addEventListener('visibilitychange',()=>{if(document.hidden){watchStandalonePause721();watchChatCancel603();if(siteWatchActive357&&watchChat353)watchChat353.status.textContent='配信元コメント：タブ非表示のため取得一時停止';}else{if(siteWatchState347){void watchStandaloneFrames721(siteWatchState347.p);if(siteWatchActive357&&watchChat353?.mode.value!=='own'){watchChatDue353=0;void watchChatTick353(Date.now());}}if(v.directory.open)void siteWatchDirectoryLoad422();}});
- window.addEventListener('pagehide',()=>{clearInterval(watchClockTimer739);clearInterval(watchStandaloneTimer721);watchStandalonePause721();siteWatchCloseFrame347();});
+ window.addEventListener('pagehide',()=>{watchHistory743?.ctrl?.abort();clearInterval(watchClockTimer739);clearInterval(watchStandaloneTimer721);watchStandalonePause721();siteWatchCloseFrame347();});
  window.addEventListener('pageshow',e=>{if(!e.persisted)return;watchClockTimer739=setInterval(()=>{if(!document.hidden)watchStandaloneClock739();},1000);watchStandaloneTimer721=setInterval(watchStandaloneTick721,30000);if(siteWatchState347){v.start.disabled=false;v.status.textContent='戻りました。公式プレイヤーを開いて再開できます。';void watchStandaloneFrames721(siteWatchState347.p);}else siteWatchDirectoryOpen422(platform);});
  watchClockTimer739=setInterval(()=>{if(!document.hidden)watchStandaloneClock739();},1000);watchStandaloneClock739();watchStandaloneTimer721=setInterval(watchStandaloneTick721,30000);
 }
@@ -180,10 +223,11 @@ export function watchStandaloneHtml721(rankingHtml){
  :root{--accent:#006fce;--pale:#edf6ff;--line:#dedede;--ink:#252525}*{box-sizing:border-box}body{margin:0;background:#eef3f8;color:var(--ink);font:15px/1.5 system-ui,"Meiryo",sans-serif}body[data-platform=nico]{--accent:#006fce;--pale:#edf6ff;background:#f5f5f5}body[data-platform=kick]{--accent:#22753e;--pale:#e6f5e9;--line:#dce4ee;--ink:#1b2b40}header{background:white;border-bottom:3px solid var(--accent);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header b{font-size:18px;color:var(--accent)}a{color:var(--accent);overflow-wrap:anywhere}button,input,select{font:inherit}button{cursor:pointer}[hidden]{display:none!important}.wrap{width:min(100%,1440px);margin:auto;padding:16px}.wrap>main{padding:10px;color:#50677d;font-size:13px}.refresh{border:1px solid var(--line);border-radius:5px;background:white;color:var(--accent);padding:6px 9px}.muted{color:#526477}#watchSelection721{font-size:13px;color:#435b6e;margin:3px 0}.site-watch347{overflow-wrap:anywhere}.site-watch347 [hidden]{display:none!important}@media(max-width:550px){.wrap{padding:8px}header{padding:8px 10px}}
  `+css+String.raw`
  .creator-fixed741{background:white;border:1px solid var(--line);border-top:4px solid var(--accent);padding:14px;border-radius:8px;margin:0 0 12px}.creator-fixed741 h1{font-size:22px;margin:0 0 5px;color:var(--accent)}.creator-fixed741 p{margin:4px 0 8px}.creator-live-tools741,.creator-live-list741{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.creator-live-list741 button{max-width:100%;overflow-wrap:anywhere;text-align:left}.creator-fixed741 small{color:#526477}.creator-fixed741~.site-watch347{margin-top:0}
+ .watch-history743{background:white;border:1px solid var(--line);border-radius:8px;padding:13px;margin:12px 0}.watch-history743 h2{font-size:19px;color:var(--accent);margin:0 0 4px}.watch-history743 p{font-size:12px;margin:4px 0}.watch-history-tools743{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.watch-history-tools743 select{background:white;border:1px solid var(--line);padding:5px;border-radius:4px;max-width:100%;min-width:0}.watch-history-list743{display:grid;gap:6px;margin:8px 0}.watch-history-row743{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:6px;min-width:0}.watch-history-row743>div{min-width:0;overflow-wrap:anywhere}.watch-history-row743 small{color:#526477}.watch-history-row743 a{flex:none;text-align:center;text-decoration:none;max-width:150px}@media(max-width:500px){.watch-history-row743{align-items:flex-start;flex-direction:column}.watch-history-row743 a{max-width:100%}}
  /* Video-first layout and programme-time bar (not a seek position). */
  .watch-layout355{grid-template-columns:minmax(0,2.55fr) minmax(290px,1fr);gap:10px}.watch-left355{gap:0}.watch-left355>.watch-program355,.watch-left355>.watch-availability355,.watch-left355>.watch-operations355{margin-bottom:8px}.site-watch-stage347{border-radius:4px 4px 0 0}.watch-player-bar739{background:#101114;color:#fff;padding:5px 9px 7px;border-radius:0 0 4px 4px;margin-bottom:9px;min-width:0}.watch-player-track739{height:4px;background:#43464c;margin:0 0 5px;border-radius:3px;overflow:hidden}.watch-player-track739>div{height:100%;width:0;background:var(--accent)}.watch-player-line739{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;font-variant-numeric:tabular-nums}.watch-player-line739 strong{font-size:13px;white-space:nowrap}.watch-player-line739 b{color:#aab0b8;white-space:nowrap}.watch-player-line739 b[data-live739=true]{color:#ff4168}.watch-player-controls739{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}.watch-player-bar739 button{border:1px solid #555;background:#27292f;color:#fff;padding:3px 7px;border-radius:3px;font:12px system-ui,sans-serif}.watch-player-bar739 button:disabled{opacity:.5;cursor:default}.watch-player-bar739 small{display:block;color:#aeb4bf;font-size:10px;margin-top:3px}.watch-chat353{background:#fff}.watch-chat-list353 li{border-bottom:1px dashed #d5d5d5}.watch-chat-list353 li>span{font-size:13px}.watch-chat-title353{color:#252525}.watch-chat-form353 .site-watch-primary347{background:var(--accent);color:white}.watch-chat-tabs355 button[aria-pressed=true]{color:#fff;background:var(--accent);border-color:var(--accent)}
  @media(max-width:900px){.watch-layout355{grid-template-columns:minmax(0,1fr)}}@media(max-width:550px){.watch-player-line739{gap:6px}.watch-player-controls739{margin-left:0}.watch-player-bar739 button{padding:4px 6px}}
  /* KANACHINTV: large white gothic characters, thin dark edge and small shadow. */
  .watch-chat-moving353,.watch-chat-moving353[data-kind353=own]{font-family:"Meiryo","Yu Gothic UI","Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif;font-weight:800;letter-spacing:0;color:#fff;-webkit-text-stroke:.035em #171717;paint-order:stroke fill;text-shadow:1px 1.5px 2px #000,0 0 1px #000;line-height:1.1}
- `+'</style></head><body><header><div><b>▶ KANACHINTV</b><p id="watchSelection721" role="status">配信を選択してください</p></div><nav style="display:flex;gap:12px;flex-wrap:wrap"><a id="watchBack721" href="/KANACHINTV">← KANACHINTVトップ</a><a id="watchCreatorLink741" href="#" hidden>配信者専用ページ</a><a id="watchRank731" href="/rankings/next/niconico">ランキング</a></nav></header><div class="wrap"><main>公式の視聴プレイヤーを使用します。映像の中継・保存は行いません。外部視聴・ログイン制限は公式サイトをご確認ください。配信元コメントは選局した1番組の公開取得分のみです。</main></div><script>'+watchCreatorTarget741.toString()+'\n'+watchCreatorHref741.toString()+'\n'+watchStandaloneTarget721.toString()+'\n'+watchKickOfficialFallback733.toString()+'\n'+adapter+'\n'+metrics+'\n'+player+'\nwatchStandaloneInit721();</script></body></html>';
+ `+'</style></head><body><header><div><b>▶ KANACHINTV</b><p id="watchSelection721" role="status">配信を選択してください</p></div><nav style="display:flex;gap:12px;flex-wrap:wrap"><a id="watchBack721" href="/KANACHINTV">← KANACHINTVトップ</a><a id="watchCreatorLink741" href="#" hidden>配信者専用ページ</a><a id="watchRank731" href="/rankings/next/niconico">ランキング</a></nav></header><div class="wrap"><main>公式の視聴プレイヤーを使用します。映像の中継・保存は行いません。外部視聴・ログイン制限は公式サイトをご確認ください。配信元コメントは選局した1番組の公開取得分のみです。</main></div><script>'+watchCreatorTarget741.toString()+'\n'+watchCreatorHref741.toString()+'\n'+nicoFixedAddress743.toString()+'\n'+watchStandaloneTarget721.toString()+'\n'+watchKickOfficialFallback733.toString()+'\n'+adapter+'\n'+metrics+'\n'+player+'\nwatchStandaloneInit721();</script></body></html>';
 }

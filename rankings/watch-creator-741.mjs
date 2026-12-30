@@ -1,6 +1,7 @@
 // A creator's fixed page resolves the current public broadcast only. No capture,
 // media URLs, archived comment bodies or private profile records.
 export function watchCreatorTarget741(path){
+ const user=/^\/KANACHINTV\/watch\/user\/([1-9]\d{0,14})\/?$/.exec(path);if(user)return {p:'nico',id:'u'+user[1]};
  const m=/^\/KANACHINTV\/creator\/(nico|kick)\/([a-z0-9_-]{1,41})\/?$/.exec(path);
  if(!m)return null;
  const [,p,id]=m;
@@ -11,9 +12,13 @@ export function watchCreatorHref741(r){
  if(r?.p==='kick'&&/^[a-z0-9_-]{1,40}$/.test(r.id||''))return '/KANACHINTV/creator/kick/'+r.id;
  if(r?.p!=='nico')return null;
  const user=String(r.userId||r.channel||''),ch=String(r.channelId||r.channel||'').replace(/^ch/,'');
- if(r.kind==='user'&&/^[1-9]\d{0,14}$/.test(user)&&!r.channelId)return '/KANACHINTV/creator/nico/u'+user;
+ if(r.kind==='user'&&/^[1-9]\d{0,14}$/.test(user)&&!r.channelId)return '/KANACHINTV/watch/user/'+user;
  if(['official','channel'].includes(r.kind)&&/^[1-9]\d{0,14}$/.test(ch)&&!r.userId)return '/KANACHINTV/creator/nico/c'+ch;
  return null;
+}
+export function nicoFixedAddress743(raw){
+ if(typeof raw!=='string'||raw.length>300)return null;
+ try{const u=new URL(raw.trim());if(u.protocol!=='https:'||u.hostname!=='live.nicovideo.jp'||u.username||u.password||u.port)return null;const m=/^\/watch\/user\/([1-9]\d{0,14})\/?$/.exec(u.pathname);return m?'/KANACHINTV/watch/user/'+m[1]:null;}catch{return null;}
 }
 const label=(v,n=160)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,n):'';
 function timestamp(v){if(typeof v==='number'||/^\d{10,13}$/.test(String(v||''))){const x=Number(v);return Number.isSafeInteger(x)&&x>1e9?x<1e12?x*1000:x:NaN;}return typeof v==='string'?Date.parse(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:\.\d+)?$/.test(v)?v.replace(' ','T')+'Z':v):NaN;}

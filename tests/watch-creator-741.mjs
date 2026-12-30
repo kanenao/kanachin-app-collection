@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {watchCreatorTarget741 as target,watchCreatorHref741 as href,nicoCreatorLive741 as nico,nicoCreatorRecent742 as recent,kickCreatorLive741 as kick,watchCreatorLive741 as api} from '../rankings/watch-creator-741.mjs';
+import {watchCreatorTarget741 as target,watchCreatorHref741 as href,nicoFixedAddress743 as fixed,nicoCreatorLive741 as nico,nicoCreatorRecent742 as recent,kickCreatorLive741 as kick,watchCreatorLive741 as api} from '../rankings/watch-creator-741.mjs';
 const now=Date.now(),start=now-60000,end=now+3600000;
 assert.deepEqual(target('/KANACHINTV/creator/nico/u123'),{p:'nico',id:'u123'});
 assert.deepEqual(target('/KANACHINTV/creator/nico/c123'),{p:'nico',id:'c123'});
 assert.deepEqual(target('/KANACHINTV/creator/kick/sample'),{p:'kick',id:'sample'});
 for(const v of ['/KANACHINTV/creator/nico/lv123456','/KANACHINTV/creator/kick/events','/KANACHINTV/creator/kick/../api','/KANACHINTV/creator/kick/a%2Fb','/KANACHINTV/creator/nico/u0'])assert.equal(target(v),null);
-assert.equal(href({p:'nico',kind:'user',userId:'123'}),'/KANACHINTV/creator/nico/u123');assert.equal(href({p:'nico',kind:'channel',channel:'ch123'}),'/KANACHINTV/creator/nico/c123');assert.equal(href({p:'nico',kind:'official',id:'lv111111'}),null);assert.equal(href({p:'kick',id:'sample'}),'/KANACHINTV/creator/kick/sample');
+assert.equal(href({p:'nico',kind:'user',userId:'123'}),'/KANACHINTV/watch/user/123');assert.deepEqual(target('/KANACHINTV/watch/user/123'),{p:'nico',id:'u123'});assert.equal(fixed('https://live.nicovideo.jp/watch/user/123?ref=watch'),'/KANACHINTV/watch/user/123');for(const v of ['https://live.nicovideo.jp/watch/user/','https://live.nicovideo.jp/watch/user/0','https://evil.test/watch/user/123','https://live.nicovideo.jp@evil.test/watch/user/123','https://live.nicovideo.jp/watch/user/123/extra'])assert.equal(fixed(v),null);assert.equal(href({p:'nico',kind:'channel',channel:'ch123'}),'/KANACHINTV/creator/nico/c123');assert.equal(href({p:'nico',kind:'official',id:'lv111111'}),null);assert.equal(href({p:'kick',id:'sample'}),'/KANACHINTV/creator/kick/sample');
 const row=(id,owner='123',state='ON_AIR',type='USER',pub=0)=>({id:{value:id},programProvider:{type,name:'Fixture',programProviderId:{value:owner}},program:{title:'試験',schedule:{status:state,beginTime:start,endTime:end}},publicStatus:pub});
 const doc=rows=>({meta:{status:200},data:{programsList:rows,hasNext:false}});
 const n=nico(doc([row('lv123456'),row('lv123457','999'),row('lv123458','123','ENDED'),row('lv123459','123','ON_AIR','USER',1)]),'u123',now);
