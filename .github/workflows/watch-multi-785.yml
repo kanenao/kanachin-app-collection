@@ -1,0 +1,30 @@
+name: KANACHINTV generic multi viewer 785
+on:
+  pull_request:
+    paths:
+      - 'rankings/watch-multi-785.mjs'
+      - 'rankings/watch-home-731.mjs'
+      - 'tests/watch-multi-785.mjs'
+      - '.github/workflows/watch-multi-785.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/watch-multi-785.mjs'
+      - 'rankings/watch-home-731.mjs'
+      - 'tests/watch-multi-785.mjs'
+      - '.github/workflows/watch-multi-785.yml'
+permissions:
+  contents: read
+jobs:
+  multiview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --check worker.js && node --check rankings/watch-multi-785.mjs && node --check rankings/watch-home-731.mjs
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/watch-multi-785.mjs

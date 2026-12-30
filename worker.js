@@ -98,6 +98,7 @@ import rankingNextHtml from "./rankings/next.html";
 import rankingV23Html from "./rankings/v23.html";
 import {watchStandaloneHtml721,watchEntryRedirect729,watchStandaloneTarget721} from "./rankings/watch-721.mjs";
 import {watchHomeHtml731} from "./rankings/watch-home-731.mjs";
+import {watchMultiHtml785} from "./rankings/watch-multi-785.mjs";
 import {watchCreatorTarget741,watchCreatorLive741} from "./rankings/watch-creator-741.mjs";
 import combinedRanking581 from "./rankings/combined-581.html";
 import {validKickChatPattern567,validKickChatCoverage588} from "./rankings/kick-chat-pattern-validation-567.mjs";
@@ -3525,6 +3526,11 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(oldWatch728){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});return new Response(null,{status:302,headers:{location:oldWatch728,'cache-control':'no-store'}});}
  const platformRanking541=rankingPathPlatform541(url);
  const mainRanking=["/rankings","/rankings/","/live-ranking","/live-ranking/","/api/ranking-page"].includes(url.pathname)&&!url.search;
+ if(url.pathname==='/KANACHINTV/multi'||url.pathname==='/KANACHINTV/multi/'){
+  const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
+  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,allow:'GET, HEAD'}});
+  return new Response(request.method==='HEAD'?null:watchMultiHtml785(),{headers});
+ }
  if(url.pathname==="/KANACHINTV"||url.pathname.startsWith("/KANACHINTV/creator/")||url.pathname.startsWith("/KANACHINTV/watch/user/")){
   const fixed=watchCreatorTarget741(url.pathname);if(url.pathname!=="/KANACHINTV"&&!fixed)return new Response("配信者ページのURLが無効です",{status:404});
   const selection=watchStandaloneTarget721(url.search),home=!fixed&&!selection.invalid&&!selection.id;
