@@ -4,6 +4,8 @@ on:
     paths:
       - 'worker.js'
       - 'rankings/watch-721.mjs'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'tests/watch-program-state-774.mjs'
       - 'rankings/tv-shared-chat-*-770.mjs'
       - 'rankings/board-*.mjs'
       - 'rankings/board-600.html'
@@ -38,6 +40,7 @@ jobs:
       - run: node tests/board-deployment-643.mjs
       - run: node tests/board-600.mjs
       - run: node tests/edge-coalescing-780.mjs
+      - run: node tests/watch-program-state-774.mjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -241,7 +241,7 @@ function watchProgramTryAuto774(s){
 }
 function watchProgramStateAccept774(d,now){
  if(fixedCreator741||!siteWatchState347)return false;const s=siteWatchState347,x=watchProgramState774(d,s.p,s.id,now);
- if(x){if(x.state!=='live'){watchProgramSuspend774(s,x);return true;}const identity=s.p==='kick'?{userId:x.creator.uid}:x.creator||null;creatorCommentAccept773(s,identity,x.start);s.programLive774=true;watchProgramTryAuto774(s);return false;}
+ if(x){if(x.state!=='live'){watchProgramSuspend774(s,x);return true;}const identity=s.p==='kick'?{userId:x.creator.uid}:x.creator||null;creatorCommentAccept773(s,identity,x.start);s.programLive774=true;sharedOrdinarySync770(s,d,now);watchProgramTryAuto774(s);return false;}
  // Older cached comment results can establish positive session evidence, never offline.
  if(d?.p===s.p&&d.id===s.id&&d.status==='ok'&&Number.isSafeInteger(d.start)&&d.start>0&&d.start<=now&&Number.isSafeInteger(d.checkedAt)&&d.checkedAt<=now+1000&&now-d.checkedAt<=30000){s.programLive774=true;watchProgramTryAuto774(s);}
  return false;
@@ -254,7 +254,7 @@ async function watchProgramPoll774(force=false){
  try{const res=await fetch('/api/viewer-comments?'+new URLSearchParams({platform:target.p,id:target.id,start:'auto',state:'1'}),{cache:'no-store',signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(14000)])}),d=await res.json();
   if(ctrl.signal.aborted||document.hidden||watchProgramRequest774!==ctrl||suspended&&watchProgramSuspended774!==suspended||!suspended&&siteWatchState347!==s)return;
   const now=Number.isSafeInteger(d.servedAt)?d.servedAt:Date.now(),x=res.ok?watchProgramState774(d,target.p,target.id,now):null;if(d?.source==='配信元の取得制限中'){watchProgramHardDue774=Date.now()+Math.max(45000,Math.min(60000,Number(d.refreshMs)||45000));watchProgramDue774=watchProgramHardDue774;}
-  if(suspended){if(x?.state==='live'){watchProgramSuspended774=null;watchProgramCard774?.remove();watchProgramCard774=null;siteWatchOpen347({id:target.id,name:target.id,title:'選局した配信 '+target.id},target.p,true);}
+  if(suspended){if(x?.state==='live'){watchProgramSuspended774=null;watchProgramCard774?.remove();watchProgramCard774=null;siteWatchOpen347({id:target.id,name:target.id,title:'選局した配信 '+target.id},target.p,true);watchProgramStateAccept774(d,now);}
    else if(x){suspended.state=x;watchProgramCardPaint774(x);}else watchProgramCardPaint774(suspended.state,true);}
   else if(x)watchProgramStateAccept774(d,now);
  }catch{if(suspended&&watchProgramSuspended774===suspended&&!ctrl.signal.aborted&&!document.hidden)watchProgramCardPaint774(suspended.state,true);}finally{if(watchProgramRequest774===ctrl)watchProgramRequest774=null;}
