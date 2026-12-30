@@ -16,11 +16,11 @@ module.exports=async browser=>{
   const step=async n=>{for(let i=0;i<n;i++){now+=1000;await page.clock.runFor(1000);await new Promise(r=>setTimeout(r,50));}};
   await page.goto('https://fixture.test/rankings/kick-walking-2026');await page.locator('#walkOpenAll719:enabled').waitFor();const frames=page.locator('.walk-multi-player719 iframe'),card=id=>page.locator('[data-slug719="'+id+'"]');
   assert.equal(hits.length,0);assert.equal(await page.locator('#walkFlowToggle726').isDisabled(),true);
-  for(const [id] of ids.slice(0,2))await card(id).getByRole('button',{name:'開く',exact:true}).click();
+  for(const [id] of ids.slice(0,2))await card(id).getByRole('button',{name:'▶ 開く',exact:true}).click();
   assert.equal(await frames.count(),2);await page.locator('#walkFlowToggle726').click();await step(4);assert.ok(ids.slice(0,2).every(([id])=>hits.includes(id)));assert.ok(hits.every(id=>ids.slice(0,2).some(([x])=>x===id)));
   for(const [id] of ids.slice(0,2)){const layer=card(id).locator('.walk-flow726');assert.ok(await layer.locator('span').count()>0);assert.equal(await layer.evaluate(e=>getComputedStyle(e).pointerEvents),'none');assert.ok((await layer.locator('span').allTextContents()).every(s=>s==='TEST-'+id));}
   await card(ids[0][0]).getByRole('button',{name:'コメント',exact:true}).click();await step(1);assert.ok(await page.locator('#walkChatRows719 li').count()>0);assert.ok((await page.locator('#walkChatRows719 li').allTextContents()).every(s=>s==='TEST-'+ids[0][0]));
-  for(const [id] of ids.slice(2,4))await card(id).getByRole('button',{name:'開く',exact:true}).click();
+  for(const [id] of ids.slice(2,4))await card(id).getByRole('button',{name:'▶ 開く',exact:true}).click();
   await page.locator('#walkVideoOnly724').click();assert.equal(await frames.count(),4);assert.equal(await page.locator('#walkVideoFlow726').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#walkMultiChat719').isVisible(),false);await step(5);assert.ok(ids.slice(0,4).every(([id])=>hits.includes(id)));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.equal(await page.locator('iframe[src*="muted=false"]').count(),0);
   await page.locator('#walkVideoAll724').click();assert.equal(await frames.count(),22);mismatch=ids[21][0];await step(25);assert.equal(new Set(hits).size,22);assert.equal(await card(mismatch).locator('.walk-flow726 span').count(),0);assert.ok(maxFlight<=2);assert.ok(await page.locator('.walk-flow726 span').count()<=66);assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.walk-multi-player719')].every(c=>c.querySelectorAll('.walk-flow726 span').length<=3)));
   rate=true;await step(3);const limited=hits.length;await step(6);assert.equal(hits.length,limited);
