@@ -18,6 +18,7 @@ try{for(const width of [1480,390,320]){
   requests.push(u.pathname+u.search);
   if(u.pathname==='/api/kick-events')return route.fulfill({json:eventDoc});
   if(u.pathname==='/api/home-ranking-data')return route.fulfill({json:{status:'ok',frames:{kick:page.url().includes('/rankings/next')?{...frame,entries:frame.entries.filter(x=>x.id!=='dupe')}:frame,nico:{...frame,entries:[]}}}});
+  if(u.pathname==='/api/viewer-comments'){const id=u.searchParams.get('id');return route.fulfill({json:{p:'kick',id,status:'ok',start,rows:[{at:at-1000,body:'fixture event comment'}]}});}
   if(u.pathname==='/api/watch-creator-live'){const slug=u.searchParams.get('id'),uid=wrong&&slug==='beta'?'999':uids[slug];return route.fulfill({json:{p:'kick',id:slug,uid,source:'Kick公式公開チャンネル',status:'live',checkedAt:at,rows:[{...r(slug),viewerBroadcasterId288:Number(uid),kickOfficialId:uid}]}});}
   return route.fulfill({json:{status:'unavailable'}});
  });
@@ -25,7 +26,7 @@ try{for(const width of [1480,390,320]){
  const grid=page.locator('#multiGrid785'),tile=id=>grid.locator('.tile').filter({has:page.getByText(id,{exact:true})}),add=id=>page.locator('#multiList785 .candidate').filter({has:page.getByText(id,{exact:true})}).getByRole('button',{name:'＋ 追加',exact:true}).click();
  await add('alpha');await tile('alpha').waitFor();assert.equal(await grid.locator('iframe').count(),0);wrong=true;await add('beta');await page.waitForFunction(()=>document.querySelector('#multiNotice785').textContent.includes('参加枠が変化'));assert.equal(await grid.locator('.tile').count(),1);wrong=false;await add('beta');await tile('beta').waitFor();await add('znk2525');await tile('znk2525').waitFor();assert.equal(await tile('znk2525').getByRole('button',{name:'▶ 開く',exact:true}).isDisabled(),true);
  for(const slug of ['alpha','beta']){await tile(slug).getByRole('button',{name:'▶ 開く',exact:true}).click();await tile(slug).locator('iframe').waitFor();}assert.equal(await grid.locator('iframe').count(),2);assert.equal(await grid.locator('iframe[data-audio=selected]').count(),0);assert.ok(embeds.every(x=>!x.includes('znk2525')));
- at+=100000;await page.clock.fastForward(100000);await page.waitForFunction(()=>document.querySelectorAll('#multiGrid785 iframe').length===0);assert.equal(await grid.locator('iframe').count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
+ await tile('beta').getByRole('button',{name:'コメント',exact:true}).click();await tile('beta').locator('.flow-item793').waitFor();assert.equal(await tile('alpha').locator('.flow793').isVisible(),false);at+=100000;await page.clock.fastForward(100000);await page.waitForFunction(()=>document.querySelectorAll('#multiGrid785 iframe').length===0);assert.equal(await grid.locator('iframe').count(),0);assert.equal(await grid.locator('.flow-item793').count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
  // An invalid event ID cannot trigger any lookup.
  const before=requests.length;await page.goto('https://fixture.test/KANACHINTV/multi?event=https%3A%2F%2Fevil.test');assert.match(await page.locator('#multiEventStatus788').innerText(),/無効/);assert.equal(requests.length,before);
  // Return to a fresh official fixture clock for the ranking entry points.
