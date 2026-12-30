@@ -1,0 +1,22 @@
+name: Automatic newsroom 729
+on:
+  pull_request:
+    paths: ['rankings/auto-news-729.mjs','tests/auto-news-*729.mjs','.github/workflows/auto-news-729.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/auto-news-729.mjs','tests/auto-news-*729.mjs','.github/workflows/auto-news-729.yml']
+permissions:
+  contents: read
+jobs:
+  auto-news:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --check worker.js && node tests/auto-news-729.mjs && node tests/ai-desk.test.mjs && node tests/live-reporter.test.mjs && node tests/newsroom600.mjs
+      - run: npm install --prefix /tmp/desk729 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/desk729/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/desk729/node_modules node tests/auto-news-browser-729.mjs

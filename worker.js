@@ -87,6 +87,7 @@ import { giftAuthorRoute358, giftAuthorProfilePage359,giftAuthorProfile358 } fro
 import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
 import { editorialCommentSample551, editorialCommentMemory551, safeEditorialThumb551, validateEditorialComment551 } from './rankings/editorial-references-551.mjs';
 import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
+import { refresh729, wireStorage729, source729 } from "./rankings/auto-news-729.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
@@ -3102,6 +3103,9 @@ function deskHub(ctx){
  const ns=ctx.exports.RankingLiveHub;
  return ns.get(ns.idFromName("live-ai-desk-v1"));
 }
+function wireComments729(session){
+ return reportComments(session,{fetchBounded,kickVerifiedIdentity,kickChatTime,readKickHistoryPage,publicNicoDetail,nicoFetchNoRedirect,watchStartRequest,activityFields,activityFrames,activityBytes,activityFeedUrl},{viewer:true});
+}
 async function refreshLiveDesk(env,ctx,snapshot292=null){
  const ns=ctx.exports.RankingLiveHub;
  await updateDesk(deskHub(ctx),env.AI,async()=>{
@@ -3176,6 +3180,7 @@ async function liveDeskResponse(request,env,ctx){
  if(!home.rows&&!desk)return json({status:'unavailable',reportStorage:'unavailable',reportError:home.error},503,'no-store');
  const d={...(desk||{status:'waiting',plans:{},changes:{}}),reports:(home.rows||[]).filter(x=>publicEvidence520(x,Date.now())),reportStorage:home.rows?'home':'unavailable',...(home.error?{reportError:home.error}:{})};
  if(desk&&url.hostname==="kanachin-app-collection.kanenao0224.workers.dev"&&(!d.at||Date.now()-d.at>240000))try{ctx.waitUntil(refreshLiveDesk(env,ctx).catch(()=>{}));}catch{}
+ if(env.NEWSROOM_PAUSED==="1")delete d.autoNews729;
  const response=json(d,200,"public, max-age=15");
  try{ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));}catch{}
  return response;
@@ -3363,7 +3368,7 @@ async function publicViewerKickSession422(id,origin){
  try{await caches.default.put(key,json({id,checkedAt:Date.now(),session},200,'public,max-age=10'));}catch{}
  return session;
 }
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot)]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot),env.NEWSROOM_PAUSED==="1"?null:refresh729(deskHub(ctx),snapshot.frames,{ai:env.AI,comments:wireComments729,history:cfThumbHistory175})]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  if(url.pathname==="/admin/board-check")return boardDiagnostic673(request,{env,homeOrigin:HOME_RANKING_ORIGIN,adminReady:adminSecretReady(env.KICK_ADMIN_PASSWORD),adminAuthorized:()=>kickAdminAuthorized(request,env)});
  if(url.pathname==="/rankings/board"||url.pathname.startsWith("/rankings/board/")||url.pathname.startsWith("/api/board/")){const response=await boardDeployment643(request,{env,homeOrigin:HOME_RANKING_ORIGIN,html:boardHtml600,adminReady:adminSecretReady(env.KICK_ADMIN_PASSWORD),adminAuthorized:()=>kickAdminAuthorized(request,env)});if(response)return response;}
@@ -3381,6 +3386,10 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
   metadata:async id=>JSON.parse(await fetchBounded('https://live2.nicovideo.jp/api/v2/programs/'+id+'/external.json?websocket=v2&cache_busting='+Date.now(),{headers:{accept:'application/json','X-Referer':new URL('/rankings/next',request.url).href,origin:'https://ext.live.nicovideo.jp'}},65536))
  });
+ if(url.pathname==='/api/ai-broadcast-source'){
+  if(env.NEWSROOM_PAUSED==="1")return new Response(null,{status:503});
+  try{return await source729(request,env,deskHub(ctx),wireComments729);}catch{return new Response(null,{status:503});}
+ }
  if(url.pathname==='/api/viewer-comments')return viewerComments353(request,{
   cache:caches.default,recordEvidence:d=>recordViewerEditorial551(ctx,d),lookup:(id,p)=>p==='kick'?publicViewerKickSession422(id,url.origin):publicViewerNicoSession357(id,url.origin),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
@@ -3920,13 +3929,20 @@ export class RankingLiveHub extends DurableObject{
    let raw;try{const text=await request.text();if(text.length>2048)return new Response(null,{status:400});raw=JSON.parse(text);}catch{return new Response(null,{status:400});}
    this.editorialComment551??=editorialCommentMemory551();this.editorialComment551.record(raw);return new Response(null,{status:204});
   }
+  if(internal.hostname==="internal"&&internal.pathname.startsWith("/auto-news/")&&request.method==="POST"){
+   const op=internal.pathname.slice('/auto-news/'.length);
+   if(!['begin','finish','reserveClip'].includes(op))return new Response(null,{status:404});
+   return Response.json(await wireStorage729(this.ctx.storage,op,await request.json()));
+  }
   if(internal.hostname==="internal"&&internal.pathname.startsWith("/desk-")){
    const action=internal.pathname.slice(6);
    const payload=request.method==="POST"?await request.json():null;
    if(action!=="read"&&!payload)return new Response(null,{status:405});
    if(action.startsWith('report-'))return Response.json(await reportStore(this.ctx.storage,action.slice(7),payload));
    const result=await dispatchDesk(this.ctx.storage,action,payload);
-   if(action==='read'){result.reports=await reportStore(this.ctx.storage,'read');result.commentEvidence551=this.editorialComment551?.read()||[];}
+   if(action==='read'){result.reports=await reportStore(this.ctx.storage,'read');result.commentEvidence551=this.editorialComment551?.read()||[];
+    try{result.autoNews729=await wireStorage729(this.ctx.storage,'read');}catch{}
+   }
    return Response.json(result);
   }
   if(internal.hostname==="internal"&&internal.pathname==="/nico-official-gift-data"&&request.method==="GET")return json(await hybridGiftState122(this),200,"no-store");
