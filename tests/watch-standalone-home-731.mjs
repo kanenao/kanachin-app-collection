@@ -1,8 +1,11 @@
-import fs from 'node:fs';import assert from 'node:assert/strict';import {chromium} from 'playwright';
+import fs from 'node:fs';import assert from 'node:assert/strict';import {chromium} from 'playwright';import {build} from 'esbuild';
 import {watchHomeHtml731,watchHomeTarget731,watchHomeRows731,watchHomeImage731,watchHomeAvatar731,watchHomeMerge731} from '../rankings/watch-home-731.mjs';
 import {watchStandaloneTarget721,watchStandaloneHtml721,watchKickOfficialFallback733} from '../rankings/watch-721.mjs';
-const now=Date.now(),start=now-600000,base='https://fixture.test',home=watchHomeHtml731(),player=watchStandaloneHtml721(fs.readFileSync('rankings/v23.html','utf8'));
-assert.ok(home.length<30000);assert.doesNotMatch(home,/<iframe|watchChatTick353|AI新聞|クルーズ|googletagmanager|kicktrends\.jp/);new Function(home.match(/<script>([\s\S]*?)<\/script>/)[1]);
+// Wrangler bundles with keepNames; function.toString() must not serialize a missing bundler helper. Exercise the actual bundled HTML, not only source.
+const bundle=await build({entryPoints:['rankings/watch-home-731.mjs'],bundle:true,keepNames:true,format:'esm',platform:'browser',write:false});
+const bundled=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const now=Date.now(),start=now-600000,base='https://fixture.test',home=bundled.watchHomeHtml731(),player=watchStandaloneHtml721(fs.readFileSync('rankings/v23.html','utf8'));
+assert.ok(home.length<30000);assert.doesNotMatch(home,/\b__name\(/);assert.doesNotMatch(watchHomeHtml731(),/\b__name\(/);assert.doesNotMatch(home,/<iframe|watchChatTick353|AI新聞|クルーズ|googletagmanager|kicktrends\.jp/);new Function(home.match(/<script>([\s\S]*?)<\/script>/)[1]);
 assert.deepEqual(watchHomeTarget731('https://kick.com/nogi20110821','nico'),{platform:'kick',id:'nogi20110821'});
 assert.deepEqual(watchHomeTarget731('https://live.nicovideo.jp/watch/lv352117158?popup=on','kick'),{platform:'nico',id:'lv352117158'});
 assert.deepEqual(watchHomeTarget731('nogi20110821','kick'),{platform:'kick',id:'nogi20110821'});
