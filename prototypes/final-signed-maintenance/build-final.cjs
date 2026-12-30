@@ -18,7 +18,7 @@ function finalOuterCommitted(data,scope){
 `;
 const rep=(s,a,b)=>{assert.equal(s.split(a).length,2,'anchor '+a.slice(0,80));return s.replace(a,()=>b)};
 let s=j.files['live-stats.cjs'];
-const a=s.indexOf('const bootCode=')+'const bootCode='.length,b=s.indexOf(',childCode=',a),e=s.indexOf(';\n  let controller',b);assert.ok(a>14&&b>a&&e>b);let child=JSON.parse(s.slice(b+',childCode='.length,e));JSON.parse(s.slice(a,b));
+const a=s.indexOf('const bootCode=')+'const bootCode='.length,b=s.indexOf(',childCode=',a),e=s.indexOf(';\n',b);assert.ok(a>14&&b>a&&e>b);let child=JSON.parse(s.slice(b+',childCode='.length,e));JSON.parse(s.slice(a,b));
 child=rep(child,'boardSeq,coreSeq,parentPid]=','boardSeq,coreSeq,parentPid,outerScope]=');
 child=rep(child,'function committedWriter(){',outer+'\nfunction committedWriter(){');
 child=rep(child,'Number(boardSeq)<2','Number(boardSeq)<1');
