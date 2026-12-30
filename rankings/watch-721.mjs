@@ -229,26 +229,63 @@ function creatorRow741(row,target){
 // programme identifier, media element or comment subscription is invented.
 // Fixed creator local comments are a separate, bounded, tab-memory room.
 // No programme ID is invented and no request is sent to either provider.
+const CREATOR_COMMENT_STORE760='kanachin-tv-private-comments-v1',CREATOR_COMMENT_LIMIT760=180000;
+let creatorCommentStorage760='ok';
 function creatorLocalRoom758(){return fixedCreator741?'fixed-creator|'+fixedCreator741.p+'|'+fixedCreator741.id:'';}
+function creatorCommentText760(value,max){return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,max):'';}
+function creatorCommentRead760(){
+ let raw;try{raw=localStorage.getItem(CREATOR_COMMENT_STORE760);}catch{return {status:'blocked',rooms:[]};}
+ if(raw===null)return {status:'ok',rooms:[]};
+ if(raw.length>CREATOR_COMMENT_LIMIT760)return {status:'corrupt',rooms:[]};
+ let d;try{d=JSON.parse(raw);}catch{return {status:'corrupt',rooms:[]};}
+ if(d?.v!==1||!Array.isArray(d.rooms))return {status:'corrupt',rooms:[]};
+ const rooms=new Map();let repaired=d.rooms.length>20;
+ for(const x of d.rooms.slice(-20)){
+  if(!x||typeof x.key!=='string'||!/^fixed-creator\|(?:nico\|[uc][1-9]\d{0,14}|kick\|[a-z0-9_-]{1,40})$/.test(x.key)||!Array.isArray(x.rows)){repaired=true;continue;}
+  if(x.rows.length>50||rooms.has(x.key))repaired=true;
+  const rows=[];for(const r of x.rows.slice(-50)){const body=creatorCommentText760(r?.body,80),nick=creatorCommentText760(r?.nick,32)||'名無し';if(r?.type!=='own'||!Number.isSafeInteger(r.at)||r.at<=0||r.at>Date.now()+300000||!body){repaired=true;continue;}rows.push({at:r.at,body,type:'own',nick});}
+  rooms.delete(x.key);if(rows.length)rooms.set(x.key,rows);
+ }
+ return {status:repaired?'repaired':'ok',rooms:[...rooms].map(([key,rows])=>({key,rows}))};
+}
 function creatorLocalPaint758(){watchChatRender353();if(siteWatch347?.panel.dataset.waiting756==='true')rightText354(siteWatch347.obtainedValue,'未取得');}
+function creatorCommentStatus760(status,clearFailed=false){
+ creatorCommentStorage760=status;const c=watchChat353;if(!c?.storageLabel760)return;
+ rightText354(c.storageLabel760,clearFailed?'消去をブラウザー保存に反映できません。再読み込みで以前の保存分が戻る場合があります。':status==='blocked'?'ブラウザーに保存できません。このタブ内だけに残ります。':status==='corrupt'?'保存データを読み込めません。新しい投稿から保存します。':status==='repaired'?'一部の保存データを除外しました。正常な独自コメントのみ表示。':'独自コメント：このブラウザー内に保存（配信者ごと50件・最大20配信者）');
+}
+function creatorCommentMemory760(room,rows){watchChatRooms353.delete(room);if(rows.length)watchChatRooms353.set(room,rows.slice(-50));while(watchChatRooms353.size>20)watchChatRooms353.delete(watchChatRooms353.keys().next().value);}
+function creatorCommentHydrate760(){const room=creatorLocalRoom758(),data=creatorCommentRead760();if(!room)return;if(data.status==='ok'||data.status==='repaired')creatorCommentMemory760(room,data.rooms.find(x=>x.key===room)?.rows||[]);creatorCommentStatus760(data.status);creatorLocalPaint758();}
+function creatorCommentCommit760(row,clear=false){
+ const room=creatorLocalRoom758();if(!room)return;const data=creatorCommentRead760(),memory=watchChatRooms353.get(room)||[],readable=data.status==='ok'||data.status==='repaired';
+ let current=readable?data.rooms.find(x=>x.key===room)?.rows||[]:memory;
+ if(readable&&creatorCommentStorage760==='blocked'&&!clear){const seen=new Set(current.map(r=>JSON.stringify([r.at,r.nick,r.body])));current=[...current,...memory.filter(r=>!seen.has(JSON.stringify([r.at,r.nick,r.body])))].sort((a,b)=>a.at-b.at);}
+ const rows=clear?[]:[...current,row].slice(-50);creatorCommentMemory760(room,rows);
+ if(data.status==='blocked')creatorCommentStatus760('blocked',clear);
+ else try{const rooms=data.rooms.filter(x=>x.key!==room);if(rows.length)rooms.push({key:room,rows});while(rooms.length>20)rooms.shift();let raw=JSON.stringify({v:1,rooms});while(raw.length>CREATOR_COMMENT_LIMIT760&&rooms.length>1){rooms.shift();raw=JSON.stringify({v:1,rooms});}if(raw.length>CREATOR_COMMENT_LIMIT760)throw Error('size');if(rooms.length)localStorage.setItem(CREATOR_COMMENT_STORE760,raw);else localStorage.removeItem(CREATOR_COMMENT_STORE760);creatorCommentStatus760('ok');}catch{creatorCommentStatus760('blocked',clear);}
+ creatorLocalPaint758();
+}
+function creatorCommentSetup760(){
+ const c=watchChat353,v=siteWatch347,room=creatorLocalRoom758();if(!c||!v||!room||c.storageLabel760)return;
+ const label=el('p',null,'watch-chat-note353');label.id='creatorCommentStorage760';label.setAttribute('role','status');c.status.after(label);c.storageLabel760=label;
+ const notes=c.box.querySelectorAll('.watch-chat-note353');const note=notes[notes.length-1];if(note&&note!==label)rightText354(note,'独自コメントはこのブラウザー内のみで、他の閲覧者や配信元には送信されません。共有ブラウザープロファイルでは閲覧できます。配信元コメントは閲覧専用・公開取得分。');
+ const clear=c.box.querySelector('.watch-post-options355 button');if(clear)clear.onclick=()=>{if(!v.panel.hidden&&watchChatRoom353===room)creatorCommentCommit760(null,true);};
+ c.form.onsubmit=e=>{e.preventDefault();if(v.panel.hidden||(!siteWatchState347&&v.panel.dataset.waiting756!=='true')||creatorLocalRoom758()!==room||watchChatRoom353!==room||c.mode.value==='source')return;const body=creatorCommentText760(c.input.value,80);if(!body)return;const row={at:Date.now(),body,type:'own',nick:creatorCommentText760(c.name.value,32)||'名無し'};creatorCommentCommit760(row);c.input.value='';rightText354(c.count,'0 / 80');if(siteWatchState347)watchChatFlowOne353(row);};
+ watchChatRoom353=room;creatorCommentHydrate760();window.addEventListener('storage',e=>{if(e.key===CREATOR_COMMENT_STORE760||e.key===null)creatorCommentHydrate760();});
+}
 function creatorLocalWaiting758(){
  const c=watchChat353,v=siteWatch347,room=creatorLocalRoom758();if(!c||!v||!room)return;
- watchChatRoom353=room;
+ watchChatRoom353=room;creatorCommentSetup760();
  if(!c.waiting758){
-  const clear=c.box.querySelector('.watch-post-options355 button');c.waiting758={submit:c.form.onsubmit,mode:c.mode.onchange,clear,clearHandler:clear?.onclick,options:[...c.mode.options].map(o=>[o,o.disabled])};
+  const clear=c.box.querySelector('.watch-post-options355 button');c.waiting758={mode:c.mode.onchange,options:[...c.mode.options].map(o=>[o,o.disabled])};
   for(const option of c.mode.options)option.disabled=option.value!=='own';
   c.mode.disabled=false;const own=c.tabs.querySelector('[data-chat-mode355=own]');if(own)own.disabled=false;
-  c.mode.onchange=()=>{c.mode.value='own';c.waiting758.mode?.();creatorLocalPaint758();rightText354(c.status,'KANACHINTV独自コメント：このタブ内のみ／配信元の取得停止');};
+  c.mode.onchange=()=>{c.mode.value='own';c.waiting758.mode?.();creatorLocalPaint758();rightText354(c.status,'KANACHINTV独自コメント：配信元の取得停止');};
   c.mode.value='own';c.mode.onchange();
   for(const x of [c.name,c.input,c.submit,c.auto,clear])if(x)x.disabled=false;
-  if(clear)clear.onclick=()=>{watchChatRooms353.delete(room);creatorLocalPaint758();};
-  c.form.onsubmit=e=>{e.preventDefault();if(v.panel.hidden||v.panel.dataset.waiting756!=='true'||siteWatchState347||creatorLocalRoom758()!==room||watchChatRoom353!==room||c.mode.value!=='own')return;
-   const body=c.input.value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,80);if(!body)return;
-   const nick=c.name.value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,32)||'名無し',rows=watchChatRooms353.get(room)||[];rows.push({at:Date.now(),body,type:'own',nick});watchChatRooms353.delete(room);watchChatRooms353.set(room,rows.slice(-50));while(watchChatRooms353.size>20)watchChatRooms353.delete(watchChatRooms353.keys().next().value);c.input.value='';rightText354(c.count,'0 / 80');creatorLocalPaint758();};
  }
- rightText354(c.status,'KANACHINTV独自コメント：このタブ内のみ／配信元の取得停止');rightText354(c.flowStatus,'流し表示：放送中のみ');creatorLocalPaint758();
+ rightText354(c.status,'KANACHINTV独自コメント：配信元の取得停止');rightText354(c.flowStatus,'流し表示：放送中のみ');creatorLocalPaint758();
 }
-function creatorLocalRestore758(){const c=watchChat353,w=c?.waiting758;if(!w)return;c.form.onsubmit=w.submit;c.mode.onchange=w.mode;if(w.clear)w.clear.onclick=w.clearHandler;for(const [option,disabled] of w.options)option.disabled=disabled;c.waiting758=null;}
+function creatorLocalRestore758(){const c=watchChat353,w=c?.waiting758;if(!w)return;c.mode.onchange=w.mode;for(const [option,disabled] of w.options)option.disabled=disabled;c.waiting758=null;}
 function creatorRestore756(){const v=siteWatch347,b=watchBar739;if(!v||v.panel.dataset.waiting756!=='true')return;delete v.panel.dataset.waiting756;for(const [control,disabled] of v.waitingControls756||[])control.disabled=disabled;v.waitingControls756=null;creatorLocalRestore758();b.full.onclick=b.fullHandler;watchChat353?.source.removeAttribute('aria-disabled');v.official.textContent='公式サイトで見る ↗';delete v.avatar.dataset.key;if(document.fullscreenElement===v.stage)void document.exitFullscreen?.().catch(()=>{});}
 function creatorStage754(u,state,message){
  const v=siteWatchPanel347(),b=watchBar739;if(!v||!b)return;
