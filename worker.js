@@ -3510,7 +3510,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(oldWatch728){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});return new Response(null,{status:302,headers:{location:oldWatch728,'cache-control':'no-store'}});}
  const platformRanking541=rankingPathPlatform541(url);
  const mainRanking=["/rankings","/rankings/","/live-ranking","/live-ranking/","/api/ranking-page"].includes(url.pathname)&&!url.search;
- if(url.pathname==="/KANACHINTV"||url.pathname.startsWith("/KANACHINTV/creator/")){
+ if(url.pathname==="/KANACHINTV"||url.pathname.startsWith("/KANACHINTV/creator/")||url.pathname.startsWith("/KANACHINTV/watch/user/")){
   const fixed=watchCreatorTarget741(url.pathname);if(url.pathname!=="/KANACHINTV"&&!fixed)return new Response("配信者ページのURLが無効です",{status:404});
   const selection=watchStandaloneTarget721(url.search),home=!fixed&&!selection.invalid&&!selection.id;
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://files.kick.com https://img.nicoprofile.nimg.jp https://secure-dcdn.cdn.nimg.jp https://img.cdn.nimg.jp; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
