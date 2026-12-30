@@ -2,14 +2,14 @@
 // The selected service's already-observed live listing is the sole LIVE evidence.
 export function watchFavoriteKeys744(raw){
  if(!Array.isArray(raw))return [];
- const valid=k=>typeof k==='string'&&(/^(?:nico-user|nico-channel)\|[1-9]\d{0,14}$/.test(k)||/^nico\|lv\d{5,15}$/.test(k)||/^kick\|[a-z0-9_-]{1,40}$/.test(k)&&!['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'].includes(k.slice(5)));
+ const valid=k=>typeof k==='string'&&(/^(?:nico-user|nico-channel)\|[1-9]\d{0,14}$/.test(k)||/^nico\|lv\d{5,15}$/.test(k)||/^kick\|[a-z0-9_-]{1,40}$/.test(k));
  return [...new Set(raw.slice(0,500).filter(valid))].slice(0,300);
 }
 export function watchFavoriteIdentity744(r){
  if(!r||!['nico','kick'].includes(r.p))return null;
  const id=v=>/^[1-9]\d{0,14}$/.test(String(v??''))?String(v):'';
  if(r.p==='kick'){
-  if(watchFavoriteKeys744(['kick|'+r.id]).length!==1||(r.verified===false||r.kickIdConflict))return null;
+  if(typeof r.id!=='string'||!/^([a-z0-9_-]{1,40})$/.test(r.id)||['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'].includes(r.id)||(r.verified===false||r.kickIdConflict))return null;
   return {key:'kick|'+r.id,kickId:id(r.kickOfficialId)};
  }
  if(!/^lv\d{5,15}$/.test(r.id||''))return null;
@@ -45,7 +45,7 @@ export function watchFavoriteStatus744(key,rows,meta,now){
 export function watchFavoriteHref744(key){
  if(watchFavoriteKeys744([key]).length!==1)return null;
  const [p,id]=key.split('|');
- if(p==='kick')return '/KANACHINTV/creator/kick/'+id;
+ if(p==='kick')return ['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'].includes(id)?null:'/KANACHINTV/creator/kick/'+id;
  if(p==='nico-user'||p==='nico-channel')return '/KANACHINTV/creator/nico/'+(p==='nico-user'?'u':'c')+id;
  return '/KANACHINTV?platform=nico&id='+id;
 }
