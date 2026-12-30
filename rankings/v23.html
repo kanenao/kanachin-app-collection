@@ -3462,7 +3462,7 @@ async function watchChatTick353(now){
  try{
   const res=await fetch('/api/viewer-comments?'+new URLSearchParams({platform:s.p,id:s.id,start}),{cache:'no-store',signal:ctrl.signal});const d=await res.json();
   if(watchChatRequest353!==ctrl||!siteWatchActive357||siteWatch347?.panel.hidden||document.hidden||c.mode.value==='own'||siteWatchState347!==s)return;
-  if(res.status===404){s.autoChat422=true;watchChatDue353=performance.now()+10000;c.status.textContent='配信状態を再確認中（10秒後）・前回取得分を保持';return;}
+  if(res.status===404){s.autoChat422=true;watchChatDue353=performance.now()+10000;c.status.textContent='公開放送を確認できません（終了・未取得の可能性、10秒後再確認）・前回取得分を保持';return;}
   const next=Math.max(interval,Math.min(60000,Number(d?.refreshMs)||(d?.status==='ok'?interval:20000)));
   // Freshness and comment timestamps share the selected API edge clock. A Windows
   // clock correction must not discard every valid comment or stall polling.
@@ -3579,7 +3579,7 @@ function siteWatchOpen347(r,p,only=false,mode='embed'){
  siteWatchMeta355(r,p,Date.now());v.panel.hidden=false;watchChatBegin611();document.body.dataset.siteWatchActive347='true';document.dispatchEvent(new Event('site-watch-open347'));summonRelocate352();if(only&&!standalone)document.body.dataset.siteWatchPopout347='true';if(standalone)watchStandaloneSelection721(p,r.id);v.panel.scrollIntoView({block:'start',behavior:'instant'});v.panel.focus({preventScroll:true});
  // Kick popout is an explicit player launch; autoplay is muted by default.
  // Clicking a card directly is the user's explicit request to open the embedded player.
- if(mode==='official-popup'&&p==='nico')siteWatchOfficialPopup451(siteWatchState347);else if(!same&&(!only||p==='kick'))siteWatchStart347();
+ if(mode==='official-popup'&&p==='nico')siteWatchOfficialPopup451(siteWatchState347);else if(!same&&(!only||p==='kick'&&!standalone))siteWatchStart347();
 }
 // On-demand public programme directory; no stream or comment requests until a programme is selected.
 const watchDir422={p:'nico',rows:[],total:0,partial:false,at:0,loading:false,token:0};
@@ -3600,9 +3600,9 @@ function siteWatchDirectoryLoad422(){
  if(watchDir422.loading||Date.now()-watchDir422.at<90000)return;
  const p=watchDir422.p,token=++watchDir422.token;watchDir422.loading=true;watchDir422.rows=[];watchDir422.total=0;watchDir422.partial=false;
  if(p==='kick'){if(typeof standaloneWatch721!=='undefined'&&standaloneWatch721){void watchStandaloneFrames721('kick').finally(()=>{if(token===watchDir422.token){watchDir422.at=Date.now();watchDir422.loading=false;siteWatchDirectoryPaint422();}});return;}watchDir422.at=Date.now();watchDir422.loading=false;siteWatchDirectoryPaint422();return;}
- const rows=new Map();(async()=>{try{for(let page=0;page<80;page++){
+ const rows=new Map(),dirCtrl=typeof standaloneWatch721!=='undefined'&&standaloneWatch721?watchStandaloneDirectoryController721():null;(async()=>{try{for(let page=0;page<80;page++){
   if(token!==watchDir422.token||v.panel.hidden||!v.directory.open||document.hidden)break;
-  const res=await fetch('/api/nico-epg?kind=live&page='+page,{signal:AbortSignal.timeout(12000)}),doc=await res.json();
+  const res=await fetch('/api/nico-epg?kind=live&page='+page,{signal:dirCtrl?AbortSignal.any([dirCtrl.signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000)}),doc=await res.json();
   if(token!==watchDir422.token)return;
   if(!res.ok||doc?.status!=='ok'||doc.page!==page||!Array.isArray(doc.rows)||doc.rows.length>70||!Number.isSafeInteger(doc.total))throw Error('directory');
   watchDir422.total=Math.max(watchDir422.total,doc.total);watchDir422.partial ||= doc.partial===true;
