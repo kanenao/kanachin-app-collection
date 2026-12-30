@@ -1,0 +1,58 @@
+name: Offline grouped board plus signed BAN core integration
+on:
+  pull_request:
+    paths:
+      - 'prototypes/grouped-board-ban-706/**'
+      - '.github/workflows/grouped-board-ban-706.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Pinned prior draft sources and original updater only
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p pinned/{staged,trial-gate,operational,activation,feeds,bootstrap}
+          for f in staged/build-stage.cjs staged/manager.cjs staged/child.cjs trial-gate/build-trial-gate.cjs operational/build-operational.cjs operational/board-manager.cjs operational/service-status.cjs activation/core-activation.cjs feeds/signed-feeds.cjs bootstrap/bootstrap.cjs; do
+            curl --fail --silent --show-error --location --max-time 60 "https://raw.githubusercontent.com/kanenao/kanachin-app-collection/de4999f870f37f147a6a86e2aca98ca080cdc684/prototypes/board-modular/$f" -o "pinned/$f"
+          done
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/279bfb1309902a949cfddae48cf28e87ea3fdb03/prototypes/kickbans-shared-697/shared.cjs -o shared-exact.cjs
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/5a664779aabc54943163f236da6d261d86a676c1/live-ranking-updates/v1.4.2.json -o exact-v142.json
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/2c9b68ca8ab6a988a837205ca37d833e6460c722/live-ranking-updates/v1.4.3.json -o exact-v143.json
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/e97096686e2e952f9cacf6aee5247fbf4d48b451/rankings/board-home-697.cjs -o grouped-board-exact.cjs
+          python - <<'PY'
+          import base64,hashlib,pathlib,zipfile,io
+          assert hashlib.sha256(pathlib.Path("exact-v142.json").read_bytes()).hexdigest()=="c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b"
+          assert hashlib.sha256(pathlib.Path("exact-v143.json").read_bytes()).hexdigest()=="79088f9b1772ca024fb361a161a07ed223d8907aad756e89fe852f1281f761d7"
+          b=base64.b64decode(pathlib.Path("live-ranking-updates/validation/v0.4.7.zip.b64").read_bytes())
+          assert hashlib.sha256(b).hexdigest()=="9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085"
+          zipfile.ZipFile(io.BytesIO(b)).extractall("offline-base")
+          PY
+      - name: Reproduce exact operational derivative and offline signed-core target
+        shell: bash
+        run: |
+          node pinned/staged/build-stage.cjs exact-v143.json stage.json
+          node pinned/trial-gate/build-trial-gate.cjs stage.json gated.json
+          node pinned/operational/build-operational.cjs gated.json operational.json
+          node prototypes/kickbans-core-integration-702/build-core.cjs operational.json shared-exact.cjs offline-core-ban.json
+          python - <<'PY'
+          import hashlib,pathlib
+          assert hashlib.sha256(pathlib.Path("operational.json").read_bytes()).hexdigest()=="75dfe6bc39011d97629548c7ab83d6b27741e16c9fc781deb385376bebbe5dae"
+          assert hashlib.sha256(pathlib.Path("offline-core-ban.json").read_bytes()).hexdigest()=="b9b94f275cbd2f60c2610540f09074ed4fe03235e188ad77d6b42e7e339810b7"
+          PY
+      - name: Actual independent signed core and board updates, archive and rollback
+        shell: bash
+        run: |
+          node prototypes/grouped-board-ban-706/integration-test.cjs pinned offline-base/live-ranking-server-v0.4.7 operational.json offline-core-ban.json exact-v142.json exact-v143.json grouped-board-exact.cjs
