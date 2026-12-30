@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
-const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),start=now-600000;
+const html=require('./editorial-enabled-fixture-803.cjs')(fs.readFileSync('rankings/v23.html','utf8')),now=Date.now(),start=now-600000;
 const rows=[{id:'lv123456',name:'取材配信者',title:'取材番組',thumbnail:'https://example.nimg.jp/fixture.png',startedAt:start,visitors:100,comments:35,gift:300,advertising:0},{id:'lv123457',name:'観測配信者',title:'観測番組',startedAt:start,visitors:400,comments:55,gift:0,advertising:0}];
 const f={status:'ok',home:true,fetchedAt:new Date(now).toISOString(),stale:false,entries:rows};
 const change={home:true,at:now,from:now-60000,rows:[{id:rows[0].id,start,V:25,comments:15,G:200,S:0},{id:rows[1].id,start,V:100,comments:0,G:0,S:0}]};

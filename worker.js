@@ -92,6 +92,7 @@ import { nicoViewerMeta748,kickViewerMeta748 } from "./rankings/viewer-meta-748.
 import { editorialCommentSample551, editorialCommentMemory551, safeEditorialThumb551, validateEditorialComment551 } from './rankings/editorial-references-551.mjs';
 import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
 import { refresh729, wireStorage729, source729 } from "./rankings/auto-news-729.mjs";
+import { EDITORIAL_PAUSED803, pausedEditorialRoute803, pauseDeskPayload803 } from "./rankings/editorial-pause-803.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
@@ -2226,7 +2227,7 @@ async function kickAdminRoute(request,env,path,ctx){
  if(isBudget)return adminRankingBudgetResponse314(request,env,ctx);
  if(isList)return kickRegisteredChannelsResponse(env);
  if(isStatus)return kickConnectionStatus(request,env);
- let page=KICK_ADMIN_PAGE.replace("</main>",'<section class="kick-api-settings"><h2>配信取材室</h2><p><a href="/admin/live-reporter">映像・音声・コメントからAIニュースとAI新聞を作る</a></p></section><section class="kick-api-settings"><h2>ランキング運営統計</h2><p><a href="/rankings/admin">ランキング管理・アクセス統計を開く</a></p></section></main>').replace("共有端末では利用後にブラウザーを閉じてください。ブラウザーのHTTP認証情報が保持される場合があります。","セッションの有効期限は1時間です。利用後はログアウトしてください。").replace("</main>","<section class=\"kick-api-settings\"><h2>対象配信者の公式イベント購読</h2><p>KickのDeveloper設定でWebhookを有効にしてから登録してください。1配信者ずつ登録します。チャットは通信量・D1無料枠の消費が増えるため必要な配信者だけ選択してください。受信したコメント本文や名前は保存しません。</p><form method=\"post\" action=\"/admin/subscribe\"><label>Kickユーザー名 <input name=\"slug\" required pattern=\"[A-Za-z0-9_-]{1,40}\" maxlength=\"40\" placeholder=\"配信者のユーザー名\"></label> <label><input type=\"checkbox\" name=\"chat\" value=\"yes\"> チャット受信も登録する</label> <button class=\"kick-check\" type=\"submit\">公式購読を登録・確認</button></form><p class=\"hint\">既存購読は再登録しません。登録結果画面からブラウザーの戻るボタンで戻れます。チャットの記録はランキング取得時に10分を過ぎた分を削除します。</p><div class=\"kick-registered\"><div class=\"heading\"><h3>登録済み配信者一覧</h3><button type=\"button\" class=\"kick-check\" id=\"kick-registered-refresh\">一覧更新</button></div><p id=\"kick-registered-status\" role=\"status\" aria-live=\"polite\" class=\"hint\">公式購読一覧を確認中…</p><div class=\"kick-registered-scroll\"><table><thead><tr><th scope=\"col\">配信者</th><th scope=\"col\">チャット</th><th scope=\"col\">KICKs</th><th scope=\"col\">ギフトサブ</th><th scope=\"col\">操作</th></tr></thead><tbody id=\"kick-registered-rows\"></tbody></table></div><p id=\"kick-removal-status\" class=\"hint\" role=\"status\" aria-live=\"polite\"></p><p class=\"hint\">解除はKick公式アプリ共通の購読を解除します。自宅サーバーにも影響し、ランクイン中は自動で再登録される場合があります。過去の受信履歴は削除しません。</p><p class=\"hint\">登録済みは公式APIで購読を確認した状態です。実際の受信成功とは異なります。制限対象は手動購読ID設定で受信対象外の購読です。</p></div></section>"+'<form method="post" action="/admin/logout"><button class="kick-check" type="submit">ログアウト</button></form></main>');
+ let page=KICK_ADMIN_PAGE.replace("</main>",'<section class="kick-api-settings"'+(EDITORIAL_PAUSED803?' hidden':'')+'><h2>配信取材室</h2><p><a href="/admin/live-reporter">映像・音声・コメントからAIニュースとAI新聞を作る</a></p></section><section class="kick-api-settings"><h2>ランキング運営統計</h2><p><a href="/rankings/admin">ランキング管理・アクセス統計を開く</a></p></section></main>').replace("共有端末では利用後にブラウザーを閉じてください。ブラウザーのHTTP認証情報が保持される場合があります。","セッションの有効期限は1時間です。利用後はログアウトしてください。").replace("</main>","<section class=\"kick-api-settings\"><h2>対象配信者の公式イベント購読</h2><p>KickのDeveloper設定でWebhookを有効にしてから登録してください。1配信者ずつ登録します。チャットは通信量・D1無料枠の消費が増えるため必要な配信者だけ選択してください。受信したコメント本文や名前は保存しません。</p><form method=\"post\" action=\"/admin/subscribe\"><label>Kickユーザー名 <input name=\"slug\" required pattern=\"[A-Za-z0-9_-]{1,40}\" maxlength=\"40\" placeholder=\"配信者のユーザー名\"></label> <label><input type=\"checkbox\" name=\"chat\" value=\"yes\"> チャット受信も登録する</label> <button class=\"kick-check\" type=\"submit\">公式購読を登録・確認</button></form><p class=\"hint\">既存購読は再登録しません。登録結果画面からブラウザーの戻るボタンで戻れます。チャットの記録はランキング取得時に10分を過ぎた分を削除します。</p><div class=\"kick-registered\"><div class=\"heading\"><h3>登録済み配信者一覧</h3><button type=\"button\" class=\"kick-check\" id=\"kick-registered-refresh\">一覧更新</button></div><p id=\"kick-registered-status\" role=\"status\" aria-live=\"polite\" class=\"hint\">公式購読一覧を確認中…</p><div class=\"kick-registered-scroll\"><table><thead><tr><th scope=\"col\">配信者</th><th scope=\"col\">チャット</th><th scope=\"col\">KICKs</th><th scope=\"col\">ギフトサブ</th><th scope=\"col\">操作</th></tr></thead><tbody id=\"kick-registered-rows\"></tbody></table></div><p id=\"kick-removal-status\" class=\"hint\" role=\"status\" aria-live=\"polite\"></p><p class=\"hint\">解除はKick公式アプリ共通の購読を解除します。自宅サーバーにも影響し、ランクイン中は自動で再登録される場合があります。過去の受信履歴は削除しません。</p><p class=\"hint\">登録済みは公式APIで購読を確認した状態です。実際の受信成功とは異なります。制限対象は手動購読ID設定で受信対象外の購読です。</p></div></section>"+'<form method="post" action="/admin/logout"><button class="kick-check" type="submit">ログアウト</button></form></main>');
  if(!cloudflareOwnsKickWebhook(env)){
   page=page.replace(/<p>KickのDeveloper設定でWebhookを有効にしてから登録してください。[^]*?<div class="kick-registered">/,'<p><strong>自宅サーバー管理モード（無料枠節約）</strong></p><p>公式購読の登録・解除、Webhook受信、D1集計はCloudflare側で停止しています。自宅サーバーの購読は変更しません。</p><div class="kick-registered">').replace('id="kick-registered-rows"','id="kick-registered-rows" data-readonly="1"').replace('公式購読一覧を確認中…</p><div class="kick-registered-scroll">','一覧更新を押すと共通の公式購読を確認できます。</p><div class="kick-registered-scroll">').replace('解除はKick公式アプリ共通の購読を解除します。自宅サーバーにも影響し、ランクイン中は自動で再登録される場合があります。過去の受信履歴は削除しません。','Cloudflare側では閲覧専用です。共通の公式購読と既存の受信履歴を保持します。').replace('制限対象は手動購読ID設定で受信対象外の購読です。','実際の受信・自動購読の状況は自宅サーバーのhealthで確認してください。');
   page=page.replace(/<details><summary>接続設定方法（管理者用）<\/summary>[^]*?<\/details>/,'<details><summary>接続設定方法（管理者用）</summary><p>既存KickアプリのWebhook URLは自宅サーバーのURLのままにしてください。Cloudflare側の登録・解除や受信は停止しています。</p><p>自宅Webhook URL：<code>https://kane-nao.tail7d733c.ts.net/api/kick-webhook</code></p></details>');
@@ -3115,7 +3116,7 @@ function publicRecoveryStatus315(raw){
  return {status:raw.status,pending:count('pending'),checked:count('checked'),receipts:count('receipts'),totals:count('totals'),programs:count('programs'),partial:count('partial'),unavailable:count('unavailable'),pausedForLive:raw.pausedForLive===true};
 }
 const editorialCommentDue551=new Map();
-function recordViewerEditorial551(ctx,d){try{const now=Date.now(),sample=editorialCommentSample551(d,now);if(!sample)return;const key=sample.p+'|'+sample.id+'|'+sample.start;if((editorialCommentDue551.get(key)||0)>now)return;for(const [k,v] of editorialCommentDue551)if(v<=now)editorialCommentDue551.delete(k);if(editorialCommentDue551.size>=150)return;editorialCommentDue551.set(key,now+60000);ctx.waitUntil(deskHub(ctx).fetch('https://internal/editorial-comment-551',{method:'POST',body:JSON.stringify(sample)}).catch(()=>{}));}catch{}}
+function recordViewerEditorial551(ctx,d){if(EDITORIAL_PAUSED803)return;try{const now=Date.now(),sample=editorialCommentSample551(d,now);if(!sample)return;const key=sample.p+'|'+sample.id+'|'+sample.start;if((editorialCommentDue551.get(key)||0)>now)return;for(const [k,v] of editorialCommentDue551)if(v<=now)editorialCommentDue551.delete(k);if(editorialCommentDue551.size>=150)return;editorialCommentDue551.set(key,now+60000);ctx.waitUntil(deskHub(ctx).fetch('https://internal/editorial-comment-551',{method:'POST',body:JSON.stringify(sample)}).catch(()=>{}));}catch{}}
 function deskHub(ctx){
  const ns=ctx.exports.RankingLiveHub;
  return ns.get(ns.idFromName("live-ai-desk-v1"));
@@ -3181,11 +3182,11 @@ async function liveReporterRequest(request,env,ctx){
 }
 async function liveDeskResponse(request,env,ctx){
  if(request.method!=="GET")return new Response(null,{status:405,headers:{allow:"GET"}});
- const url=new URL(request.url),key=new Request(new URL("/__cache/live-ai-desk-v323",url.origin));
+ const url=new URL(request.url),key=new Request(new URL(EDITORIAL_PAUSED803?"/__cache/live-ai-desk-paused803":"/__cache/live-ai-desk-v323",url.origin));
  try{const cached=await caches.default.match(key);if(cached)return cached;}catch{}
  // Home is the primary reporter store. Its public endpoint returns only
  // published articles; Cloudflare desk failure cannot block them.
- const homePromise=(async()=>{
+ const homePromise=EDITORIAL_PAUSED803?Promise.resolve({rows:[],paused:true}):(async()=>{
   try{const d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+reporterPublic321,{headers:{accept:'application/json'}},2097152));if(!Array.isArray(d))return {error:'format'};return {rows:d};}
   catch(e){const code=/^HTTP (\d{3})$/.exec(e.message||'')?.[1];return {error:code?'http-'+code:'connection'};}
  })();
@@ -3198,7 +3199,7 @@ async function liveDeskResponse(request,env,ctx){
  const d={...(desk||{status:'waiting',plans:{},changes:{}}),reports:(home.rows||[]).filter(x=>publicEvidence520(x,Date.now())),reportStorage:home.rows?'home':'unavailable',...(home.error?{reportError:home.error}:{})};
  if(desk&&url.hostname==="kanachin-app-collection.kanenao0224.workers.dev"&&(!d.at||Date.now()-d.at>240000))try{ctx.waitUntil(refreshLiveDesk(env,ctx).catch(()=>{}));}catch{}
  if(env.NEWSROOM_PAUSED==="1")delete d.autoNews729;
- const response=json(d,200,"public, max-age=15");
+ const response=json(pauseDeskPayload803(d),200,"public, max-age=15");
  try{ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));}catch{}
  return response;
 }
@@ -3386,12 +3387,13 @@ async function publicViewerKickSession422(id,origin,includeState774=false){
  try{await caches.default.put(key,json({id,checkedAt:Date.now(),session,programState774},200,'public,max-age=10'));}catch{}
  return includeState774&&programState774?(session?{...session,programState774}:programState774.state!=='live'?{p:'kick',id,programState774}:null):session;
 }
-export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot),env.NEWSROOM_PAUSED==="1"?null:refresh729(deskHub(ctx),snapshot.frames,{ai:env.AI,comments:wireComments729,history:cfThumbHistory175,backup:p=>emergencyOfficialFrame316(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),env,p)})]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot),EDITORIAL_PAUSED803||env.NEWSROOM_PAUSED==="1"?null:refresh729(deskHub(ctx),snapshot.frames,{ai:env.AI,comments:wireComments729,history:cfThumbHistory175,backup:p=>emergencyOfficialFrame316(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),env,p)})]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
+ if(pausedEditorialRoute803(url))return new Response(request.method==="HEAD"?null:"この機能は現在停止中です。通常のランキングをご利用ください。",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
  if(url.pathname==="/admin/board-check")return boardDiagnostic673(request,{env,homeOrigin:HOME_RANKING_ORIGIN,adminReady:adminSecretReady(env.KICK_ADMIN_PASSWORD),adminAuthorized:()=>kickAdminAuthorized(request,env)});
  if(url.pathname==="/rankings/board"||url.pathname.startsWith("/rankings/board/")||url.pathname.startsWith("/api/board/")){const response=await boardDeployment643(request,{env,homeOrigin:HOME_RANKING_ORIGIN,html:boardHtml600,adminReady:adminSecretReady(env.KICK_ADMIN_PASSWORD),adminAuthorized:()=>kickAdminAuthorized(request,env)});if(response)return response;}
 
- if(url.pathname==="/api/live-reporter-agent"||url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return liveReporterRequest(request,env,ctx);
+ if(url.pathname==="/api/live-reporter-agent"||url.pathname==="/admin/live-reporter"||url.pathname==="/admin/live-reporter/list")return EDITORIAL_PAUSED803?json({status:"paused",error:"paused"},503,"no-store"):liveReporterRequest(request,env,ctx);
  const adminTarget=adminRouteTarget(url.pathname,request.method);
  if(adminTarget){if(adminTarget.redirect)return adminResponse(null,303,{location:adminTarget.redirect});if(adminTarget.legacy)return adminResponse("管理者ページは /admin に移動しました。",404);return kickAdminRoute(request,env,adminTarget.path,ctx);}
  if(url.pathname.startsWith("/admin/"))return adminResponse("Not found",404);
@@ -3410,7 +3412,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   metadata:async id=>JSON.parse(await fetchBounded('https://live2.nicovideo.jp/api/v2/programs/'+id+'/external.json?websocket=v2&cache_busting='+Date.now(),{headers:{accept:'application/json','X-Referer':new URL('/rankings/next',request.url).href,origin:'https://ext.live.nicovideo.jp'}},65536))
  });
  if(url.pathname==='/api/ai-broadcast-source'){
-  if(env.NEWSROOM_PAUSED==="1")return new Response(null,{status:503});
+  if(EDITORIAL_PAUSED803||env.NEWSROOM_PAUSED==="1")return json({status:"paused"},503,"no-store");
   try{return await source729(request,env,deskHub(ctx),wireComments729);}catch{return new Response(null,{status:503});}
  }
  if(url.pathname==='/api/watch-presence')return watchPresenceRoute786(request,ctx);
@@ -3960,11 +3962,13 @@ export class RankingLiveHub extends DurableObject{
   if(internal.hostname==="internal"&&internal.pathname==="/kick-observations"){const key="kick-observations-287";if(request.method==="GET"){const state=await this.ctx.storage.get(key),d=publicKickObservations(state);d.evidence=await recentRaidEvidence290(this.ctx.storage,state);return Response.json(d);}if(request.method!=="POST")return new Response(null,{status:405});const payload=await request.json();const checks=await this.ctx.storage.transaction(async txn=>{const old=await txn.get(key),next=nextKickObservations(old,payload);await migrateKickArchive288(txn,old);await migrateGrowthArchive289(txn,old);await migrateViewerArchive297(txn,old);if(next.changed){await saveKickArchive288(txn,next.newEvents);await saveGrowthArchive289(txn,next.growthEvents);await saveRaidFollowups290(txn,next.followups);await saveViewerArchive297(txn,next.state,next.state.lastWrite);await txn.put(key,next.state);return departureRequests288(next.newEvents);}return [];});return Response.json({checks});}
   if(internal.hostname==="internal"&&internal.pathname==="/kick-raid-departures"&&request.method==="POST"){const payload=await request.json();const updated=await this.ctx.storage.transaction(txn=>verifyDepartures288(txn,payload));return Response.json({updated});}
   if(internal.hostname==='internal'&&internal.pathname==='/editorial-comment-551'&&request.method==='POST'){
+   if(EDITORIAL_PAUSED803)return new Response(null,{status:503});
    let raw;try{const text=await request.text();if(text.length>2048)return new Response(null,{status:400});raw=JSON.parse(text);}catch{return new Response(null,{status:400});}
    this.editorialComment551??=editorialCommentMemory551();this.editorialComment551.record(raw);return new Response(null,{status:204});
   }
   if(internal.hostname==="internal"&&internal.pathname.startsWith("/auto-news/")&&request.method==="POST"){
    const op=internal.pathname.slice('/auto-news/'.length);
+   if(EDITORIAL_PAUSED803)return json({status:'paused'},503,'no-store');
    if(!['begin','finish','reserveClip'].includes(op))return new Response(null,{status:404});
    const payload=await request.json();const mediaOptIn=this.env.NEWSROOM_MEDIA_OPT_IN==='1';
    return Response.json(await wireStorage729(this.ctx.storage,op,{...payload,mediaOptIn,...(op==='begin'?{commentSamples:this.editorialComment551?.read()||[]}:{})}));
@@ -3973,9 +3977,9 @@ export class RankingLiveHub extends DurableObject{
    const action=internal.pathname.slice(6);
    const payload=request.method==="POST"?await request.json():null;
    if(action!=="read"&&!payload)return new Response(null,{status:405});
-   if(action.startsWith('report-'))return Response.json(await reportStore(this.ctx.storage,action.slice(7),payload));
+   if(action.startsWith('report-'))return EDITORIAL_PAUSED803?json({status:'paused'},503,'no-store'):Response.json(await reportStore(this.ctx.storage,action.slice(7),payload));
    const result=await dispatchDesk(this.ctx.storage,action,payload);
-   if(action==='read'){result.reports=await reportStore(this.ctx.storage,'read');result.commentEvidence551=this.editorialComment551?.read()||[];
+   if(action==='read'&&!EDITORIAL_PAUSED803){result.reports=await reportStore(this.ctx.storage,'read');result.commentEvidence551=this.editorialComment551?.read()||[];
     try{result.autoNews729=await wireStorage729(this.ctx.storage,'read',{mediaOptIn:this.env.NEWSROOM_MEDIA_OPT_IN==='1'});}catch{}
    }
    return Response.json(result);

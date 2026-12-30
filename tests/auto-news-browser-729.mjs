@@ -5,7 +5,7 @@ import {wire,frames} from './auto-news-729.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const browser=await chromium.launch({headless:true});
 try{
- const html=fs.readFileSync('rankings/v23.html','utf8');
+ const html=createRequire(import.meta.url)('./editorial-enabled-fixture-803.cjs')(fs.readFileSync('rankings/v23.html','utf8'));
  for(const width of [1360,390,320]){
   const errors=[],page=await browser.newPage({viewport:{width,height:900}});
   page.on('pageerror',e=>errors.push(e.message));
