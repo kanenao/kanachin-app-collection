@@ -72,7 +72,7 @@ function watchStandaloneFrames721(p){
  return slot.work;
 }
 function watchStandaloneSelection721(p,id){
- platform=p;document.body.dataset.platform=p;document.getElementById('watchBack721').href=rankingPlatformPath541(p);
+ platform=p;document.body.dataset.platform=p;document.getElementById('watchBack721').href='/KANACHINTV?platform='+p;document.getElementById('watchRank731').href=rankingPlatformPath541(p);
  const status=document.getElementById('watchSelection721');status.textContent=(p==='nico'?'ニコニコ':'Kick')+' ｜ 選局中 '+id+'（放送・視聴状態は公式の確認結果をご覧ください）';
  history.replaceState(null,'','/KANACHINTV?'+new URLSearchParams({platform:p,id}));void watchStandaloneFrames721(p);
 }
@@ -80,13 +80,11 @@ function watchStandaloneClosed721(){
  const v=siteWatch347;watchChatRoom353='';watchChatSession353='';watchChatSource353=[];watchChatSeen353.clear();watchChatCount355=0;watchChatRender353();
  if(watchChat353){watchChat353.status.textContent='配信元コメント：番組選択後すぐ取得';watchChat353.source.removeAttribute('href');}
  if(v){v.primaryValue.textContent=v.commentValue.textContent='未取得';v.timing.textContent='開始：未取得 ／ 経過：未取得';v.address.value='';v.availability.hidden=true;v.avatar.replaceChildren();v.historyLink.hidden=true;}
- history.replaceState(null,'','/KANACHINTV?platform='+platform);
- document.getElementById('watchSelection721').textContent='選局を解除しました。放送中の番組を選ぶか、公式URLを入力してください。';
- siteWatchDirectoryOpen422(platform);
+ location.assign('/KANACHINTV?platform='+platform);
 }
 function watchStandalonePause721(){for(const x of watchStandalonePending721.values())x.controller.abort();watchStandalonePending721.clear();watchStandaloneDue721.clear();watchStandaloneDirectoryAbort721?.abort();watchDir422.token++;watchDir422.loading=false;watchDir422.at=0;}
 function watchStandaloneInit721(){
- const target=watchStandaloneTarget721(location.search);platform=target.p;document.body.dataset.platform=platform;document.getElementById('watchBack721').href=rankingPlatformPath541(platform);
+ const target=watchStandaloneTarget721(location.search);platform=target.p;document.body.dataset.platform=platform;document.getElementById('watchBack721').href='/KANACHINTV?platform='+platform;document.getElementById('watchRank731').href=rankingPlatformPath541(platform);
  const v=siteWatchPanel347();if(!v)return;
  if(target.invalid){document.getElementById('watchSelection721').textContent='選局URLが無効です。放送中の番組または公式URLから選び直してください。';siteWatchDirectoryOpen422(platform);}
  else if(target.id){siteWatchOpen347({id:target.id,name:target.id,title:'選局した配信 '+target.id},platform,true);const selected=siteWatchState347;void watchStandaloneFrames721(platform).then(()=>{if(target.p!=='kick'||document.hidden||siteWatchState347!==selected||!siteWatchActive357||siteWatchFrame347)return;const f=frames.kick,r=(f?.entries||[]).find(x=>x.id===target.id&&!x.held&&!x.stale&&x.live!==false);if(!r||!validFrame(f,Date.now())||staleFrame(f,Date.now())){v.status.textContent='放送中の確認待ち。公式プレイヤーを手動で開くか、公式サイトをご利用ください。';return;}selected.title=safeText(r.title,180)||target.id;selected.name=safeText(r.name,100)||target.id;siteWatchStart347();});}
@@ -106,5 +104,5 @@ export function watchStandaloneHtml721(rankingHtml){
  if(/<\/script\s*>/i.test(metrics))throw Error('unsafe metric helper');
  return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KANACHINTV｜LIVE視聴専用ページ</title><style>'+String.raw`
  :root{--accent:#256a9f;--line:#c8d7e7;--ink:#1e354b}*{box-sizing:border-box}body{margin:0;background:#eef3f8;color:var(--ink);font:15px/1.5 system-ui,"Meiryo",sans-serif}body[data-platform=kick]{--accent:#19764b}header{background:white;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header b{font-size:18px}a{color:var(--accent);overflow-wrap:anywhere}button,input,select{font:inherit}button{cursor:pointer}.wrap{width:min(100%,1440px);margin:auto;padding:16px}.wrap>main{padding:10px;color:#50677d;font-size:13px}.refresh{border:1px solid var(--line);border-radius:5px;background:white;color:var(--accent);padding:6px 9px}.muted{color:#526477}#watchSelection721{font-size:13px;color:#435b6e;margin:3px 0}.site-watch347{overflow-wrap:anywhere}.site-watch347 [hidden]{display:none!important}@media(max-width:550px){.wrap{padding:8px}header{padding:8px 10px}}
- `+css+'</style></head><body><header><div><b>▶ KANACHINTV</b><p id="watchSelection721" role="status">配信を選択してください</p></div><a id="watchBack721" href="/rankings/next/niconico">← ランキングへ戻る</a></header><div class="wrap"><main>公式の視聴プレイヤーを使用します。映像の中継・保存は行いません。外部視聴・ログイン制限は公式サイトをご確認ください。配信元コメントは選局した1番組の公開取得分のみです。</main></div><script>'+watchStandaloneTarget721.toString()+'\n'+adapter+'\n'+metrics+'\n'+player+'\nwatchStandaloneInit721();</script></body></html>';
+ `+css+'</style></head><body><header><div><b>▶ KANACHINTV</b><p id="watchSelection721" role="status">配信を選択してください</p></div><nav style="display:flex;gap:12px;flex-wrap:wrap"><a id="watchBack721" href="/KANACHINTV">← KANACHINTVトップ</a><a id="watchRank731" href="/rankings/next/niconico">ランキング</a></nav></header><div class="wrap"><main>公式の視聴プレイヤーを使用します。映像の中継・保存は行いません。外部視聴・ログイン制限は公式サイトをご確認ください。配信元コメントは選局した1番組の公開取得分のみです。</main></div><script>'+watchStandaloneTarget721.toString()+'\n'+adapter+'\n'+metrics+'\n'+player+'\nwatchStandaloneInit721();</script></body></html>';
 }
