@@ -1,0 +1,38 @@
+name: Direct official creator shared SNS
+on:
+  pull_request:
+    paths:
+      - 'rankings/creator-cross-links-552.mjs'
+      - 'rankings/creator-search.html'
+      - 'rankings/creator.html'
+      - 'tests/direct-creator-cross-738.mjs'
+      - 'tests/direct-creator-cross-browser-738.cjs'
+      - '.github/workflows/direct-creator-cross.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rankings/creator-cross-links-552.mjs'
+      - 'rankings/creator-search.html'
+      - 'rankings/creator.html'
+      - 'tests/direct-creator-cross-738.mjs'
+      - 'tests/direct-creator-cross-browser-738.cjs'
+      - '.github/workflows/direct-creator-cross.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/direct-creator-cross-738.mjs
+      - run: npm install --prefix /tmp/creator738 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/creator738/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          NODE_PATH=/tmp/creator738/node_modules node - <<'NODE'
+          const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({headless:true});try{await require('./tests/direct-creator-cross-browser-738.cjs')(b)}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - run: NODE_PATH=/tmp/creator738/node_modules node tests/creator-cross-browser-552.cjs
