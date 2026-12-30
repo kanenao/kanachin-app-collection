@@ -1,10 +1,10 @@
 name: Portal communication status
 on:
   pull_request:
-    paths: ['index.html','worker.js','rankings/home-status-public-680.mjs','tests/top-health-680.cjs','.github/workflows/top-health-680.yml']
+    paths: ['index.html','worker.js','rankings/home-status-public-680.mjs','tests/top-health-680.cjs','tests/home-status-timeout-695.cjs','.github/workflows/top-health-680.yml']
   push:
     branches: [main]
-    paths: ['index.html','worker.js','rankings/home-status-public-680.mjs','tests/top-health-680.cjs','.github/workflows/top-health-680.yml']
+    paths: ['index.html','worker.js','rankings/home-status-public-680.mjs','tests/top-health-680.cjs','tests/home-status-timeout-695.cjs','.github/workflows/top-health-680.yml']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,4 @@ jobs:
       - run: npm install --prefix /tmp/portal680 --no-audit --no-fund playwright@1.56.1
       - run: /tmp/portal680/node_modules/.bin/playwright install --with-deps chromium
       - run: NODE_PATH=/tmp/portal680/node_modules node tests/top-health-680.cjs
+      - run: for width in 1480 390 320; do TEST_WIDTH=$width NODE_PATH=/tmp/portal680/node_modules node tests/home-status-timeout-695.cjs || exit 1; done

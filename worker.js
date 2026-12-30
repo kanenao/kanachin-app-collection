@@ -2293,7 +2293,7 @@ async function homeRankingStatus(request,details=false){
  // but allow the legacy payload until the lightweight home endpoint is deployed.
  const healthMax=2*1024*1024;
  try{
-  const response=await fetch(HOME_RANKING_ORIGIN+"/health?summary=1",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
+  const response=await fetch(HOME_RANKING_ORIGIN+"/health?summary=1",{method:"GET",headers:{accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(8000)});
   if(response.ok&&response.body&&/application\/json/i.test(response.headers.get("content-type")||"")&&Number(response.headers.get("content-length")||0)<=healthMax){
    const reader=response.body.getReader(),decoder=new TextDecoder();let total=0,raw="";
    try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>healthMax){await reader.cancel();throw Error("health size");}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();const health=JSON.parse(raw);status=homeRankingPayload(health);rankingReady=homeRankingReady(health);diagnostics=rankingHealthSummary234(health);publicHealth680=publicHomeHealth680(health);}finally{reader.releaseLock();}
