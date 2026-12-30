@@ -3447,12 +3447,27 @@ function watchChatFrame353(){
 }
 function watchChatFlowLabel703(){if(watchChat353?.flowStatus)watchChat353.flowStatus.textContent='流し表示：新着のみ'+(watchChatQueue703.length?' ／ 待機 '+watchChatQueue703.length+'件':'')+(watchChatSkipped703?' ／ 混雑で流し省略 '+watchChatSkipped703+'件（一覧に保持した取得分を確認）':'・混雑時は一覧で確認');}
 function watchChatFlowQueue703(rows){const c=watchChat353;if(!rows.length||!c?.flow.checked||!siteWatchFrame347||!siteWatch347?.stage.querySelector('.watch-chat-flow353')||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const expires=performance.now()+20000;watchChatQueue703.push(...rows.map(row=>({row,expires})));if(watchChatQueue703.length>80){watchChatSkipped703+=watchChatQueue703.length-80;watchChatQueue703=watchChatQueue703.slice(-80);}watchChatFlowLabel703();if(watchChatQueueTimer703===null)watchChatDrain703();}
-function watchChatDrain703(){watchChatQueueTimer703=null;const c=watchChat353;if(!siteWatchActive357||!c?.flow.checked||c.mode.value==='own'||document.hidden||!siteWatchFrame347){watchChatClearFlow353();return;}const now=performance.now();while(watchChatQueue703.length&&watchChatQueue703[0].expires<=now){watchChatQueue703.shift();watchChatSkipped703++;}if(watchChatQueue703.length&&watchChatFlowOne353(watchChatQueue703[0].row))watchChatQueue703.shift();watchChatFlowLabel703();if(watchChatQueue703.length)watchChatQueueTimer703=setTimeout(watchChatDrain703,200);}
+function watchChatDrain703(){watchChatQueueTimer703=null;const c=watchChat353;if(!siteWatchActive357||!c?.flow.checked||c.mode.value==='own'||document.hidden||!siteWatchFrame347){watchChatClearFlow353();return;}const now=performance.now();while(watchChatQueue703.length&&watchChatQueue703[0].expires<=now){watchChatQueue703.shift();watchChatSkipped703++;}const tvStyle=typeof standaloneWatch721!=='undefined'&&standaloneWatch721;for(let n=0;n<(tvStyle?3:1)&&watchChatQueue703.length;n++){if(!watchChatFlowOne353(watchChatQueue703[0].row))break;watchChatQueue703.shift();}watchChatFlowLabel703();if(watchChatQueue703.length)watchChatQueueTimer703=setTimeout(watchChatDrain703,tvStyle?120:200);}
 function watchChatFlowOne353(row){
  const c=watchChat353,v=siteWatch347,flow=v?.stage.querySelector('.watch-chat-flow353');if(!c?.flow.checked||!flow||!siteWatchFrame347||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  if(c.mode.value==='source'&&row.type==='own'||c.mode.value==='own'&&row.type==='source')return;
  const width=flow.clientWidth,height=flow.clientHeight;if(width<80||height<40)return;
- const tvStyle=typeof standaloneWatch721!=='undefined'&&standaloneWatch721,size=tvStyle?Math.min(40,Math.max(20,Math.round(width*.05))):Math.min(36,Math.max(20,Math.round(width*.045))),pitch=tvStyle?Math.ceil(size*1.1)+5:size+5,count=Math.max(1,Math.min(7,Math.floor(height*.65/pitch))),now=performance.now();const lane=Array.from({length:count},(_,i)=>i).find(i=>(watchChatLanes353[i]||0)<=now);if(lane===undefined||flow.children.length>=12)return;
+ const tvStyle=typeof standaloneWatch721!=='undefined'&&standaloneWatch721,size=tvStyle?Math.min(40,Math.max(20,Math.round(width*.05))):Math.min(36,Math.max(20,Math.round(width*.045))),pitch=tvStyle?Math.ceil(size*1.1)+5:size+5,now=performance.now();
+ if(tvStyle){
+  // Full-width, steady right-to-left traversal, with width-aware lane reuse.
+  // Do not put a faster long comment behind a slower short one.
+  const geometry=width+'x'+height;if(flow.dataset.geometry739!==geometry){flow.dataset.geometry739=geometry;for(const t of watchChatFlowTimers353)clearTimeout(t);watchChatFlowTimers353.clear();flow.replaceChildren();watchChatLanes353=[];}
+  if(flow.children.length>=36)return;
+  const count=Math.max(1,Math.min(14,Math.floor((height-10)/pitch))),duration=4500,gap=Math.max(16,Math.ceil(size*.65)),node=el('span',row.body,'watch-chat-moving353');
+  node.dataset.kind353=row.type;node.style.fontSize=size+'px';node.style.visibility='hidden';flow.append(node);
+  const textWidth=node.offsetWidth,travel=width+textWidth+12,velocity=travel/duration;
+  const lane=Array.from({length:count},(_,i)=>i).find(i=>{const prev=watchChatLanes353[i];if(!prev||prev.end<=now)return true;const elapsed=now-prev.start,remaining=prev.end-now;return elapsed*prev.velocity>=prev.width+gap&&remaining*velocity<=width+12-gap;});
+  if(lane===undefined){node.remove();return;}
+  node.style.top=(5+lane*pitch)+'px';node.style.setProperty('--chat-travel353',travel+'px');node.style.animationDuration=duration+'ms';node.style.visibility='';
+  watchChatLanes353[lane]={start:now,end:now+duration,width:textWidth,velocity};
+  const timer=setTimeout(()=>{watchChatFlowTimers353.delete(timer);node.remove();},duration+500);watchChatFlowTimers353.add(timer);node.addEventListener('animationend',()=>{clearTimeout(timer);watchChatFlowTimers353.delete(timer);node.remove();},{once:true});return true;
+ }
+ const count=Math.max(1,Math.min(7,Math.floor(height*.65/pitch))),lane=Array.from({length:count},(_,i)=>i).find(i=>(watchChatLanes353[i]||0)<=now);if(lane===undefined||flow.children.length>=12)return;
  const node=el('span',row.body,'watch-chat-moving353');node.dataset.kind353=row.type;node.style.fontSize=size+'px';node.style.top=(5+lane*pitch)+'px';flow.append(node);node.style.setProperty('--chat-travel353',(width+node.offsetWidth+12)+'px');watchChatLanes353[lane]=now+5500;node.addEventListener('animationend',()=>node.remove(),{once:true});const timer=setTimeout(()=>{watchChatFlowTimers353.delete(timer);node.remove();},7000);watchChatFlowTimers353.add(timer);return true;
 }
 async function watchChatTick353(now){
@@ -3464,13 +3479,13 @@ async function watchChatTick353(now){
  try{
   const res=await fetch('/api/viewer-comments?'+new URLSearchParams({platform:s.p,id:s.id,start}),{cache:'no-store',signal:ctrl.signal});const d=await res.json();
   if(watchChatRequest353!==ctrl||!siteWatchActive357||siteWatch347?.panel.hidden||document.hidden||c.mode.value==='own'||siteWatchState347!==s)return;
-  if(res.status===404){s.autoChat422=true;watchChatDue353=performance.now()+10000;c.status.textContent=typeof standaloneWatch721!=='undefined'&&standaloneWatch721?'公開放送を確認できません（終了・未取得の可能性、10秒後再確認）・前回取得分を保持':'配信状態を再確認中（10秒後）・前回取得分を保持';return;}
+  if(res.status===404){s.clock739=null;s.clockUnavailable739=true;s.autoChat422=true;watchChatDue353=performance.now()+10000;c.status.textContent=typeof standaloneWatch721!=='undefined'&&standaloneWatch721?'公開放送を確認できません（終了・未取得の可能性、10秒後再確認）・前回取得分を保持':'配信状態を再確認中（10秒後）・前回取得分を保持';return;}
   const next=Math.max(interval,Math.min(60000,Number(d?.refreshMs)||(d?.status==='ok'?interval:20000)));
   // Freshness and comment timestamps share the selected API edge clock. A Windows
   // clock correction must not discard every valid comment or stall polling.
   const dateHeader=Date.parse(res.headers.get('date')||''),serverNow=Number.isSafeInteger(d?.servedAt)&&d.servedAt>0?d.servedAt:Number.isSafeInteger(dateHeader)&&dateHeader>0?dateHeader+1000:Date.now();
   if(!res.ok||d?.status!=='ok'||d.p!==s.p||d.id!==s.id||!Number.isSafeInteger(d.start)||d.start<=0||d.start>serverNow||(start!=='auto'&&d.start!==Number(start))||!Number.isSafeInteger(d.checkedAt)||d.checkedAt<=0||d.checkedAt>serverNow+1000||serverNow-d.checkedAt>Math.max(30000,next+5000)||!Array.isArray(d.rows)){watchChatDue353=performance.now()+Math.max(5000,next);c.status.textContent='配信元コメント：'+(d?.source==='配信元の取得制限中'?'取得制限中':'取得待ち・未確認')+'（'+Math.ceil(next/1000)+'秒後再確認）・前回取得分を保持';return;}
-  s.verifiedStart357=d.start;
+  s.verifiedStart357=d.start;s.clockUnavailable739=false;s.clock739={start:d.start,end:s.p==='nico'&&Number.isSafeInteger(d.scheduledEnd)&&d.scheduledEnd>d.start&&d.scheduledEnd-d.start<=7*86400000?d.scheduledEnd:null,serverNow,observed:performance.now()};
   const key=s.p+'|'+s.id+'|'+d.start,initial=key!==watchChatSession353;if(initial){watchChatSession353=key;watchChatClearFlow353();watchChatSource353=[];watchChatSeen353.clear();watchChatCount355=0;}
   watchChatDue353=performance.now()+Math.max(1000,next-Math.max(0,serverNow-d.checkedAt));
   const fresh=[];for(const r of d.rows.slice(-60).sort((a,b)=>a.at-b.at)){if(!Number.isSafeInteger(r.at)||r.at<d.start||r.at>serverNow+1000||r.at>d.checkedAt+1000||serverNow-r.at>150000||typeof r.body!=='string')continue;const body=r.body.trim().slice(0,64),k=r.at+'|'+body;if(!body||watchChatSeen353.has(k))continue;watchChatSeen353.add(k);fresh.push({at:r.at,body,type:'source'});}
@@ -3521,7 +3536,7 @@ function siteWatchPanel347(){
  full.onclick=()=>{if(!siteWatchFrame347){controlStatus.textContent='プレイヤーを開いてから全画面をご利用ください。';return;}if(document.fullscreenElement===stage){void document.exitFullscreen?.();return;}if(stage.requestFullscreen)stage.requestFullscreen().catch(()=>{controlStatus.textContent='全画面にできません。公式プレイヤー内の全画面をご利用ください。';});};
  pop.addEventListener('click',()=>{siteWatchCloseFrame347();stage.replaceChildren(el('div','別窓に切り替えました。こちらを再開するには公式プレイヤーを開いてください。','site-watch-placeholder347'));start.disabled=false;start.textContent='公式プレイヤーを開く';});
  dedicated.addEventListener('click',()=>siteWatchCloseFrame347());actions.append(start,stop,full,pop,dedicated,officialPop,official);operations.append(manual,actions,controlStatus,timing,note);
- left.append(program,availability,stage,operations);
+ left.append(program,availability,stage,operations);if(typeof standaloneWatch721!=='undefined'&&standaloneWatch721)watchStandaloneBar739(left,stage,full,stop,start);
  const stats=el('div',null,'watch-stats355'),primaryStat=el('div'),commentStat=el('div'),obtainedStat=el('div'),primaryLabel=el('small','視聴'),primaryValue=el('b','未取得'),commentLabel=el('small','番組コメント'),commentValue=el('b','未取得'),obtainedValue=el('b','0件');primaryStat.append(primaryLabel,primaryValue);commentStat.append(commentLabel,commentValue);obtainedStat.append(el('small','取得コメント'),obtainedValue);stats.append(primaryStat,commentStat,obtainedStat);chatColumn.append(stats);
  grid.append(left,chatColumn);panel.append(header,directory,grid);wrap.prepend(panel);
  siteWatch347={panel,label,title,owner,status,stage,start,official,officialPop,pop,dedicated,note,availability,availabilityText,availabilityLink,address,controlStatus,timing,avatar,chatColumn,primaryLabel,primaryValue,commentLabel,commentValue,obtainedValue,historyLink,directory,directoryBody};
@@ -3536,7 +3551,7 @@ function siteWatchCheckEligibility355(s,frame){
  fetch('/api/viewer-embed-status?'+new URLSearchParams({id:s.id}),{cache:'no-store',signal:ctrl.signal}).then(r=>r.ok?r.json():null).then(d=>{
   if(siteWatchCheck355!==ctrl||siteWatchState347!==s||siteWatchFrame347!==frame)return;
   if(d?.id===s.id){if(typeof d.title==='string'&&d.title){s.title=safeText(d.title,180)||s.title;v.title.textContent=s.title;}if(['user','channel','official'].includes(d.providerKind)){s.providerKind=d.providerKind;v.owner.textContent=siteWatchKind451(s,s.p)+' ｜ '+(s.name||s.id);}}
-  if(d?.id===s.id&&Number.isSafeInteger(d.start)&&d.start>0&&d.start<=Date.now()){s.verifiedStart357=d.start;void watchChatTick353(Date.now());}
+  if(d?.id===s.id&&Number.isSafeInteger(d.start)&&d.start>0&&d.start<=Date.now()){s.verifiedStart357=d.start;if(Number.isSafeInteger(d.checkedAt)&&d.checkedAt<=Date.now()+1000&&Date.now()-d.checkedAt<=65000&&!s.clock739){s.clock739={start:d.start,end:Number.isSafeInteger(d.scheduledEnd)&&d.scheduledEnd>d.start&&d.scheduledEnd-d.start<=7*86400000?d.scheduledEnd:null,serverNow:Date.now(),observed:performance.now()};s.clockUnavailable739=false;}void watchChatTick353(Date.now());}
   if(d?.id===s.id&&d.status==='restricted'){v.availability.dataset.state355='restricted';v.availabilityText.textContent='公式外部プレイヤーの接続が制限されています'+(d.httpStatus===403?'（403）':'')+'。公式視聴ページをご利用ください。';siteWatchOfficialFallback451(s,frame,'外部視聴制限・公式サイトへ案内中','この番組は外部埋め込みが許可されていません。')}
   else if(d?.id===s.id&&d.status==='official-only'){v.availability.dataset.state355='official-only';v.availabilityText.textContent='歌唱・音楽を含む番組は公式視聴ページで再生してください。';siteWatchOfficialFallback451(s,frame,'公式視聴ページへの案内・コメント取得中','公式の視聴ページを開くと、コメント欄はこのランキング側で継続します。');}
   else if(d?.id===s.id&&d.status==='offered'){v.availability.dataset.state355='offered';v.availabilityText.textContent='公式外部プレイヤーの提供を確認。実際の再生可否はプレイヤー内でご確認ください。';siteWatchMountFrame422(s,frame);}

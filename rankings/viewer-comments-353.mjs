@@ -17,7 +17,7 @@ export async function viewerComments353(request,io,now=Date.now()){
   let session=auto?await io.lookup?.(id,p):null;try{if(!session)session=(await io.sessions()).find(r=>r.p===p&&r.id===id&&(auto||r.start===start));}catch{}
   if(!session&&!auto)session=await io.lookup?.(id,p);
   if(!session||session.p!==p||session.id!==id||!Number.isSafeInteger(session.start)||session.start<=0||session.start>now||(!auto&&session.start!==start))return {...d,code:404,source:'現在の公開配信を確認できません'};
-  d.start=session.start;
+  d.start=session.start;if(p==='nico'&&Number.isSafeInteger(session.scheduledEnd)&&session.scheduledEnd>session.start&&session.scheduledEnd-session.start<=7*86400000)d.scheduledEnd=session.scheduledEnd;
   const from=Math.max(session.start,now-90000),raw=await io.comments({...session,from,to:now});
   const sampledTo=Math.max(now,Date.now());
   if(!Array.isArray(raw))throw Error('invalid comment sample');
