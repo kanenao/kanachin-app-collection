@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict'),http=require('node:http'),{spawn}=require('node:child_process');
 const b=require('../bootstrap/bootstrap.cjs'),{canonical,install,recover,names}=require('./installer.cjs'),{canonical:feedCanonical,INTERVAL,BASE}=require('../feeds/signed-feeds.cjs');
-const {POLICY,inputCanonical,fingerprint}=require('../compatibility/contract.cjs');
+const {POLICY,inputCanonical:companionInputCanonical}=require('../compatibility/contract.cjs');
+const {inputCanonical,fingerprint}=require('../compatibility/reviewed-input-contract.cjs');
 const synthetic=process.argv.includes('--async5');
 process.env.RANKING_OFFLINE_TEST='1';
 const base=path.resolve(process.argv[2]),gated=fs.readFileSync(process.argv[3]),old=fs.readFileSync(process.argv[4]),source=fs.readFileSync(process.argv[5]);
@@ -14,7 +15,7 @@ const identities=synthetic?{'supervisor.cjs':Buffer.from('inert synthetic superv
 let reviewFingerprint=null;
 if(synthetic){
  const reviewPair=crypto.generateKeyPairSync('ed25519');items.inputReviewKey=Buffer.from(reviewPair.publicKey.export({type:'spki',format:'pem'}));reviewFingerprint=fingerprint(items.inputReviewKey);
- const review={schema:1,purpose:'synthetic-async5-input-only',sequence:1,engineVersion:'1.1.0',updaterAbi:'async5-synthetic',expectedActive:'1.4.2',targetVersion:'1.4.3',supervisorSha256:b.sha(identities['supervisor.cjs']),updaterSha256:b.sha(identities['updater.cjs']),launcherSha256:b.sha(identities['start.cmd'])};review.signature=crypto.sign(null,inputCanonical(review),reviewPair.privateKey).toString('base64');
+ const review={schema:1,purpose:'synthetic-async5-input-only',sequence:1,engineVersion:'1.1.0',updaterAbi:'async5-synthetic',expectedActive:'1.4.2',targetVersion:'1.4.3',supervisorSha256:b.sha(identities['supervisor.cjs']),updaterSha256:b.sha(identities['updater.cjs']),launcherSha256:b.sha(identities['start.cmd'])};assert.deepEqual(companionInputCanonical(review),inputCanonical(review));review.signature=crypto.sign(null,inputCanonical(review),reviewPair.privateKey).toString('base64');
  items.inputReview=Buffer.from(JSON.stringify(review));items.fixtureEngine=fs.readFileSync(path.join(__dirname,'../compatibility/fixture-engine.cjs'));items.publicLegacy=fs.readFileSync(path.join(base,'updater.cjs'));
 }
 const manifest={schema:1,sequence:1,updaterAbi:synthetic?'async5-synthetic':'sync4',legacyActive:'1.4.2',...POLICY,...(synthetic?{reviewFingerprint}:{}),oldSupervisor:b.sha(identities['supervisor.cjs']),oldUpdater:b.sha(identities['updater.cjs']),oldLauncher:b.sha(identities['start.cmd']),...Object.fromEntries(Object.entries(items).map(([k,v])=>[k,b.sha(v)]))};manifest.signature=crypto.sign(null,canonical(manifest),pair.privateKey).toString('base64');
