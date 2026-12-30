@@ -11,7 +11,7 @@ function create(i,previousThreadId){store.handle('new',{category:'talk',title:'f
 function schedule(id){return admin('remove-thread',{id,confirm:'SCHEDULE DELETE #'+id}).scheduledDeletionAt}
 function row(id){return admin('queue').threads.find(t=>t.id===id)}
 function db(f){const d=new DatabaseSync(filename);try{return f(d)}finally{d.close()}}
-try{
+(async()=>{try{
  open(old,false);const oldHidden=create(1);admin('remove-thread',{id:oldHidden});const legacyHide=create(2);admin('hide',{id:2});close();open();
  assert.equal(store.handle('health').scheduledThreadDeletion,true);assert.equal(row(oldHidden).scheduledDeletionAt,null);assert.equal(row(legacyHide).scheduledDeletionAt,null);
  const id=create(3);fail(()=>store.handle('admin',{action:'remove-thread',id,confirm:'SCHEDULE DELETE #'+id}),403);fail(()=>admin('remove-thread',{id,confirm:'SCHEDULE DELETE #999'}),400);
@@ -30,5 +30,7 @@ try{
  const parent=create(5);db(d=>d.prepare('UPDATE board_threads SET last_num=1000 WHERE id=?').run(parent));const successor=create(6,parent);const linkedDue=schedule(successor);now=linkedDue;store.purgeExpired();assert.equal(store.handle('thread',{id:parent}).thread.nextDeleted,true);db(d=>{const t=d.prepare('SELECT title,permanent_deleted,scheduled_delete_at FROM board_threads WHERE id=?').get(successor);assert.deepEqual({...t},{title:'',permanent_deleted:1,scheduled_delete_at:null});assert.equal(d.prepare('SELECT count(*) n FROM board_posts WHERE thread_id=?').get(successor).n,0)});
  const manual=create(7);schedule(manual);admin('hard-delete-thread',{id:manual,confirm:'DELETE #'+manual});assert.equal(row(manual),undefined);
  const signed=create(8),secret='offline-fixture-deletion-secret-not-real',accept=mod.createBoardRelay600({store,secret,clock:()=>now}),body=JSON.stringify({action:'admin',payload:{admin:true,action:'remove-thread',id:signed,confirm:'SCHEDULE DELETE #'+signed}}),nonce=crypto.randomUUID(),stamp=String(now),headers={'x-board-time':stamp,'x-board-nonce':nonce,'x-board-signature':crypto.createHmac('sha256','kanachin:board-relay:v1:'+secret).update(stamp+'\n'+nonce+'\n'+body).digest('hex')};assert.equal(accept(headers,body).scheduledDeletionAt,now+DAY);fail(()=>accept(headers,body),429);
- console.log('Scheduled deletion: authorization, exact 24h, restart, old rollback cancellation, trial block, atomic failure/rollback, successor, manual and HMAC replay PASS');
-}finally{close();fs.rmSync(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
+ // No board requests or scheduledPurge call: committed writer timer must remove due row.
+ now+=DAY;await new Promise(r=>setTimeout(r,62000));db(d=>assert.equal(d.prepare('SELECT count(*) n FROM board_threads WHERE id=?').get(signed).n,0));
+ console.log('Scheduled deletion: timer without traffic, authorization, exact 24h, restart, old rollback cancellation, trial block, atomic failure/rollback, successor, manual and HMAC replay PASS');
+}finally{close();fs.rmSync(tmp,{recursive:true,force:true,maxRetries:5,retryDelay:200})}})().catch(e=>{console.error(e);process.exitCode=1});
