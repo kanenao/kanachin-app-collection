@@ -16,9 +16,9 @@ let verificationStage=10;
 function verify(input){
  verificationStage=10;
  const {observed:o,pins,keys,documents:d,packageHashes:p}=input;
- exact(pins,['review','bootstrap','core','board']);exact(keys,['review','bootstrap','core','board']);
+ verificationStage=20;exact(pins,['review','bootstrap','core','board']);verificationStage=21;exact(keys,['review','bootstrap','core','board']);verificationStage=22;
  assert(Object.values(pins).every(x=>HEX.test(x))&&new Set(Object.values(pins)).size===4,'independent externally approved pins required');
- for(const x of Object.keys(pins))assert.equal(fingerprint(keys[x]),pins[x]);
+ for(const [i,x] of Object.keys(pins).entries()){verificationStage=23+i;assert.equal(fingerprint(keys[x]),pins[x]);}
  verificationStage=11;
  const r=JSON.parse(d.review),b=JSON.parse(d.bootstrap),rel=JSON.parse(d.release);exact(r,fields.review);exact(b,fields.bootstrap);exact(rel,fields.release);
  assert(r.schema===1&&r.purpose==='local-exact-input-review'&&r.sequence===1&&r.engine==='1.1.0'&&r.abi==='async5-reviewed-public-adapter'&&VER.test(r.active)&&VER.test(r.target)&&r.active!==r.target);
@@ -43,5 +43,5 @@ function verify(input){
  assert.equal(rel.legacyDigest,'a6f363e13f1e0c760b8efe3729158fa95c5ce593bde10ecdd92a4140e2b97290');
  return Object.freeze({state:'readonly-verified',permissionToStop:false,permissionToInstall:false,active:r.active,target:r.target});
 }
-if(require.main===module){let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',s=>{input+=s;if(input.length>1024*1024){process.exitCode=1;process.stdin.destroy()}});process.stdin.on('end',()=>{try{verify(JSON.parse(input));console.log('READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL')}catch{process.exitCode=verificationStage}})}
+if(require.main===module){let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',s=>{input+=s;if(input.length>1024*1024){process.exitCode=1;process.stdin.destroy()}});process.stdin.on('end',()=>{try{verificationStage=19;verify(JSON.parse(input));console.log('READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL')}catch{process.exitCode=verificationStage}})}
 module.exports={sha,fingerprint,canonical,verify};
