@@ -3405,8 +3405,8 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  const original=await fetchDirectory(request);if(!original.ok)return original;
  try{
   let d=await original.clone().json();
-  if(url.pathname==='/api/creator-search'&&d.status==='ok'&&d.platform==='kick'&&Array.isArray(d.rows)&&!d.rows.length&&!url.searchParams.has('after')&&!d.nextCursor){
-   const alias=exactKickAlias720(url.searchParams.get('q'));if(alias){const target=new URL(url);target.searchParams.set('q','u'+alias.id);const other=await fetchDirectory(new Request(target,request));if(other.ok){const found=await other.json();if(found.status==='ok'&&found.platform==='kick'&&Array.isArray(found.rows)){const rows=found.rows.filter(row=>verifiedKickName720(row)?.id===alias.id);if(rows.length)d={...found,rows,nextCursor:null,displayAliasSearch720:true};}}}
+  if(url.pathname==='/api/creator-search'&&d.status==='ok'&&d.platform==='kick'&&Array.isArray(d.rows)&&!d.rows.length&&!url.searchParams.has('after')){
+   const alias=exactKickAlias720(url.searchParams.get('q'));if(alias){const target=new URL(url);target.searchParams.set('q','u'+alias.id);const other=await fetchDirectory(new Request(target,request));if(other.ok){const found=await other.json();if(found.status==='ok'&&found.platform==='kick'&&Array.isArray(found.rows)){const rows=found.rows.filter(row=>verifiedKickName720(row)?.id===alias.id);if(rows.length)d={...d,rows,displayAliasSearch720:true};}}}
   }
   const renamed=kickDirectoryNames720(d,'kick',url.searchParams.get('id'));const headers=new Headers(original.headers);headers.delete('content-length');return new Response(JSON.stringify(renamed),{status:original.status,headers});
  }catch{return original;}
