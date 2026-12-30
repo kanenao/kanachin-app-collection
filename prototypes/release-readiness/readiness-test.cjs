@@ -25,8 +25,8 @@ for(const [object,key,value] of [['observed','supervisor',hash('board')],['obser
 const fixtureWire=Buffer.from(JSON.stringify(make({...observed,rootIdentity:'fixture-Japanese-検証'})),'utf8');
 const cli=input=>spawnSync(process.execPath,[path.join(__dirname,'verify-readiness.cjs')],{input,encoding:'utf8',timeout:10000});
 const wireOK=cli(fixtureWire);assert.equal(wireOK.status,0);assert.equal(wireOK.stdout.trim(),'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL');assert.equal(wireOK.stderr,'');
-for(const raw of [Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),fixtureWire]),Buffer.from(fixtureWire.toString('utf8'),'utf16le'),Buffer.concat([fixtureWire,fixtureWire]),fixtureWire.subarray(0,fixtureWire.length-1),Buffer.concat([fixtureWire,Buffer.from([0xff])]),Buffer.concat([fixtureWire,Buffer.from([0])]),Buffer.alloc(1048577,0x20),Buffer.from('')]){
- const result=cli(raw);assert.notEqual(result.status,0);assert.equal(result.stdout,'');assert.equal(result.stderr,'');
+for(const [raw,code] of [[Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),fixtureWire]),32],[Buffer.from(fixtureWire.toString('utf8'),'utf16le'),34],[Buffer.concat([fixtureWire,fixtureWire]),35],[fixtureWire.subarray(0,fixtureWire.length-1),35],[Buffer.concat([fixtureWire,Buffer.from([0xff])]),33],[Buffer.concat([fixtureWire,Buffer.from([0])]),34],[Buffer.alloc(1048577,0x20),19],[Buffer.from(''),31]]){
+ const result=cli(raw);assert.equal(result.status,code);assert.equal(result.stdout,'');assert.equal(result.stderr,'');
 }
 const extra=cli(Buffer.from(JSON.stringify({...record,unexpected:true})));assert.notEqual(extra.status,0);assert.equal(extra.stdout,'');assert.equal(extra.stderr,'');
 console.log('PASS strict one-document UTF-8 CLI transport, BOM/UTF16/extra/truncated/invalid/oversize refusal, fixed marker only');
