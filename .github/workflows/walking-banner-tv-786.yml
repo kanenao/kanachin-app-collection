@@ -1,0 +1,21 @@
+name: Walking banner direct TV link
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'tests/walking-banner-tv-786.mjs'
+      - '.github/workflows/walking-banner-tv-786.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/walking-banner-tv-786.mjs
