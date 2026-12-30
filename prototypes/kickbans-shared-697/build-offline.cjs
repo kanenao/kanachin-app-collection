@@ -1,0 +1,17 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex'),input=fs.readFileSync(process.argv[2]);assert.equal(hash(input),'c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b');
+const j=JSON.parse(input),key='live-stats.cjs',s=j.files[key],a=s.indexOf('const homeArchiveModules308=')+'const homeArchiveModules308='.length,b=s.indexOf(';\n',a);assert.ok(a>26&&b>a);
+const modules=JSON.parse(s.slice(a,b));assert.equal(Object.hasOwn(modules,'./kickbans-shared-697.cjs'),false);
+modules['./kickbans-shared-697.cjs']=fs.readFileSync(path.join(__dirname,'shared.cjs'),'utf8').replace(/\r\n/g,'\n');
+let h=modules['home-archive.cjs'];
+const replace=(x,y)=>{assert.equal(h.split(x).length,2,x);h=h.replace(x,()=>y)};
+replace("const {createRecovery315}=require('./downtime-recovery.cjs');","const {createRecovery315}=require('./downtime-recovery.cjs');\nconst {createKickBansShared697}=require('./kickbans-shared-697.cjs');");
+replace('achievementFetcher=fetch}={})','achievementFetcher=fetch,banHistoryFetcher=fetch,banHistoryEnabled=false}={})');
+replace('state.monitor312={load:null,history:[]};',"const banHistory697=createKickBansShared697(db,m,{fetcher:banHistoryFetcher,clock,enabled:banHistoryEnabled===true&&process.env.RANKING_OFFLINE_TEST==='1'});\n state.monitor312={load:null,history:[]};");
+replace('state.lastCapture=now;state.error=null;','state.lastCapture=now;state.error=null;void banHistory697.tick().catch(()=>{});');
+replace("if(path==='annual-ranking')","if(path==='kickbans-history-697'){if(u.search)return {status:'error',rows:[]};return banHistory697.read();}\n  if(path==='annual-ranking')");
+replace('close:()=>{diskCompression.close();db.close();},storage:S','close:()=>{banHistory697.stop();diskCompression.close();db.close();},storage:S,...(process.env.RANKING_OFFLINE_TEST===\'1\'?{banHistoryFixture697:banHistory697}:{})');
+modules['home-archive.cjs']=h;j.files[key]=s.slice(0,a)+JSON.stringify(modules)+s.slice(b);
+assert.equal(j.version,'1.4.2');assert.ok(Buffer.byteLength(j.files[key])<=524288);for(const [k,v] of Object.entries(j.files))assert.ok(Buffer.byteLength(v)<=524288,k);
+const out=Buffer.from(JSON.stringify(j)+'\n');assert.ok(out.length<=2097152);fs.writeFileSync(process.argv[3],out,{flag:'wx'});console.log('OFFLINE shared history derivative',hash(out),out.length,Buffer.byteLength(j.files[key]));
