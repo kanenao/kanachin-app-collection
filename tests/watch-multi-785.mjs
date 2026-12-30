@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
+import {buildSync} from 'esbuild';
 import {watchMultiHtml785,multiAddress785,multiKick785,multiRestriction785,multiOffer785} from '../rankings/watch-multi-785.mjs';
 import {watchHomeHtml731} from '../rankings/watch-home-731.mjs';
-const html=watchMultiHtml785(),now=Date.now(),start=now-120000;
+const bundled=buildSync({entryPoints:['rankings/watch-multi-785.mjs'],bundle:true,format:'esm',platform:'browser',keepNames:true,write:false}).outputFiles[0].text;
+const publicBundle=await import('data:text/javascript;base64,'+Buffer.from(bundled).toString('base64'));
+const html=publicBundle.watchMultiHtml785(),now=Date.now(),start=now-120000;assert.ok(html.includes('__name('));
 new Function(html.split('<script>')[1].split('</script>')[0]);
 assert.match(watchHomeHtml731(),/href="\/KANACHINTV\/multi"/);assert.match(fs.readFileSync('worker.js','utf8'),/url\.pathname==='\/KANACHINTV\/multi'/);
 assert.deepEqual(multiAddress785('https://live.nicovideo.jp/watch/lv100000?popup=on','kick'),{p:'nico',id:'lv100000',fixed:false});
