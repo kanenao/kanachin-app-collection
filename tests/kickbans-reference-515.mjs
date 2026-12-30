@@ -34,3 +34,12 @@ assert.equal(episodes697([reb697,rel697,{...rel697,type:'ban-report'}],now697)[0
 assert.deepEqual(history697(history697([reb697,rel697],[],now697),[],now697).map(x=>x.reportedAt),[reb697.reportedAt,rel697.reportedAt]);assert.equal(verified551.events697.length,2);
 console.log('KickBans 30-day exact boundary, older BAN paired to release, unresolved retained, reban, missing/conflicting identity, account history and persistence PASS');
 
+const seedNow697=Date.parse('2026-12-30T07:14:30Z'),seedRelease697=Date.parse('2026-12-28T15:21:14Z'),seedBan697=Date.parse('2026-12-27T14:52:04Z');
+function restoreSeed697(saved=[]){const state={restored:false,latest:[],history697:[],observedSince697:null,matches:new Map()};const storage={getItem:k=>k==='kickBansLatest551'?JSON.stringify(saved):null};const result=new Function('kickBansState515','localStorage','safeText',code551+';restoreKickBansLatest551('+seedNow697+');return kickBansState515;')(state,storage,v=>String(v||''));return result;}
+const seedRestored697=restoreSeed697(),seedLatest697=seedRestored697.latest.find(x=>x.accountId==='57830692');
+assert.equal(seedLatest697.type,'unban-report');assert.equal(seedLatest697.reportedAt,seedRelease697);assert.equal(seedRestored697.observedSince697,null,'static verified report does not fake local observation start');
+const seedPair697=episodes697(seedRestored697.history697,seedNow697)[0];assert.equal(seedPair697.ban.reportedAt,seedBan697);assert.equal(seedPair697.release.reportedAt,seedRelease697);
+assert.equal(episodes697(seedRestored697.history697,seedRelease697+30*day697+1).length,0);
+const newerSeed697={...seedLatest697,type:'ban-report',reportedAt:seedNow697-1000,accountCheckedAt:null};const later=restoreSeed697([newerSeed697]);assert.equal(later.latest[0].type,'ban-report');assert.equal(episodes697(later.history697,seedNow697).length,2);
+const wrong=restoreSeed697([{...newerSeed697,slug:'same_display_name_wrong_slug'}]);assert.equal(wrong.latest[0].type,'unban-report');
+console.log('Verified Shimitchan external UNBAN snapshot, old BAN pair, later report wins, 30-day expiry and mismatched slug rejected PASS');

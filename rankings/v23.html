@@ -6620,16 +6620,19 @@ const kickIntel=(function kickIntelligenceFactory(){
   function restoreKickBansLatest551(now){
    const st=kickBansState515;if(st.restored)return;st.restored=true;
    let saved=[];try{const n=JSON.parse(localStorage.getItem('kickBansLatest551')||'[]');if(Array.isArray(n)&&n.length<=100)saved=n;}catch{}
-   // Direct public KickBans user report and official-CDN ID verified 2026-12-28 18:21 JST;
-   // archive identity still has to match before display. Later evidence supersedes this snapshot.
-   const seed={slug:'shimitchan2525',accountId:'57830692',type:'ban-report',reportedAt:Date.parse('2026-12-27T14:52:04Z'),accountCheckedAt:Date.parse('2026-12-28T09:21:18Z'),profileIcon:'https://files.kick.com/images/user/57830692/profile_image/conversion/d383e771-73e2-4461-9277-e0ef1b8dce88-fullsize.webp'};
+   // Direct public KickBans user actions and official CDN ID checked 2026-12-30 16:13 JST.
+   // Same slug + numeric CDN identity, latest explicit UNBAN and isBanned=false.
+   // This is an external verified observation, not an official Kick decision.
+   // Archive identity still has to match; any later observed report supersedes it.
+   const priorSeed={slug:'shimitchan2525',accountId:'57830692',type:'ban-report',reportedAt:Date.parse('2026-12-27T14:52:04Z'),accountCheckedAt:Date.parse('2026-12-28T09:21:18Z'),profileIcon:'https://files.kick.com/images/user/57830692/profile_image/conversion/d383e771-73e2-4461-9277-e0ef1b8dce88-fullsize.webp'};
+   const seed={...priorSeed,type:'unban-report',reportedAt:Date.parse('2026-12-28T15:21:14Z'),accountCheckedAt:Date.parse('2026-12-30T07:13:47Z')};
    st.latest=retainKickBansLatest551([seed],saved,now);
    let history=null;try{history=JSON.parse(localStorage.getItem('kickBansHistory697')||'null');}catch{}
    if(history?.schema===1&&Array.isArray(history.events)&&history.events.length<=300&&Array.isArray(history.identities)&&history.identities.length<=150){
     st.history697=retainKickBansHistory697([],history.events,now);st.observedSince697=Number.isSafeInteger(history.observedSince)&&history.observedSince>0&&history.observedSince<=now?history.observedSince:null;
     for(const x of history.identities){const id=kickBansOfficialId524(x?.profileIcon);if(!id||id!==kickBansId521(x.accountId)||!st.history697.some(r=>r.accountId===id&&r.slug===x.slug)||typeof x.name!=='string'||!x.name||x.name.length>100)continue;st.matches.set(x.slug+'|'+id,{result:{name:safeText(x.name,100)||x.slug,icon:null,scope:'端末保存の日本語配信ランキング観測'},until:now+900000});}
    }
-   saveKickBansHistory697([],now);
+   st.history697=retainKickBansHistory697(st.history697,[priorSeed,seed,...st.latest],now);
   }
   function saveKickBansLatest551(rows,now){
    const st=kickBansState515;saveKickBansHistory697(rows.flatMap(r=>[r,...(Array.isArray(r.events697)?r.events697:[])]),now);const priority=new Set([...st.latest,...rows].filter(x=>knownKickBansJapan521(x)).map(x=>x.accountId));st.latest=retainKickBansLatest551(st.latest,rows,now,priority);persistKickBansLatest551();st.revision++;
