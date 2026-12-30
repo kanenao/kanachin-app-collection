@@ -37,3 +37,12 @@ assert.equal(kick({...sampleBanner,user:{id:13}},'sample',now),null);
 for(const raw of [art.replace('/55382785/','/999/'),art.replace('banner_image','offline_banner_image'),art.replace('files.kick.com','evil.invalid'),art.replace('https:','http:'),art+'?x=1',art+'#x',art.replace('files.kick.com','files.kick.com@evil.invalid')])assert.equal(kick({...sampleBanner,banner_image:{url:raw}},'sample',now).channelBanner759,undefined);
 assert.equal(kick({...sampleBanner,banner_image:null},'sample',now).channelBanner759,undefined);
 console.log('PASS official channel banner only, exact account and channel image path, live/offline, no offline artwork substitution');
+
+const sampleAbout={...sampleBanner,user:{id:12,username:'Sample',bio:'紹介文\n<img src=x onerror=alert(1)>\u202e',twitter:'@fixture_x',youtube:'@fixture-youtube',instagram:'https://evil.invalid/test',tiktok:'bad/handle',facebook:'javascript:alert(1)'}};
+assert.deepEqual(kick(sampleAbout,'sample',now).creatorAbout761,{bio:'紹介文\n<img src=x onerror=alert(1)>',links:[{service:'twitter',handle:'fixture_x'},{service:'youtube',handle:'fixture-youtube'}]});
+assert.deepEqual(kick({...sampleAbout,livestream:null},'sample',now).creatorAbout761,kick(sampleAbout,'sample',now).creatorAbout761);
+assert.equal(kick({...sampleAbout,user:{...sampleAbout.user,id:13}},'sample',now),null);
+assert.equal(kick({...sampleAbout,user:{username:'Sample',bio:'wrong identity'}},'sample',now).creatorAbout761,undefined);
+assert.equal(kick({...sampleAbout,user:{...sampleAbout.user,bio:'a'.repeat(1100)}},'sample',now).creatorAbout761.bio.length,1000);
+assert.deepEqual(kick({...sampleAbout,user:{id:12}},'sample',now).creatorAbout761,{bio:'',links:[]});
+console.log('PASS public owner biography and safe social handles, exact owner, text bound, no arbitrary URL');

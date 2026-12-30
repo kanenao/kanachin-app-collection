@@ -46,10 +46,21 @@ export function kickChannelBanner759(c){
   if(!new RegExp('^/images/channel/'+id+'/banner_image/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\\.(?:jpe?g|png|webp|avif))?$','i').test(u.pathname)||u.href!==raw)return null;return {channelId:id,url:u.href};
  }catch{return null;}
 }
+// Only the public fields of the same official channel owner. Never forward arbitrary URLs.
+export function kickCreatorAbout761(c,uid){
+ const u=c?.user;if(!u||String(u.id??'')!==uid)return null;
+ const bio=typeof u.bio==='string'?u.bio.replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,1000):'';
+ const links=[];
+ for(const [service,pattern] of [['twitter',/^[A-Za-z0-9_]{1,15}$/],['instagram',/^[A-Za-z0-9_][A-Za-z0-9_.]{0,29}$/],['youtube',/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$/],['tiktok',/^[A-Za-z0-9_][A-Za-z0-9_.]{0,23}$/],['facebook',/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$/]]){
+  const h=typeof u[service]==='string'?u[service].trim().replace(/^@/,''):'';
+  if(pattern.test(h)&&h!=='.'&&h!=='..')links.push({service,handle:h});
+ }
+ return {bio,links};
+}
 export function kickCreatorLive741(d,id,now,observedAt=now){
  const c=d?.data&&typeof d.data==='object'&&!Array.isArray(d.data)?d.data:d,uid=kickUid748(c);
  if(c?.slug?.toLowerCase()!==id||!/^[1-9]\d{0,14}$/.test(uid))return null;
- const channelBanner759=kickChannelBanner759(c),profilePicture=kickProfilePicture748(c.user?.profile_pic,uid),named=kickNameRow720({id,viewerBroadcasterId288:uid,name:label(c.user?.username)||id,profilePicture}),name=named.name,reference=named.kickNameReference720?{kickOriginalName:named.kickOriginalName,kickNameReference720:named.kickNameReference720}:{},base={name,uid,...reference,...(channelBanner759?{channelBanner759}:{}),...(profilePicture?{profilePicture}:{}),source:'Kick公式公開チャンネル'};
+ const creatorAbout761=kickCreatorAbout761(c,uid),channelBanner759=kickChannelBanner759(c),profilePicture=kickProfilePicture748(c.user?.profile_pic,uid),named=kickNameRow720({id,viewerBroadcasterId288:uid,name:label(c.user?.username)||id,profilePicture}),name=named.name,reference=named.kickNameReference720?{kickOriginalName:named.kickOriginalName,kickNameReference720:named.kickNameReference720}:{},base={name,uid,...reference,...(creatorAbout761?{creatorAbout761}:{}),...(channelBanner759?{channelBanner759}:{}),...(profilePicture?{profilePicture}:{}),source:'Kick公式公開チャンネル'};
  if(c.livestream===null||c.is_live===false)return {...base,status:'offline',rows:[]};
  const live=c.livestream,start=timestamp(live?.start_time??live?.created_at??live?.started_at);
  if(!live||live.is_live===false||!Number.isSafeInteger(start)||start>now)return null;
