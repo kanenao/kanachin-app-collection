@@ -135,7 +135,7 @@ try{
   if($proc.ExitCode -ne 0){$phase='verifier-exit-'+[string]$proc.ExitCode;throw 'signed preparation rejected'}
   if(-not $outTask.Wait(1000) -or -not $errTask.Wait(1000)){throw 'signed preparation rejected'}
   # Only the fixed ASCII success marker and its one trailing line ending.
-  if($outTask.Result -cnotmatch '\\AREADONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL(?:\\r?\\n)\\z' -or $errTask.Result.Length -ne 0){throw 'signed preparation rejected'}
+  if($outTask.Result -cnotin @("READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL`r`n","READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL`n") -or $errTask.Result.Length -ne 0){throw 'signed preparation rejected'}
  }finally{
   # Stop only the exact read-only verifier child we just started on timeout.
   if($started){try{if(-not $proc.HasExited){$proc.Kill();[void]$proc.WaitForExit(1000)}}catch{}}
