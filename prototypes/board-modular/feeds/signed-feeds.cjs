@@ -20,17 +20,17 @@ function inspect(m,service,key,state){
 }
 function durableDecision(service,m,state,candidate){
  if(!candidate){
-  const matches=service==='board'?m.sequence===state.floor:m.to===state.version;
+  const matches=service==='board'?m.sequence===(state.activeSequence??state.floor):m.to===state.version;
   return {state:matches?'current':'not-new',sequence:m.sequence};
  }
  // Core owner journal separately records activation floor and highest attempted
  // sequence. A rejected candidate is not installed, not a download to retry.
- if(service==='core'&&state.seen!==undefined){
+ if(state.seen!==undefined){
   if(!Number.isSafeInteger(state.seen)||state.seen<state.floor)throw Error('invalid durable seen');
-  if(state.pending!==null&&state.pending!==undefined&&(!Number.isSafeInteger(state.pending)||state.pending<=state.floor||state.pending>state.seen||!validHash(state.pendingSha)||!version(state.pendingVersion)))throw Error('invalid durable pending');
+  if(state.pending!==null&&state.pending!==undefined&&(!Number.isSafeInteger(state.pending)||state.pending<=state.floor||state.pending>state.seen||!validHash(state.pendingSha)||(service==='core'&&!version(state.pendingVersion))))throw Error('invalid durable pending');
   if(m.sequence<=state.seen){
    if(state.pending===m.sequence){
-    if(state.pendingSha!==m.sha256||state.pendingVersion!==m.to)throw Error('durable pending mismatch');
+    if(state.pendingSha!==m.sha256||(service==='core'&&state.pendingVersion!==m.to))throw Error('durable pending mismatch');
     return {state:'pending',sequence:m.sequence};
    }
    return {state:'rejected',sequence:m.sequence};
