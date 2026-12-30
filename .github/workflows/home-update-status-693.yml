@@ -1,0 +1,26 @@
+name: Draft independent update portal status
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'index.html'
+      - 'rankings/home-update-status-693.mjs'
+      - 'tests/home-update-status-693.cjs'
+      - '.github/workflows/home-update-status-693.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-and-route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/update693 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/update693/node_modules/.bin/playwright install --with-deps chromium
+      - run: node --check worker.js && node tests/ranking-admin-health-234.cjs
+      - run: NODE_PATH=/tmp/update693/node_modules node tests/top-health-680.cjs
+      - run: NODE_PATH=/tmp/update693/node_modules node tests/home-update-status-693.cjs
