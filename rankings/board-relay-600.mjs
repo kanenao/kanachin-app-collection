@@ -58,7 +58,7 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
  if(path==='/api/board/health'&&get){action='health';payload={};}
  else if(path==='/api/board/list'&&get){action='list';payload={category:u.searchParams.get('category'),search:(u.searchParams.get('search')||'').slice(0,80),offset:queryInt(u,'offset',0)};}
  else if(path==='/api/board/thread'&&get){action='thread';payload={id:queryInt(u,'id',null),offset:queryInt(u,'offset',0)};}
- else if(path==='/api/board/admin'&&get){if(!await adminAuthorized(request))return bad(403,'管理者専用です');action='admin';payload={admin:true,action:'queue'};}
+ else if(path==='/api/board/admin'&&get){if(!await adminAuthorized(request))return bad(403,'管理者専用です');action='admin';const view=u.searchParams.get('action');if(view==='thread-posts'){const id=queryInt(u,'id',null),offset=queryInt(u,'offset',0);if(!Number.isSafeInteger(id)||id<=0||offset>1000)return bad(400,'対象スレッドが不正です');payload={admin:true,action:'thread-posts',id,offset};}else if(view==null||view==='queue'){const threadOffset=queryInt(u,'threadOffset',0);if(threadOffset>1000)return bad(400,'対象ページが不正です');payload={admin:true,action:'queue',threadOffset};}else return bad(400,'管理操作が不正です');}
  else if(['/api/board/new','/api/board/reply','/api/board/report','/api/board/admin'].includes(path)&&request.method==='POST'){
   if(request.headers.get('origin')!==u.origin||request.headers.get('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin'||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return bad(403,'同じサイトからご利用ください');
   const auth=await session(request,secret,now);if(!auth||!equal(request.headers.get('x-board-csrf'),auth.csrf))return bad(403,'投稿セッションを確認できません');
@@ -66,9 +66,10 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
   action=path.split('/').at(-1);
   if(action==='admin'){
    if(!await adminAuthorized(request))return bad(403,'管理者専用です');
-   if(!['approve','hide','delete','lock','unlock','dismiss-report','remove-thread','restore-thread','hard-delete-thread'].includes(v.action))return bad(400,'管理操作が不正です');
+   if(!['approve','hide','delete','lock','unlock','dismiss-report','remove-thread','restore-thread','hard-delete-thread','delete-individual-post'].includes(v.action))return bad(400,'管理操作が不正です');
    payload={admin:true,action:v.action,id:v.id};
    if(v.action==='hard-delete-thread'){if(!Number.isSafeInteger(v.id)||v.id<=0||v.confirm!=='DELETE #'+v.id)return bad(400,'削除対象IDの再確認が必要です');payload.confirm=v.confirm;}
+   if(v.action==='delete-individual-post'){if(!Number.isSafeInteger(v.id)||v.id<=0||!Number.isSafeInteger(v.threadId)||v.threadId<=0||!Number.isSafeInteger(v.number)||v.number<1||v.number>1000||v.confirm!=='DELETE #'+v.threadId+'/'+v.number)return bad(400,'削除対象レスの再確認が必要です');payload.threadId=v.threadId;payload.number=v.number;payload.confirm=v.confirm;}
   }else{
    // CF-Connecting-IP is supplied by the platform. Never store or forward the address.
    const ip=request.headers.get('cf-connecting-ip');
@@ -86,7 +87,7 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
   }
  }else return bad(405,'操作が不正です');
  try{
-  if(require1000||payload.verifiedAdminPost===true||action==='admin'&&['remove-thread','restore-thread','hard-delete-thread'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');if(payload.verifiedAdminPost===true&&info.verifiedAdminPosting!==true)return bad(503,'管理者ID投稿は自宅更新待ちです');if(action==='admin'&&payload.action==='hard-delete-thread'&&info.hardThreadDeletion!==true)return bad(503,'完全削除機能は自宅更新待ちです');}
+  if(require1000||payload.verifiedAdminPost===true||action==='admin'&&['remove-thread','restore-thread','hard-delete-thread','delete-individual-post','thread-posts'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');if(payload.verifiedAdminPost===true&&info.verifiedAdminPosting!==true)return bad(503,'管理者ID投稿は自宅更新待ちです');if(action==='admin'&&payload.action==='hard-delete-thread'&&info.hardThreadDeletion!==true)return bad(503,'完全削除機能は自宅更新待ちです');if(action==='admin'&&['delete-individual-post','thread-posts'].includes(payload.action)&&info.adminPostModeration!==true)return bad(503,'個別レス管理は自宅更新待ちです');}
   return await relay({homeOrigin,secret,fetcher,now},action,payload)
  }catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
 }
