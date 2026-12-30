@@ -15,7 +15,7 @@ function clean(v,max,{optional=false,lines=false}={}){
  if(/(?:https?:|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|(?:\+?81[- ]?)?0\d{1,3}[- ]\d{2,4}[- ]\d{3,4}|(?:\+81|0)\d{9,10})/i.test(v))throw err(400,'URL・連絡先等の個人情報は投稿できません');
  return v;
 }
-function createBoard600({filename,clock=Date.now}){
+function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
  if(typeof filename!=='string'||!filename)throw Error('explicit board file path required');
  const db=new DatabaseSync(filename);
  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=200; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA max_page_count=32768; PRAGMA journal_size_limit=4194304; PRAGMA wal_autocheckpoint=100;');
@@ -35,6 +35,7 @@ function createBoard600({filename,clock=Date.now}){
   if(!cols.has('last_num'))db.exec('ALTER TABLE board_threads ADD COLUMN last_num INTEGER NOT NULL DEFAULT 0');
   if(!cols.has('previous_thread_id'))db.exec('ALTER TABLE board_threads ADD COLUMN previous_thread_id INTEGER');
   if(!cols.has('removed'))db.exec('ALTER TABLE board_threads ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
+  if(!cols.has('scheduled_delete_at'))db.exec('ALTER TABLE board_threads ADD COLUMN scheduled_delete_at INTEGER');
   if(!cols.has('permanent_deleted'))db.exec('ALTER TABLE board_threads ADD COLUMN permanent_deleted INTEGER NOT NULL DEFAULT 0');
   if(!all('PRAGMA table_info(board_posts)').some(x=>x.name==='poster_id'))db.exec('ALTER TABLE board_posts ADD COLUMN poster_id TEXT');
   if(!all('PRAGMA table_info(board_posts)').some(x=>x.name==='author_role'))db.exec('ALTER TABLE board_posts ADD COLUMN author_role TEXT');
@@ -43,17 +44,38 @@ function createBoard600({filename,clock=Date.now}){
   db.exec("UPDATE board_threads SET last_num=MAX(last_num,COALESCE((SELECT MAX(num) FROM board_posts WHERE thread_id=board_threads.id),0)) WHERE last_num<COALESCE((SELECT MAX(num) FROM board_posts WHERE thread_id=board_threads.id),0)");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS board_next_active653 ON board_threads(previous_thread_id) WHERE previous_thread_id IS NOT NULL AND state IN ('pending','public')");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS board_next_reserved684 ON board_threads(previous_thread_id) WHERE previous_thread_id IS NOT NULL AND (state IN ('pending','public') OR removed=1)");
+  // Compatibility: old module restore/remove or legacy hide cannot leave a stale schedule.
+  db.exec(`CREATE INDEX IF NOT EXISTS board_scheduled_delete710 ON board_threads(scheduled_delete_at) WHERE scheduled_delete_at IS NOT NULL;
+  CREATE TRIGGER IF NOT EXISTS board_cancel_schedule710 AFTER UPDATE OF state,removed,permanent_deleted ON board_threads
+  WHEN OLD.scheduled_delete_at IS NOT NULL AND (NEW.state IS NOT OLD.state OR NEW.removed IS NOT OLD.removed OR NEW.permanent_deleted IS NOT OLD.permanent_deleted)
+  BEGIN UPDATE board_threads SET scheduled_delete_at=NULL WHERE id=NEW.id; END;`);
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');throw e;}
  let lastPurge=0,readMinute=-1,reads=0,searches=0;
  function readBudget(action,p,now){const minute=Math.floor(now/60000);if(readMinute!==minute){readMinute=minute;reads=searches=0;}if(++reads>240)throw err(429,'掲示板の閲覧が混雑しています');if(action==='list'&&typeof p.search==='string'&&p.search.trim()&&++searches>30)throw err(429,'検索回数の上限です。時間をおいてください');}
+ function scheduledReady(){try{return typeof allowScheduledDeletion==='function'&&allowScheduledDeletion()===true}catch{return false}}
+ function hardDelete(t){
+  const linked=t.previous_thread_id!=null||!!one('SELECT id FROM board_threads WHERE previous_thread_id=? LIMIT 1',t.id);
+  if(linked){run('DELETE FROM board_posts WHERE thread_id=?',t.id);run("UPDATE board_threads SET title='',state='deleted',locked=1,removed=1,permanent_deleted=1,scheduled_delete_at=NULL WHERE id=?",t.id);}
+  else run('DELETE FROM board_threads WHERE id=?',t.id);
+ }
+ function scheduledPurge(now){
+  if(!scheduledReady()||!Number.isSafeInteger(now)||now<DAY)return;
+  // May run inside the nonce transaction or independently; savepoint is atomic in both.
+  db.exec('SAVEPOINT board_due710');try{
+   const due=all("SELECT id,previous_thread_id FROM board_threads WHERE scheduled_delete_at<=? AND scheduled_delete_at IS NOT NULL AND state='hidden' AND removed=1 AND permanent_deleted=0 ORDER BY scheduled_delete_at,id LIMIT 100",now);
+   for(const t of due){if(!scheduledReady())throw Error('scheduled deletion gate closed');hardDelete(t);}
+   db.exec('RELEASE board_due710');
+  }catch(e){db.exec('ROLLBACK TO board_due710; RELEASE board_due710');throw e}
+ }
  function purge(now){
+  scheduledPurge(now);
   if(lastPurge&&now-lastPurge<60000)return;
   run('DELETE FROM board_limits WHERE expires<=?',now);
   run('DELETE FROM board_nonces WHERE expires<=?',now);
   run('DELETE FROM board_reports WHERE created<=?',now-7*DAY);
   // Expiry is from creation, not activity: no unlimited retention through bumps.
-  run('DELETE FROM board_threads WHERE created<=?',now-RETENTION);
+  run('DELETE FROM board_threads WHERE created<=? AND scheduled_delete_at IS NULL',now-RETENTION);
   run("UPDATE board_posts SET state='deleted',name='',body='',poster_id=NULL,author_role=NULL,trip_token=NULL WHERE state='pending' AND created<=? AND num>1",now-7*DAY);
   run("DELETE FROM board_threads WHERE state='pending' AND created<=?",now-7*DAY);
   lastPurge=now;
@@ -133,12 +155,12 @@ function createBoard600({filename,clock=Date.now}){
   if(p.admin!==true)throw err(403,'管理者専用です');
   if(p.action==='thread-posts'){
    readBudget('admin',p,now);
-   const id=n(p.id),offset=n(p.offset,0,LIMITS.perThread)||0,t=id&&one('SELECT id,title,category,state,locked,removed,last_num FROM board_threads WHERE id=? AND permanent_deleted=0',id);if(!t)throw err(404,'対象スレッドがありません');
+   const id=n(p.id),offset=n(p.offset,0,LIMITS.perThread)||0,t=id&&one('SELECT id,title,category,state,locked,removed,last_num,scheduled_delete_at FROM board_threads WHERE id=? AND permanent_deleted=0',id);if(!t)throw err(404,'対象スレッドがありません');
    const rows=all('SELECT id,num,name,body,created,state,poster_id,author_role,trip_token FROM board_posts WHERE thread_id=? ORDER BY num LIMIT 101 OFFSET ?',id,offset);
-   return {thread:{id:t.id,title:t.title,category:t.category,state:t.state,locked:!!t.locked,removed:!!t.removed,maxNumber:t.last_num},posts:rows.slice(0,100).map(r=>r.state==='deleted'?{number:r.num,state:'deleted'}:{id:r.id,number:r.num,state:r.state,name:r.name,body:r.body,createdAt:r.created,posterId:r.author_role==='admin'?null:/^[a-f0-9]{16}$/.test(r.poster_id||'')?r.poster_id:null,...(r.author_role==='admin'?{authorRole:'admin'}:{...(typeof r.trip_token==='string'&&/^[a-f0-9]{16}$/.test(r.trip_token)?{tripToken:r.trip_token}:{})})}),next:rows.length>100?offset+100:null};
+   return {thread:{id:t.id,title:t.title,category:t.category,state:t.state,locked:!!t.locked,removed:!!t.removed,maxNumber:t.last_num,scheduledDeletionAt:t.scheduled_delete_at??null},posts:rows.slice(0,100).map(r=>r.state==='deleted'?{number:r.num,state:'deleted'}:{id:r.id,number:r.num,state:r.state,name:r.name,body:r.body,createdAt:r.created,posterId:r.author_role==='admin'?null:/^[a-f0-9]{16}$/.test(r.poster_id||'')?r.poster_id:null,...(r.author_role==='admin'?{authorRole:'admin'}:{...(typeof r.trip_token==='string'&&/^[a-f0-9]{16}$/.test(r.trip_token)?{tripToken:r.trip_token}:{})})}),next:rows.length>100?offset+100:null};
   }
   if(p.action==='queue'){
-   const threadOffset=n(p.threadOffset,0,LIMITS.threads)||0,threads=all('SELECT id,category,title,state,locked,updated,last_num,removed FROM board_threads WHERE permanent_deleted=0 ORDER BY updated DESC,id DESC LIMIT 51 OFFSET ?',threadOffset);
+   const threadOffset=n(p.threadOffset,0,LIMITS.threads)||0,threads=all('SELECT id,category,title,state,locked,updated,last_num,removed,scheduled_delete_at AS scheduledDeletionAt FROM board_threads WHERE permanent_deleted=0 ORDER BY updated DESC,id DESC LIMIT 51 OFFSET ?',threadOffset);
    return{
    pending:all("SELECT p.id,p.thread_id,p.num,p.name,p.body,p.created,p.author_role,p.trip_token,t.title,t.category FROM board_posts p JOIN board_threads t ON t.id=p.thread_id WHERE p.state='pending' AND t.removed=0 ORDER BY p.created,p.id LIMIT 30"),
    reports:all("SELECT r.id,r.post_id,r.reason,r.created,p.thread_id,p.num,p.body FROM board_reports r JOIN board_posts p ON p.id=r.post_id ORDER BY r.created LIMIT 30"),
@@ -158,19 +180,22 @@ function createBoard600({filename,clock=Date.now}){
    if(p.action==='hard-delete-thread'){
     if(p.confirm!=='DELETE #'+p.id)throw err(400,'削除対象IDの再確認が必要です');
     const t=one('SELECT id,previous_thread_id,permanent_deleted FROM board_threads WHERE id=?',p.id);if(!t||t.permanent_deleted)throw err(404,'対象がありません');
-    const linked=t.previous_thread_id!=null||!!one('SELECT id FROM board_threads WHERE previous_thread_id=? LIMIT 1',p.id);
-    // Cascading deletes clear every post and its reports, including pending and hidden rows.
-    if(linked){run('DELETE FROM board_posts WHERE thread_id=?',p.id);run("UPDATE board_threads SET title='',state='deleted',locked=1,removed=1,permanent_deleted=1 WHERE id=?",p.id);}else run('DELETE FROM board_threads WHERE id=?',p.id);
+    hardDelete(t);
     return {state:'ok'};
    }
    if(['remove-thread','restore-thread'].includes(p.action)){
-    const t=one('SELECT state,removed FROM board_threads WHERE id=?',p.id);if(!t)throw err(404,'対象がありません');
+    const t=one('SELECT state,removed,created FROM board_threads WHERE id=?',p.id);if(!t)throw err(404,'対象がありません');
     if(p.action==='remove-thread'){
      if(t.state!=='public'||t.removed)throw err(409,'公開済みスレッドのみ対象です');
-     run("UPDATE board_threads SET removed=1,state='hidden' WHERE id=?",p.id);
+     const schedule=p.confirm==='SCHEDULE DELETE #'+p.id;
+     if(p.confirm!=null&&!schedule)throw err(400,'削除予定対象IDの確認が必要です');
+     if(schedule&&!scheduledReady())throw err(503,'24時間削除は準備中です');
+     if(schedule&&t.created+RETENTION<now+DAY)throw err(409,'既存の90日保存期限が先に到来するため、24時間の復元期間を保証できません');
+     run("UPDATE board_threads SET removed=1,state='hidden',scheduled_delete_at=NULL WHERE id=?",p.id);
+     if(schedule){if(!Number.isSafeInteger(now)||now<DAY||!Number.isSafeInteger(now+DAY))throw err(503,'サーバー時刻を確認できません');run('UPDATE board_threads SET scheduled_delete_at=? WHERE id=?',now+DAY,p.id);return {state:'ok',scheduledDeletionAt:now+DAY};}
     }else{
      if(t.state!=='hidden'||!t.removed||!one("SELECT id FROM board_posts WHERE thread_id=? AND num=1 AND state IN ('public','deleted')",p.id))throw err(409,'復元できるスレッドではありません');
-     run("UPDATE board_threads SET removed=0,state='public' WHERE id=?",p.id);
+     run("UPDATE board_threads SET removed=0,state='public',scheduled_delete_at=NULL WHERE id=?",p.id);
     }return {state:'ok'};
    }
    if(['lock','unlock'].includes(p.action)){const t=one('SELECT last_num,category FROM board_threads WHERE id=?',p.id);if(!t)throw err(404,'対象がありません');if(p.action==='unlock'&&(t.last_num>=LIMITS.perThread||t.category!=='talk'))throw err(423,'終了・旧保存スレは再開できません');run('UPDATE board_threads SET locked=? WHERE id=?',p.action==='lock'?1:0,p.id);return {state:'ok'};}
@@ -200,10 +225,14 @@ function createBoard600({filename,clock=Date.now}){
   if(action==='new')return submit(p,now,true);if(action==='reply')return submit(p,now,false);
   if(action==='report')return report(p,now);
   if(action==='admin')return admin(p,now);
-  if(action==='health')return {state:'ready',schema:1,perThread:LIMITS.perThread,nextThreads:true,persistentPosterId:true,reversibleThreadRemoval:true,verifiedAdminPosting:true,hardThreadDeletion:true,adminPostModeration:true,tripcode:true};
+  if(action==='health')return {state:'ready',schema:1,perThread:LIMITS.perThread,nextThreads:true,persistentPosterId:true,reversibleThreadRemoval:true,verifiedAdminPosting:true,hardThreadDeletion:true,adminPostModeration:true,tripcode:true,...(scheduledReady()?{scheduledThreadDeletion:true}:{})};
   throw err(400,'操作が不正です');
  }
- return {handle,purgeExpired:()=>purge(clock()),consumeNonce:(nonce,now)=>tx(()=>{purge(now);if(count('board_nonces')>=5000)return false;return !!run('INSERT OR IGNORE INTO board_nonces(nonce,expires) VALUES(?,?)',nonce,now+121000).changes}),close:()=>db.close()};
+ // Runtime owner must provide a committed writer gate. No automatic destructive
+ // work is enabled by old, trial, preflight or unconfigured callers.
+ const scheduledTimer=typeof allowScheduledDeletion==='function'?setInterval(()=>{try{scheduledPurge(clock())}catch{/* Retry on next request or timer; transaction rolled back. */}},60000):null;
+ scheduledTimer?.unref();
+ return {handle,purgeExpired:()=>purge(clock()),consumeNonce:(nonce,now)=>tx(()=>{purge(now);if(count('board_nonces')>=5000)return false;return !!run('INSERT OR IGNORE INTO board_nonces(nonce,expires) VALUES(?,?)',nonce,now+121000).changes}),close:()=>{if(scheduledTimer)clearInterval(scheduledTimer);db.close()}};
 }
 const DOMAIN='kanachin:board-relay:v1:';
 function createBoardRelay600({store,secret,clock=Date.now}){
