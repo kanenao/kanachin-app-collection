@@ -2,6 +2,10 @@
 # never copy these files, alter existing server or start a server process.
 param([string]$Root='')
 $ErrorActionPreference='Stop'
+# Process-only policy is allowed only when no Windows group policy applies.
+try {
+ if((Get-ExecutionPolicy -Scope MachinePolicy) -ne 'Undefined' -or (Get-ExecutionPolicy -Scope UserPolicy) -ne 'Undefined'){Write-Output 'diagnostic=MANAGED_POLICY_BLOCKED; no changes made';exit 3}
+} catch {Write-Output 'diagnostic=POLICY_CHECK_FAILED; no changes made';exit 3}
 try {
  if(-not $Root){
   Add-Type -AssemblyName System.Windows.Forms
@@ -21,9 +25,9 @@ try {
   if(-not(Test-Path -LiteralPath (Join-Path $Root $name) -PathType Leaf)){throw 'not ranking root'}
  }
 } catch {Write-Output 'diagnostic=INVALID_SERVER_FOLDER; no changes made';exit 2}
-& powershell.exe -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'preflight-readonly.ps1') -Root $Root
+& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'preflight-readonly.ps1') -Root $Root
 $first=$LASTEXITCODE
-& powershell.exe -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'migration-preflight.ps1') -Root $Root
+& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'migration-preflight.ps1') -Root $Root
 $second=$LASTEXITCODE
 if($first -ne 0 -or $second -ne 0){Write-Output 'diagnostic=INCOMPLETE; no changes made';exit 2}
 Write-Output 'diagnostic=FINISHED_READ_ONLY; no changes made'

@@ -51,7 +51,7 @@ jobs:
           python prototypes/board-modular/operational-integrated/package-diagnostic.py migration-diagnostic-draft.zip
           python - <<'PY2'
           import hashlib,pathlib
-          assert hashlib.sha256(pathlib.Path("migration-diagnostic-draft.zip").read_bytes()).hexdigest()=="ed2397d8c0c6206a8083dc07e17158a2a09ffacda2517677bda857bbc44add6a"
+          assert hashlib.sha256(pathlib.Path("migration-diagnostic-draft.zip").read_bytes()).hexdigest()=="cfdaa99e8b95ef410ad547406fbda3a583a31e1a45ef0f1c18d4684e10fe39f2"
           PY2
       - name: Actual Windows read-only CMD fixture
         if: runner.os == 'Windows'
@@ -62,6 +62,6 @@ jobs:
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: migration-diagnostic-DRAFT-693
+          name: migration-diagnostic-v2-DRAFT-693
           path: migration-diagnostic-draft.zip
           retention-days: 14
