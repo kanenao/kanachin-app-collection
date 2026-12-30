@@ -73,6 +73,7 @@ body[data-layout=vertical-compact] #rows{grid-template-columns:repeat(auto-fit,m
 @media(min-width:851px){header>a{display:none}}
 .editorial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.editorial-card{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;overflow-wrap:anywhere}.editorial-card h3{font-size:15px;margin:5px 0}.editorial-card .thumb{max-width:100%;margin-bottom:6px}.editorial-card .score{font-size:17px;text-align:left}.editorial-card p{font-size:13px}.editorial-list{display:grid;gap:10px}.editorial-list article{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.editorial-list article h3{font-size:15px;margin:4px 0}.editorial-label{font-size:11px;font-weight:700;color:var(--accent)}#aiSpotlight p,#aiHeadlines p{overflow-wrap:anywhere}#aiCoverage{max-width:100%}@media(max-width:650px){.editorial-grid{grid-template-columns:1fr}}
  .public-event-badge342{position:relative;display:inline-block;width:44px;height:44px;vertical-align:middle;margin-right:5px;flex:none}.public-event-badge342>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.public-event-badge342>.badge-photo342{inset:auto;left:49%;top:28%;width:26%;height:26%;transform:translate(-50%,-50%);border-radius:50%;object-fit:cover}.badge-deluxe342>.badge-photo342{top:29%;width:20%;height:20%}@media(max-width:759px){.public-event-badge342{width:32px;height:32px}}
+body[data-editorial-paused803=true] :is([data-metric="aiNews"],#editorialNewsSide803){display:none!important}
 </style><style>
 html body :is(.home-badge335:not([data-kind=member]),.common-event-badge325:is([data-badge325=gift],[data-badge325=ad],[data-badge325=both],[data-badge325=other]),.public-event-badge342):has(img:nth-child(2)),html body .home-badge335:has(.home-photo335),html body .common-event-badge325:has(.event-badge-photo335){--portrait191:56px;width:var(--portrait191)!important;height:var(--portrait191)!important;flex:0 0 var(--portrait191)!important;max-width:none!important;position:relative!important;overflow:visible!important}
 html body span:is(.home-badge335,.common-event-badge325,.public-event-badge342):is([data-size=event],[data-size335=event],.public-event-badge342):has(img:nth-child(2)){--portrait191:80px}
@@ -82,7 +83,7 @@ html body span:is(.home-badge335,.common-event-badge325,.public-event-badge342)>
 .home-photo335.crownless,.badge-no-crown191 .badge-photo342{--badge-y335:23%;--badge-head335:28%}
 a:has(>.home-badge335[data-ready191])>:is(.gn-user-icon245,.gn-avatar337),.gn-user-icon245:has([data-composed335=true])>.gn-badge-avatar-fallback333{display:none!important}
 @media(max-width:759px){html body span:is(.home-badge335,.common-event-badge325,.public-event-badge342):has(img:nth-child(2)){--portrait191:48px!important}}
-</style><style>.event-status386{display:inline-block;margin:2px 5px 3px 0;color:#295a82;font-size:11px;font-weight:700;overflow-wrap:anywhere}.event-live386{color:#b31e2d;font-weight:850}</style></head><body data-platform="nico" data-layout="horizontal">
+</style><style>.event-status386{display:inline-block;margin:2px 5px 3px 0;color:#295a82;font-size:11px;font-weight:700;overflow-wrap:anywhere}.event-live386{color:#b31e2d;font-weight:850}</style></head><body data-platform="nico" data-layout="horizontal" data-editorial-paused803="true">
 <header>
  <div><small>かなちんの配信ランキング</small><strong>KANACHIN <span>LIVE AI</span> RANKING</strong></div>
  <a href="/api/ranking-page?view=classic">旧ランキング</a>
@@ -110,7 +111,7 @@ a:has(>.home-badge335[data-ready191])>:is(.gn-user-icon245,.gn-avatar337),.gn-us
  <h2>AI・ニュース</h2>
  <button data-metric="ai">AI総合</button>
  <button data-metric="recommend">AIおすすめ配信</button>
- <button data-metric="aiNews">AIニュース</button>
+ <button data-metric="aiNews" hidden>AIニュース</button>
  <a id="eventsLink" href="/api/ranking-page?rankView=nico">旧ランキングで詳しく見る</a>
 </nav>
 <main class="panel">
@@ -121,7 +122,7 @@ a:has(>.home-badge335[data-ready191])>:is(.gn-user-icon245,.gn-avatar337),.gn-us
  <select id="layout" aria-label="表示形式"><option value="horizontal">横型詳細</option><option value="horizontal-compact">横型コンパクト</option><option value="vertical">縦型詳細</option><option value="vertical-compact">縦型コンパクト</option></select>
 </div>
 <section id="aiEditorial" hidden aria-label="AIおすすめ・ニュース"><p id="editorialNote" class="muted" role="status"></p><div id="editorialRows"></div></section><section id="extraPanel" hidden aria-label="累計・公式ランキング"><p id="extraNote" class="muted" role="status"></p><div id="extraRows"></div></section><section id="aiLocal" hidden aria-label="非公開AI評価"><h2 id="aiModeLabel">AI評価</h2><label for="aiCoverage">比較する評価項目</label> <select id="aiCoverage"></select><p id="aiLocalMeta" class="muted"></p><ol id="aiRows" class="list"></ol></section><ol id="rows" class="list" aria-label="順位一覧"></ol><button type="button" id="moreRows" class="refresh" hidden>さらに10件表示</button><p class="empty" id="empty">データ取得中です。</p></main>
-<aside class="side"><div id="support" class="side"></div><section class="panel"><h2>順位変動速報</h2><p class="muted" id="newsStatus">総合勢いの前回比較</p><ol id="news"></ol></section><section class="panel analysis"><h2>AI注目配信</h2><p class="muted">確認済みAI分析から選出。</p><div id="aiSpotlight"></div><button id="openRecommend" class="refresh" type="button">おすすめをもっと見る</button><h2 style="margin-top:14px">AIニュース速報</h2><div id="aiHeadlines"></div><button id="openAiNews" class="refresh" type="button">ニュース一覧</button><hr><details><summary>AI分析のローカル確認</summary><p>未承認の下書きは公開・送信せず、現在のブラウザー内だけで使用します。</p><label for="aiFile">live-ai-drafts.json</label><input id="aiFile" type="file" accept=".json,application/json" style="max-width:100%"><button id="aiClear" type="button" class="refresh">解除</button><p id="aiImportStatus" role="status">未読込</p></details><details><summary>集計と取得状況について</summary><p>ニコニコとKickは別集計。未取得は0と区別し、指標別順位は取得できた番組の範囲で表示します。急上昇は総合順位の前回比較です。AI評価とは別です。</p></details></section></aside></div>
+<aside class="side"><div id="support" class="side"></div><section class="panel"><h2>順位変動速報</h2><p class="muted" id="newsStatus">総合勢いの前回比較</p><ol id="news"></ol></section><section class="panel analysis"><h2>AI注目配信</h2><p class="muted">確認済みAI分析から選出。</p><div id="aiSpotlight"></div><button id="openRecommend" class="refresh" type="button">おすすめをもっと見る</button><div id="editorialNewsSide803" hidden aria-hidden="true"><h2 style="margin-top:14px">AIニュース速報</h2><div id="aiHeadlines"></div><button id="openAiNews" class="refresh" type="button">ニュース一覧</button></div><hr><details><summary>AI分析のローカル確認</summary><p>未承認の下書きは公開・送信せず、現在のブラウザー内だけで使用します。</p><label for="aiFile">live-ai-drafts.json</label><input id="aiFile" type="file" accept=".json,application/json" style="max-width:100%"><button id="aiClear" type="button" class="refresh">解除</button><p id="aiImportStatus" role="status">未読込</p></details><details><summary>集計と取得状況について</summary><p>ニコニコとKickは別集計。未取得は0と区別し、指標別順位は取得できた番組の範囲で表示します。急上昇は総合順位の前回比較です。AI評価とは別です。</p></details></section></aside></div>
 <script id="ranking-next-core">
 const METRICS={comments:'コメント',visitors:'来場者',followers:'フォロワー',guide:'電子番組表',ai:'AI総合（準備中）',recommend:'AIおすすめ配信',aiNews:'AIニュース',momentum:'総合勢い',hot:'急上昇（総合順位の前回比較）',viewers:'同時視聴',active:'アクティブ',gift:'番組ギフトpt',ad:'番組ニコニ広告pt',revenue:'累計ギフト・収益',adTotal:'累計ニコニ広告',events:'公式イベント'};
 const number=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
@@ -269,14 +270,15 @@ function publicAiGroups(doc,frame,p,now){
  const models=new Map();for(const r of doc.rows){if(r?.platform!==p||typeof r.model!=='string'||!Number.isSafeInteger(r.approvedAt)||r.approvedAt<r.generatedAt||r.approvedAt>doc.generatedAt||r.expiresAt!==r.observedAt+300000||r.expiresAt<=now||r.expiresAt<doc.expiresAt)continue;if(!models.has(r.model))models.set(r.model,[]);models.get(r.model).push({...r,kind:'ai-draft',publication:'review-required'});}
  return [...models].flatMap(([model,drafts])=>localAiGroups({publication:'review-required',sourceStatus:'ok',checkedAt:doc.generatedAt,lastGood:doc.generatedAt,model,drafts},frame,p,now).map(g=>({...g,key:model+'|'+g.key,model}))).sort((a,b)=>b.rows.length-a.rows.length||a.key.localeCompare(b.key));
 }
-const isEditorial=m=>m==='recommend'||m==='aiNews';
+const EDITORIAL_PAUSED803=true;
+const isEditorial=m=>m==='recommend'||!EDITORIAL_PAUSED803&&m==='aiNews';
 function aiEditorial(doc,frame,p,now){
  const groups=publicAiGroups(doc,frame,p,now),counts=new Map();
  for(const g of groups)for(const x of g.rows)counts.set(x.d.id,(counts.get(x.d.id)||0)+1);
  const recommendations=[],articles=[];
  const make=(x,g)=>({id:x.d.id,name:safeText(x.r.name,150)||x.d.id,title:safeText(x.d.title,250)||safeText(x.r.title,250)||'番組タイトル未取得',summary:x.d.summary,reason:x.d.reason,scope:g.scope,model:g.model,axes:g.keys,points:x.points,max:x.max,at:x.d.observedAt,approvedAt:x.d.approvedAt,url:p==='nico'?'https://live.nicovideo.jp/watch/'+x.d.id:'https://kick.com/'+x.d.id,thumbnail:thumbnailUrl(p,{...x.r,home:frame.home===true}),references:Array.isArray(x.d.references)?x.d.references.filter(r=>r&&['title','viewers','visitors','commentDelta','viewerDelta','giftDelta','adDelta','activeUsers','excerpt'].includes(r.field)).map(r=>r.field):[]});
  // Never compare different models, scopes or evidence coverage.
- for(const g of groups){const items=g.rows.filter(x=>counts.get(x.d.id)===1).map(x=>make(x,g));if(items.length){recommendations.push({key:g.key,model:g.model,scope:g.scope,axes:g.keys,items:items.slice(0,3),compared:items.length});articles.push(...items);}}
+ for(const g of groups){const items=g.rows.filter(x=>counts.get(x.d.id)===1).map(x=>make(x,g));if(items.length){recommendations.push({key:g.key,model:g.model,scope:g.scope,axes:g.keys,items:items.slice(0,3),compared:items.length});if(!EDITORIAL_PAUSED803)articles.push(...items);}}
  articles.sort((a,b)=>b.at-a.at||b.approvedAt-a.approvedAt||a.id.localeCompare(b.id));
  return {recommendations,articles:articles.slice(0,50),total:articles.length};
 }
@@ -328,6 +330,7 @@ function decorate(who,r){
 }
 const extraLimits=new Map();
 function choose(m){
+ if(EDITORIAL_PAUSED803&&m==='aiNews')return;
  if(platform==='kick'&&['visitors','gift','ad','adTotal'].includes(m))m='momentum';
  metric=m;mobileLimit=10;paint();void update();
 }
@@ -340,6 +343,7 @@ function navState(){
  for(const b of document.querySelectorAll('[data-quick]'))b.setAttribute('aria-pressed',String(metric===b.dataset.quick));
 }
 for(const b of document.querySelectorAll('[data-metric]')){
+ if(EDITORIAL_PAUSED803&&b.dataset.metric==='aiNews')continue;
  const o=el('option',b.textContent);o.value=b.dataset.metric;by('choose').append(o);
 }
 by('choose').onchange=e=>choose(e.target.value);

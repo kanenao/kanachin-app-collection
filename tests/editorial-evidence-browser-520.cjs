@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
-const html=fs.readFileSync('rankings/v23.html','utf8'),now=Date.now(),start=now-600000;
+const html=require('./editorial-enabled-fixture-803.cjs')(fs.readFileSync('rankings/v23.html','utf8')),now=Date.now(),start=now-600000;
 const rows=[{id:'lv123456',name:'観測テストA',title:'番組A',thumbnail:'https://secure-dcdn.cdn.nimg.jp/fixture.jpg',startedAt:new Date(start).toISOString(),visitors:100,comments:35,gift:300,advertising:0},{id:'lv123457',name:'観測テストB',title:'番組B',providerKind:'channel',channelId:'ch123',startedAt:new Date(start).toISOString(),visitors:5}];
 const frame={status:'ok',home:true,fetchedAt:new Date(now).toISOString(),stale:false,entries:rows};
 const legacy={p:'nico',id:rows[0].id,start,at:now-1000,expires:now+1700000,headline:'ゲーム画面が映っている',news:'ゴミ記事分類',paper:'ゴミ記事新聞',coverage:['video'],intervals:{video:{from:now-24000,to:now-1000}},precision:'local-v2',precisionSources:['video'],model:'Whisper ＋ Ollama（自宅PC）',sampleMs:24000,approved:false};

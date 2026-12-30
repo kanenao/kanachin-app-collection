@@ -14,7 +14,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
-   if(path==='/rankings/next'||path==='/admin/live-reporter')return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.includes('admin')?'rankings/live-reporter-auto-330.html':'rankings/v23.html')});
+   if(path==='/rankings/next'||path==='/admin/live-reporter')return route.fulfill({contentType:'text/html',body:path.includes('admin')?fs.readFileSync('rankings/live-reporter-auto-330.html'):createRequire(import.meta.url)('./editorial-enabled-fixture-803.cjs')(fs.readFileSync('rankings/v23.html','utf8'))});
    if(path==='/api/home-ranking-data')return route.fulfill({json:{status:'ok',frames:{nico:f,kick:{...f,entries:[]}}}});
    if(path==='/api/live-ai-desk')return route.fulfill({json:{status:'ok',reports:[report]}});
    return route.fulfill({json:{status:'unavailable'}});

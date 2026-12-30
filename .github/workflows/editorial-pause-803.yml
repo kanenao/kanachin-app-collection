@@ -1,0 +1,27 @@
+name: AI publication explicit hold and ranking preservation
+on:
+  pull_request:
+    paths:
+      - 'rankings/editorial-pause-803.mjs'
+      - 'rankings/v23.html'
+      - 'rankings/next.html'
+      - 'index.html'
+      - 'worker.js'
+      - 'tests/editorial-pause-803.mjs'
+      - 'tests/editorial-pause-browser-803.mjs'
+      - '.github/workflows/editorial-pause-803.yml'
+permissions:
+  contents: read
+jobs:
+  pause:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check worker.js
+      - run: node tests/editorial-pause-803.mjs
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 && npx playwright install chromium --with-deps
+      - run: node tests/editorial-pause-browser-803.mjs
