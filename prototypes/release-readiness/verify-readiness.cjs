@@ -15,7 +15,9 @@ function signature(m,role,key){const s=m[role==='core'||role==='board'?role+'Sig
 let verificationStage=10;
 function verify(input){
  verificationStage=10;
+ exact(input,['observed','pins','keys','documents','packageHashes']);
  const {observed:o,pins,keys,documents:d,packageHashes:p}=input;
+ exact(o,['rootIdentity','ownerSid','supervisor','updater','launcher','active','activeDigest','nodeDigest','verifierDigest']);exact(d,['review','bootstrap','release']);exact(p,['packageDigest','coreDigest','boardDigest','adapterDigest','legacyDigest']);
  verificationStage=20;exact(pins,['review','bootstrap','core','board']);verificationStage=21;exact(keys,['review','bootstrap','core','board']);verificationStage=22;
  assert(Object.values(pins).every(x=>HEX.test(x))&&new Set(Object.values(pins)).size===4,'independent externally approved pins required');
  for(const [i,x] of Object.keys(pins).entries()){verificationStage=23+i;assert.equal(fingerprint(keys[x]),pins[x]);}
@@ -43,5 +45,20 @@ function verify(input){
  assert.equal(rel.legacyDigest,'a6f363e13f1e0c760b8efe3729158fa95c5ce593bde10ecdd92a4140e2b97290');
  return Object.freeze({state:'readonly-verified',permissionToStop:false,permissionToInstall:false,active:r.active,target:r.target});
 }
-if(require.main===module){let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',s=>{input+=s;if(input.length>1024*1024){process.exitCode=1;process.stdin.destroy()}});process.stdin.on('end',()=>{try{verificationStage=19;verify(JSON.parse(input));console.log('READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL')}catch{process.exitCode=verificationStage}})}
-module.exports={sha,fingerprint,canonical,verify};
+// The pipe is one bounded UTF-8 JSON document. Don't accept BOMs, lossy
+// replacement, UTF-16, concatenated documents or partial/oversized input.
+function decodeRecord(raw){
+ assert(Buffer.isBuffer(raw)&&raw.length>=1&&raw.length<=1048576,'invalid transport');
+ assert(!(raw[0]===0xef&&raw[1]===0xbb&&raw[2]===0xbf),'unexpected BOM');
+ const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
+ assert(!text.includes('\u0000'),'invalid transport');
+ return JSON.parse(text);
+}
+if(require.main===module){
+ let length=0,failed=false;const parts=[];
+ function reject(){failed=true;process.exitCode=19;process.stdin.destroy()}
+ process.stdin.on('data',chunk=>{if(failed)return;length+=chunk.length;if(length>1048576)return reject();parts.push(chunk)});
+ process.stdin.on('error',reject);
+ process.stdin.on('end',()=>{if(failed)return;try{verificationStage=19;verify(decodeRecord(Buffer.concat(parts,length)));console.log('READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL')}catch{process.exitCode=verificationStage}});
+}
+module.exports={sha,fingerprint,canonical,verify,decodeRecord};
