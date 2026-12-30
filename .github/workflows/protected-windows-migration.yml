@@ -1,0 +1,33 @@
+name: Protected Windows maintenance dry-run and transaction fixture
+on:
+  pull_request:
+    paths:
+      - 'prototypes/protected-windows-migration/**'
+      - '.github/workflows/protected-windows-migration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Windows PowerShell parse
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach($f in Get-ChildItem prototypes/protected-windows-migration -Filter *.ps1){
+            $tokens=$null;$errors=$null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$tokens,[ref]$errors)
+            if($errors.Count -ne 0){throw 'PowerShell parse failed'}
+          }
+      - name: Exact signed readonly scope, fixture owned process, atomic backup journal and rollback
+        run: node prototypes/protected-windows-migration/protected-test.cjs
