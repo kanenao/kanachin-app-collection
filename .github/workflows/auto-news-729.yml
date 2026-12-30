@@ -1,10 +1,10 @@
 name: Automatic newsroom 729
 on:
   pull_request:
-    paths: ['rankings/auto-news-729.mjs','tests/auto-news-*729.mjs','.github/workflows/auto-news-729.yml']
+    paths: ['tools/auto-source-729.py','tests/auto-source-729.py','rankings/auto-news-729.mjs','tests/auto-news-*729.mjs','.github/workflows/auto-news-729.yml']
   push:
     branches: [main]
-    paths: ['rankings/auto-news-729.mjs','tests/auto-news-*729.mjs','.github/workflows/auto-news-729.yml']
+    paths: ['tools/auto-source-729.py','tests/auto-source-729.py','rankings/auto-news-729.mjs','tests/auto-news-*729.mjs','.github/workflows/auto-news-729.yml']
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node --check worker.js && node tests/auto-news-729.mjs && node tests/ai-desk.test.mjs && node tests/live-reporter.test.mjs && node tests/newsroom600.mjs
+      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+      - run: python3 -X utf8 tests/auto-source-729.py
       - run: npm install --prefix /tmp/desk729 --no-audit --no-fund playwright@1.56.1
       - run: /tmp/desk729/node_modules/.bin/playwright install --with-deps chromium
       - run: NODE_PATH=/tmp/desk729/node_modules node tests/auto-news-browser-729.mjs

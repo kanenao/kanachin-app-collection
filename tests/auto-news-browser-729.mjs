@@ -25,6 +25,8 @@ try{
    const list=page.locator('#editorialRows '+item);
    await list.first().locator('.edition-source600').waitFor({timeout:12000});
    assert.equal(await list.count(),count);
+   assert.match(await page.locator('#aiTopNews .paper-open').first().innerText(),/調理器具/);
+   assert.match(await page.locator('#aiTopPaper .paper-open').first().innerText(),/調理器具/);
    const text=await list.first().innerText();
    assert.match(text,/調理器具/);assert.doesNotMatch(text,/管理者確認済み|private message/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
