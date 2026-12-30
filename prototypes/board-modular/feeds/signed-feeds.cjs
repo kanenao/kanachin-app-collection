@@ -72,12 +72,15 @@ function stageVerifiedEnvelope({dir,service,manifest,bytes,key,state}){
  atomicEnvelope(dir,file,{manifest,code:bytes.toString('base64')});
 }
 class SignedFeedsProof{
- constructor({fetcher,boardKey,coreKey,readBoardState,readCoreState,stageBoard,stageCore,now=Date.now}){
+ constructor({fetcher,boardKey,coreKey,readBoardState,readCoreState,stageBoard,stageCore,now=Date.now,compatPolicy=null}){
   if(process.env.RANKING_OFFLINE_TEST!=='1'||typeof fetcher!=='function')throw Error('offline injected fetcher required');
   this.fetcher=fetcher;this.keys={board:crypto.createPublicKey(boardKey),core:crypto.createPublicKey(coreKey)};
   this.read={board:readBoardState,core:readCoreState};this.stage={board:stageBoard,core:stageCore};this.now=now;
   for(const p of ['board','core'])if(typeof this.read[p]!=='function'||typeof this.stage[p]!=='function')throw Error('explicit service state and staging required');
-  this.next={board:0,core:0};this.pending={board:null,core:null};this.busy={board:false,core:false};this.latest={board:{state:'waiting'},core:{state:'waiting'}};
+  this.compatPolicy=compatPolicy===null?null:Object.freeze({...compatPolicy});
+  if(this.compatPolicy&&(this.compatPolicy.coreCheckMs!==60000||this.compatPolicy.coreFirstDelayMs!==5000||this.compatPolicy.coreCooldownMs!==3600000))throw Error('invalid integrated cadence');
+  this.failedCore=null;this.interval={board:INTERVAL,core:this.compatPolicy?.coreCheckMs||INTERVAL};
+  this.next={board:0,core:this.compatPolicy?this.now()+this.compatPolicy.coreFirstDelayMs:0};this.pending={board:null,core:null};this.busy={board:false,core:false};this.latest={board:{state:'waiting'},core:{state:'waiting'}};
  }
  async check(service){
   if(!['board','core'].includes(service))throw Error('invalid service');
@@ -87,20 +90,22 @@ class SignedFeedsProof{
    const current=await this.read[service]();
    const raw=await download(this.fetcher,service+'-manifest.json',16384),m=JSON.parse(raw.toString('utf8')),candidate=inspect(m,service,this.keys[service],current);
    const known=durableDecision(service,m,current,candidate);
-   if(known){this.latest[service]={...known,checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service]}
+   if(known){this.latest[service]={...known,checkedAt:at};this.next[service]=at+this.interval[service];return this.latest[service]}
    const previous=this.pending[service];
    if(previous&&m.sequence<previous.sequence)throw Error('pending sequence regression');
    if(previous&&m.sequence===previous.sequence&&m.sha256!==previous.sha256)throw Error('pending sequence digest changed');
-   if(previous&&m.sequence===previous.sequence){this.latest[service]={state:'pending',sequence:m.sequence,checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service]}
+   if(previous&&m.sequence===previous.sequence){this.latest[service]={state:'pending',sequence:m.sequence,checkedAt:at};this.next[service]=at+this.interval[service];return this.latest[service]}
+   if(service==='core'&&this.compatPolicy&&this.failedCore?.version===m.to&&at<this.failedCore.until){this.latest.core={state:'unavailable',checkedAt:at};this.next.core=at+this.interval.core;return this.latest.core}
    const bytes=await download(this.fetcher,candidate.package,candidate.limit);
    if(!bytes.length||hash(bytes)!==m.sha256)throw Error('package digest mismatch');
    // Recheck actual persisted activation floor after download; no lower version staging.
    const after=await this.read[service]();
    const afterCandidate=inspect(m,service,this.keys[service],after),afterKnown=durableDecision(service,m,after,afterCandidate);
-   if(afterKnown){this.latest[service]={...afterKnown,checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service]}
-   await this.stage[service](m,bytes);
+   if(afterKnown){this.latest[service]={...afterKnown,checkedAt:at};this.next[service]=at+this.interval[service];return this.latest[service]}
+   try{await this.stage[service](m,bytes)}catch(e){if(service==='core'&&this.compatPolicy)this.failedCore={version:m.to,until:this.now()+this.compatPolicy.coreCooldownMs};throw e}
+   if(service==='core'&&this.failedCore?.version===m.to)this.failedCore=null;
    this.pending[service]={sequence:m.sequence,sha256:m.sha256};
-   this.latest[service]={state:'pending',sequence:m.sequence,checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service];
+   this.latest[service]={state:'pending',sequence:m.sequence,checkedAt:at};this.next[service]=at+this.interval[service];return this.latest[service];
   }catch{
    // Public diagnostics expose availability only; no URLs, keys, source or error payload.
    this.latest[service]={state:'unavailable',checkedAt:at};this.next[service]=at+RETRY;return this.latest[service];

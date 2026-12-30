@@ -10,14 +10,16 @@ function exclusive(p){let d;try{d=new DatabaseSync(file(p));d.exec('PRAGMA busy_
 async function portFree(port){const s=net.createServer();try{await new Promise((r,j)=>{s.once('error',j);s.listen(port,'127.0.0.1',r)});return true}catch{return false}finally{if(s.listening)await new Promise(r=>s.close(r))}}
 function tx(db,fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}
 class CoreActivationProof{
- constructor({root,confirm,baseline,key,env,baselineKind='standard'}){
+ constructor({root,confirm,baseline,key,env,baselineKind='standard',compatibility=null}){
   if(process.env.RANKING_OFFLINE_TEST!=='1'||env.RANKING_OFFLINE_TEST!=='1')throw Error('offline fixture only');
   root=fs.realpathSync(root);const marker=JSON.parse(fs.readFileSync(file(path.join(root,'core-activation-fixture.json')),'utf8'));
   this.baselineHash=baselineKind==='standard'?BASELINE:baselineKind==='trial-gate'?GATED_BASELINE:baselineKind==='operational'?OPERATIONAL_BASELINE:null;this.operational=baselineKind==='operational';this.gated=baselineKind==='trial-gate'||this.operational;
   if(marker.schema!==1||!/^[a-f0-9]{32}$/.test(marker.token)||confirm!=='CORE OFFLINE '+marker.token||hash(baseline)!==this.baselineHash)throw Error('fixture confirmation or baseline invalid');
   this.root=root;this.data=dir(path.join(root,'core-data-fixture'));this.env={...env,RANKING_DATA_DIR:this.data,RANKING_AUTO_UPDATE:'0',RANKING_OFFLINE_TEST:'1',RANKING_BOARD_MODULAR_STAGE_TEST:'1'};
   this.port=Number(env.RANKING_PORT);if(!Number.isInteger(this.port)||this.port<1024||this.port>65535)throw Error('fixture port');
-  this.url='http://127.0.0.1:'+this.port;this.key=crypto.createPublicKey(key);this.u=require(path.join(root,'updater.cjs'));this.store=dir(path.join(root,'.core-activation-proof'));
+  this.url='http://127.0.0.1:'+this.port;this.key=crypto.createPublicKey(key);
+  this.compatibility=compatibility;if(compatibility){if(!this.operational)throw Error('integrated ABI policy requires operational fixture');compatibility.adapter.verifiedIntegratedProfile({root,manifest:compatibility.manifest,key:compatibility.key})}
+  this.u=require(path.join(root,'updater.cjs'));this.store=dir(path.join(root,'.core-activation-proof'));
   this.lease=exclusive(path.join(this.store,'owner.sqlite'));
   try{
    this.db=new DatabaseSync(file(path.join(this.store,'journal.sqlite')));
@@ -26,6 +28,7 @@ class CoreActivationProof{
    this.child=null;this.expectedExit=false;this.closed=false;this.busy=false;this.retentionBlocked=false;this.cycleBusy=false;this.autoCoreRequested=env.RANKING_AUTO_UPDATE!=='0';this.timer=null;
   }catch(e){try{this.db?.close()}catch{}this.lease.close();throw e}
  }
+ assertCompatibility(){const p=this.compatibility;if(p){const verified=p.adapter.verifiedIntegratedProfile({root:this.root,manifest:p.manifest,key:p.key});if(this.u.readState(this.root)!==verified.legacyActive)throw Error('legacy active pointer mismatch')}}
  state(){return this.db.prepare('SELECT * FROM state WHERE id=1').get()}
  event(name){this.db.prepare('INSERT INTO events(at,event) VALUES(?,?)').run(Date.now(),name)}
  active(){return this.release(this.state().active)}
@@ -75,12 +78,15 @@ class CoreActivationProof{
    const s=this.state(),current=this.active();
    if(s.phase!=='idle'||s.run!=='running'||!this.child||manifest.sequence<=s.seen||bytes.length>MAX||hash(bytes)!==manifest.sha256||!inspect(manifest,'core',this.key,{floor:s.floor,version:current.version}))throw Error('stage not authorized');
    if(this.db.prepare('SELECT seq FROM releases WHERE version=?').get(manifest.to))throw Error('immutable version already used');
-   if(this.cleanupRetired().retained>=3)throw Error('retained package capacity; cleanup required');
+   this.assertCompatibility();if(this.cleanupRetired().retained>=3)throw Error('retained package capacity; cleanup required');
    const m={schema:1,channel:'stable',version:manifest.to,bundle:'v'+manifest.to+'.json',sha256:manifest.sha256};
    this.u.unpack(bytes,m);let count=0;
    const fetcher=async target=>{count++;if(target===this.u.BASE+'manifest.json')return new Response(JSON.stringify(m));if(target===this.u.BASE+m.bundle)return new Response(bytes);throw Error('unapproved fixture path')};
-   const staged=await this.u.prepare(this.root,current.version,fetcher,this.u.testFiles);
-   if(staged!==manifest.to||count!==2||this.state().run!=='running'||!this.child)throw Error('stage invariant');
+   const p=this.compatibility,originalPid=this.child.pid;
+   const integrated=p?await p.adapter.stageIntegrated({root:this.root,manifest:p.manifest,key:p.key,engine:this.u,coreFrom:current.version,release:m,raw:bytes}):null;
+   const staged=integrated?integrated.prepared:await this.u.prepare(this.root,current.version,fetcher,this.u.testFiles);
+   if(integrated)count=integrated.fetches;
+   if(staged!==manifest.to||count!==2||this.state().run!=='running'||!this.child||this.child.pid!==originalPid)throw Error('stage invariant');
    tx(this.db,()=>{this.db.prepare("INSERT INTO releases VALUES(?,?,?,?, 'staged')").run(manifest.sequence,manifest.to,JSON.stringify(manifest),bytes);this.db.prepare("UPDATE state SET seen=?,pending=?,phase='staged' WHERE id=1").run(manifest.sequence,manifest.sequence);this.event('staged')});
    return {prepared:staged,active:current.version,pid:this.child.pid};
   }finally{this.busy=false}
@@ -164,10 +170,11 @@ class CoreActivationProof{
   if(this.closed||this.busy)throw Error('coordinator busy');const s=this.state();
   if(s.phase!=='staged'||s.pending===null||s.run!=='running'||!this.child)throw Error('no ready staged core');
   // Re-verify immutable signed stored package and exact staged files BEFORE stopping.
-  const current=this.active(),candidate=this.release(s.pending);this.verifyFiles(candidate);this.busy=true;
+  const current=this.active(),candidate=this.release(s.pending);this.assertCompatibility();this.verifyFiles(candidate);this.busy=true;
   const at=Date.now();try{
    tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='stopping' WHERE id=1").run();this.event('prepare-stop')});
    if(beforeStopProbe){try{await beforeStopProbe()}catch(e){this.db.prepare("UPDATE state SET phase='staged' WHERE id=1").run();throw e}}
+   try{this.assertCompatibility()}catch(e){this.db.prepare("UPDATE state SET phase='staged' WHERE id=1").run();throw e}
    await this.stopCore();tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='stopped' WHERE id=1").run();this.event('stop-confirmed')});
    if(interruptAfterStop)throw Error('fixture interruption after confirmed stop');
    let next=null;
