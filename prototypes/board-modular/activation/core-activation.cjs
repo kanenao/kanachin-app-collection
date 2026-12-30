@@ -2,7 +2,7 @@
 // OFFLINE fixture only. No production updater, no real keys or installed data.
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),crypto=require('node:crypto'),{spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
 const {inspect}=require('../feeds/signed-feeds.cjs');
-const BASELINE='e5db382e6e88c5ecd6e0d4ee0ff7c9c228c3c54cead3dadc8c3c3eba596e290e',MAX=2097152;
+const BASELINE='e5db382e6e88c5ecd6e0d4ee0ff7c9c228c3c54cead3dadc8c3c3eba596e290e',GATED_BASELINE='72fc834d7733f40e6257ff92b3c199ea7dd8f40a485278378b5adf3a6ab7f74c',MAX=2097152;
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function dir(p){fs.mkdirSync(p,{recursive:true,mode:0o700});if(!fs.lstatSync(p).isDirectory())throw Error('unsafe fixture directory');return p}
 function file(p){try{if(!fs.lstatSync(p).isFile())throw Error('unsafe fixture file')}catch(e){if(e.code!=='ENOENT')throw e}return p}
@@ -10,10 +10,11 @@ function exclusive(p){let d;try{d=new DatabaseSync(file(p));d.exec('PRAGMA busy_
 async function portFree(port){const s=net.createServer();try{await new Promise((r,j)=>{s.once('error',j);s.listen(port,'127.0.0.1',r)});return true}catch{return false}finally{if(s.listening)await new Promise(r=>s.close(r))}}
 function tx(db,fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}
 class CoreActivationProof{
- constructor({root,confirm,baseline,key,env}){
+ constructor({root,confirm,baseline,key,env,baselineKind='standard'}){
   if(process.env.RANKING_OFFLINE_TEST!=='1'||env.RANKING_OFFLINE_TEST!=='1')throw Error('offline fixture only');
   root=fs.realpathSync(root);const marker=JSON.parse(fs.readFileSync(file(path.join(root,'core-activation-fixture.json')),'utf8'));
-  if(marker.schema!==1||!/^[a-f0-9]{32}$/.test(marker.token)||confirm!=='CORE OFFLINE '+marker.token||hash(baseline)!==BASELINE)throw Error('fixture confirmation or baseline invalid');
+  this.baselineHash=baselineKind==='standard'?BASELINE:baselineKind==='trial-gate'?GATED_BASELINE:null;this.gated=baselineKind==='trial-gate';
+  if(marker.schema!==1||!/^[a-f0-9]{32}$/.test(marker.token)||confirm!=='CORE OFFLINE '+marker.token||hash(baseline)!==this.baselineHash)throw Error('fixture confirmation or baseline invalid');
   this.root=root;this.data=dir(path.join(root,'core-data-fixture'));this.env={...env,RANKING_DATA_DIR:this.data,RANKING_AUTO_UPDATE:'0',RANKING_OFFLINE_TEST:'1',RANKING_BOARD_MODULAR_STAGE_TEST:'1'};
   this.port=Number(env.RANKING_PORT);if(!Number.isInteger(this.port)||this.port<1024||this.port>65535)throw Error('fixture port');
   this.url='http://127.0.0.1:'+this.port;this.key=crypto.createPublicKey(key);this.u=require(path.join(root,'updater.cjs'));this.store=dir(path.join(root,'.core-activation-proof'));
@@ -32,7 +33,7 @@ class CoreActivationProof{
  release(seq){
   const r=this.db.prepare('SELECT * FROM releases WHERE seq=?').get(seq);if(!r)throw Error('release missing');
   const bytes=Buffer.from(r.raw);if(!bytes.length||bytes.length>MAX)throw Error('release archived or oversized');
-  if(seq===1){if(r.version!=='1.4.3'||hash(bytes)!==BASELINE||r.manifest!==null)throw Error('baseline changed')}
+  if(seq===1){if(r.version!=='1.4.3'||hash(bytes)!==this.baselineHash||r.manifest!==null)throw Error('baseline changed')}
   else{const m=JSON.parse(r.manifest);if(m.sequence!==seq||m.to!==r.version||hash(bytes)!==m.sha256||!inspect(m,'core',this.key,{floor:1,version:m.from}))throw Error('release verification failed')}
   const files=this.u.unpack(bytes,{schema:1,channel:'stable',version:r.version,bundle:'v'+r.version+'.json',sha256:hash(bytes)});
   return {seq,version:r.version,bytes,files};
@@ -98,7 +99,7 @@ class CoreActivationProof{
   const boardEnabled=requestBoard&&await this.writerFree();
   if(requestBoard&&!boardEnabled&&!allowBoardDegraded)throw Error('board ownership not free');
   tx(this.db,()=>{this.db.prepare("UPDATE state SET run='starting',pid=NULL WHERE id=1").run();this.event('starting:'+release.version)});
-  const env={...this.env,RANKING_BOARD_ENABLED:boardEnabled?'1':'0'};
+  const env={...this.env,RANKING_BOARD_ENABLED:boardEnabled?'1':'0'};if(this.gated)env.RANKING_CORE_GATE_SEQ=String(release.seq);
   if(failHealth)delete env.BOARD_TEST_MODULE_PUBLIC_KEY; // explicit fixture fault
   const child=spawn(process.execPath,[script],{cwd:this.root,env,stdio:['ignore','ignore','ignore','ipc']});
   this.child=child;this.expectedExit=false;let exited=false,spawnError=false,ready=false;
@@ -143,23 +144,27 @@ class CoreActivationProof{
    return result;
   }finally{this.busy=false}
  }
- async applyPending({failHealth=false,interruptAfterStop=false}={}){
+ async applyPending({failHealth=false,interruptAfterStop=false,beforeStopProbe=null,trialProbe=null}={}){
+  if((beforeStopProbe||trialProbe)&&!this.gated)throw Error('probe hooks restricted to trial-gate fixture');
   if(this.closed||this.busy)throw Error('coordinator busy');const s=this.state();
   if(s.phase!=='staged'||s.pending===null||s.run!=='running'||!this.child)throw Error('no ready staged core');
   // Re-verify immutable signed stored package and exact staged files BEFORE stopping.
   const current=this.active(),candidate=this.release(s.pending);this.verifyFiles(candidate);this.busy=true;
   const at=Date.now();try{
    tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='stopping' WHERE id=1").run();this.event('prepare-stop')});
+   if(beforeStopProbe){try{await beforeStopProbe()}catch(e){this.db.prepare("UPDATE state SET phase='staged' WHERE id=1").run();throw e}}
    await this.stopCore();tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='stopped' WHERE id=1").run();this.event('stop-confirmed')});
    if(interruptAfterStop)throw Error('fixture interruption after confirmed stop');
    let next=null;
    try{tx(this.db,()=>{this.db.prepare("UPDATE state SET phase='trial' WHERE id=1").run();this.event('trial')});next=await this.launch(candidate,{trial:true,failHealth})}catch(e){if(this.state().run==='quarantined')throw e}
    if(next){
     try{
-     // Selected version, previous, floor and run state commit in a single transaction.
-     tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='previous' WHERE seq=?").run(current.seq);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(candidate.seq);this.db.prepare("UPDATE state SET active=?,previous=?,floor=?,pending=NULL,phase='idle',run='running' WHERE id=1").run(candidate.seq,current.seq,candidate.seq);this.event('commit-active')});this.cleanupRetired();
-     return {...next,updated:true,localTransitionMs:Date.now()-at};
-    }catch(e){await this.stopCore();throw e}
+     // Fixture-only probe can prove external operations stay closed while healthy
+     // candidate is not yet committed. Failure follows the actual rollback path.
+     if(trialProbe)await trialProbe(next);
+     tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='previous' WHERE seq=?").run(current.seq);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(candidate.seq);this.db.prepare("UPDATE state SET active=?,previous=?,floor=?,pending=NULL,phase='idle',run='running' WHERE id=1").run(candidate.seq,current.seq,candidate.seq);this.event('commit-active')});
+    }catch(e){await this.stopCore();next=null}
+    if(next){this.cleanupRetired();return {...next,updated:true,localTransitionMs:Date.now()-at}}
    }
    await this.stopCore();this.rejectPending('trial-rejected');
    const rollback=await this.launch(current,{allowBoardDegraded:true});if(!rollback){await this.stopCore();throw Error('verified rollback failed')}
