@@ -7,7 +7,7 @@ export function watchStandaloneTarget721(raw){
  const p=q.get(pKey)||'nico',id=q.get(idKey)||'';
  const reserved=['events','browse','categories','login','signup','settings','search','dashboard','privacy','terms','about','following','videos','clips','api'];
  const valid=['nico','kick'].includes(p)&&(!id||(p==='nico'?/^lv\d{5,15}$/.test(id):/^[a-z0-9_-]{1,40}$/.test(id)&&!reserved.includes(id)));
- const ambiguous=q.getAll(pKey).length>1||q.getAll(idKey).length>1||old&&(q.getAll('watchOnly').length!==1||q.get('watchOnly')!=='1'||q.has('platform')||q.has('id'))||q.has(idKey)&&(!q.has(pKey)||!id);
+ const ambiguous=q.getAll(pKey).length>1||q.getAll(idKey).length>1||q.has(pKey)&&!q.get(pKey)||old&&(!q.has(pKey)||!q.has(idKey)||q.getAll('watchOnly').length!==1||q.get('watchOnly')!=='1'||q.has('platform')||q.has('id'))||q.has(idKey)&&(!q.has(pKey)||!id);
  return !valid||ambiguous?{p:'nico',id:null,invalid:true}:{p,id:id||null,invalid:false};
 }
 function sharedPart(raw,kind){
