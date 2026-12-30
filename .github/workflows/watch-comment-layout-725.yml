@@ -1,0 +1,22 @@
+name: Shared LIVE comment layout 725
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/watch-721.mjs'
+      - 'tests/watch-comment-layout-725.mjs'
+      - '.github/workflows/watch-comment-layout-725.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund --no-save playwright@1.56.1 && npx playwright install chromium --with-deps
+      - run: node tests/watch-comment-layout-725.mjs
