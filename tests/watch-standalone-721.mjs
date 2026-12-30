@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {watchStandaloneTarget721 as parse,watchStandaloneHtml721 as build} from '../rankings/watch-721.mjs';
+assert.deepEqual(parse('?platform=kick&id=doku_m'),{p:'kick',id:'doku_m',invalid:false});
+assert.deepEqual(parse('?platform=nico&id=lv352117158'),{p:'nico',id:'lv352117158',invalid:false});
+assert.deepEqual(parse('?platform=kick'),{p:'kick',id:null,invalid:false});
+assert.deepEqual(parse('?watchOnly=1&watchPlatform=kick&watchId=doku_m'),{p:'kick',id:'doku_m',invalid:false});
+for(const q of ['?platform=kick&id=events','?platform=kick&id=doku_m&id=other','?platform=nico&id=kick','?platform=kick&id=https://evil.test','?platform=nico&platform=kick&id=lv352117158','?id=lv352117158','?watchPlatform=kick&watchId=doku_m','?watchOnly=1&watchPlatform=kick&watchId=doku_m&platform=nico'])assert.equal(parse(q).invalid,true,q);
+const raw=fs.readFileSync('rankings/v23.html','utf8'),html=build(raw);
+assert.ok(html.length<150000);assert.match(html,/LIVE視聴専用ページ/);assert.match(html,/watchChatTick353/);assert.match(html,/slice\(-60\)/);assert.match(html,/slice\(-120\)/);assert.match(html,/siteWatchCheckEligibility355/);assert.match(html,/watchStandaloneTarget721/);assert.doesNotMatch(html,/kickWalkingTop418|AI総合ランキング|KANACHIN TV|streamlink/);
+const shared=raw.split('/* WATCH_SHARED_JS_BEGIN_721 */')[1].split('/* WATCH_SHARED_JS_END_721 */')[0];assert.ok(html.includes(shared));new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.throws(()=>build(raw.replace('/* WATCH_SHARED_JS_BEGIN_721 */','removed')));
+console.log('PASS exact shared standalone source, URL validation, no ranking/AI runtime or additional player/comment implementation');
