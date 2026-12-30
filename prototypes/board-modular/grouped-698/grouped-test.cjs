@@ -96,6 +96,6 @@ function seed(f){
   console.log('Grouped signed board module: ranking PID unchanged, HTTP200 checks',checks,'failures',errors,'legacy rows, nonce, #1/#1000 tombstones, successor, trip token cleanup, rollback, lease PASS');
   await stop(child);child=null;
   // Restart is only a disposable proof of durable board state, not part of a module swap.
-  child=launch(good,{...good.env,RANKING_AUTO_UPDATE:'0'});await msg(child,'ready');await state(good,h=>h.boardModule?.sequence===5&&h.tripcode);assert.deepEqual((await call(good,'thread',{id:1})).posts[0],{number:1,state:'deleted'});assert.equal((await call(good,'thread',{id:2})).thread.nextDeleted,true);
+  publish(good,packageFor(raw,6));child=launch(good);const restart=await msg(child,'ready');await state(good,h=>h.boardModule?.sequence===6&&h.tripcode);assert.deepEqual((await call(good,'thread',{id:1})).posts[0],{number:1,state:'deleted'});assert.equal((await call(good,'thread',{id:2})).thread.nextDeleted,true);same=msg(child,'fixture-cycle');child.send({kind:'fixture-cycle-now'});assert.equal((await same).corePid,restart.corePid);console.log('Durable migration and real-clock signed fixture feed activation PASS');
  }finally{running=false;await monitor;try{await stop(child)}finally{await sleep(1000);fs.rmSync(tmp,{recursive:true,force:true,maxRetries:10,retryDelay:250})}}
 })().catch(e=>{console.error(e);process.exitCode=1});
