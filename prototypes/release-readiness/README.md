@@ -7,6 +7,9 @@
 - `verify-feed-batch.cjs`: 既存固定feedの正規manifest/フロア/seen/役割別公開鍵、承認済みdigestで署名済みペアをRAM検証する。未公開の契約であり配信/秘密鍵操作なし。キーをテストで生成するのは隔離fixtureのみ。
 - Windows hosted fixture は保護Program Filesの一時フォルダに作る（本物のサーバーで実行不可）。旧入力は inert テキスト、公開旧updaterは既知のアーカイブbytes、実機の私的bytesは一切patch/commit/ログに含めない。
 
+## Windows verifier transport
+- 初回 Windows CI `52715640322` はハンドル・独立pinを通過後、stdin JSON parse区分 `verifier-exit-19` で拒否。実入力bytes・鍵・digestをログに出していないので具体的な破損bytesは不明。Windows PowerShellのnative pipelineは使わず、固定pin照合済みNodeへのstdinを.NET BaseStreamで厳密UTF-8（BOMなし、1MiB上限）の単一JSONとして直接送る。ファイルを作らず、stderr/余分なstdoutを拒否。Node側もfatal UTF-8、BOM/NUL/破損/複数JSON/上限超過を拒否し、完全一致の固定成功markerだけ返す。既存の役割別署名、外部pin、ACL/handle、書込み・停止禁止の境界は変えない。Win/Linux実CLIの合成Unicode/不正transport負例を追加。
+
 ## 署名準備と配布（未承認、実行しない）
 1. exact #708 + #711 + #712 を基礎に、最終 production loader/isolated trial/active selection/rollback のコードと実パッケージをレビューする。実行物のSHA、Node 24 runtime、保護PowerShell/JS checkerのdigestを別経路で確定。配布物と鍵を一緒に受け取っただけで信頼しない。
 2. オフライン管理者機でreview・bootstrap鍵を相互独立保管、core・board鍵は別々。実秘密の生成・保存・送信はユーザーが用途/保管場所/アクセス権を別途承認後のみ。既存GitHub CLIの限定repo/environment認証が確認できた場合だけ、core/board秘密をstdinで保護環境secretに設定（画面/Chat/commit/CI artifact出力禁止）。認証やアクセス保護が不明なら停止。review/bootstrap秘密はオンラインCIに渡さない。
