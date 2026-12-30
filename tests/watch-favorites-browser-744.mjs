@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {chromium} from 'playwright';import {build} from 'esbuild';
 const bundle=await build({entryPoints:['rankings/watch-home-731.mjs'],bundle:true,keepNames:true,format:'esm',platform:'browser',write:false}),mod=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')),html=mod.watchHomeHtml731();
-assert.ok(html.length<43500);assert.doesNotMatch(html,/\b__name\(/);new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+assert.ok(html.length<42000);assert.doesNotMatch(html,/\b__name\(/);new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 const base='https://fixture.test',now=Date.now(),start=now-60000,key='kanachin-ranking-favorites-v1',meta='kanachin-watch-favorite-meta-v1';
 const browser=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
  const page=await browser.newPage({viewport:{width,height:900}}),requests=[],errors=[];let kickId=987,nicoChannel=false,offline=false;
