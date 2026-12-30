@@ -48,11 +48,11 @@ function verify(input){
 // The pipe is one bounded UTF-8 JSON document. Don't accept BOMs, lossy
 // replacement, UTF-16, concatenated documents or partial/oversized input.
 function decodeRecord(raw){
- assert(Buffer.isBuffer(raw)&&raw.length>=1&&raw.length<=1048576,'invalid transport');
- assert(!(raw[0]===0xef&&raw[1]===0xbb&&raw[2]===0xbf),'unexpected BOM');
- const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
- assert(!text.includes('\u0000'),'invalid transport');
- return JSON.parse(text);
+ verificationStage=31;assert(Buffer.isBuffer(raw)&&raw.length>=1&&raw.length<=1048576,'invalid transport');
+ verificationStage=32;assert(!(raw[0]===0xef&&raw[1]===0xbb&&raw[2]===0xbf),'unexpected BOM');
+ verificationStage=33;const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
+ verificationStage=34;assert(!text.includes('\u0000'),'invalid transport');
+ verificationStage=35;return JSON.parse(text);
 }
 if(require.main===module){
  let length=0,failed=false;const parts=[];
