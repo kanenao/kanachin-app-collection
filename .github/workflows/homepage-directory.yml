@@ -1,0 +1,32 @@
+name: Homepage feature directory
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'tests/portal-directory-731.cjs'
+      - '.github/workflows/homepage-directory.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'tests/portal-directory-731.cjs'
+      - '.github/workflows/homepage-directory.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --prefix /tmp/portal731 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/portal731/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          NODE_PATH=/tmp/portal731/node_modules node - <<'NODE'
+          const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({headless:true});try{await require('./tests/portal-directory-731.cjs')(b)}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - run: NODE_PATH=/tmp/portal731/node_modules node tests/top-health-680.cjs
+      - run: NODE_PATH=/tmp/portal731/node_modules node tests/board-public-nav.cjs
