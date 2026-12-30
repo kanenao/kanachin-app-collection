@@ -113,6 +113,7 @@ try{
  # can transcode native stdin. Send one exact UTF-8 JSON document directly to
  # the already pinned Node executable and verifier, without BOM or temp file.
  $json=ConvertTo-Json -InputObject $record -Depth 8 -Compress
+ $null=ConvertFrom-Json -InputObject $json
  $utf8=[Text.UTF8Encoding]::new($false,$true)
  $wire=$utf8.GetBytes($json)
  if($wire.Length -lt 1 -or $wire.Length -gt 1048576){throw 'signed preparation rejected'}
@@ -122,9 +123,13 @@ try{
  $psi.RedirectStandardInput=$true;$psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
  $psi.StandardOutputEncoding=$utf8;$psi.StandardErrorEncoding=$utf8
  $psi.EnvironmentVariables.Remove('NODE_OPTIONS');$psi.EnvironmentVariables.Remove('NODE_PATH')
- $proc=[Diagnostics.Process]::new();$proc.StartInfo=$psi;$started=$false
+ $proc=[Diagnostics.Process]::new();$proc.StartInfo=$psi;$started=$false;$oldInputEncoding=$null
  try{
   $phase='verifier-start'
+  # .NET Framework constructs the StandardInput StreamWriter from the
+  # current console input encoding and can flush its preamble at Start.
+  # Apply BOMless UTF-8 only to this checker process, then restore it.
+  $oldInputEncoding=[Console]::InputEncoding;[Console]::InputEncoding=$utf8
   if(-not $proc.Start()){throw 'signed preparation rejected'};$started=$true
   $outTask=$proc.StandardOutput.ReadToEndAsync();$errTask=$proc.StandardError.ReadToEndAsync()
   $phase='verifier-input'
@@ -140,6 +145,7 @@ try{
   # Stop only the exact read-only verifier child we just started on timeout.
   if($started){try{if(-not $proc.HasExited){$proc.Kill();[void]$proc.WaitForExit(1000)}}catch{}}
   try{$proc.Dispose()}catch{}
+  if($null -ne $oldInputEncoding){try{[Console]::InputEncoding=$oldInputEncoding}catch{}}
  }
  Write-Output 'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL'
 }catch{
