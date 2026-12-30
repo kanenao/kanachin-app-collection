@@ -38,10 +38,18 @@ export function nicoCreatorLive741(d,id,now,observedAt=now){
  if(!matched||uncertain&&!rows.length)return null;
  return {name:name||id,rows,status:rows.length?'live':'not-found',partial:uncertain||d.data.hasNext!==false,ended,source:'ニコニコ公式公開番組履歴'};
 }
+// Channel artwork differs from the offline player artwork and the user avatar.
+export function kickChannelBanner759(c){
+ const id=String(c?.id??''),raw=c?.banner_image?.url;
+ if(!/^[1-9]\d{0,14}$/.test(id)||typeof raw!=='string'||raw.length>350)return null;
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.hostname!=='files.kick.com'||u.username||u.password||u.port||u.search||u.hash)return null;
+  if(!new RegExp('^/images/channel/'+id+'/banner_image/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\\.(?:jpe?g|png|webp|avif))?$','i').test(u.pathname)||u.href!==raw)return null;return {channelId:id,url:u.href};
+ }catch{return null;}
+}
 export function kickCreatorLive741(d,id,now,observedAt=now){
  const c=d?.data&&typeof d.data==='object'&&!Array.isArray(d.data)?d.data:d,uid=kickUid748(c);
  if(c?.slug?.toLowerCase()!==id||!/^[1-9]\d{0,14}$/.test(uid))return null;
- const profilePicture=kickProfilePicture748(c.user?.profile_pic,uid),named=kickNameRow720({id,viewerBroadcasterId288:uid,name:label(c.user?.username)||id,profilePicture}),name=named.name,reference=named.kickNameReference720?{kickOriginalName:named.kickOriginalName,kickNameReference720:named.kickNameReference720}:{},base={name,uid,...reference,...(profilePicture?{profilePicture}:{}),source:'Kick公式公開チャンネル'};
+ const channelBanner759=kickChannelBanner759(c),profilePicture=kickProfilePicture748(c.user?.profile_pic,uid),named=kickNameRow720({id,viewerBroadcasterId288:uid,name:label(c.user?.username)||id,profilePicture}),name=named.name,reference=named.kickNameReference720?{kickOriginalName:named.kickOriginalName,kickNameReference720:named.kickNameReference720}:{},base={name,uid,...reference,...(channelBanner759?{channelBanner759}:{}),...(profilePicture?{profilePicture}:{}),source:'Kick公式公開チャンネル'};
  if(c.livestream===null||c.is_live===false)return {...base,status:'offline',rows:[]};
  const live=c.livestream,start=timestamp(live?.start_time??live?.created_at??live?.started_at);
  if(!live||live.is_live===false||!Number.isSafeInteger(start)||start>now)return null;
