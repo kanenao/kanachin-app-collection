@@ -29,6 +29,14 @@ export function watchEntryRedirect729(url){
  if(!url.search)return '/KANACHINTV';
  return '/KANACHINTV?'+new URLSearchParams(target.id?{platform:target.p,id:target.id}:{platform:target.p});
 }
+// Read-only first-party emergency endpoint, Kick official API only. Never
+// treat a held frame, stale observation, generic snapshot or unknown source
+// as a current live programme.
+export function watchKickOfficialFallback733(doc,now){
+ const f=doc?.kick,at=Date.parse(f?.fetchedAt);
+ if(f?.status!=='ok'||f.source!=='Kick公式API'||f.simple316!==true||f.stale!==false||!Number.isFinite(at)||at>now+30000||now-at>120000||!Array.isArray(f.entries)||f.entries.length>50)return null;
+ return {...f,entries:f.entries.filter(r=>r&&typeof r.id==='string'&&/^[a-z0-9_-]{1,40}$/.test(r.id)&&/^[1-9]\d{0,14}$/.test(String(r.kickOfficialId||''))&&!r.held&&!r.stale&&r.live!==false)};
+}
 function sharedPart(raw,kind){
  const a='/* WATCH_SHARED_'+kind+'_BEGIN_721 */',b='/* WATCH_SHARED_'+kind+'_END_721 */';
  if(typeof raw!=='string'||raw.split(a).length!==2||raw.split(b).length!==2)throw Error('shared player boundaries unavailable');
@@ -67,8 +75,10 @@ function watchStandaloneFrames721(p){
  if(document.hidden||!['nico','kick'].includes(p))return Promise.resolve();
  if(watchStandalonePending721.has(p))return watchStandalonePending721.get(p).work;
  if(Date.now()<(watchStandaloneDue721.get(p)||0))return Promise.resolve();
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000),slot={controller,work:null};watchStandaloneDue721.set(p,Date.now()+30000);watchStandalonePending721.set(p,slot);
- slot.work=(async()=>{try{const r=await fetch('/api/home-ranking-data?lite='+p,{cache:'no-store',signal:controller.signal});const d=await r.json(),f=d?.frames?.[p];if(controller.signal.aborted||document.hidden||watchStandalonePending721.get(p)!==slot)return;if(r.ok&&validFrame(f,Date.now())&&!staleFrame(f,Date.now()))frames[p]=f;else if(frames[p])frames[p]={...frames[p],stale:true};if(p===siteWatchState347?.p)siteWatchRefresh347(Date.now());if(p===watchDir422.p)siteWatchDirectoryPaint422();}catch{}finally{clearTimeout(timeout);if(watchStandalonePending721.get(p)===slot)watchStandalonePending721.delete(p);}})();
+ const controller=new AbortController(),slot={controller,work:null};watchStandaloneDue721.set(p,Date.now()+30000);watchStandalonePending721.set(p,slot);
+ const active=()=>!controller.signal.aborted&&!document.hidden&&watchStandalonePending721.get(p)===slot;
+ const get=async(path,ms)=>{const r=await fetch(path,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(ms)])});if(!r.ok)throw Error('frame');return r.json();};
+ slot.work=(async()=>{try{let f=null;try{const d=await get('/api/home-ranking-data?lite='+p,12000);f=d?.frames?.[p];}catch{}if(!active())return;if(p==='kick'&&(!validFrame(f,Date.now())||staleFrame(f,Date.now()))){try{f=watchKickOfficialFallback733(await get('/api/ranking-fallback?service=kick',15000),Date.now());}catch{f=null;}}if(!active())return;if(validFrame(f,Date.now())&&!staleFrame(f,Date.now()))frames[p]=f;else if(frames[p])frames[p]={...frames[p],stale:true};if(p===siteWatchState347?.p){siteWatchRefresh347(Date.now());if(p==='kick'&&f?.simple316===true)document.getElementById('watchSelection721').textContent='Kick ｜ 選局中 '+siteWatchState347.id+'（Kick公式代替取得・自宅版取得待ち）';}if(p===watchDir422.p)siteWatchDirectoryPaint422();}catch{}finally{if(watchStandalonePending721.get(p)===slot)watchStandalonePending721.delete(p);}})();
  return slot.work;
 }
 function watchStandaloneSelection721(p,id){
@@ -104,5 +114,5 @@ export function watchStandaloneHtml721(rankingHtml){
  if(/<\/script\s*>/i.test(metrics))throw Error('unsafe metric helper');
  return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KANACHINTV｜LIVE視聴専用ページ</title><style>'+String.raw`
  :root{--accent:#256a9f;--line:#c8d7e7;--ink:#1e354b}*{box-sizing:border-box}body{margin:0;background:#eef3f8;color:var(--ink);font:15px/1.5 system-ui,"Meiryo",sans-serif}body[data-platform=kick]{--accent:#19764b}header{background:white;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header b{font-size:18px}a{color:var(--accent);overflow-wrap:anywhere}button,input,select{font:inherit}button{cursor:pointer}.wrap{width:min(100%,1440px);margin:auto;padding:16px}.wrap>main{padding:10px;color:#50677d;font-size:13px}.refresh{border:1px solid var(--line);border-radius:5px;background:white;color:var(--accent);padding:6px 9px}.muted{color:#526477}#watchSelection721{font-size:13px;color:#435b6e;margin:3px 0}.site-watch347{overflow-wrap:anywhere}.site-watch347 [hidden]{display:none!important}@media(max-width:550px){.wrap{padding:8px}header{padding:8px 10px}}
- `+css+'</style></head><body><header><div><b>▶ KANACHINTV</b><p id="watchSelection721" role="status">配信を選択してください</p></div><nav style="display:flex;gap:12px;flex-wrap:wrap"><a id="watchBack721" href="/KANACHINTV">← KANACHINTVトップ</a><a id="watchRank731" href="/rankings/next/niconico">ランキング</a></nav></header><div class="wrap"><main>公式の視聴プレイヤーを使用します。映像の中継・保存は行いません。外部視聴・ログイン制限は公式サイトをご確認ください。配信元コメントは選局した1番組の公開取得分のみです。</main></div><script>'+watchStandaloneTarget721.toString()+'\n'+adapter+'\n'+metrics+'\n'+player+'\nwatchStandaloneInit721();</script></body></html>';
+ `+css+'</style></head><body><header><div><b>▶ KANACHINTV</b><p id="watchSelection721" role="status">配信を選択してください</p></div><nav style="display:flex;gap:12px;flex-wrap:wrap"><a id="watchBack721" href="/KANACHINTV">← KANACHINTVトップ</a><a id="watchRank731" href="/rankings/next/niconico">ランキング</a></nav></header><div class="wrap"><main>公式の視聴プレイヤーを使用します。映像の中継・保存は行いません。外部視聴・ログイン制限は公式サイトをご確認ください。配信元コメントは選局した1番組の公開取得分のみです。</main></div><script>'+watchStandaloneTarget721.toString()+'\n'+watchKickOfficialFallback733.toString()+'\n'+adapter+'\n'+metrics+'\n'+player+'\nwatchStandaloneInit721();</script></body></html>';
 }
