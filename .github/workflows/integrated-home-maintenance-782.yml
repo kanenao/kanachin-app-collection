@@ -1,0 +1,78 @@
+name: Integrated home chat and board maintenance fixture only
+on:
+  pull_request:
+    paths:
+      - 'prototypes/integrated-maintenance-782/**'
+      - '.github/workflows/integrated-home-maintenance-782.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+        node: ['24', '26.15.0']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Pinned prior draft sources and original updater only
+        shell: bash
+        run: |
+          set -eu
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/279bfb1309902a949cfddae48cf28e87ea3fdb03/prototypes/kickbans-shared-697/shared.cjs -o shared-exact.cjs
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/5a664779aabc54943163f236da6d261d86a676c1/live-ranking-updates/v1.4.2.json -o exact-v142.json
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/2c9b68ca8ab6a988a837205ca37d833e6460c722/live-ranking-updates/v1.4.3.json -o exact-v143.json
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/e97096686e2e952f9cacf6aee5247fbf4d48b451/rankings/board-home-697.cjs -o grouped-board-exact.cjs
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/cb77e3356406211208ce95b14a759be678c2ac31/rankings/board-home-697.cjs -o scheduled-board-exact.cjs
+          mkdir -p prototypes/scheduled-committed-writer
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/15934cf9673e08924e041eebc11b2da146464e99/prototypes/scheduled-committed-writer/build-core.cjs -o prototypes/scheduled-committed-writer/build-core.cjs
+          python - <<'PY'
+          import base64,hashlib,pathlib,zipfile,io
+          assert hashlib.sha256(pathlib.Path("exact-v142.json").read_bytes()).hexdigest()=="c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b"
+          assert hashlib.sha256(pathlib.Path("exact-v143.json").read_bytes()).hexdigest()=="79088f9b1772ca024fb361a161a07ed223d8907aad756e89fe852f1281f761d7"
+          b=base64.b64decode(pathlib.Path("live-ranking-updates/validation/v0.4.7.zip.b64").read_bytes())
+          assert hashlib.sha256(b).hexdigest()=="9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085"
+          zipfile.ZipFile(io.BytesIO(b)).extractall("offline-base")
+          PY
+      - name: Reproduce exact operational derivative and offline signed-core target
+        shell: bash
+        run: |
+          node prototypes/board-modular/staged/build-stage.cjs exact-v143.json stage.json
+          node prototypes/board-modular/trial-gate/build-trial-gate.cjs stage.json gated.json
+          node prototypes/board-modular/operational/build-operational.cjs gated.json operational.json
+          node prototypes/kickbans-core-integration-702/build-core.cjs operational.json shared-exact.cjs offline-core-ban.json
+          python - <<'PY'
+          import hashlib,pathlib
+          assert hashlib.sha256(pathlib.Path("operational.json").read_bytes()).hexdigest()=="75dfe6bc39011d97629548c7ab83d6b27741e16c9fc781deb385376bebbe5dae"
+          assert hashlib.sha256(pathlib.Path("offline-core-ban.json").read_bytes()).hexdigest()=="b9b94f275cbd2f60c2610540f09074ed4fe03235e188ad77d6b42e7e339810b7"
+          PY
+      - name: Compose exact final signed fixture and protected lease
+        shell: bash
+        run: |
+          node prototypes/scheduled-committed-writer/build-core.cjs offline-core-ban.json offline-core-scheduled.json
+          node prototypes/final-signed-maintenance/build-final.cjs offline-core-scheduled.json scheduled-board-exact.cjs final-core.json prototypes/board-modular final-derived
+          node prototypes/final-signed-maintenance/build-lease.cjs prototypes/release-readiness/ReadOnly-Check.ps1 Lease.ps1
+      - name: Exact category and home-chat modules and integrated protected candidate
+        shell: bash
+        run: |
+          set -eu
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/f920843fe28df3ae4902fd0ef2feed52be9baada/rankings/board-home-697.cjs -o new-board-source.cjs
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/1bcec59509b9cb269cc30228c08e2a5bba878d52/rankings/tv-shared-chat-home-770.cjs -o home-chat-source.cjs
+          node prototypes/integrated-maintenance-782/build-integrated.cjs final-core.json new-board-source.cjs home-chat-source.cjs final-derived integrated-core.json integrated-board.cjs integrated-derived
+          node prototypes/integrated-maintenance-782/build-integration-test.cjs prototypes/final-signed-maintenance/integration-test.cjs prototypes/integrated-maintenance-782/derived-test.cjs
+          node --check integrated-board.cjs
+          node --check prototypes/integrated-maintenance-782/derived-test.cjs
+          node -e "const fs=require('node:fs'),j=JSON.parse(fs.readFileSync('exact-v142.json')),s=j.files['live-stats.cjs'],a='const moduleBoard600=(()=>{const module={exports:{}};',i=s.indexOf(a),z=s.indexOf('\\nreturn module.exports})();',i);if(i<0||z<0)throw Error('legacy board anchor');fs.writeFileSync('legacy-v142-board.cjs',s.slice(i+a.length,z));"
+          node prototypes/integrated-maintenance-782/board-gates-test.cjs integrated-board.cjs legacy-v142-board.cjs
+      - name: Actual protected commit, new category/public thread, shared chat, old compatibility
+        shell: bash
+        run: node prototypes/integrated-maintenance-782/derived-test.cjs integrated-derived offline-base/live-ranking-server-v0.4.7 operational.json offline-core-ban.json exact-v142.json exact-v143.json grouped-board-exact.cjs integrated-board.cjs offline-core-scheduled.json integrated-core.json Lease.ps1
+      - name: Actual rejected trial, exact old rollback with new features closed
+        shell: bash
+        run: FINAL_FAIL_TRIAL=1 node prototypes/integrated-maintenance-782/derived-test.cjs integrated-derived offline-base/live-ranking-server-v0.4.7 operational.json offline-core-ban.json exact-v142.json exact-v143.json grouped-board-exact.cjs integrated-board.cjs offline-core-scheduled.json integrated-core.json Lease.ps1
