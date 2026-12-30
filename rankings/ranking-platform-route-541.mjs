@@ -20,7 +20,7 @@ export function rankingEntryHtml541(html,url){
  const canonical='<link rel="canonical" href="'+rankingCanonical541(url)+'">';
  // The visible selector link works even before the page script initializes.
  let out=html.replace(/<body data-platform="(?:nico|kick)"/,'<body data-platform="'+p+'"')
-  .replace(/(id="siteWatchDirectory422"[^>]*href=")\/rankings\/watch\?platform=(?:nico|kick)(")/,'$1/rankings/watch?platform='+p+'$2')
+  .replace(/(id="siteWatchDirectory422"[^>]*href=")\/KANACHINTV\?platform=(?:nico|kick)(")/,'$1/KANACHINTV?platform='+p+'$2')
   .replace(/<title>[^<]*KANACHIN LIVE AI RANKING<\/title>/,'<title>'+(p==='kick'?'Kick':'ニコニコ生放送')+'｜KANACHIN LIVE AI RANKING</title>')
   .replace(/(button data-platform="nico" aria-pressed=")(?:true|false)(")/,'$1'+String(p==='nico')+'$2')
   .replace(/(button data-platform="kick" aria-pressed=")(?:true|false)(")/,'$1'+String(p==='kick')+'$2');
