@@ -11,6 +11,7 @@ on:
       - 'rankings/board-600.html'
       - 'tests/home-tv-chat-web-782.mjs'
       - 'tests/home-tv-chat-web-browser-782.mjs'
+      - 'tests/tv-shared-chat-capacity-811.mjs'
       - 'tests/board-*.mjs'
       - '.github/workflows/web-home-integration-782.yml'
   workflow_dispatch:
@@ -37,6 +38,7 @@ jobs:
           git show 1bcec59509b9cb269cc30228c08e2a5bba878d52:rankings/tv-shared-chat-home-770.cjs > tests/tv-chat-home-fixture-770.cjs
           test "$(git hash-object tests/tv-chat-home-fixture-770.cjs)" = "fcfccc7f961ebeec28bd216aebb5412b23bc9ecc"
       - run: node tests/home-tv-chat-web-782.mjs
+      - run: node tests/tv-shared-chat-capacity-811.mjs
       - run: node tests/board-deployment-643.mjs
       - run: node tests/board-600.mjs
       - run: node tests/edge-coalescing-780.mjs
