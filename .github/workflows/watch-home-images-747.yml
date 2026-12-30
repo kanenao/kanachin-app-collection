@@ -1,0 +1,19 @@
+name: KANACHINTV home thumbnails
+on:
+  pull_request:
+    paths:
+      - 'rankings/watch-home-731.mjs'
+      - 'tests/watch-home-images-747.mjs'
+      - '.github/workflows/watch-home-images-747.yml'
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1 esbuild@0.25.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/watch-home-images-747.mjs
