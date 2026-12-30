@@ -1,4 +1,4 @@
-import {kickFrameNames720,kickDirectoryNames720,kickNameRow720,exactKickAlias720,verifiedKickName720} from "./rankings/kick-display-names-720.mjs";
+import {kickFrameNames720,kickDirectoryNames720,kickNameRow720,exactKickAlias720,verifiedKickName720,kickGiftNames720} from "./rankings/kick-display-names-720.mjs";
 import boardHtml600 from "./rankings/board-600.html";
 import {boardDeployment643,boardDiagnostic673} from "./rankings/board-deployment-643.mjs";
 import {jmaEarthquakeResponse622} from "./rankings/jma-earthquake-622.mjs";
@@ -3470,7 +3470,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-active-event-rankings"){const response=await activeEventRanks266(request);if(response.ok)ctx.waitUntil(response.clone().json().then(active=>recordCreatorGifts302(ctx,active,null,null)).catch(()=>{}));return response;}
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
- if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking"){const response=await cfKickGiftRelay146(request);if(!response.ok)return response;try{const d=await response.clone().json(),key=url.pathname.endsWith('-news')?'events':'rows';if(!Array.isArray(d[key]))return response;const rows=d[key].map(r=>{const named=kickNameRow720({id:r.slug,viewerBroadcasterId288:key==='events'?r.channelId:r.id,name:r.slug});return named.kickNameReference720?{...r,name:named.name,kickNameReference720:named.kickNameReference720}:r;});const headers=new Headers(response.headers);headers.delete('content-length');return new Response(JSON.stringify({...d,[key]:rows}),{status:response.status,headers});}catch{return response;}}
+ if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking"){const response=await cfKickGiftRelay146(request);if(!response.ok)return response;try{const d=kickGiftNames720(await response.clone().json(),url.pathname.endsWith('-news'));const headers=new Headers(response.headers);headers.delete('content-length');return new Response(JSON.stringify(d),{status:response.status,headers});}catch{return response;}}
  if(url.pathname==="/api/live-ai-desk")return liveDeskResponse(request,env,ctx);
  if(url.pathname==="/api/live-ai-reviewed")return reviewedAiRoute(request,env,{readFrames:async()=>{const source=new Request(new URL("/api/home-ranking-data",request.url));const result=await enhancedHomeRanking(source,ctx,env);const data=await result.json();return data.status==="ok"?data.frames:null;}});
  if(url.pathname==="/api/ranking-audience")return rankingHeartbeatRoute(request,await rankingAnalyticsEnv(env));
