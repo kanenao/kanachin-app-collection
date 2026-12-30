@@ -8,6 +8,8 @@ on:
       - 'rankings/walking-weather-595.mjs'
       - 'tests/edge-viewer-load-812.mjs'
       - 'tests/edge-viewer-load-worker-812.mjs'
+      - 'tests/viewer-meta-748.mjs'
+      - 'tests/viewer-clock-651.mjs'
       - '.github/workflows/edge-viewer-load-812.yml'
 permissions:
   contents: read
@@ -26,3 +28,5 @@ jobs:
       - run: node tests/watch-program-state-774.mjs
       - run: node tests/watch-creator-741.mjs
       - run: node tests/walking-weather-595.mjs
+      - run: node tests/viewer-meta-748.mjs
+      - run: node tests/viewer-clock-651.mjs
