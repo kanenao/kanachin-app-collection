@@ -230,7 +230,7 @@ function creatorRow741(row,target){
 // Fixed creator local comments are a separate, bounded, tab-memory room.
 // No programme ID is invented and no request is sent to either provider.
 const CREATOR_COMMENT_STORE760='kanachin-tv-private-comments-v1',CREATOR_COMMENT_LIMIT760=180000;
-let creatorCommentStorage760='ok';
+let creatorCommentStorage760='ok',creatorCommentPendingClear760=false;
 function creatorLocalRoom758(){return fixedCreator741?'fixed-creator|'+fixedCreator741.p+'|'+fixedCreator741.id:'';}
 function creatorCommentText760(value,max){return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,max):'';}
 function creatorCommentRead760(){
@@ -254,14 +254,14 @@ function creatorCommentStatus760(status,clearFailed=false){
  rightText354(c.storageLabel760,clearFailed?'消去をブラウザー保存に反映できません。再読み込みで以前の保存分が戻る場合があります。':status==='blocked'?'ブラウザーに保存できません。このタブ内だけに残ります。':status==='corrupt'?'保存データを読み込めません。新しい投稿から保存します。':status==='repaired'?'一部の保存データを除外しました。正常な独自コメントのみ表示。':'独自コメント：このブラウザー内に保存（配信者ごと50件・最大20配信者）');
 }
 function creatorCommentMemory760(room,rows){watchChatRooms353.delete(room);if(rows.length)watchChatRooms353.set(room,rows.slice(-50));while(watchChatRooms353.size>20)watchChatRooms353.delete(watchChatRooms353.keys().next().value);}
-function creatorCommentHydrate760(){const room=creatorLocalRoom758(),data=creatorCommentRead760();if(!room)return;if(data.status==='ok'||data.status==='repaired')creatorCommentMemory760(room,data.rooms.find(x=>x.key===room)?.rows||[]);creatorCommentStatus760(data.status);creatorLocalPaint758();}
+function creatorCommentHydrate760(){const room=creatorLocalRoom758(),data=creatorCommentRead760();if(!room)return;if(creatorCommentPendingClear760){creatorCommentStatus760('blocked',true);creatorLocalPaint758();return;}if(data.status==='ok'||data.status==='repaired')creatorCommentMemory760(room,data.rooms.find(x=>x.key===room)?.rows||[]);creatorCommentStatus760(data.status);creatorLocalPaint758();}
 function creatorCommentCommit760(row,clear=false){
- const room=creatorLocalRoom758();if(!room)return;const data=creatorCommentRead760(),memory=watchChatRooms353.get(room)||[],readable=data.status==='ok'||data.status==='repaired';
- let current=readable?data.rooms.find(x=>x.key===room)?.rows||[]:memory;
- if(readable&&creatorCommentStorage760==='blocked'&&!clear){const seen=new Set(current.map(r=>JSON.stringify([r.at,r.nick,r.body])));current=[...current,...memory.filter(r=>!seen.has(JSON.stringify([r.at,r.nick,r.body])))].sort((a,b)=>a.at-b.at);}
+ const room=creatorLocalRoom758();if(!room)return;if(clear)creatorCommentPendingClear760=true;const data=creatorCommentRead760(),memory=watchChatRooms353.get(room)||[],readable=data.status==='ok'||data.status==='repaired';
+ let current=creatorCommentPendingClear760?memory:readable?data.rooms.find(x=>x.key===room)?.rows||[]:memory;
+ if(readable&&creatorCommentStorage760==='blocked'&&!clear&&!creatorCommentPendingClear760){const seen=new Set(current.map(r=>JSON.stringify([r.at,r.nick,r.body])));current=[...current,...memory.filter(r=>!seen.has(JSON.stringify([r.at,r.nick,r.body])))].sort((a,b)=>a.at-b.at);}
  const rows=clear?[]:[...current,row].slice(-50);creatorCommentMemory760(room,rows);
- if(data.status==='blocked')creatorCommentStatus760('blocked',clear);
- else try{const rooms=data.rooms.filter(x=>x.key!==room);if(rows.length)rooms.push({key:room,rows});while(rooms.length>20)rooms.shift();let raw=JSON.stringify({v:1,rooms});while(raw.length>CREATOR_COMMENT_LIMIT760&&rooms.length>1){rooms.shift();raw=JSON.stringify({v:1,rooms});}if(raw.length>CREATOR_COMMENT_LIMIT760)throw Error('size');if(rooms.length)localStorage.setItem(CREATOR_COMMENT_STORE760,raw);else localStorage.removeItem(CREATOR_COMMENT_STORE760);creatorCommentStatus760('ok');}catch{creatorCommentStatus760('blocked',clear);}
+ if(data.status==='blocked')creatorCommentStatus760('blocked',creatorCommentPendingClear760);
+ else try{const rooms=data.rooms.filter(x=>x.key!==room);if(rows.length)rooms.push({key:room,rows});while(rooms.length>20)rooms.shift();let raw=JSON.stringify({v:1,rooms});while(raw.length>CREATOR_COMMENT_LIMIT760&&rooms.length>1){rooms.shift();raw=JSON.stringify({v:1,rooms});}if(raw.length>CREATOR_COMMENT_LIMIT760)throw Error('size');if(rooms.length)localStorage.setItem(CREATOR_COMMENT_STORE760,raw);else localStorage.removeItem(CREATOR_COMMENT_STORE760);creatorCommentPendingClear760=false;creatorCommentStatus760('ok');}catch{creatorCommentStatus760('blocked',creatorCommentPendingClear760);}
  creatorLocalPaint758();
 }
 function creatorCommentSetup760(){
