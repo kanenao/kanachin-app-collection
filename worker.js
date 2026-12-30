@@ -2075,7 +2075,7 @@ function nicoStatisticsStream(request,rankInput=null){
  const encoder=new TextEncoder();let closed=false;
  const body=new ReadableStream({
   start(controller){
-   const emit=value=>{if(!closed)controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));};
+   const emit=value=>{if(!closed)controller.enqueue(encoder.encode(JSON.stringify(kickRankingNames720(value))+"\n"));};
    (async()=>{try{const result=await nicoSupplementalStatistics(request,emit,rankInput);emit({...await result.json(),done:true});}
    catch{try{emit({status:"error",message:"追加統計通信失敗",done:true});}catch{}}
    finally{if(!closed){closed=true;controller.close();}}})();
@@ -3499,7 +3499,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
    return json(rankedBackup(await result.json(),url.searchParams.get("service")));
   }catch{return json({status:"pending"});}
  }
- if(url.pathname==="/api/rankings-snapshot"&&request.method==="GET"&&HOME_ARCHIVE_PRIMARY308){const kick=await statelessKickBridge308(request,env);if(kick)return json({status:"ok",nico:null,kick},200,"no-store");}
+ if(url.pathname==="/api/rankings-snapshot"&&request.method==="GET"&&HOME_ARCHIVE_PRIMARY308){const kick=await statelessKickBridge308(request,env);if(kick)return json({status:"ok",nico:null,kick:kickRankingNames720(kick)},200,"no-store");}
  if(["/api/nico-snapshot","/api/rankings-snapshot"].includes(url.pathname)&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal"+(url.pathname==="/api/nico-snapshot"?"/nico-snapshot":"/rankings-snapshot"));}catch{return json({status:"pending",entries:[]},200,"no-store");}}
  if(url.pathname==="/api/ranking-notices"&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/ranking-notices");}catch{return json({status:"unavailable"},503,"no-store");}}
  if(url.pathname==="/api/rankings-live"){
@@ -3511,8 +3511,9 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(request.method!=="GET")return json({status:"error",message:"GETのみ対応"},405);
  const type=match[1];
  if(type==="kick"&&url.searchParams.get("stream")==="1")return kickRankingStream(request,env);
- return rankingResponse(request,env,type);
+ const response=await rankingResponse(request,env,type);if(type!=='kick'||!response.ok)return response;try{const d=kickRankingNames720(await response.clone().json()),headers=new Headers(response.headers);headers.delete('content-length');return new Response(JSON.stringify(d),{status:response.status,headers});}catch{return response;}
 }};
+function kickRankingNames720(d){return Array.isArray(d?.entries)?{...d,entries:d.entries.map(kickNameRow720),...(Array.isArray(d.extraPrograms)?{extraPrograms:d.extraPrograms.map(kickNameRow720)}:{})}:d;}
 async function rankingResponse(request,env,type,emit=null,wide=false){
  const url=new URL(request.url),[key,backup]=rankingCacheKeys(url.origin,type).map(req=>wide?new Request(req.url+"&ai-roster=1"):req);
  async function previousRanking(){for(const candidate of [backup])try{const saved=await caches.default.match(candidate);if(saved){const data=await saved.json();const age=Date.now()-Date.parse(data.fetchedAt);if(data.entries?.length&&age>=0&&age<=900000)return json({...data,stale:true},200);}}catch{}return null;}
