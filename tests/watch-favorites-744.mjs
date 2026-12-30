@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {watchFavoriteKeys744,watchFavoriteIdentity744,watchFavoriteMeta744,watchFavoriteStatus744,watchFavoriteHref744} from '../rankings/watch-favorites-744.mjs';
+import {watchFavoriteKeys744,watchFavoriteIdentity744,watchFavoriteMeta744,watchFavoriteStatus744,watchFavoriteHref744,watchFavoriteDestination762} from '../rankings/watch-favorites-744.mjs';
 const now=Date.now(),base={start:now-60000,observedAt:now,ranked:true,home:true},user={...base,p:'nico',id:'lv123456',kind:'user',userId:'123',profileId:'123'},channel={...base,p:'nico',id:'lv123457',kind:'channel',channel:'ch123'},kick={...base,p:'kick',id:'fixture',kickOfficialId:987};
 assert.deepEqual(watchFavoriteKeys744(['nico-user|123','nico-channel|123','kick|fixture','nico|lv123456','nico-user|123','kick|events','bad']),['nico-user|123','nico-channel|123','kick|fixture','nico|lv123456','kick|events']);
 assert.equal(watchFavoriteIdentity744(user).key,'nico-user|123');assert.equal(watchFavoriteIdentity744({...user,userId:'',channel:'123'}).key,'nico-user|123');assert.equal(watchFavoriteIdentity744({...user,channel:'124'}),null);assert.equal(watchFavoriteIdentity744({...user,profileId:'124'}),null);assert.equal(watchFavoriteIdentity744({...user,channelId:'ch123'}),null);
@@ -12,3 +12,10 @@ assert.equal(watchFavoriteStatus744('nico-user|123',[{...user,start:now+1}],null
 assert.deepEqual(watchFavoriteMeta744({'kick|fixture':{name:'fixture',kickId:987},'kick|other':{name:'no'}},['kick|fixture']),{'kick|fixture':{name:'fixture',kickId:'987'}});
 assert.equal(watchFavoriteHref744('nico-user|123'),'/KANACHINTV/watch/user/123');assert.equal(watchFavoriteHref744('nico-channel|123'),'/KANACHINTV/creator/nico/c123');assert.equal(watchFavoriteHref744('kick|fixture'),'/KANACHINTV/creator/kick/fixture');assert.equal(watchFavoriteHref744('nico|lv123456'),'/KANACHINTV?platform=nico&id=lv123456');assert.equal(watchFavoriteHref744('kick|events'),null);
 console.log('KANACHINTV favorite exact keys, independent provider identities, stale/unknown and local metadata PASS');
+assert.deepEqual(watchFavoriteDestination762('nico-user|123'),{href:'/KANACHINTV/watch/user/123',fixed:true});
+assert.deepEqual(watchFavoriteDestination762('nico-channel|123'),{href:'/KANACHINTV/creator/nico/c123',fixed:true});
+assert.deepEqual(watchFavoriteDestination762('kick|fixture'),{href:'/KANACHINTV/creator/kick/fixture',fixed:true});
+assert.equal(watchFavoriteDestination762('kick|fixture',kick,true,now),null);assert.equal(watchFavoriteDestination762('kick|events'),null);
+assert.deepEqual(watchFavoriteDestination762('nico|lv123456',user,false,now),{href:'/KANACHINTV/watch/user/123',fixed:true});
+assert.deepEqual(watchFavoriteDestination762('nico|lv123457',channel,false,now),{href:'/KANACHINTV/creator/nico/c123',fixed:true});
+for(const row of [null,channel,{...user,profileId:'999'},{...user,observedAt:now-180001}])assert.deepEqual(watchFavoriteDestination762('nico|lv123456',row,false,now),{href:'/KANACHINTV?platform=nico&id=lv123456',fixed:false});
