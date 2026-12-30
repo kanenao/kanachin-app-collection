@@ -5,8 +5,8 @@ here=Path(__file__).resolve().parent
 files={
  'migration-diagnostic.cmd':here/'migration-diagnostic.cmd',
  'migration-diagnostic-launch.ps1':here/'migration-diagnostic-launch.ps1',
- 'migration-preflight.ps1':here.parent/'operational/migration-preflight.ps1',
- 'preflight-readonly.ps1':here.parent/'bootstrap/preflight-readonly.ps1',
+ 'migration-preflight.ps1':here/'migration-preflight.ps1',
+ 'preflight-readonly.ps1':here/'preflight-readonly.ps1',
  'README.txt':here/'diagnostic-readme.txt'
 }
 out=Path(sys.argv[1]); assert not out.exists()
