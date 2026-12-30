@@ -4,6 +4,7 @@ import {sampleDesk} from './ai-desk.mjs';
 import {titleStamp} from './program-topics.mjs';
 import {editorialCommentSample551,validateEditorialComment551} from './editorial-references-551.mjs';
 import {validMedia} from './live-reporter.mjs';
+import {commentSample804,qualityPreview804} from './newsroom-quality-804.mjs';
 
 const minute=60000, platforms=['nico','kick'], lifetime=12*minute;
 const vision='@cf/meta/llama-4-scout-17b-16e-instruct';
@@ -53,11 +54,12 @@ export function roster729(frames,now=Date.now()){
   for(const x of f.rows.slice(0,p==='nico'?100:50)){
    const r=raw.get(x.id);
    if(!r||r.isPrivate||r.private||r.membersOnly||r.isMemberOnly)continue;
-   const excluded=!!frames[p].simple316||p==='nico'&&(['official','channel'].includes(r.providerKind)||['official','channel'].includes(r.programKind)||!!r.channelId&&String(r.channelId)!=='0');
+   const excluded=!!frames[p].simple316||p==='nico'&&(['official','channel'].includes(r.providerKind)||['official','channel'].includes(r.programKind)||!!r.channelId&&String(r.channelId)!=='0'||!(r.providerKind==='user'||r.programKind==='user'));
    const row={p,id:x.id,start:x.start,sig:titleStamp(x.title),at:f.at,home:f.home,simple:!!frames[p].simple316,
     V:x.V,G:x.G,S:x.S,comments:x.comments,permitted:!excluded,
     hasPhoto:!excluded&&r.editorialThumb551?.source==='official-saved-static-v1'&&r.editorialThumb551.start===x.start&&valid(r.editorialThumb551.lastAt,Math.max(x.start,now-6*minute),now),photoLatestAt:!excluded&&r.editorialThumb551?.source==='official-saved-static-v1'&&r.editorialThumb551.start===x.start&&valid(r.editorialThumb551.lastAt,Math.max(x.start,now-6*minute),now)?r.editorialThumb551.lastAt:0};
    const c=validateEditorialComment551(r.editorialWebhook552,now);
+   row.qualityPermitted804=!excluded&&(p==='kick'||r.providerKind==='user'||r.programKind==='user');
    if(!excluded&&c&&c.p===p&&c.id===x.id&&c.start===x.start)row.comment=c;
    rows.push(row);
   }
@@ -115,6 +117,7 @@ const latest=(r,now)=>valid(r?.at,Math.max(r.start,now-7*minute),now+5000);
 // All methods on the internal Durable Object only. No public route can submit observations.
 export async function wireStorage729(store,op,data={},now=Date.now()){
  const state=await store.get('wire729')||{rows:[],round:0};
+ if(op==='quality-preview804')return qualityPreview804(state.rows.map(r=>({...r,permitted:r.permitted&&r.qualityPermitted804===true})),now);
  if(op==='read'){
   const pub=await store.get('publication'),known=new Map((pub?.topics||[]).map(t=>[key(t),t]));
   const items=[];
@@ -157,7 +160,7 @@ export async function wireStorage729(store,op,data={},now=Date.now()){
    picked.lastTry=now;
    work.push({p,id:picked.id,start:picked.start,sig:picked.sig,image,lastPhotoSeen:picked.lastPhotoSeen,titleChangedAt:picked.titleChangedAt,chat:!picked.comment});
   }
-  const evidence={at:now,photoAttempts:work.filter(w=>w.image).length,commentAttempts:work.filter(w=>w.chat).length,reusedComments:rows.filter(r=>r.comment).length,photoResults:{},commentResults:{}};
+  const evidence={at:now,photoAttempts:work.filter(w=>w.image).length,commentAttempts:work.filter(w=>w.chat).length,photoCandidates804:rows.filter(r=>r.hasPhoto&&r.photoLatestAt>r.lastPhotoSeen).length,photoCooldown804:!!state.photoAt&&now-state.photoAt<8*minute,reusedComments:rows.filter(r=>r.comment).length,photoResults:{},commentResults:{}};
   await store.put('wire729',{...state,at:now,rows,round,evidence});
   return {lease:now,work};
  }
@@ -178,7 +181,7 @@ export async function wireStorage729(store,op,data={},now=Date.now()){
  if(!data.clip&&valid(data.photoCheckedAt,Math.max(r.start,r.titleChangedAt||0,now-6*minute),now))r.lastPhotoSeen=Math.max(r.lastPhotoSeen||0,data.photoCheckedAt);
  const scene=allowed(scenes,data.scene)?data.scene:null,voice=data.clip&&allowed(voices,data.voice)?data.voice:null;
  if((scene||voice)&&(data.clip||data.photoCheckedAt===data.at)&&valid(data.at,Math.max(r.start,r.titleChangedAt||0,now-6*minute),now)&&(!r.seen||data.at>r.seen.at&&(data.clip||r.seen.source!=='clip'||now-r.seen.at>=6*minute))){
-  r.seen={scene,voice,at:data.at,source:data.clip?'clip':'still',verified:!data.clip};
+  r.seen={scene,voice,at:data.at,source:data.clip?'clip':'still',verified:!data.clip,frameKind:data.clip?null:data.frameKind==='official-live-thumbnail'?data.frameKind:null};
  }
  await store.put('wire729',state);
  return {ok:true};
@@ -223,17 +226,13 @@ async function inspect729(r,history,ai){
  const bytes=new Uint8Array(await image.arrayBuffer());
  if(bytes.length<300||bytes.length>524288)return {photoStatus:'image-unavailable'};
  try{const scene=await classify729(ai,'data:'+type+';base64,'+base64(bytes),scenes,true);
-  return {at:f.at,scene,photoCheckedAt:f.at,photoStatus:scene?'classified':'ai-unconfirmed'};
+  return {at:f.at,scene,photoCheckedAt:f.at,frameKind:f.sourceKind,photoStatus:scene?'classified':'ai-unconfirmed'};
  }catch{return {photoStatus:'ai-error'};}
 }
 async function collect729(row,read,from,to){
  const rows=await read({p:row.p,id:row.id,start:row.start,from,to});
  if(!Array.isArray(rows))return null;
- const checkedAt=Date.now(),seen=new Set();
- const sample=rows.filter(x=>{
-  if(!valid(x?.at,from,to)||typeof x.body!=='string'||x.body.length>64)return false;
-  const s=x.body.normalize('NFKC').trim();if(!s||seen.has(s))return false;seen.add(s);return true;
- }).slice(-30);
+ const checkedAt=Date.now(),sample=commentSample804(rows,from,to);
  return editorialCommentSample551({p:row.p,id:row.id,start:row.start,status:'ok',checkedAt,rows:sample},checkedAt);
 }
 async function post729(hub,op,d){

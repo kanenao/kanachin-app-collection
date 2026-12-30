@@ -1,0 +1,17 @@
+name: Offline newsroom quality preview 804
+on:
+  pull_request:
+    paths:
+      - 'rankings/newsroom-quality-804.mjs'
+      - 'rankings/auto-news-729.mjs'
+      - 'tests/newsroom-quality-804.mjs'
+      - '.github/workflows/newsroom-quality-804.yml'
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/newsroom-quality-804.mjs
