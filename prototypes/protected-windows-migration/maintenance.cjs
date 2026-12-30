@@ -36,16 +36,20 @@ async function apply({root,token,record,approval,preflight,controller,candidateS
   const liveRecord=observed(root,record);verify(liveRecord);
   const snap=readSnapshot(root);const task=JSON.parse(snap['autostart-fixture.json']);
   if(task.schema!==1||task.fixtureOnly!==true||task.enabled!==true||task.target!=='start.cmd'||typeof task.id!=='string'||!/^fixture-[a-f0-9]{16}$/.test(task.id))throw Error('unrecognized startup identity');
-  if(await controller.verifyOld({taskId:task.id,version:scope.expectedActive})!==true)throw Error('actual fixture child identity mismatch');
+  const identity={taskId:task.id,version:scope.expectedActive};
+  const manual=scope.stopMode==='fixture-manual-stop';
+  const checkOwner=()=>manual?controller.verifyManuallyStopped(identity):controller.verifyOld(identity);
+  if(await checkOwner()!==true)throw Error('actual fixture child identity or stopped-state mismatch');
+  if(manual)oldStopped=true;
   for(const [i,n] of fixed.entries())atomic(path.join(d,'original-'+i),snap[n]);
   const backup=Object.fromEntries(fixed.map(n=>[n,digest(snap[n])]));
-  const pausedBytes=Buffer.from(JSON.stringify({...task,enabled:false}));entry={schema:1,scopeDigest:scope.scopeDigest,phase:'prepared',backup,candidateSupervisorSha:scope.candidateSupervisorSha256,pausedSha:digest(pausedBytes),taskId:task.id,oldVersion:scope.expectedActive,targetVersion:scope.targetVersion};
+  const pausedBytes=Buffer.from(JSON.stringify({...task,enabled:false}));entry={schema:1,scopeDigest:scope.scopeDigest,phase:'prepared',stopMode:scope.stopMode,backup,candidateSupervisorSha:scope.candidateSupervisorSha256,pausedSha:digest(pausedBytes),taskId:task.id,oldVersion:scope.expectedActive,targetVersion:scope.targetVersion};
   journal(d,entry);
   // Re-check exact protected bytes and owned child before any mutation.
-  if(await preflight()!==true||!equalSnapshot(snap,readSnapshot(root))||await controller.verifyOld({taskId:task.id,version:scope.expectedActive})!==true)throw Error('maintenance preconditions changed');
+  if(await preflight()!==true||!equalSnapshot(snap,readSnapshot(root))||await checkOwner()!==true)throw Error('maintenance preconditions changed');
   atomic(safe(root,'autostart-fixture.json'),pausedBytes);entry.phase='paused';journal(d,entry);
-  if(interruptAfterPause){entry.phase='uncertain-paused';journal(d,entry);return {state:'recovery-required'}}
-  if(await controller.stopOld({taskId:task.id,version:scope.expectedActive})!==true)throw Error('old child exit unconfirmed');oldStopped=true;entry.phase='old-exited';journal(d,entry);
+  if(interruptAfterPause){entry.phase=manual?'uncertain-manual-paused':'uncertain-paused';journal(d,entry);return {state:'recovery-required'}}
+  if(!manual&&await controller.stopOld(identity)!==true)throw Error('old child exit unconfirmed');if(manual&&await controller.verifyManuallyStopped(identity)!==true){entry.phase='uncertain-manual-paused';journal(d,entry);throw Error('manual exit evidence changed')}oldStopped=true;entry.phase='old-exited';journal(d,entry);
   atomic(safe(root,'supervisor.cjs'),candidateSupervisor);entry.phase='trial';journal(d,entry);
   newChild=await controller.startTrial({taskId:task.id,version:scope.targetVersion});
   if(await controller.health(newChild,{taskId:task.id,version:scope.targetVersion})!==true)throw Error('trial health failed');
@@ -56,6 +60,7 @@ async function apply({root,token,record,approval,preflight,controller,candidateS
   if(!entry)throw e;
   // No original restart on an uncertain stop or unknown child. Explicit review.
   if(entry.phase==='prepared'){entry.phase='rejected-before-pause';journal(d,entry);throw e}
+  if(entry.phase==='uncertain-manual-paused')throw Error('manual exit uncertainty; review required');
   if(entry.phase==='paused'&&!oldStopped){entry.phase='uncertain-paused';journal(d,entry);throw Error('old exit uncertainty; manual recovery required')}
   if(entry.phase==='trial'&&!newChild){entry.phase='uncertain-trial';journal(d,entry);throw Error('trial ownership uncertainty; manual recovery required')}
   if(newChild&&await controller.stopTrial(newChild)!==true){entry.phase='uncertain-trial';journal(d,entry);throw Error('trial exit uncertainty; manual recovery required')}
@@ -71,11 +76,12 @@ async function recoverPaused({root,token,record,approval,controller}){
  root=fixture(root,token);const scope=verify(record),d=location(root);
  if(approval!=='RECOVER OFFLINE '+scope.scopeDigest+' '+token)throw Error('exact fixture recovery approval required');
  const entry=JSON.parse(fs.readFileSync(path.join(d,'journal.json'),'utf8'));
- if(entry.phase!=='uncertain-paused'||entry.scopeDigest!==scope.scopeDigest||!fs.existsSync(path.join(d,'maintenance.lock')))throw Error('not eligible for paused recovery');
+ if(!['uncertain-paused','uncertain-manual-paused'].includes(entry.phase)||entry.scopeDigest!==scope.scopeDigest||!fs.existsSync(path.join(d,'maintenance.lock')))throw Error('not eligible for paused recovery');
  // Recovery is only for the verified original child still alive, never guesses a PID.
- if(await controller.verifyOld({taskId:entry.taskId,version:entry.oldVersion})!==true||await controller.noTrial()!==true)throw Error('ownership uncertain; do not restore or restart');
+ const identity={taskId:entry.taskId,version:entry.oldVersion},manual=entry.phase==='uncertain-manual-paused';
+ if((manual?await controller.verifyManuallyStopped(identity):await controller.verifyOld(identity))!==true||await controller.noTrial()!==true)throw Error('ownership uncertain; do not restore or restart');
  restore(root,d,entry);
- if(await controller.healthOld({taskId:entry.taskId,version:entry.oldVersion})!==true)throw Error('recovered old health failed');
+ if(manual){const old=await controller.startOld(identity);if(await controller.health(old,identity)!==true)throw Error('recovered manually stopped old health failed')}else if(await controller.healthOld(identity)!==true)throw Error('recovered old health failed');
  entry.phase='recovered-paused';journal(d,entry);fs.unlinkSync(path.join(d,'maintenance.lock'));return {state:'recovered-paused'}
 }
 module.exports={apply,recoverPaused};
