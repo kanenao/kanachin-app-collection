@@ -10,16 +10,16 @@ const jp=x=>typeof x==='string'&&/[\p{Script=Hiragana}\p{Script=Katakana}\p{Scri
 const labels={'public-team-profile':'公開チーム名簿・Kickプロフィール照合済み（参考）','public-profile':'公開Kickプロフィール照合済み（参考）','public-self-name':'本人公開Kick自己紹介の表記','user-corrected-profile':'利用者提供・本人公開Kickプロフィール照合済み（参考）'};
 export function verifiedKickName720(row){
  if(!row||row.platform&&row.platform!=='kick')return null;
- const slug=validSlug(row.slug)?row.slug:validSlug(row.id)&&!/^u\d+$/.test(row.id)&&!/^s[a-z0-9_-]+$/.test(row.id)?row.id:validSlug(row.id)&&bySlug.has(row.id)?row.id:null;
+ const slug=validSlug(row.slug)?row.slug:validSlug(row.id)&&bySlug.has(row.id)?row.id:null;
  if(!slug)return null;const v=bySlug.get(slug);if(!v)return null;
  // ID supplied by ranking observations, official API, or saved directory identity.
- const fields=[row.viewerBroadcasterId288,row.kickOfficialId,row.kickBroadcasterId,row.accountId,row.broadcasterId,row.channelId].filter(x=>x!==null&&x!==undefined&&x!=='');
+ const fields=[row.viewerBroadcasterId288,row.kickOfficialId,row.kickBroadcasterId,row.accountId,row.broadcasterId].filter(x=>x!==null&&x!==undefined&&x!=='');
  if(typeof row.id==='string'&&/^u[1-9]\d{0,14}$/.test(row.id))fields.push(row.id.slice(1));
  if(typeof row.creator==='string'&&/^u[1-9]\d{0,14}$/.test(row.creator))fields.push(row.creator.slice(1));
  if(row.slug&&numeric(row.id))fields.push(row.id);
  if(!fields.length||fields.some(x=>numeric(x)!==v.id))return null;
  // Conflicting explicit account slug or official avatar account is not accepted.
- if(validSlug(row.id)&&bySlug.has(row.id)&&row.id!==slug)return null;
+ if(typeof row.id==='string'&&validSlug(row.id)&&row.id!==slug&&row.id!=='u'+v.id&&row.id!=='s'+slug&&row.id!==v.id)return null;
  const image=row.profilePicture||row.avatar;if(typeof image==='string'){const m=/^https:\/\/files\.kick\.com\/images\/user\/([1-9]\d{0,14})\//.exec(image);if(m&&m[1]!==v.id)return null;}
  return v;
 }
