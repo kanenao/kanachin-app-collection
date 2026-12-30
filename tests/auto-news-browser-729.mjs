@@ -28,7 +28,7 @@ try{
    assert.match(await page.locator('#aiTopNews .paper-open').first().innerText(),/調理器具/);
    assert.match(await page.locator('#aiTopPaper .paper-open').first().innerText(),/調理器具/);
    const text=await list.first().innerText();
-   assert.match(text,/調理器具/);assert.doesNotMatch(text,/管理者確認済み|private message/);
+   assert.match(text,/調理器具/);assert.match(await page.locator('#editorialNote').innerText(),/公式サムネイル履歴あり.*画像AI観測.*公開コメント集計.*数値・番組名中心/);assert.doesNotMatch(text,/管理者確認済み|private message/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
   assert.deepEqual(errors,[]);await page.close();

@@ -3950,7 +3950,8 @@ export class RankingLiveHub extends DurableObject{
   if(internal.hostname==="internal"&&internal.pathname.startsWith("/auto-news/")&&request.method==="POST"){
    const op=internal.pathname.slice('/auto-news/'.length);
    if(!['begin','finish','reserveClip'].includes(op))return new Response(null,{status:404});
-   return Response.json(await wireStorage729(this.ctx.storage,op,await request.json()));
+   const payload=await request.json();const mediaOptIn=this.env.NEWSROOM_MEDIA_OPT_IN==='1';
+   return Response.json(await wireStorage729(this.ctx.storage,op,{...payload,mediaOptIn,...(op==='begin'?{commentSamples:this.editorialComment551?.read()||[]}:{})}));
   }
   if(internal.hostname==="internal"&&internal.pathname.startsWith("/desk-")){
    const action=internal.pathname.slice(6);
@@ -3959,7 +3960,7 @@ export class RankingLiveHub extends DurableObject{
    if(action.startsWith('report-'))return Response.json(await reportStore(this.ctx.storage,action.slice(7),payload));
    const result=await dispatchDesk(this.ctx.storage,action,payload);
    if(action==='read'){result.reports=await reportStore(this.ctx.storage,'read');result.commentEvidence551=this.editorialComment551?.read()||[];
-    try{result.autoNews729=await wireStorage729(this.ctx.storage,'read');}catch{}
+    try{result.autoNews729=await wireStorage729(this.ctx.storage,'read',{mediaOptIn:this.env.NEWSROOM_MEDIA_OPT_IN==='1'});}catch{}
    }
    return Response.json(result);
   }
