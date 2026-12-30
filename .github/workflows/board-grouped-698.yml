@@ -51,3 +51,6 @@ jobs:
       - name: Grouped signed board-only swap and rollback on actual core
         shell: bash
         run: node prototypes/board-modular/grouped-698/grouped-test.cjs operational-offline-base/live-ranking-server-v0.4.7 operational-board-offline-test.json exact-board-142-test.json exact-board-143-test.json grouped-board-698.cjs older-board-696.cjs
+      - name: Operational actual-core external gate with exact grouped child
+        shell: bash
+        run: node prototypes/board-modular/grouped-698/operational-gate-test.cjs operational-offline-base/live-ranking-server-v0.4.7 operational-board-offline-test.json exact-board-142-test.json exact-board-143-test.json grouped-board-698.cjs
