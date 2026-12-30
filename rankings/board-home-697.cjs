@@ -184,7 +184,7 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
     return {state:'ok'};
    }
    if(['remove-thread','restore-thread'].includes(p.action)){
-    const t=one('SELECT state,removed,created FROM board_threads WHERE id=?',p.id);if(!t)throw err(404,'対象がありません');
+    const t=one('SELECT state,removed,created,scheduled_delete_at FROM board_threads WHERE id=?',p.id);if(!t)throw err(404,'対象がありません');
     if(p.action==='remove-thread'){
      if(t.state!=='public'||t.removed)throw err(409,'公開済みスレッドのみ対象です');
      const schedule=p.confirm==='SCHEDULE DELETE #'+p.id;
@@ -194,6 +194,7 @@ function createBoard600({filename,clock=Date.now,allowScheduledDeletion=null}){
      run("UPDATE board_threads SET removed=1,state='hidden',scheduled_delete_at=NULL WHERE id=?",p.id);
      if(schedule){if(!Number.isSafeInteger(now)||now<DAY||!Number.isSafeInteger(now+DAY))throw err(503,'サーバー時刻を確認できません');run('UPDATE board_threads SET scheduled_delete_at=? WHERE id=?',now+DAY,p.id);return {state:'ok',scheduledDeletionAt:now+DAY};}
     }else{
+     if(t.scheduled_delete_at!=null&&t.scheduled_delete_at<=now&&scheduledReady())throw err(409,'24時間の復元期限を過ぎています');
      if(t.state!=='hidden'||!t.removed||!one("SELECT id FROM board_posts WHERE thread_id=? AND num=1 AND state IN ('public','deleted')",p.id))throw err(409,'復元できるスレッドではありません');
      run("UPDATE board_threads SET removed=0,state='public',scheduled_delete_at=NULL WHERE id=?",p.id);
     }return {state:'ok'};
