@@ -35,7 +35,8 @@ export function kickFrameNames720(data){
 }
 export function kickDirectoryNames720(data,p,id=null){
  if(p!=='kick'||!data||data.status!=='ok')return data;
- return {...data,...(Array.isArray(data.rows)&&data.platform==='kick'?{rows:data.rows.map(kickNameRow720)}:{}),...(data.profile?{profile:kickNameRow720({...data.profile,id:data.profile.id||id,platform:'kick'})}:{})};
+ const profile=data.profile?kickNameRow720({...data.profile,id:data.profile.id||id,platform:'kick'}):null;
+ return {...data,...(Array.isArray(data.rows)&&data.platform==='kick'?{rows:data.rows.map(kickNameRow720)}:{}),...(profile?.kickNameReference720?{profile}:{})};
 }
 export function exactKickAlias720(q){
  if(typeof q!=='string'||!q.trim())return null;
