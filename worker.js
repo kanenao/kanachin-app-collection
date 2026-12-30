@@ -3382,7 +3382,11 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/kick-gift-events")return kickGiftWebhook(request,env);
  if(url.pathname==='/rankings/kick-program-archive'){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});return new Response(request.method==='HEAD'?null:kickArchive496,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://web.kick.com; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});}
  if(url.pathname==='/api/kick-program-archive'){if(request.method!=='GET')return json({status:'error'},405);const page=Number(url.searchParams.get('page')||0),q=url.searchParams.get('q')||'';if(!Number.isSafeInteger(page)||page<0||page>2000||q.length>80)return json({status:'error'},400);try{const params=new URLSearchParams({page:String(page),q}),d=JSON.parse(await fetchBounded(HOME_RANKING_ORIGIN+'/api/kick-program-archive?'+params,{headers:{accept:'application/json'}},131072));if(d?.status!=='ok'||!Array.isArray(d.records)||d.records.length>60||!Number.isSafeInteger(d.total))throw Error();return json(d,200,'no-store');}catch{return json({status:'unavailable',records:[]},503,'no-store');}}
- if(url.pathname==='/api/watch-creator-live')return watchCreatorLive741(request,{read:fetchBounded,cache:caches.default,json});
+ if(url.pathname==='/api/watch-creator-live')return watchCreatorLive741(request,{read:fetchBounded,cache:caches.default,json,recent:async origin=>{
+  const pages=[];for(let i=0;i<12;i+=3){const batch=await Promise.all([i,i+1,i+2].map(async page=>{try{const r=await caches.default.match(new Request(origin+'/__cache/nico-epg-564/live/'+page));return r?await r.json():null;}catch{return null;}}));pages.push(...batch.filter(Boolean));}
+  if(!pages.some(d=>d.page===0&&Date.now()-d.checkedAt<90000)){try{pages.push(await(await nicoEpg408(new Request(origin+'/api/nico-epg?kind=live&page=0'),{read:fetchBounded,cache:caches.default,json})).json());}catch{}}
+  return pages;
+ }});
  if(url.pathname==='/api/nico-epg')return nicoEpg408(request,{read:fetchBounded,cache:caches.default,json});
  if(url.pathname==='/api/viewer-embed-status')return viewerEmbed355(request,{
   cache:caches.default,lookup:id=>publicViewerNicoSession357(id,url.origin),

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {watchCreatorTarget741 as target,watchCreatorHref741 as href,nicoCreatorLive741 as nico,kickCreatorLive741 as kick,watchCreatorLive741 as api} from '../rankings/watch-creator-741.mjs';
+import {watchCreatorTarget741 as target,watchCreatorHref741 as href,nicoCreatorLive741 as nico,nicoCreatorRecent742 as recent,kickCreatorLive741 as kick,watchCreatorLive741 as api} from '../rankings/watch-creator-741.mjs';
 const now=Date.now(),start=now-60000,end=now+3600000;
 assert.deepEqual(target('/KANACHINTV/creator/nico/u123'),{p:'nico',id:'u123'});
 assert.deepEqual(target('/KANACHINTV/creator/nico/c123'),{p:'nico',id:'c123'});
@@ -19,3 +19,12 @@ const req=new Request('https://fixture.test/api/watch-creator-live?platform=nico
 assert.equal((await api(new Request(req.url+'&id=u456'),io,now)).status,400);
 assert.equal((await api(new Request(req.url,{method:'POST'}),io,now)).status,400);
 console.log('PASS creator URLs, exact provider, public live/offline/unknown, cache, identity and schedule');
+
+const listing={status:'ok',source:'ニコニコ公式 新着放送',checkedAt:now,rows:[{id:'lv123456',kind:'user',channel:'123',status:'live',name:'Fixture',title:'試験',start,end},{id:'lv123457',kind:'user',channel:'999',status:'live',start}]};
+assert.equal(recent([listing],'u123',now).rows.length,1);
+assert.equal(recent([listing],'u123',now,['lv123456']),null);
+assert.equal(recent([{...listing,checkedAt:now-91000}],'u123',now),null);
+assert.equal(recent([listing],'c123',now),null);
+const fallback=await(await api(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>{throw Error('history unavailable')},recent:async()=>[listing]},now)).json();assert.equal(fallback.status,'live');assert.equal(fallback.rows[0].id,'lv123456');
+const endedFallback=await(await api(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>JSON.stringify(doc([row('lv123456','123','ENDED')])),recent:async()=>[listing]},now)).json();assert.equal(endedFallback.status,'not-found');assert.equal(endedFallback.ended,undefined);
+console.log('PASS bounded fresh official listing fallback, exact provider, ended exclusion, no false offline');
