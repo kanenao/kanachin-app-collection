@@ -9,8 +9,9 @@ class Clock extends Date{static now(){return now}}
 const ctx=vm.createContext({Date:Clock,Request,Response,URL,TextDecoder,AbortSignal,HOME_RANKING_ORIGIN:'https://example.net',caches:{default:{match:async()=>cached?.clone(),put:async(k,r)=>{cached=r.clone()}}},fetch:async()=>{calls++;return online?new Response(JSON.stringify(health()),{headers:{'content-type':'application/json'}}):new Response(null,{status:503})},json:(v,s=200,c='no-store')=>new Response(JSON.stringify(v),{status:s,headers:{'cache-control':c}})});
 const [status,page,summary]=vm.runInContext(worker.slice(start,end)+'\n[homeRankingStatus,rankingHealthPage234,rankingHealthSummary234]',ctx);
 (async()=>{
+ const {publicHomeHealth680}=await import('../rankings/home-status-public-680.mjs');ctx.publicHomeHealth680=d=>publicHomeHealth680(d,now);
  const req=new Request('https://example.com/api/home-ranking-status');
- const pub=await status(req);assert.deepEqual(Object.keys(pub).sort(),['checkedAt','rankingReady','status']);assert.equal(pub.rankingReady,true);
+ const pub=await status(req);assert.deepEqual(Object.keys(pub).sort(),['checkedAt','publicHealth680','rankingReady','status']);assert.equal(pub.rankingReady,true);assert.equal(pub.publicHealth680.nico.state,'healthy');
  const admin=await status(req,true);assert.equal(calls,1);assert.equal(admin.diagnostics.nico.comments,0);assert.equal(admin.diagnostics.nico.advertising,null);assert.equal(admin.diagnostics.kick.received,30);assert.equal(admin.diagnostics.snapshotAge,5);
  assert.ok(!JSON.stringify(admin).includes('DO_NOT_EXPOSE'));assert.ok(!JSON.stringify(admin).includes('officialCampaigns142'));assert.match(page(admin),/0 \/ 100/);assert.match(page(admin),/未取得 \/ 100/);assert.match(page(admin),/30 \/ 50/);
  assert.ok(!page({...admin,diagnostics:{version:'<script>alert(1)</script>'}}).includes('<script>'));

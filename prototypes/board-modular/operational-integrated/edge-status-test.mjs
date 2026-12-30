@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {publicUpdateStatus,readDraftUpdateStatus,displayUpdateStatus} from './edge-status.mjs';
+const now=Date.now(),source={schema:1,state:'ready',checkedAt:now,core:{state:'running',activeVersion:'1.4.3',pid:1234,path:'SECRET'},board:{state:'ready',externalOpen:true,activeSequence:2,secret:'SECRET'}};
+const expected={state:'ready',checkedAt:now,core:{state:'running',version:'1.4.3'},board:{state:'ready'}};
+assert.deepEqual(publicUpdateStatus(source,now),expected);assert.equal(publicUpdateStatus({...source,checkedAt:now-120001},now).state,'unknown');
+assert.equal(publicUpdateStatus({...source,board:{state:'ready',externalOpen:false}},now).board.state,'starting');
+assert.equal(publicUpdateStatus({...source,board:{state:'updating'},core:{state:'running',activeVersion:'1.4.3'}},now).board.state,'updating');
+assert.equal(publicUpdateStatus({...source,core:{state:'<script>',activeVersion:'SECRET'}},now).core.version,null);
+let n=0;const fetcher=async(url,opt)=>{n++;assert.equal(url,'https://kane-nao.tail7d733c.ts.net/api/update-service-status');assert.equal(opt.redirect,'error');return new Response(JSON.stringify(source),{headers:{'content-type':'application/json'}})};
+assert.equal((await readDraftUpdateStatus({enabled:false,fetcher,now})).state,'unknown');assert.equal(n,0);
+assert.deepEqual(await readDraftUpdateStatus({enabled:true,fetcher,now}),expected);assert.equal(n,1);
+assert.equal((await readDraftUpdateStatus({enabled:true,now,fetcher:async()=>new Response('x'.repeat(4097),{headers:{'content-type':'application/json'}})})).state,'unknown');
+assert.equal((await readDraftUpdateStatus({enabled:true,now,fetcher:async()=>new Response('',{status:404})})).state,'unknown');
+assert.equal((await readDraftUpdateStatus({enabled:true,now,fetcher:async()=>{throw Error('SECRET')}})).state,'unknown');
+assert.deepEqual(displayUpdateStatus(expected),{core:'ランキング本体：稼働中 v1.4.3',board:'掲示板：稼働中'});
+console.log('Draft fixed-origin edge status whitelist: inactive default, size bound, stale, separate state, no secret');

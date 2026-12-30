@@ -1,0 +1,44 @@
+name: Offline signed core-only activation proof
+on:
+  pull_request:
+    paths:
+      - 'prototypes/board-modular/activation/**'
+      - '.github/workflows/core-activation-693.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify immutable inputs and extract disposable updater
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/2c9b68ca8ab6a988a837205ca37d833e6460c722/live-ranking-updates/v1.4.3.json -o exact-board-143-test.json
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/main/live-ranking-updates/v1.4.2.json -o exact-board-142-test.json
+          python - <<'PY'
+          import base64,hashlib,pathlib,zipfile,io
+          assert hashlib.sha256(pathlib.Path("exact-board-143-test.json").read_bytes()).hexdigest()=="79088f9b1772ca024fb361a161a07ed223d8907aad756e89fe852f1281f761d7"
+          assert hashlib.sha256(pathlib.Path("exact-board-142-test.json").read_bytes()).hexdigest()=="c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b"
+          base=base64.b64decode(pathlib.Path("live-ranking-updates/validation/v0.4.7.zip.b64").read_bytes())
+          assert hashlib.sha256(base).hexdigest()=="9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085"
+          zipfile.ZipFile(io.BytesIO(base)).extractall("core-activation-offline-base")
+          PY
+      - name: Exact derived candidate original updater validation
+        shell: bash
+        run: |
+          node prototypes/board-modular/staged/build-stage.cjs exact-board-143-test.json derived-board-offline-test.json
+          node prototypes/board-modular/staged/validate-stage.cjs core-activation-offline-base/live-ranking-server-v0.4.7 derived-board-offline-test.json
+      - name: Test actual board-only and core-only update, failure, interruption and durable rollback
+        shell: bash
+        run: |
+          node prototypes/board-modular/activation/core-activation-test.cjs core-activation-offline-base/live-ranking-server-v0.4.7 derived-board-offline-test.json exact-board-142-test.json exact-board-143-test.json
