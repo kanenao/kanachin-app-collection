@@ -1,17 +1,22 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict'),http=require('node:http'),{spawn}=require('node:child_process');
 const b=require('../bootstrap/bootstrap.cjs'),{canonical,install,recover,names}=require('./installer.cjs'),{canonical:feedCanonical,INTERVAL,BASE}=require('../feeds/signed-feeds.cjs');
+const {POLICY}=require('../compatibility/contract.cjs');
 process.env.RANKING_OFFLINE_TEST='1';
 const base=path.resolve(process.argv[2]),gated=fs.readFileSync(process.argv[3]),old=fs.readFileSync(process.argv[4]),source=fs.readFileSync(process.argv[5]);
 const pair=crypto.generateKeyPairSync('ed25519'),corePair=crypto.generateKeyPairSync('ed25519'),boardPair=crypto.generateKeyPairSync('ed25519'),key=pair.publicKey.export({type:'spki',format:'pem'});
 const items={oldBundle:old,gatedBundle:gated,launcher:fs.readFileSync(path.join(__dirname,'launcher.cjs')),coordinator:fs.readFileSync(path.join(__dirname,'../activation/core-activation.cjs')),feeds:fs.readFileSync(path.join(__dirname,'../feeds/signed-feeds.cjs')),guard:fs.readFileSync(path.join(__dirname,'../staged/supervisor-guard.cjs')),coreKey:Buffer.from(corePair.publicKey.export({type:'spki',format:'pem'})),boardKey:Buffer.from(boardPair.publicKey.export({type:'spki',format:'pem'}))};
 for(const [k,f] of Object.entries({runtimeConfig:'runtime-config.cjs',runtimeController:'runtime-controller.cjs',status:'service-status.cjs'}))items[k]=fs.readFileSync(path.join(__dirname,'../operational',f));
-items.feedConfig=Buffer.from(JSON.stringify({schema:1,origin:BASE,intervalMs:INTERVAL,boardKeySha:b.sha(items.boardKey),coreKeySha:b.sha(items.coreKey)}));
-const manifest={schema:1,sequence:1,oldSupervisor:b.sha(fs.readFileSync(path.join(base,'supervisor.cjs'))),oldUpdater:b.sha(fs.readFileSync(path.join(base,'updater.cjs'))),oldLauncher:b.sha(fs.readFileSync(path.join(base,'start.cmd'))),...Object.fromEntries(Object.entries(items).map(([k,v])=>[k,b.sha(v)]))};manifest.signature=crypto.sign(null,canonical(manifest),pair.privateKey).toString('base64');
+items.compatibility=fs.readFileSync(path.join(__dirname,'../compatibility/contract.cjs'));
+items.feedConfig=Buffer.from(JSON.stringify({schema:1,origin:BASE,intervalMs:INTERVAL,coreCheckMs:POLICY.checkMs,coreFirstDelayMs:POLICY.firstDelayMs,coreCooldownMs:POLICY.failedVersionCooldownMs,boardKeySha:b.sha(items.boardKey),coreKeySha:b.sha(items.coreKey)}));
+const manifest={schema:1,sequence:1,updaterAbi:'sync4',legacyActive:'1.4.2',...POLICY,oldSupervisor:b.sha(fs.readFileSync(path.join(base,'supervisor.cjs'))),oldUpdater:b.sha(fs.readFileSync(path.join(base,'updater.cjs'))),oldLauncher:b.sha(fs.readFileSync(path.join(base,'start.cmd'))),...Object.fromEntries(Object.entries(items).map(([k,v])=>[k,b.sha(v)]))};manifest.signature=crypto.sign(null,canonical(manifest),pair.privateKey).toString('base64');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'integrated-companion-proof-')),sleep=ms=>new Promise(r=>setTimeout(r,ms));let child;
 async function port(){const s=http.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p}
 async function fixture(name){
  const root=path.join(tmp,name);fs.cpSync(base,root,{recursive:true,force:false,errorOnExist:true});const token=crypto.randomBytes(16).toString('hex'),confirm='INSTALL INTEGRATED OFFLINE '+token;fs.writeFileSync(path.join(root,'offline-bootstrap-fixture.json'),JSON.stringify({schema:1,token}));
+ // Fixture explicitly models an already-selected exact legacy installation.
+ const u=require(path.join(root,'updater.cjs')),files=u.unpack(old,{schema:1,channel:'stable',version:'1.4.2',bundle:'v1.4.2.json',sha256:manifest.oldBundle});
+ const legacy=u.codeDir(root,'1.4.2');fs.mkdirSync(legacy,{recursive:true});for(const [n,v] of Object.entries(files))fs.writeFileSync(path.join(legacy,n),v);u.activate(root,'1.4.2');
  const env={PATH:process.env.PATH||'',SystemRoot:process.env.SystemRoot||'',TEMP:process.env.TEMP||os.tmpdir(),TMP:process.env.TMP||os.tmpdir(),RANKING_PORT:String(await port()),RANKING_OFFLINE_TEST:'1',RANKING_AUTO_UPDATE:'1',RANKING_BOARD_ENABLED:'1',BOARD_HOME_LINK_SECRET:crypto.randomBytes(32).toString('hex')};
  if(process.platform==='win32')for(const k of ['ComSpec','WINDIR','USERPROFILE','LOCALAPPDATA','APPDATA','HOMEDRIVE','HOMEPATH','PATHEXT','ProgramFiles','ProgramFiles(x86)'])if(process.env[k])env[k]=process.env[k];
  return {root,confirm,env,manifest,items,key};
@@ -44,6 +49,7 @@ async function expectSequence(f,n){const end=Date.now()+12000;while(Date.now()<e
 async function health(f,version){const r=await fetch('http://127.0.0.1:'+f.env.RANKING_PORT+'/health?summary=1',{headers:{connection:'close'},signal:AbortSignal.timeout(10000)});assert.equal(r.status,200);assert.equal((await r.json()).mode,'hybrid-v'+version)}
 (async()=>{
  try{
+  const wrong=await fixture('wrong-active'),wu=require(path.join(wrong.root,'updater.cjs'));wu.activate(wrong.root,wu.BASE_VERSION);const wrongPointer=fs.readFileSync(path.join(wrong.root,'.updates','active.json'));await assert.rejects(install(wrong),/legacy active does not match/);assert.deepEqual(fs.readFileSync(path.join(wrong.root,'.updates','active.json')),wrongPointer);assert.equal(wu.readState(wrong.root),wu.BASE_VERSION);assert.equal(b.sha(fs.readFileSync(path.join(wrong.root,'supervisor.cjs'))),manifest.oldSupervisor);
   const bad=await fixture('failed');await assert.rejects(install({...bad,manifest:{...manifest,signature:'A'.repeat(86)+'=='}}));assert.equal(b.sha(fs.readFileSync(path.join(bad.root,'supervisor.cjs'))),manifest.oldSupervisor);
   const rollback=await install({...bad,failTrial:true});assert.equal(rollback.updated,false);assert.equal(rollback.version,'1.4.2');assert.equal(rollback.boardEnabled,true);assert.equal(b.sha(fs.readFileSync(path.join(bad.root,'supervisor.cjs'))),manifest.oldSupervisor);
   console.log('Integrated initial trial fault -> actual guarded legacy 1.4.2, original launcher not replaced');
@@ -55,15 +61,15 @@ async function health(f,version){const r=await fetch('http://127.0.0.1:'+f.env.R
   publish(good,'board',boardPackage());child=launch(good);const ready=await msg(child,'ready');assert.equal(ready.version,'1.4.3');assert.ok(ready.boardEnabled);await expectSequence(good,2);await health(good,'1.4.3');
   const actor='a'.repeat(64),bucket='b'.repeat(64);await call(good,'new',{actor,bucket,category:'talk',title:'Integrated fixture',body:'Preserved'});const queue=await call(good,'admin',{admin:true,action:'queue'}),post=queue.pending.find(x=>x.body==='Preserved');await call(good,'admin',{admin:true,action:'approve',id:post.id});
   // Prove real-clock interval without advancing a clock or changing the feed policy.
-  const before=Date.now(),probe=msg(child,'fixture-cycle');child.send({kind:'fixture-cycle-now'});const checked=await probe;assert.equal(checked.corePid,ready.corePid);assert.ok(checked.next.board>=before+INTERVAL-60000);
+  const before=Date.now(),probe=msg(child,'fixture-cycle');child.send({kind:'fixture-cycle-now'});const checked=await probe;assert.equal(checked.corePid,ready.corePid);assert.ok(checked.next.board>=before+INTERVAL-60000);assert.ok(checked.next.core>=before&&checked.next.core<=before+POLICY.checkMs);
   const status=()=>fetch('http://127.0.0.1:'+good.env.RANKING_PORT+'/api/update-service-status').then(r=>r.json());
   assert.equal((await status()).core.activeVersion,'1.4.3');
   // New fixture process opens a fresh real-time feed cycle: no fake clock or production network.
-  await stop(child);child=null;publish(good,'core',corePackage());child=launch(good);const coreReady=await msg(child,'ready');assert.equal(coreReady.version,'1.4.3');
+  await stop(child);child=null;const activePointer=fs.readFileSync(path.join(good.root,'.updates','active.json'));publish(good,'core',corePackage());child=launch(good);const coreReady=await msg(child,'ready');assert.equal(coreReady.version,'1.4.3');
   const end=Date.now()+90000;let last;while(Date.now()<end){try{last=await status();if(last.core.activeVersion==='1.4.4'&&last.core.state==='running')break}catch{}await sleep(100)}
   assert.equal(last?.core?.activeVersion,'1.4.4');assert.equal(last.core.state,'running');await health(good,'1.4.4');await expectSequence(good,2);
   const cyclePromise=msg(child,'fixture-cycle',30000);child.send({kind:'fixture-cycle-now'});const cycle=await cyclePromise;assert.notEqual(cycle.corePid,coreReady.corePid);assert.equal(cycle.active,'1.4.4');assert.equal(last.board.activeSequence,2);assert.equal(last.board.externalOpen,true);
-  assert.equal((await call(good,'thread',{id:post.thread_id,actor,bucket})).posts[0].body,'Preserved');assert.equal(require(path.join(good.root,'updater.cjs')).readState(good.root),'1.4.2');
+  assert.equal((await call(good,'thread',{id:post.thread_id,actor,bucket})).posts[0].body,'Preserved');assert.equal(require(path.join(good.root,'updater.cjs')).readState(good.root),'1.4.2');assert.deepEqual(fs.readFileSync(path.join(good.root,'.updates','active.json')),activePointer);
   console.log('Signed no-argument integrated companion: board-only update then core-only feed activation, post and legacy pointer preserved');
   await stop(child);child=launch(good,{...good.env,RANKING_AUTO_UPDATE:'0'});const again=await msg(child,'ready');assert.equal(again.version,'1.4.4');await health(good,'1.4.4');await expectSequence(good,2);
   const disabled=msg(child,'fixture-cycle');child.send({kind:'fixture-cycle-now'});assert.equal((await disabled).result.state,'disabled');await stop(child);child=null;
