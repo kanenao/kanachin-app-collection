@@ -43,3 +43,8 @@ export function exactKickAlias720(q){
  const norm=x=>x.normalize('NFKC').trim().toLowerCase(),matches=KICK_NAMES720.filter(x=>norm(x.name)===norm(q));
  return matches.length===1?matches[0]:null;
 }
+
+export function kickGiftNames720(d,news){
+ const key=news?'events':'rows';if(!Array.isArray(d?.[key]))return d;
+ return {...d,[key]:d[key].map(r=>{const named=kickNameRow720({id:r.slug,viewerBroadcasterId288:news?r.channelId:r.id,name:r.slug});return named.kickNameReference720?{...r,name:named.name,kickNameReference720:named.kickNameReference720}:r;})};
+}
