@@ -3596,7 +3596,7 @@ function siteWatchMeta355(r,p,now){
  const elapsed=verified&&started?durationText272(Math.floor((now-start)/1000)):'未確認';rightText354(v.timing,'開始 '+(started?dt(start):'未取得')+' ／ 経過 '+elapsed+' ／ 終了予定 '+(Number.isFinite(end)&&end>start&&end>now?dt(end):'未取得'));if(typeof standaloneWatch721!=='undefined'&&standaloneWatch721)watchViewerDecor748(r,p,now,verified);
 }
 function siteWatchStart347(){
- const s=siteWatchState347,v=siteWatch347;if(!s||!v)return;siteWatchClosePlayer611();
+ const s=siteWatchState347,v=siteWatch347;if(!s||!v)return;const firstRecent808=watchChatInitial802&&watchChatInitial802.key===watchChatSession353&&performance.now()-watchChatInitial802.observed<watchChatInitial802.interval?watchChatInitial802:null;siteWatchClosePlayer611();if(firstRecent808)watchChatInitial802=firstRecent808;
  if((s.p==='nico'&&s.id==='lv351700250')||/歌枠|歌ってみた|カラオケ|歌唱|音楽|楽曲|演奏|music concert|singing|karaoke/i.test(s.title||'')){siteWatchActive357=true;siteWatchOfficialFallback451(s,null,'公式視聴ページへの案内・コメント取得中','歌唱・音楽を含む番組は公式視聴ページを開いてください。');watchChatFrame353();return;}
  // Load only in response to the user's click. The embedded provider controls playback.
  const iframe=el('iframe');iframe.id='siteWatchFrame347';iframe.title=(s.p==='nico'?'ニコニコ生放送':'Kick')+' 公式プレイヤー';iframe.setAttribute('allow',s.p==='kick'||typeof fixedCreator741!=='undefined'&&fixedCreator741&&typeof watchCreatorAutoPlayback743!=='undefined'&&watchCreatorAutoPlayback743?'autoplay; fullscreen; picture-in-picture':'fullscreen; picture-in-picture');iframe.setAttribute('allowfullscreen','');iframe.referrerPolicy='strict-origin-when-cross-origin';siteWatchFrame347=iframe;siteWatchActive357=true;
