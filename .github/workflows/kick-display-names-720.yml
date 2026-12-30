@@ -4,6 +4,9 @@ on:
     paths:
       - 'rankings/kick-display-names-720.mjs'
       - 'tests/kick-display-names*-720.mjs'
+      - 'tests/kick-live-names-browser-750.mjs'
+      - 'rankings/viewer-meta-748.mjs'
+      - 'rankings/watch-creator-741.mjs'
       - '.github/workflows/kick-display-names-720.yml'
   workflow_dispatch:
 permissions:
@@ -20,3 +23,4 @@ jobs:
       - run: node tests/kick-display-names-720.mjs
       - run: npm install --no-audit --no-fund --no-save playwright@1.56.1 && npx playwright install chromium --with-deps
       - run: node tests/kick-display-names-browser-720.mjs
+      - run: node --check worker.js && node tests/kick-live-names-browser-750.mjs

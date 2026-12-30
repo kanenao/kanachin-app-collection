@@ -3257,7 +3257,7 @@ async function emergencyOfficialFrame316(request,env,p){
 async function emergencyOfficialRanking316(request,env){
  const service=new URL(request.url).searchParams.get('service');
  const kinds=service===''||service===null?['nico','kick']:['nico','kick'].filter(p=>p===service);
- const result={};await Promise.all(kinds.map(async p=>{const f=await emergencyOfficialFrame316(request,env,p);if(f)result[p]=f;}));
+ const result={};await Promise.all(kinds.map(async p=>{const f=await emergencyOfficialFrame316(request,env,p);if(f)result[p]=p==='kick'?kickRankingNames720(f):f;}));
  return json(result,200,'no-store');
 }
 function creatorGiftHub302(ctx){const ns=ctx.exports.RankingLiveHub;return ns.get(ns.idFromName('creator-gifts-302-nico'));}
