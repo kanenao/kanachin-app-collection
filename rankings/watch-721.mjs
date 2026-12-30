@@ -94,7 +94,7 @@ function watchStandaloneBar739(left,stage,full,stop,start){
 }
 function watchStandaloneClock739(){
  const b=watchBar739,s=siteWatchState347;if(!b)return;
- if(fixedCreator741&&!s&&siteWatch347?.panel.dataset.waiting756==='true'){const off=creatorUi741?.stage.dataset.state==='offline';rightText354(b.state,off?'○ 放送休止中':'○ 確認中');b.state.dataset.live739='false';rightText354(b.time,'--:--:-- / --:--:--');rightText354(b.hint,off?'放送休止中・再生時間なし':'放送時間：公式情報の確認待ち');b.track.hidden=true;b.progress.style.width='0%';b.track.removeAttribute('aria-valuenow');rightText354(b.flow,'コメント停止中');b.flow.disabled=true;b.flow.setAttribute('aria-pressed','false');b.toggle.disabled=true;rightText354(b.toggle,'▶ 視聴');b.screen.disabled=!siteWatch347.stage.requestFullscreen;return;}
+ if(fixedCreator741&&!s&&siteWatch347?.panel.dataset.waiting756==='true'){const off=creatorUi741?.stage.dataset.state==='offline';rightText354(b.state,off?'○ 放送休止中':'○ 確認中');b.state.dataset.live739='false';rightText354(b.time,'--:--:-- / --:--:--');rightText354(b.hint,off?'放送休止中・再生時間なし':'放送時間：公式情報の確認待ち');b.track.hidden=true;b.progress.style.width='0%';b.track.removeAttribute('aria-valuenow');rightText354(b.flow,'流し表示停止中');b.flow.disabled=true;b.flow.setAttribute('aria-pressed','false');b.toggle.disabled=true;rightText354(b.toggle,'▶ 視聴');b.screen.disabled=!siteWatch347.stage.requestFullscreen;return;}
  const now=Date.now(),mono=performance.now(),f=s&&frames[s.p],r=s&&(f?.entries||[]).find(x=>x.id===s.id),toTime=x=>typeof x==='number'?x:Date.parse(x||'');
  const frameOk=!!(s&&r&&validFrame(f,now)&&!staleFrame(f,now)&&!r.held&&!r.stale&&r.live!==false),p=s?.clock739,age=p?mono-p.observed:Infinity,proofOk=!!(p&&age>=0&&age<=120000),frameStart=toTime(r?.startedAt);
  const start=proofOk?p.start:frameOk?frameStart:NaN,clock=proofOk?p.serverNow+age:now,confirmed=!!(s&&!s.clockUnavailable739&&Number.isSafeInteger(start)&&start>0&&start<=clock&&(proofOk||frameOk));
@@ -218,7 +218,7 @@ function watchStandalonePause721(){for(const x of watchStandalonePending721.valu
 function creatorSelect741(row,p){
  const key=row.id+'|'+row.startedAt;if(creatorKey741===key&&siteWatchState347){siteWatchRefresh347(Date.now());return;}
  if(siteWatchState347)siteWatchClose347();creatorRestore756();creatorKey741=key;creatorClosed741='';
- siteWatchOpen347(row,p,true);const v=siteWatch347;v.panel.before(creatorUi741.box);v.directory.hidden=true;v.address.closest('form').hidden=true;v.status.textContent='固定URLのまま番組情報を更新します。';if(watchCreatorAutoPlayback743&&!document.hidden)siteWatchStart347();else v.status.textContent='公式の視聴ボタンから開始できます。固定URLのまま番組情報を更新します。';
+ siteWatchOpen347(row,p,true);watchChatRoom353=creatorLocalRoom758();watchChatRender353();const v=siteWatch347;v.panel.before(creatorUi741.box);v.directory.hidden=true;v.address.closest('form').hidden=true;v.status.textContent='固定URLのまま番組情報を更新します。';if(watchCreatorAutoPlayback743&&!document.hidden)siteWatchStart347();else v.status.textContent='公式の視聴ボタンから開始できます。固定URLのまま番組情報を更新します。';
 }
 function creatorRow741(row,target){
  if(!row||row.live!==true||!validId(target.p,row.id)||typeof row.name!=='string'||typeof row.title!=='string'||!Number.isFinite(Date.parse(row.startedAt))||Date.parse(row.startedAt)>Date.now()+30000)return false;
@@ -227,7 +227,29 @@ function creatorRow741(row,target){
 }
 // Keep the same genuine shared player shell in every fixed-page state. No
 // programme identifier, media element or comment subscription is invented.
-function creatorRestore756(){const v=siteWatch347,b=watchBar739;if(!v||v.panel.dataset.waiting756!=='true')return;delete v.panel.dataset.waiting756;for(const [control,disabled] of v.waitingControls756||[])control.disabled=disabled;v.waitingControls756=null;b.full.onclick=b.fullHandler;watchChat353?.source.removeAttribute('aria-disabled');v.official.textContent='公式サイトで見る ↗';delete v.avatar.dataset.key;if(document.fullscreenElement===v.stage)void document.exitFullscreen?.().catch(()=>{});}
+// Fixed creator local comments are a separate, bounded, tab-memory room.
+// No programme ID is invented and no request is sent to either provider.
+function creatorLocalRoom758(){return fixedCreator741?'fixed-creator|'+fixedCreator741.p+'|'+fixedCreator741.id:'';}
+function creatorLocalPaint758(){watchChatRender353();if(siteWatch347?.panel.dataset.waiting756==='true')rightText354(siteWatch347.obtainedValue,'未取得');}
+function creatorLocalWaiting758(){
+ const c=watchChat353,v=siteWatch347,room=creatorLocalRoom758();if(!c||!v||!room)return;
+ watchChatRoom353=room;
+ if(!c.waiting758){
+  const clear=c.box.querySelector('.watch-post-options355 button');c.waiting758={submit:c.form.onsubmit,mode:c.mode.onchange,clear,clearHandler:clear?.onclick,options:[...c.mode.options].map(o=>[o,o.disabled])};
+  for(const option of c.mode.options)option.disabled=option.value!=='own';
+  c.mode.disabled=false;const own=c.tabs.querySelector('[data-chat-mode355=own]');if(own)own.disabled=false;
+  c.mode.onchange=()=>{c.mode.value='own';c.waiting758.mode?.();creatorLocalPaint758();rightText354(c.status,'KANACHINTV独自コメント：このタブ内のみ／配信元の取得停止');};
+  c.mode.value='own';c.mode.onchange();
+  for(const x of [c.name,c.input,c.submit,c.auto,clear])if(x)x.disabled=false;
+  if(clear)clear.onclick=()=>{watchChatRooms353.delete(room);creatorLocalPaint758();};
+  c.form.onsubmit=e=>{e.preventDefault();if(v.panel.hidden||v.panel.dataset.waiting756!=='true'||siteWatchState347||creatorLocalRoom758()!==room||watchChatRoom353!==room||c.mode.value!=='own')return;
+   const body=c.input.value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,80);if(!body)return;
+   const nick=c.name.value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,32)||'名無し',rows=watchChatRooms353.get(room)||[];rows.push({at:Date.now(),body,type:'own',nick});watchChatRooms353.delete(room);watchChatRooms353.set(room,rows.slice(-50));while(watchChatRooms353.size>20)watchChatRooms353.delete(watchChatRooms353.keys().next().value);c.input.value='';rightText354(c.count,'0 / 80');creatorLocalPaint758();};
+ }
+ rightText354(c.status,'KANACHINTV独自コメント：このタブ内のみ／配信元の取得停止');rightText354(c.flowStatus,'流し表示：放送中のみ');creatorLocalPaint758();
+}
+function creatorLocalRestore758(){const c=watchChat353,w=c?.waiting758;if(!w)return;c.form.onsubmit=w.submit;c.mode.onchange=w.mode;if(w.clear)w.clear.onclick=w.clearHandler;for(const [option,disabled] of w.options)option.disabled=disabled;c.waiting758=null;}
+function creatorRestore756(){const v=siteWatch347,b=watchBar739;if(!v||v.panel.dataset.waiting756!=='true')return;delete v.panel.dataset.waiting756;for(const [control,disabled] of v.waitingControls756||[])control.disabled=disabled;v.waitingControls756=null;creatorLocalRestore758();b.full.onclick=b.fullHandler;watchChat353?.source.removeAttribute('aria-disabled');v.official.textContent='公式サイトで見る ↗';delete v.avatar.dataset.key;if(document.fullscreenElement===v.stage)void document.exitFullscreen?.().catch(()=>{});}
 function creatorStage754(u,state,message){
  const v=siteWatchPanel347(),b=watchBar739;if(!v||!b)return;
  u.stage.dataset.state=state;u.stage.setAttribute('aria-label',message);rightText354(u.stageLabel,message);
@@ -242,8 +264,8 @@ function creatorStage754(u,state,message){
  v.start.disabled=true;v.start.textContent='公式プレイヤーを開く';v.officialPop.hidden=fixedCreator741.p!=='nico';v.pop.hidden=true;v.dedicated.hidden=true;v.official.href=u.name.href;v.official.textContent='公式プロフィール ↗';v.official.hidden=false;v.historyLink.hidden=true;
  v.owner.textContent=u.name.textContent.replace(/ の専用視聴ページ$/,'');v.owner.href=u.name.href;v.owner.target='_blank';v.owner.rel='noopener noreferrer';v.avatar.href=u.name.href;v.avatar.target='_blank';v.avatar.rel='noopener noreferrer';const avatarKey='fixed-waiting:'+String(u.avatar.dataset.src||'');if(v.avatar.dataset.key!==avatarKey){v.avatar.dataset.key=avatarKey;v.avatar.replaceChildren(...[...u.avatar.childNodes].map(n=>n.cloneNode(true)));}
  favoriteSet748(v.favorite748,u.favorite.dataset.key748?{key:u.favorite.dataset.key748,kickId:u.favorite.dataset.uid748}:null,u.favorite.dataset.name748||v.owner.textContent);
- rightText354(v.title,u.stageLabel.textContent);rightText354(v.status,u.stageLabel.textContent);rightText354(v.primaryValue,'未取得');rightText354(v.commentValue,'未取得');rightText354(v.obtainedValue,'未取得');rightText354(v.timing,'開始：未取得 ／ 経過：未取得');rightText354(v.controlStatus,'番組が確認できるまで視聴・コメントの操作は利用できません。');rightText354(v.note,'映像・音声はありません。');
- if(watchChat353){watchChat353.source.removeAttribute('href');watchChat353.source.setAttribute('aria-disabled','true');rightText354(watchChat353.status,'配信元コメント：放送確認待ち・取得停止');}
+ rightText354(v.title,u.stageLabel.textContent);rightText354(v.status,u.stageLabel.textContent);rightText354(v.primaryValue,'未取得');rightText354(v.commentValue,'未取得');rightText354(v.obtainedValue,'未取得');rightText354(v.timing,'開始：未取得 ／ 経過：未取得');rightText354(v.controlStatus,'公式視聴・配信元コメントは放送確認待ちです。KANACHINTV独自コメントは利用できます。');rightText354(v.note,'映像・音声はありません。');
+ if(watchChat353){watchChat353.source.removeAttribute('href');watchChat353.source.setAttribute('aria-disabled','true');creatorLocalWaiting758();}
  if(u.stage.parentElement!==v.stage)v.stage.replaceChildren(u.stage);u.stage.hidden=false;watchStandaloneClock739();
 }
 async function creatorRefresh741(){
