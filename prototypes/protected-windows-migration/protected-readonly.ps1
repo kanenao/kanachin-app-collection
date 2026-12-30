@@ -52,7 +52,7 @@ function Test-Acl([string]$Path,[bool]$Strict){
  $mask=[int][System.Security.AccessControl.FileSystemRights]::Delete -bor [int][System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [int][System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor [int][System.Security.AccessControl.FileSystemRights]::TakeOwnership
  if($Strict){$mask=$mask -bor [int][System.Security.AccessControl.FileSystemRights]::Write}
  foreach($rule in $acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])){
-  if($rule.AccessControlType -eq 'Allow' -and ($rule.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -and ($trusted -notcontains $rule.IdentityReference.Value) -and (([int]$rule.FileSystemRights -band $mask) -ne 0)){throw 'untrusted writable ACL'}
+  if($rule.AccessControlType -eq 'Allow' -and ($rule.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -and ($trusted -notcontains $rule.IdentityReference.Value) -and (([int]$rule.FileSystemRights -band $mask) -ne 0)){if($Strict){throw 'untrusted writable ACL'}else{throw 'untrusted ancestor ACL'}}
  }
  return $owner
 }
@@ -107,7 +107,7 @@ try{
  Write-Output 'PROTECTED_DRY_RUN_PASS'
 }catch{
  $msg=$_.Exception.Message
- $safe=@('untrusted owner','untrusted writable ACL','unsafe protected file size or links','unsafe protected fixture','local volume required','fixture identity mismatch','invalid active selection','signed scope rejected','explicit trusted fixture node required','fixture Node unavailable','short protected read','protected file grew','protected handle unavailable','canonical handle path mismatch','canonical handle path unavailable','reparse or wrong file type')
+ $safe=@('untrusted owner','untrusted writable ACL','untrusted ancestor ACL','unsafe protected file size or links','unsafe protected fixture','local volume required','fixture identity mismatch','invalid active selection','signed scope rejected','explicit trusted fixture node required','fixture Node unavailable','short protected read','protected file grew','protected handle unavailable','canonical handle path mismatch','canonical handle path unavailable','reparse or wrong file type')
  if($safe -notcontains $msg){$msg='protected verification rejected'}
  Write-Error -Message $msg -ErrorAction Continue
  exit 1
