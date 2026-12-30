@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Base,[Parameter(Mandatory=$true)][string]$Zip)
 $ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$false
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('diag693-'+[Guid]::NewGuid().ToString('N'))
 try {
  New-Item -ItemType Directory -Path $fixture | Out-Null
@@ -19,7 +20,7 @@ try {
  foreach($name in $names){if((Get-FileHash $name).Hash -ne $before[$name]){throw 'Diagnostic modified input'}}
  $after=@(Get-ChildItem -LiteralPath $fixture -Force -File -Recurse).Count
  if($after -ne $names.Count){throw 'Diagnostic generated unexpected file'}
- $tokens=$null;$errors=$null;[void][Management.Automation.Language.Parser]::ParseFile((Join-Path $diagnostics 'migration-diagnostic-launch.ps1'),[ref]$tokens,[ref]$errors)
+ $tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $diagnostics 'migration-diagnostic-launch.ps1'),[ref]$tokens,[ref]$errors)
  if($errors.Count -ne 0){throw 'file selector syntax invalid'}
  $invalid=(& powershell.exe -NoProfile -NonInteractive -File (Join-Path $diagnostics 'migration-diagnostic-launch.ps1') -Root $diagnostics 2>&1|Out-String)
  if(-not $invalid.Contains('diagnostic=INVALID_SERVER_FOLDER')){throw 'invalid path not rejected'}

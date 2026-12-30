@@ -14,5 +14,5 @@ with zipfile.ZipFile(out,'x',compression=zipfile.ZIP_STORED) as z:
  for name,p in files.items():
   raw=p.read_bytes().replace(b'\r\n',b'\n')
   if name.endswith('.cmd'):raw=raw.replace(b'\n',b'\r\n')
-  i=zipfile.ZipInfo(name,(2020,1,1,0,0,0));z.writestr(i,raw)
+  i=zipfile.ZipInfo(name,(2020,1,1,0,0,0));i.create_system=3;i.external_attr=0o600<<16;z.writestr(i,raw)
 print('read-only diagnostic draft SHA256',hashlib.sha256(out.read_bytes()).hexdigest())
