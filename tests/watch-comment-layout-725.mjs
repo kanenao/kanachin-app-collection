@@ -27,4 +27,4 @@ try{for(const [width,height] of [[1399,757],[1480,620],[390,844],[320,568]]){for
   await page.locator('#watchChatInput353').fill('独自テスト');await page.getByRole('button',{name:'投稿',exact:true}).click();assert.ok(await list.locator('[data-kind353=own]').count());assert.ok(polled.every(x=>x==='fixture_kick'));assert.deepEqual(errors,[]);
   console.log('PASS comment geometry/120/independent scroll/manual/auto/overlay',mode,width,height,'list',Math.round(g.list.height),'post',Math.round(g.post.height),'overflow',g.overflow);
  }finally{await page.close();}
- }}finally{await browser.close();}
+ }}}finally{await browser.close();}
