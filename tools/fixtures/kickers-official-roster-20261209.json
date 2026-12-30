@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "source": "https://kickers.tokyo/members",
+  "organization": "https://kickers.tokyo/organization",
+  "news": "https://kickers.tokyo/news",
+  "organizationUpdated": "2026-12-01",
+  "groups": {
+    "キッカーズ": [
+      "220ninimaru",
+      "hoshishibuya",
+      "yokoyamamidori",
+      "zokkunzokkun",
+      "hashimotokun78",
+      "toro72",
+      "minaminomao",
+      "teamtemaki",
+      "ottan25",
+      "zingisukan2525",
+      "orehareowakiga"
+    ],
+    "キッカーズ2": [
+      "unikun52",
+      "shimitchan2525",
+      "neji_kouchou",
+      "sinyacho",
+      "cululfx",
+      "kofunaba_kent",
+      "yamaoka0405"
+    ],
+    "キッカーズ3": [
+      "tomii1016",
+      "sinzi_jimny",
+      "akane_kick",
+      "mikan666",
+      "goinkyo",
+      "ikesuka",
+      "koiwaiking",
+      "dojou2525",
+      "hamu198",
+      "naoki213",
+      "tanaka2026",
+      "dodonchan",
+      "yusuke1532"
+    ],
+    "キッカーズマネ": [
+      "mikeneko",
+      "kanata_2525"
+    ],
+    "キッカーズスパイ": [
+      "ooki2525"
+    ]
+  },
+  "notes": [
+    "Extracted from five selected rendered member tabs and checked against organization chart; not a permanent hardcoded membership override.",
+    "News is a change-review source; no automatic membership inference from article text."
+  ]
+}
