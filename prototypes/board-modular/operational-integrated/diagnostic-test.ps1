@@ -12,9 +12,17 @@ try {
  $names+=@('migration-diagnostic.cmd','migration-diagnostic-launch.ps1','migration-preflight.ps1','preflight-readonly.ps1','README.txt')|ForEach-Object {Join-Path $diagnostics $_}
  $before=@{}; foreach($name in $names){$before[$name]=(Get-FileHash $name).Hash}
  Push-Location $diagnostics
- try { $capture=(& cmd.exe /d /s /c ('call migration-diagnostic.cmd "'+$server+'" <nul') 2>&1 | Out-String) } finally { Pop-Location }
+ try {
+  $proc=New-Object System.Diagnostics.ProcessStartInfo
+  $proc.FileName='cmd.exe';$proc.Arguments='/d /s /c "call migration-diagnostic.cmd "'+$server+'" <nul"'
+  $proc.WorkingDirectory=$diagnostics;$proc.UseShellExecute=$false;$proc.RedirectStandardOutput=$true;$proc.RedirectStandardError=$true
+  $running=[System.Diagnostics.Process]::Start($proc)
+  $stdout=$running.StandardOutput.ReadToEndAsync();$stderr=$running.StandardError.ReadToEndAsync()
+  if(-not $running.WaitForExit(120000)){throw 'diagnostic fixture timeout'}
+  $capture=$stdout.GetAwaiter().GetResult()+$stderr.GetAwaiter().GetResult()
+ } finally { Pop-Location }
  foreach($expected in @('supervisor.cjs_match=YES','updater.cjs_match=YES','start.cmd_match=YES','supervisor.cjs_hash=MATCH','updater.cjs_hash=MATCH','start.cmd_hash=MATCH','bootstrap_public_key=EXPECTED_FINGERPRINT_NOT_PROVISIONED','autostart_stop_proof=OPERATOR_VERIFICATION_REQUIRED','read_only_result=NOT_INSTALL_APPROVAL','diagnostic=FINISHED_READ_ONLY')) {
-  if(-not $capture.Contains($expected)){throw "Diagnostic expected marker absent: $expected"}
+  if(-not $capture.Contains($expected)){Write-Host ($capture.Replace($fixture,'<FIXTURE>'));throw "Diagnostic expected marker absent: $expected"}
  }
  if($capture.Contains($fixture)){throw 'Diagnostic unexpectedly emitted fixture path'}
  foreach($name in $names){if((Get-FileHash $name).Hash -ne $before[$name]){throw 'Diagnostic modified input'}}
