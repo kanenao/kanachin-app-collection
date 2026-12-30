@@ -1,0 +1,27 @@
+name: Event peak edge request coalescing
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'rankings/snapshot-gate-780.mjs'
+      - 'rankings/kick-walking-live-724.mjs'
+      - 'tests/edge-coalescing-780.mjs'
+      - 'tests/kick-walking-live-724.mjs'
+      - 'tests/home-ranking-edge-cache-232.cjs'
+      - 'tests/home-status-timeout-695.cjs'
+      - '.github/workflows/edge-coalescing-780.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tests/edge-coalescing-780.mjs
+      - run: node tests/kick-walking-live-724.mjs
+      - run: node tests/home-ranking-edge-cache-232.cjs
