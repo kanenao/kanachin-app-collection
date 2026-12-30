@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {KICK_NAMES720,kickNameRow720,kickFrameNames720,kickDirectoryNames720,exactKickAlias720,verifiedKickName720} from '../rankings/kick-display-names-720.mjs';
+import {KICK_NAMES720,kickNameRow720,kickFrameNames720,kickDirectoryNames720,exactKickAlias720,verifiedKickName720,kickGiftNames720} from '../rankings/kick-display-names-720.mjs';
 assert.equal(KICK_NAMES720.length,24);
 assert.equal(new Set(KICK_NAMES720.map(x=>x.slug)).size,24);
 assert.equal(new Set(KICK_NAMES720.map(x=>x.id)).size,24);
@@ -22,3 +22,5 @@ const nico={entries:[{id:'doku_m',name:'Nico'}]},kick={entries:[{id:'doku_m',nam
 assert.equal(frames.frames.nico,nico);assert.equal(frames.frames.kick.entries[0].name,'どくＭ');
 const detail=kickDirectoryNames720({status:'ok',platform:'kick',profile:{slug:'doku_m',name:'doku_M'},rows:[]},'kick','u57834074');assert.equal(detail.profile.name,'どくＭ');assert.equal(detail.profile.id,'u57834074');
 console.log('PASS 24 independently account-bound display references, historical original/IDs, conflict/unknown/Nico guards');
+
+const event={id:'event-identity',slug:'doku_m',channelId:'57834074',amount:99};const eventDisplay=kickGiftNames720({events:[event]},true).events[0];assert.equal(eventDisplay.name,'どくＭ');assert.equal(eventDisplay.id,event.id);assert.equal(eventDisplay.amount,99);assert.equal(event.name,undefined);assert.equal(kickGiftNames720({events:[{...event,channelId:'1'}]},true).events[0].name,undefined);assert.equal(kickGiftNames720({rows:[{id:'57834074',slug:'doku_m',rank:1}]},false).rows[0].name,'どくＭ');
