@@ -1,5 +1,6 @@
 import {strict as assert} from 'node:assert';
 import fs from 'node:fs';
+import editorialEnabledFixture803 from './editorial-enabled-fixture-803.cjs';
 import {roster729,wireStorage729,refresh729,source729} from '../rankings/auto-news-729.mjs';
 const now=Date.now(),start=now-800000;
 const frame=(p,at,n)=>({status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:Array.from({length:n},(_,i)=>({
@@ -76,7 +77,7 @@ assert.equal((await dispatch('finish',{lease:now,...rows[0],scene:'code',at:t},t
 await dispatch('begin',{rows:[{...second[0],at:t+180000,start:t+5000}]},t+180000);
 const reset=(await dispatch('read',{},t+180000)).items[0];
 assert.ok(!reset.scene&&!reset.voice&&!reset.comment&&!reset.breaking);
-const markup=fs.readFileSync('rankings/v23.html','utf8');
+const markup=editorialEnabledFixture803(fs.readFileSync('rankings/v23.html','utf8'));
 const core=markup.split('<script id="ranking-next-core">')[1].split('</script>')[0],ui=markup.split('<script id="ranking-next-ui">')[1].split('</script>')[0];
 new Function(ui);
 const desktop=new Function(core+';\n'+ui.slice(ui.indexOf('const NEWS_CATEGORIES='),ui.indexOf('function paintEditorial('))+';return (d,f,p,t)=>{liveDesk={autoNews729:d};return editions729(f,p,t)}')();
