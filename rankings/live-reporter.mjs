@@ -29,7 +29,7 @@ export function reportSessions(frames,now){
  return result;
 }
 
-function validMedia(d,now){
+export function validMedia(d,now){
  if(!okTime(d.to,now,35000)||!okTime(d.from,now,60000)||d.from<d.start||d.to-d.from<9000||d.to-d.from>22000)return false;
  if(typeof d.jpeg!=='string'||d.jpeg.length>420000||!d.jpeg.startsWith('/9j/')||d.jpeg.length<300)return false;
  if(typeof d.wav!=='string'||d.wav.length>530000||d.wav.length<360000||!d.wav.startsWith('UklGR'))return false;

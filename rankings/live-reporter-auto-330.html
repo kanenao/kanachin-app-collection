@@ -22,7 +22,8 @@ button,input{font:inherit;border:1px solid #b8c9da;border-radius:8px;padding:9px
 <input readonly id="deviceToken" class="key" type="password" autocomplete="off" hidden aria-label="自動取材の接続キー">
 <div class="actions"><button type="button" hidden id="copyToken">キーをコピー</button><button type="button" hidden id="showToken" aria-pressed="false">キーを表示・選択</button></div><p id="deviceMsg" role="status" class="note"></p></section>
 <section><h2>自動取材の使い方</h2><ol class="step"><li>取材・掲載を許可された番組を対象にしてください。</li><li>自宅PCで <code>start-reporter.cmd</code> を起動します。</li><li>接続キーをコピーし、黒い画面でEnter。PCのウィンドウは開いたままにします。</li><li>この画面で通信・取得・記事掲載を確認できます。</li></ol><p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noopener noreferrer">設定手順</a></p><p class="note">公開数値の観測カード・比較速報を自動更新します。権利確認済みローカル素材が提供されるまでは、外部映像・音声・コメント本文の取材を停止し、内容記事は確認待ちとします。保存済み記事は管理画面に残ります。</p></section></div>
-<section aria-label="放送タブからAI取材"><h2>放送タブからAI取材</h2><p>自宅PCで <code>start-newsroom600.cmd</code> を起動し、許可済みの番組と同じ放送タブを選んでください。24秒間の映像・発話と同じ時間帯の匿名コメント集計から、速報・新聞・記事の原稿を作ります。</p><p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noreferrer">初回の準備と使い方 ↗</a>　<a href="http://127.0.0.1:32180/" target="_blank" rel="noreferrer">このPCの取材室を開く ↗</a></p><p>保存した原稿JSONを下で読み込み、番組・時刻・各原稿と根拠を照合してから公開してください。</p></section>
+<section aria-label="自動編集"><h2>ニコニコ・Kickの自動編集</h2><p>約3分ごとに放送中の番組を確認し、速報・新聞・記事を更新します。この画面を閉じても動作します。</p><p id="wireState729" role="status">自動更新の状態を確認しています。</p><p><a href="/rankings/next" target="_blank" rel="noreferrer">新ランキングを見る ↗</a>　<a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noreferrer">発話の自動連携・設定方法 ↗</a></p></section>
+<section aria-label="放送タブからAI取材"><h2>任意の追加取材（手動）</h2><p>自宅PCで <code>start-newsroom600.cmd</code> を起動し、許可済みの番組と同じ放送タブを選んでください。24秒間の映像・発話と同じ時間帯の匿名コメント集計から、速報・新聞・記事の原稿を作ります。</p><p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noreferrer">初回の準備と使い方 ↗</a>　<a href="http://127.0.0.1:32180/" target="_blank" rel="noreferrer">このPCの取材室を開く ↗</a></p><p>保存した原稿JSONを下で読み込み、番組・時刻・各原稿と根拠を照合してから公開してください。</p></section>
 <section aria-label="許可済みローカル素材の取材"><h2>許可済みローカル素材から取材記事を公開</h2><p class="note">共有を許可した放送タブ・コメント、または指定したローカル素材を自宅PCで解析します。原ファイル、画像、音声、文字起こし、コメント本文・IDは送信しません。取材プログラムが作成した安全な分析JSONのみ選択してください。自宅サーバーが対応版の場合に公開できます。</p><p><a href="https://github.com/kanenao/kanachin-app-collection/blob/main/docs/live-reporter.md" target="_blank" rel="noopener noreferrer">ローカル解析手順（映像・音声・静止画・コメント） ↗</a></p><div class="actions"><label for="localDraft530">解析JSONを選択</label><input id="localDraft530" type="file" accept=".json,application/json"></div><div id="localPreview530" class="notice" hidden></div><div class="list"><label><input type="checkbox" id="localRights530"> この素材の解析・記事公開に必要な権利と許可を確認しました。</label><label><input type="checkbox" id="localReview530"> 内容・日時・番組ID・プライバシー・歌詞等の非転載を確認し、公開サイトへの掲載を承認します。</label></div><div class="actions"><button class="primary" id="localPublish530" type="button" disabled>確認済み要約だけ公開</button><button id="localClear530" type="button">選択を解除</button></div><p id="localStatus530" class="note" role="status">素材は未選択です。</p></section>
 <section aria-label="記事・ニュース管理"><div class="row"><h2>AI記事・ニュースの削除</h2><button id="refreshArticles" type="button">保存記事を読み込む</button></div>
 <p class="note">配信単位で保存記事・ニュース・新聞と精密取材履歴を削除できます。削除は元に戻せません。新しい取材結果は再掲載される場合があります。ランキング記録・ギフト等には影響しません。</p>
@@ -67,6 +68,17 @@ async function device(issue){
 function selectToken(){const i=by('deviceToken');i.focus();i.select();try{i.setSelectionRange(0,i.value.length);}catch{}}
 by('showToken').onclick=()=>{const i=by('deviceToken');if(!i.value)return;const show=i.type==='password';i.type=show?'text':'password';by('showToken').textContent=show?'キーを隠す':'キーを表示・選択';by('showToken').setAttribute('aria-pressed',String(show));if(show){selectToken();by('deviceMsg').textContent='選択されたキーをCtrl+Cでコピーしてください。';}};
 by('copyToken').onclick=async()=>{const i=by('deviceToken');if(!i.value)return;try{await navigator.clipboard.writeText(i.value);by('deviceMsg').textContent='コピーしました。';return;}catch{}try{selectToken();if(document.execCommand('copy')){by('deviceMsg').textContent='コピーしました。';return;}}catch{}by('deviceMsg').textContent='自動コピー不可。「キーを表示・選択」からCtrl+Cを押してください。';};
+async function wireStatus729(){
+ const box=document.getElementById('wireState729');
+ try{
+  const res=await fetch('/api/live-ai-desk',{credentials:'omit',cache:'no-store'});
+  const data=(await res.json()).autoNews729;
+  if(!res.ok||!data||!Array.isArray(data.items)||!data.at||Date.now()-data.at>420000)throw Error();
+  const n=k=>data.items.filter(x=>x[k]).length;
+  box.textContent='自動編集　'+stamp(data.at)+' JST ／ '+data.items.length+'番組　画像・映像 '+n('scene')+'件　発話 '+n('voice')+'件　コメント分類 '+n('comment')+'件。'+(!n('voice')?' 発話を確認できた番組はありません。':'');
+ }catch{box.textContent='自動編集の更新を確認できません。次の定期取得を待っています。';}
+}
+void wireStatus729();setInterval(()=>{if(!document.hidden)void wireStatus729()},60000);
 let localDraft530=null,localBusy530=false;
 function localReady530(){by('localPublish530').disabled=localBusy530||!localDraft530||!by('localRights530').checked||!by('localReview530').checked;}
 function clearLocal530(){localDraft530=null;by('localDraft530').value='';by('localPreview530').hidden=true;by('localPreview530').textContent='';by('localRights530').checked=by('localReview530').checked=false;localReady530();}
