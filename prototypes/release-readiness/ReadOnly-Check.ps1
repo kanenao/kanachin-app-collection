@@ -112,8 +112,11 @@ try{
  $oldOptions=$env:NODE_OPTIONS;$oldPath=$env:NODE_PATH
  try{
   Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue;Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
+  $phase='verifier-start'
   $out=$record|ConvertTo-Json -Depth 8 -Compress| & $node $verifier
-  if($LASTEXITCODE -ne 0 -or ($out -join '') -cne 'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL'){throw 'signed preparation rejected'}
+  $phase='verifier-response'
+  if($LASTEXITCODE -ne 0){$phase='verifier-exit-'+[string]$LASTEXITCODE;throw 'signed preparation rejected'}
+  if(($out -join '') -cne 'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL'){throw 'signed preparation rejected'}
  }finally{$env:NODE_OPTIONS=$oldOptions;$env:NODE_PATH=$oldPath}
  Write-Output 'READONLY_SCOPE_VERIFIED_NO_STOP_NO_INSTALL'
 }catch{
