@@ -1,4 +1,4 @@
-// Publicly linked streaming accounts only: exact official member card + both official self-declared X profiles.
+// Publicly linked streaming accounts only: roster + both official X profiles, or separately verified shared official SNS links.
 // Never use display-name coincidence, external ranking aggregators or inferred identity.
 const DAY=86400000,WEEK=7*DAY,RETRY=300000;
 const sources=['https://asukkers.vercel.app/members','https://yukickers.jp/members'],validId=v=>typeof v==='string'&&/^[1-9]\d{0,14}$/.test(v),validSlug=v=>typeof v==='string'&&/^[a-z0-9_-]{1,40}$/.test(v),validX=v=>typeof v==='string'&&/^[a-z0-9_]{1,15}$/.test(v);
@@ -9,6 +9,32 @@ export const VERIFIED_CROSS_SEED552=[
  {nicoId:'96058168',kickId:'56803055',kickSlug:'robert2525',x:'ltvzwiv6ibwymn7',rosterUrl:sources[0],checkedAt:at},
  {nicoId:'61407180',kickId:'58074376',kickSlug:'toromi2525',x:'toromin2525',rosterUrl:sources[1],checkedAt:1798395840000}
 ];
+export const VERIFIED_DIRECT_CROSS738=Object.freeze({nicoId:'129675752',kickId:'80422679',kickSlug:'persiagg',x:'persiagg',youtube:'persiagg',instagram:'persiaggx',checkedAt:1798641157939}); // Both official self-declared profiles observed Dec 30 JST; not a team-roster claim.
+function directSocial738(raw,kind){
+ if(typeof raw!=='string')return '';
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash)return '';
+  const p=u.pathname.replace(/\/$/,'').toLowerCase(),host=u.hostname.toLowerCase();
+  if(kind==='youtube'&&['youtube.com','www.youtube.com'].includes(host)&&/^\/@[a-z0-9_.-]+$/.test(p))return p.slice(2);
+  if(kind==='instagram'&&['instagram.com','www.instagram.com'].includes(host)&&/^\/[a-z0-9_.]+$/.test(p))return p.slice(1);
+ }catch{}return '';
+}
+export function verifyDirectCross738(nico,kick,now=Date.now()){
+ const c=VERIFIED_DIRECT_CROSS738;
+ if(String(nico?.id)!==c.nicoId||nico.source!=='ニコニコ公式プロフィール'||!ageOK(nico.checkedAt,now,1800000)||kick?.slug!==c.kickSlug||kick.accountId!==c.kickId||kick.source!=='Kick公式チャンネルページ'||kick.identityChecked552!==true||!ageOK(kick.checkedAt,now,1800000))return null;
+ for(const profile of [nico,kick])if(xName(profile.socials?.twitter)!==c.x||directSocial738(profile.socials?.youtube,'youtube')!==c.youtube||directSocial738(profile.socials?.instagram,'instagram')!==c.instagram)return null;
+ return {...c,checkedAt:Math.min(nico.checkedAt,kick.checkedAt)};
+}
+function directOutput738(pair){return {status:'ok',pair:{nicoId:pair.nicoId,kickId:pair.kickId,kickSlug:pair.kickSlug,checkedAt:pair.checkedAt,proof:'both-official-profile-shared-social-links',nicoUrl:'https://www.nicovideo.jp/user/'+pair.nicoId,kickUrl:'https://kick.com/'+pair.kickSlug,socialUrl:'https://x.com/'+pair.x,youtubeUrl:'https://www.youtube.com/@'+pair.youtube,instagramUrl:'https://www.instagram.com/'+pair.instagram}};}
+function directPairOK738(v,now){const c=VERIFIED_DIRECT_CROSS738;return !!v&&['nicoId','kickId','kickSlug','x','youtube','instagram'].every(k=>v[k]===c[k])&&ageOK(v.checkedAt,now,DAY);}
+async function lookupDirect738(request,options,now){
+ const c=VERIFIED_DIRECT_CROSS738,{nicoProfile,kickProfile,cache,json,clock}=options;
+ if(directPairOK738(c,now))return json(directOutput738(c),200,'no-store');
+ const key=new Request(new URL('/__cache/creator-cross-direct-738/'+c.nicoId+'/'+c.kickId+'/'+c.kickSlug,request.url));
+ try{const hit=await cache.match(key);if(hit){const d=await hit.json();if(ageOK(d.at,now,d.pair?DAY:RETRY)){if(!d.pair)return json({status:'unconfirmed'},200,'no-store');if(directPairOK738(d.pair,now))return json(directOutput738(d.pair),200,'no-store');}}}catch{}
+ let loading=pending.get(key.url);
+ if(!loading){loading=(async()=>{let pair=null;try{const [n,k]=await Promise.all([nicoProfile(c.nicoId),kickProfile(c.kickSlug)]);pair=verifyDirectCross738(n,k,Math.max(now,clock()));}catch{}try{await cache.put(key,json({at:now,pair},200,'public, max-age='+(pair?86400:300)));}catch{}return pair;})();pending.set(key.url,loading);loading.finally(()=>pending.delete(key.url));}
+ const pair=await loading;return json(pair&&directPairOK738(pair,Math.max(now,clock()))?directOutput738(pair):{status:'unconfirmed'},200,'no-store');
+}
 function xName(raw){if(typeof raw!=='string')return '';const m=/^https:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([a-z0-9_]{1,15})\/?$/i.exec(raw);return m?m[1].toLowerCase():'';}
 function ageOK(at,now,ttl){return Number.isSafeInteger(at)&&at<=now&&now-at<ttl;}
 function candidateOK(c){return validId(c?.nicoId)&&validSlug(c?.kickSlug)&&validX(c?.x)&&sources.includes(c.rosterUrl);}
@@ -25,7 +51,9 @@ export async function creatorCrossResponse552(request,{readCandidates,nicoProfil
  if(request.method!=='GET')return json({status:'error'},405,'no-store');
  const u=new URL(request.url),p=u.searchParams.get('platform'),raw=u.searchParams.get('id')||'',slug=u.searchParams.get('slug')||'';
  if(!['nico','kick'].includes(p)||!/^u[1-9]\d{0,14}$/.test(raw)||p==='nico'&&slug||p==='kick'&&slug&&!validSlug(slug))return json({status:'unconfirmed'},200,'no-store');
- const id=raw.slice(1);
+ const id=raw.slice(1),direct=VERIFIED_DIRECT_CROSS738;
+ if(p==='nico'&&id===direct.nicoId||p==='kick'&&(id===direct.kickId||slug===direct.kickSlug)){if(!matches(direct,p,id,slug))return json({status:'unconfirmed'},200,'no-store');return lookupDirect738(request,{nicoProfile,kickProfile,cache,json,clock},now);}
+
  const seed=VERIFIED_CROSS_SEED552.find(x=>matches(x,p,id,slug));
  if(seed&&pairOK(seed,now))return json(output(seed),200,'no-store');
  // Unknown or contradictory ID without a slug is never guessed from a name.

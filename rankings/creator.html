@@ -197,7 +197,8 @@ let creatorNicoHomePromise552=null,creatorNicoHomeAt552=0;
 function creatorNicoHome552(){const now=Date.now();if(!creatorNicoHomePromise552||now-creatorNicoHomeAt552>30000){creatorNicoHomeAt552=now;creatorNicoHomePromise552=api('/api/home-ranking-data',{lite:'nico'}).catch(()=>null);}return creatorNicoHomePromise552;}
 let crossPair552=null,crossLookup552='',crossLookupAt552=0,crossBusy552=false,crossLiveBusy552=false,crossLiveAt552=0,crossFrames552={};
 function crossPairValid552(q,now=Date.now()){
- if(!q||q.proof!=='official-member-card-and-both-profile-social-link'||!['https://asukkers.vercel.app/members','https://yukickers.jp/members'].includes(q.rosterUrl)||!/^[1-9]\d{0,14}$/.test(q.nicoId||'')||!/^[1-9]\d{0,14}$/.test(q.kickId||'')||!slug(q.kickSlug)||q.nicoUrl!=='https://www.nicovideo.jp/user/'+q.nicoId||q.kickUrl!=='https://kick.com/'+q.kickSlug||!/^https:\/\/x\.com\/[a-z0-9_]{1,15}$/i.test(q.socialUrl||'')||!Number.isSafeInteger(q.checkedAt)||q.checkedAt>now+30000||now-q.checkedAt>=86400000)return false;
+ const direct=q?.proof==='both-official-profile-shared-social-links'&&q.nicoId==='129675752'&&q.kickId==='80422679'&&q.kickSlug==='persiagg'&&!q.rosterUrl&&q.socialUrl==='https://x.com/persiagg'&&q.youtubeUrl==='https://www.youtube.com/@persiagg'&&q.instagramUrl==='https://www.instagram.com/persiaggx',roster=q?.proof==='official-member-card-and-both-profile-social-link'&&['https://asukkers.vercel.app/members','https://yukickers.jp/members'].includes(q.rosterUrl);
+ if(!q||!direct&&!roster||!/^[1-9]\d{0,14}$/.test(q.nicoId||'')||!/^[1-9]\d{0,14}$/.test(q.kickId||'')||!slug(q.kickSlug)||q.nicoUrl!=='https://www.nicovideo.jp/user/'+q.nicoId||q.kickUrl!=='https://kick.com/'+q.kickSlug||!/^https:\/\/x\.com\/[a-z0-9_]{1,15}$/i.test(q.socialUrl||'')||!Number.isSafeInteger(q.checkedAt)||q.checkedAt>now+30000||now-q.checkedAt>=86400000)return false;
  return p==='nico'?id==='u'+q.nicoId:p==='kick'&&id==='u'+q.kickId&&(!slug(querySlug)||querySlug===q.kickSlug)&&(!handle||handle===q.kickSlug);
 }
 function crossCurrent552(d,platform,q,now=Date.now()){
@@ -222,7 +223,7 @@ function renderCross552(){
   if(live){const watch=link(live.row.title||'公式番組を開く',service==='nico'?'https://live.nicovideo.jp/watch/'+live.row.id:q.kickUrl);watch.className='cross-watch552';card.append(watch,node('small',date(live.at)+' 取得','muted'));}
   cards.append(card);
  }
- proof.append(node('span','本人公開プロフィールの共通Xと公式メンバー欄を照合済み ｜ '+date(q.checkedAt)+' ｜ '));for(const [label,url] of [['ニコニコ公式',q.nicoUrl],['Kick公式',q.kickUrl],['共通SNS',q.socialUrl],['公式名簿',q.rosterUrl]]){const a=node('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';proof.append(a,node('span','　'));}proof.append(node('span','LIVEは最新ランキング内で確認できた場合のみ。未確認は配信終了を意味しません。'));
+ const direct=q.proof==='both-official-profile-shared-social-links';proof.append(node('span',(direct?'両サービスの本人公開公式プロフィールの共通SNS（X・YouTube・Instagram）を照合済み':'本人公開プロフィールの共通Xと公式メンバー欄を照合済み')+' ｜ '+date(q.checkedAt)+' ｜ '));for(const [label,url] of [['ニコニコ公式',q.nicoUrl],['Kick公式',q.kickUrl],['共通SNS（X）',q.socialUrl],...(direct?[['共通YouTube',q.youtubeUrl],['共通Instagram',q.instagramUrl]]:[['公式名簿',q.rosterUrl]])]){const a=node('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';proof.append(a,node('span','　'));}proof.append(node('span','LIVEは最新ランキング内で確認できた場合のみ。未確認は配信終了を意味しません。'));
 }
 async function updateCrossLive552(){
  if(!crossPairValid552(crossPair552)||crossLiveBusy552||document.hidden||Date.now()-crossLiveAt552<45000)return;
