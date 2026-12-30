@@ -9,7 +9,7 @@ export function watchFavoriteIdentity744(r){
  if(!r||!['nico','kick'].includes(r.p))return null;
  const id=v=>/^[1-9]\d{0,14}$/.test(String(v??''))?String(v):'';
  if(r.p==='kick'){
-  if(watchFavoriteKeys744(['kick|'+r.id]).length!==1||r.verified===false)return null;
+  if(watchFavoriteKeys744(['kick|'+r.id]).length!==1||(r.verified===false||r.kickIdConflict))return null;
   return {key:'kick|'+r.id,kickId:id(r.kickOfficialId)};
  }
  if(!/^lv\d{5,15}$/.test(r.id||''))return null;
@@ -37,7 +37,7 @@ export function watchFavoriteStatus744(key,rows,meta,now){
   const ident=watchFavoriteIdentity744(r),legacy=r.p==='nico'?'nico|'+r.id:null;
   if(ident?.key!==key&&legacy!==key)continue;
   if(key.startsWith('kick|')&&meta?.kickId&&ident?.kickId!==meta.kickId){mismatch=true;continue;}
-  if(!Number.isFinite(r.start)||r.start<=0||r.start>now||seen.has(r.id))continue;
+  const at=r.observedAt;if(!Number.isFinite(at)||at>now+30000||now-at>(r.ranked&&!r.home?120000:180000)||!Number.isFinite(r.start)||r.start<=0||r.start>now||r.start>at+30000||seen.has(r.id))continue;
   seen.add(r.id);live.push(r);
  }
  live.sort((a,b)=>b.start-a.start||a.id.localeCompare(b.id));return {live,mismatch};
