@@ -31,6 +31,9 @@ try {
  $tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $diagnostics 'migration-diagnostic-launch.ps1'),[ref]$tokens,[ref]$errors)
  if($errors.Count -ne 0){throw 'file selector syntax invalid'}
  $invalid=(& powershell.exe -NoProfile -NonInteractive -File (Join-Path $diagnostics 'migration-diagnostic-launch.ps1') -Root $diagnostics 2>&1|Out-String)
- if(-not $invalid.Contains('diagnostic=INVALID_SERVER_FOLDER')){throw 'invalid path not rejected'}
+ if($LASTEXITCODE -ne 2 -or -not $invalid.Contains('diagnostic=INVALID_SERVER_FOLDER')){throw 'invalid path not rejected'}
  Write-Host 'Windows one-click diagnostic ran actual original file fixture; exact hash checks, no key provision, no mutation, no path output'
 }finally{if(Test-Path -LiteralPath $fixture){Remove-Item -LiteralPath $fixture -Recurse -Force}}
+
+# Expected invalid-folder exit 2 is explicitly asserted above; all fixtures passed.
+exit 0
