@@ -1,3 +1,4 @@
+import {kickFrameNames720,kickDirectoryNames720,kickNameRow720,exactKickAlias720,verifiedKickName720,kickGiftNames720} from "./rankings/kick-display-names-720.mjs";
 import boardHtml600 from "./rankings/board-600.html";
 import {boardDeployment643,boardDiagnostic673} from "./rankings/board-deployment-643.mjs";
 import {jmaEarthquakeResponse622} from "./rankings/jma-earthquake-622.mjs";
@@ -2074,7 +2075,7 @@ function nicoStatisticsStream(request,rankInput=null){
  const encoder=new TextEncoder();let closed=false;
  const body=new ReadableStream({
   start(controller){
-   const emit=value=>{if(!closed)controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));};
+   const emit=value=>{if(!closed)controller.enqueue(encoder.encode(JSON.stringify(kickRankingNames720(value))+"\n"));};
    (async()=>{try{const result=await nicoSupplementalStatistics(request,emit,rankInput);emit({...await result.json(),done:true});}
    catch{try{emit({status:"error",message:"追加統計通信失敗",done:true});}catch{}}
    finally{if(!closed){closed=true;controller.close();}}})();
@@ -2974,7 +2975,7 @@ async function cfGiftEvents121(request,ctx){
 function rankingLite(data,service){
  const frame=data?.frames?.[service];
  if(!frame||!Array.isArray(frame.entries))return {status:data?.status||'unavailable',frames:{},checkedAt:data?.checkedAt,homeConnected:data?.homeConnected,serverVersion:data?.serverVersion,serverInfo:data?.serverInfo};
- const fields='id userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified kickChatPattern567 kickChatCoverage588 viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292 editorialThumb551 editorialWebhook552'.split(' ');
+ const fields='id kickOriginalName kickNameReference720 userId profileUrl channelId providerKind programKind giftEventMembership362 held stale live name title home startedAt duration rankChange overallScore overallUsed overallTotal viewers nicoConcurrentEstimate active10m activitySampleEnd activeRecent activityRecentSeconds activityRecentEnd activeEstimate activeEstimateAt activeEstimateMethod activeEstimateSeconds activeEstimateConfidence visitorsAt commentsAt activePartial activeWindowSeconds activeUsers gift advertising visitors comments followers followersAt profilePicture kickVerified kickEvent192 nicoProfile157 publicProfile chatCounts chatWindowSeconds chatPartial sampledAt activeSampledAt webhookChatReceived webhookChatSampledAt webhookChatWindowSeconds webhookActiveReceived webhookActiveWindowSeconds chatSubscriptionVerified kickChatPattern567 kickChatCoverage588 viewerObservedAt287 viewerObservationVerified287 viewerBroadcasterId288 kickTeamReference538 creatorRecordEligible292 editorialThumb551 editorialWebhook552'.split(' ');
  const entries=frame.entries.map(r=>Object.fromEntries(fields.filter(k=>r[k]!=null).map(k=>[k,r[k]])));
  return {status:data.status,checkedAt:data.checkedAt,homeConnected:data.homeConnected,serverVersion:data.serverVersion,snapshotAt:data.snapshotAt,serverInfo:data.serverInfo,frames:{[service]:{home:frame.home,status:frame.status,stale:frame.stale,fetchedAt:frame.fetchedAt,...(frame.nicoRecentFallback221===true?{nicoRecentFallback221:true}:{}),...(service==='nico'&&frame.independentEvents625?{independentEvents625:frame.independentEvents625}:{}),entries}}};
 }
@@ -3030,7 +3031,7 @@ async function enhancedHomeRanking(request,ctx,env){
  async function deliver(data){
   // Only browser consumers which explicitly opt in may receive held frames.
   // Scheduled archive/AI readers must continue seeing an unavailable result.
-  data=browserOnlyContinuity691(data,request.headers.get("x-ranking-conditional")==="1");
+  data=kickFrameNames720(browserOnlyContinuity691(data,request.headers.get("x-ranking-conditional")==="1"));
   // A held edge snapshot may still contain obsolete reference-only Kick profile totals.
   // Current official follower profiles are acquired separately by /api/kick-followers.
   const kick=data.frames?.kick;
@@ -3312,6 +3313,7 @@ async function creatorInsightsRoute294(request,ctx){
  }catch{return json({status:'unavailable',session:null,raids:[],nextCursor:null},503,'no-store');}
 }
 async function joinOfficialRanks299(data,ctx,p,id,handle){
+ if(p==='kick'&&data?.status==='ok'&&data.source==='Kick公式公開VOD一覧（公開中のみ）'&&/^u[1-9]\d{0,14}$/.test(id)&&data.name===handle){const named=kickNameRow720({id,slug:handle,name:data.name});if(named.kickNameReference720)data={...data,name:named.name,kickOriginalName:named.kickOriginalName,kickNameReference720:named.kickNameReference720};}
  if(data?.status!=='ok'||!Array.isArray(data.rows))return json(data||{status:'unavailable',rows:[]},200,'no-store');
  try{const params=new URLSearchParams({platform:p,id,slug:handle,programs:JSON.stringify(data.rows.map(r=>({program:r.program,startedAt:r.startedAt})))});
   const local=await relayHomeArchive308(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/creator-official-history'),'creator-official-ranks',params);
@@ -3398,6 +3400,17 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/listener-gifts'){const q=listenerGiftQuery375(url);if(request.method!=='GET'||!q)return json({status:'error',rows:[]},request.method==='GET'?400:405);return listenerPublicFast574(request,q,ctx);}
  if(['/api/gift-usage','/api/gift-usage-detail'].includes(url.pathname)){const platform=url.searchParams.get('platform'),detail=url.pathname.endsWith('-detail'),name=url.searchParams.get('name')||'',sort=url.searchParams.get('sort')||'count',page=Number(url.searchParams.get('page')||'1'),creatorPage=Number(url.searchParams.get('creatorPage')||'1'),programPage=Number(url.searchParams.get('programPage')||'1');if(request.method!=='GET'||!['nico','kick'].includes(platform)||(!detail&&!['count','points'].includes(sort))||detail&&(!name.trim()||name.length>100||/[\u0000-\u001f\u007f]/.test(name))||![page,creatorPage,programPage].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=10000))return json({status:'error',rows:[],recent:[]},400,'no-store');const params=new URLSearchParams(detail?{platform,name,creatorPage:String(creatorPage),programPage:String(programPage)}:{platform,sort,page:String(page)});const r=await relayHomeArchive308(request,detail?'gift-usage-detail':'gift-usage',params);return r||json({status:'unavailable',platform,rows:[],recent:[]},200,'no-store');}
  if(url.pathname==='/api/legacy-ranking-archive')return legacyArchiveRoute308(request,ctx);
+ if(request.method==='GET'&&['/api/creator-search','/api/creator-records'].includes(url.pathname)&&url.searchParams.get('platform')==='kick'){
+ const fetchDirectory=async(req)=>await relayHomeArchive308(req,url.pathname.slice(5))||(url.pathname==='/api/creator-search'?await creatorSearchRoute307(req,ctx):await creatorRecordsRoute292(req,ctx));
+ const original=await fetchDirectory(request);if(!original.ok)return original;
+ try{
+  let d=await original.clone().json();
+  if(url.pathname==='/api/creator-search'&&d.status==='ok'&&d.platform==='kick'&&Array.isArray(d.rows)&&!d.rows.length&&!url.searchParams.has('after')){
+   const alias=exactKickAlias720(url.searchParams.get('q'));if(alias){const target=new URL(url);target.searchParams.set('q','u'+alias.id);const other=await fetchDirectory(new Request(target,request));if(other.ok){const found=await other.json();if(found.status==='ok'&&found.platform==='kick'&&Array.isArray(found.rows)){const rows=found.rows.filter(row=>verifiedKickName720(row)?.id===alias.id);if(rows.length)d={...d,rows,displayAliasSearch720:true};}}}
+  }
+  const renamed=kickDirectoryNames720(d,'kick',url.searchParams.get('id'));const headers=new Headers(original.headers);headers.delete('content-length');return new Response(JSON.stringify(renamed),{status:original.status,headers});
+ }catch{return original;}
+}
  if(request.method==='GET'&&['/api/creator-search','/api/creator-records','/api/creator-daily','/api/creator-gifts','/api/creator-insights','/api/kick-raid-archive','/api/kick-growth-archive','/api/kick-viewer-rank-archive','/api/kick-viewer-observations'].includes(url.pathname)){const home=await relayHomeArchive308(request,url.pathname.slice(5));if(home)return home;}
  if(url.pathname==='/api/creator-search')return creatorSearchRoute307(request,ctx);
  if(url.pathname==='/api/creator-records')return creatorRecordsRoute292(request,ctx);
@@ -3457,7 +3470,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/nico-active-event-rankings"){const response=await activeEventRanks266(request);if(response.ok)ctx.waitUntil(response.clone().json().then(active=>recordCreatorGifts302(ctx,active,null,null)).catch(()=>{}));return response;}
  if(url.pathname==="/api/nico-gift-news")return cfGiftNews180(request,ctx);
  if(url.pathname==="/api/nico-gift-events"||url.pathname==="/api/home-nico-gift-events")return cfGiftEvents121(request,ctx);
- if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking")return cfKickGiftRelay146(request);
+ if(url.pathname==="/api/kick-gift-news"||url.pathname==="/api/kick-gift-ranking"){const response=await cfKickGiftRelay146(request);if(!response.ok)return response;try{const d=kickGiftNames720(await response.clone().json(),url.pathname.endsWith('-news'));const headers=new Headers(response.headers);headers.delete('content-length');return new Response(JSON.stringify(d),{status:response.status,headers});}catch{return response;}}
  if(url.pathname==="/api/live-ai-desk")return liveDeskResponse(request,env,ctx);
  if(url.pathname==="/api/live-ai-reviewed")return reviewedAiRoute(request,env,{readFrames:async()=>{const source=new Request(new URL("/api/home-ranking-data",request.url));const result=await enhancedHomeRanking(source,ctx,env);const data=await result.json();return data.status==="ok"?data.frames:null;}});
  if(url.pathname==="/api/ranking-audience")return rankingHeartbeatRoute(request,await rankingAnalyticsEnv(env));
@@ -3486,7 +3499,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
    return json(rankedBackup(await result.json(),url.searchParams.get("service")));
   }catch{return json({status:"pending"});}
  }
- if(url.pathname==="/api/rankings-snapshot"&&request.method==="GET"&&HOME_ARCHIVE_PRIMARY308){const kick=await statelessKickBridge308(request,env);if(kick)return json({status:"ok",nico:null,kick},200,"no-store");}
+ if(url.pathname==="/api/rankings-snapshot"&&request.method==="GET"&&HOME_ARCHIVE_PRIMARY308){const kick=await statelessKickBridge308(request,env);if(kick)return json({status:"ok",nico:null,kick:kickRankingNames720(kick)},200,"no-store");}
  if(["/api/nico-snapshot","/api/rankings-snapshot"].includes(url.pathname)&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal"+(url.pathname==="/api/nico-snapshot"?"/nico-snapshot":"/rankings-snapshot"));}catch{return json({status:"pending",entries:[]},200,"no-store");}}
  if(url.pathname==="/api/ranking-notices"&&request.method==="GET"){try{const ns=ctx.exports.RankingLiveHub;return await ns.get(ns.idFromName("shared-rankings-v1")).fetch("https://internal/ranking-notices");}catch{return json({status:"unavailable"},503,"no-store");}}
  if(url.pathname==="/api/rankings-live"){
@@ -3498,8 +3511,9 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(request.method!=="GET")return json({status:"error",message:"GETのみ対応"},405);
  const type=match[1];
  if(type==="kick"&&url.searchParams.get("stream")==="1")return kickRankingStream(request,env);
- return rankingResponse(request,env,type);
+ const response=await rankingResponse(request,env,type);if(type!=='kick'||!response.ok)return response;try{const d=kickRankingNames720(await response.clone().json()),headers=new Headers(response.headers);headers.delete('content-length');return new Response(JSON.stringify(d),{status:response.status,headers});}catch{return response;}
 }};
+function kickRankingNames720(d){return Array.isArray(d?.entries)?{...d,entries:d.entries.map(kickNameRow720),...(Array.isArray(d.extraPrograms)?{extraPrograms:d.extraPrograms.map(kickNameRow720)}:{})}:d;}
 async function rankingResponse(request,env,type,emit=null,wide=false){
  const url=new URL(request.url),[key,backup]=rankingCacheKeys(url.origin,type).map(req=>wide?new Request(req.url+"&ai-roster=1"):req);
  async function previousRanking(){for(const candidate of [backup])try{const saved=await caches.default.match(candidate);if(saved){const data=await saved.json();const age=Date.now()-Date.parse(data.fetchedAt);if(data.entries?.length&&age>=0&&age<=900000)return json({...data,stale:true},200);}}catch{}return null;}
