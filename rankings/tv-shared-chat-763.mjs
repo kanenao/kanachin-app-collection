@@ -70,7 +70,7 @@ export async function sharedChatRequest763(r,{env,adminReady,adminAuthorized,rea
  if(op==='read')return response({status:'ok',rows:await cachedRows763(db,readCache,u.origin,session.room,now)});
  const net=await network(r,secret,now);if(!net)return response({status:'unavailable'},503);
  const d=await body(r);
- if(op==='post'){const message=only(d,['text'])&&textRow(d.text);if(!message)return response({status:'invalid'},400);if(!await addPost(db,session,net,message,now))return response({status:'rate-limited'},429);return response({status:'ok',rows:await rows(db,session.room,now)});}
+ if(op==='post'){const message=only(d,['text'])&&textRow(d.text);if(!message)return response({status:'invalid'},400);if(!await addPost(db,session,net,message,now))return response({status:'rate-limited'},429);return response({status:'ok',rows:await cachedRows763(db,readCache,u.origin,session.room,now,true)});}
  if(!only(d,['id','reason'])||!/^[0-9a-f]{32}$/.test(d.id||'')||!['spam','abuse','privacy','other'].includes(d.reason))return response({status:'invalid'},400);
  return await addReport(db,session,net,d.id,d.reason,now)?response({status:'ok'}):response({status:'not-accepted'},409);
  }catch{return response({status:'unavailable'},503);}
