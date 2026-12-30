@@ -28,3 +28,12 @@ assert.equal(recent([listing],'c123',now),null);
 const fallback=await(await api(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>{throw Error('history unavailable')},recent:async()=>[listing]},now)).json();assert.equal(fallback.status,'live');assert.equal(fallback.rows[0].id,'lv123456');
 const endedFallback=await(await api(req,{...io,cache:{match:async()=>null,put:async()=>{}},read:async()=>JSON.stringify(doc([row('lv123456','123','ENDED')])),recent:async()=>[listing]},now)).json();assert.equal(endedFallback.status,'not-found');assert.equal(endedFallback.ended,undefined);
 console.log('PASS bounded fresh official listing fallback, exact provider, ended exclusion, no false offline');
+
+const art='https://files.kick.com/images/channel/55382785/banner_image/f4df90ad-a925-44f3-bf7e-58006fb971c9';
+const sampleBanner={...k,id:55382785,user:{id:12,username:'Sample'},banner_image:{url:art},offline_banner_image:{url:'https://unused.invalid/never'}};
+assert.deepEqual(kick(sampleBanner,'sample',now).channelBanner759,{channelId:'55382785',url:art});
+assert.deepEqual(kick({...sampleBanner,livestream:null},'sample',now).channelBanner759,{channelId:'55382785',url:art});
+assert.equal(kick({...sampleBanner,user:{id:13}},'sample',now),null);
+for(const raw of [art.replace('/55382785/','/999/'),art.replace('banner_image','offline_banner_image'),art.replace('files.kick.com','evil.invalid'),art.replace('https:','http:'),art+'?x=1',art+'#x',art.replace('files.kick.com','files.kick.com@evil.invalid')])assert.equal(kick({...sampleBanner,banner_image:{url:raw}},'sample',now).channelBanner759,undefined);
+assert.equal(kick({...sampleBanner,banner_image:null},'sample',now).channelBanner759,undefined);
+console.log('PASS official channel banner only, exact account and channel image path, live/offline, no offline artwork substitution');
