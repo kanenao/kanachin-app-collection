@@ -32,6 +32,7 @@ jobs:
           base=base64.b64decode(pathlib.Path("live-ranking-updates/validation/v0.4.7.zip.b64").read_bytes())
           assert hashlib.sha256(base).hexdigest()=="9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085"
           zipfile.ZipFile(io.BytesIO(base)).extractall("operational-offline-base")
+          zipfile.ZipFile(io.BytesIO(base)).extractall("historical-gated-offline-base")
           PY
       - name: Exact operational derivative original updater validation
         shell: bash
@@ -53,4 +54,6 @@ jobs:
         run: node prototypes/board-modular/grouped-698/operational-gate-test.cjs operational-offline-base/live-ranking-server-v0.4.7 operational-board-offline-test.json exact-board-142-test.json exact-board-143-test.json grouped-board-698.cjs
       - name: Existing external trial gate and rollback proof
         shell: bash
-        run: node prototypes/board-modular/trial-gate/trial-gate-test.cjs operational-offline-base/live-ranking-server-v0.4.7 gated-board-offline-test.json exact-board-142-test.json exact-board-143-test.json
+        run: |
+          node prototypes/board-modular/staged/validate-stage.cjs historical-gated-offline-base/live-ranking-server-v0.4.7 gated-board-offline-test.json
+          node prototypes/board-modular/trial-gate/trial-gate-test.cjs historical-gated-offline-base/live-ranking-server-v0.4.7 gated-board-offline-test.json exact-board-142-test.json exact-board-143-test.json
