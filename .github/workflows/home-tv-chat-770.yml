@@ -1,0 +1,48 @@
+name: Home TV shared chat isolated candidate 770
+on:
+  pull_request:
+    paths:
+      - 'rankings/tv-shared-chat-*-770.*'
+      - 'rankings/watch-721.mjs'
+      - 'worker.js'
+      - 'tests/home-tv-chat-*.mjs'
+      - 'tools/build-home-tv-chat-770.cjs'
+      - 'live-ranking-updates/candidates/v1.4.3-tv-shared-chat.json'
+      - '.github/workflows/home-tv-chat-770.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  home:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify exact original updater ZIP
+        shell: bash
+        run: node -e "const f=require('fs'),c=require('crypto'),b=Buffer.from(f.readFileSync('live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64');if(c.createHash('sha256').update(b).digest('hex')!=='9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085')throw Error('original ZIP mismatch');f.writeFileSync('original.zip',b)"
+      - name: Extract original ZIP Linux
+        if: runner.os == 'Linux'
+        run: unzip -q original.zip
+      - name: Extract original ZIP Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: Expand-Archive -LiteralPath original.zip -DestinationPath .
+      - run: node tests/home-tv-chat-770.mjs
+      - run: node tests/home-tv-chat-integrated-770.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 esbuild@0.25.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/home-tv-chat-browser-770.mjs
