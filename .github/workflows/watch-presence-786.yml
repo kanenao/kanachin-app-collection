@@ -8,6 +8,7 @@ on:
       - 'worker.js'
       - 'tests/watch-presence-786.mjs'
       - 'tests/watch-presence-browser-786.mjs'
+      - 'tests/watch-presence-workerd-786.mjs'
       - 'tests/watch-program-state-774.mjs'
       - 'tests/watch-program-state-browser-774.mjs'
       - '.github/workflows/watch-presence-786.yml'
@@ -26,6 +27,7 @@ jobs:
       - run: node --check worker.js
       - run: node tests/watch-presence-786.mjs
       - run: node tests/watch-program-state-774.mjs
-      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 esbuild@0.25.12 && npx playwright install chromium --with-deps
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 esbuild@0.25.12 miniflare@4.20260730.0 && npx playwright install chromium --with-deps
+      - run: node tests/watch-presence-workerd-786.mjs
       - run: node tests/watch-presence-browser-786.mjs
       - run: node tests/watch-program-state-browser-774.mjs
