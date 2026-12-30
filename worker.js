@@ -91,7 +91,7 @@ import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
 import { reviewedAiRoute } from "./rankings/reviewed-ai.mjs";
 import rankingNextHtml from "./rankings/next.html";
 import rankingV23Html from "./rankings/v23.html";
-import {watchStandaloneHtml721} from "./rankings/watch-721.mjs";
+import {watchStandaloneHtml721,watchLegacyRedirect728} from "./rankings/watch-721.mjs";
 import combinedRanking581 from "./rankings/combined-581.html";
 import {validKickChatPattern567,validKickChatCoverage588} from "./rankings/kick-chat-pattern-validation-567.mjs";
 import {createRankingUiVersion565,withRankingUiVersion565} from "./rankings/ranking-ui-version-565.mjs";
@@ -3490,6 +3490,8 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==="/api/ranking-ui-version"){if(request.method!=="GET"||url.search)return json({status:"error"},request.method!=="GET"?405:400,"no-store");const v=await rankingUiVersion565();return json({status:"ok",schema:1,version:v},200,"public, max-age=15");}
  if(url.pathname==="/api/health")return json({status:"ok",revision:SITE_REVISION,rankingPage:"/api/ranking-page",rankingPageReady:typeof rankingPageHtml==="string"&&rankingPageHtml.includes("ranking-title")});
  if(url.pathname==="/rankings/next/combined"||url.pathname==="/rankings/next/combined/"){if(!["GET","HEAD"].includes(request.method))return new Response(null,{status:405,headers:{allow:"GET, HEAD"}});return new Response(request.method==="HEAD"?null:legacyNotice622(combinedRanking581,{mode:"new",url}),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'"}});}
+ const oldWatch728=watchLegacyRedirect728(url);
+ if(oldWatch728&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{location:oldWatch728,'cache-control':'no-store'}});
  const platformRanking541=rankingPathPlatform541(url);
  const mainRanking=["/rankings","/rankings/","/live-ranking","/live-ranking/","/api/ranking-page"].includes(url.pathname)&&!url.search;
  if(url.pathname==="/rankings/watch"||url.pathname==="/rankings/watch/"){
