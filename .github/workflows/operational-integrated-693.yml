@@ -1,0 +1,67 @@
+name: Offline signed operational integrated companion and migration diagnostic
+on:
+  pull_request:
+    paths:
+      - 'prototypes/board-modular/operational-integrated/**'
+      - '.github/workflows/operational-integrated-693.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify immutable inputs and extract disposable updater
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/2c9b68ca8ab6a988a837205ca37d833e6460c722/live-ranking-updates/v1.4.3.json -o exact-board-143-test.json
+          curl --fail --silent --show-error --location --max-time 60 https://raw.githubusercontent.com/kanenao/kanachin-app-collection/main/live-ranking-updates/v1.4.2.json -o exact-board-142-test.json
+          python - <<'PY'
+          import base64,hashlib,pathlib,zipfile,io
+          assert hashlib.sha256(pathlib.Path("exact-board-143-test.json").read_bytes()).hexdigest()=="79088f9b1772ca024fb361a161a07ed223d8907aad756e89fe852f1281f761d7"
+          assert hashlib.sha256(pathlib.Path("exact-board-142-test.json").read_bytes()).hexdigest()=="c88672a040fdc3020d2665134e6973910bbb9d207428003ecad2c40636e66f8b"
+          base=base64.b64decode(pathlib.Path("live-ranking-updates/validation/v0.4.7.zip.b64").read_bytes())
+          assert hashlib.sha256(base).hexdigest()=="9a7460f9840a7176f49f607183ff576c3d203f346df5f4721ca2f9c1261f9085"
+          zipfile.ZipFile(io.BytesIO(base)).extractall("operational-offline-base")
+          PY
+      - name: Exact operational derivative original updater validation
+        shell: bash
+        run: |
+          node prototypes/board-modular/staged/build-stage.cjs exact-board-143-test.json derived-board-offline-test.json
+          node prototypes/board-modular/trial-gate/build-trial-gate.cjs derived-board-offline-test.json gated-board-offline-test.json
+          node prototypes/board-modular/operational/build-operational.cjs gated-board-offline-test.json operational-board-offline-test.json
+          node prototypes/board-modular/staged/validate-stage.cjs operational-offline-base/live-ranking-server-v0.4.7 operational-board-offline-test.json
+      - name: Signed installed no-argument operational companion with actual core, real clock, drain and rollback
+        shell: bash
+        run: |
+          node prototypes/board-modular/operational-integrated/integrated-test.cjs operational-offline-base/live-ranking-server-v0.4.7 operational-board-offline-test.json exact-board-142-test.json exact-board-143-test.json
+          node prototypes/board-modular/operational-integrated/edge-status-test.mjs
+      - name: Reproducible read-only diagnostic artifact
+        shell: bash
+        run: |
+          python prototypes/board-modular/operational-integrated/package-diagnostic.py migration-diagnostic-draft.zip
+          python - <<'PY2'
+          import hashlib,pathlib
+          assert hashlib.sha256(pathlib.Path("migration-diagnostic-draft.zip").read_bytes()).hexdigest()=="6375e2bf49b8e46d54f21ea3d0f982ed0ed26b5075814658379b221afee09744"
+          PY2
+      - name: Actual Windows read-only CMD fixture
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & prototypes/board-modular/operational-integrated/diagnostic-test.ps1 -Base 'operational-offline-base/live-ranking-server-v0.4.7' -Zip 'migration-diagnostic-draft.zip'
+      - name: Retain reviewed diagnostic draft only
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-diagnostic-DRAFT-693
+          path: migration-diagnostic-draft.zip
+          retention-days: 14
