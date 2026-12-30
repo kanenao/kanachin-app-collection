@@ -5,7 +5,7 @@ async function readCapability655(url,{enabled,secret,homeOrigin,adminAuthorized,
  const ttl=8000,now=Date.now(),memoize=fetcher===fetch;
  let fingerprint=null;if(memoize){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));fingerprint=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');if(readMemo&&readMemo.homeOrigin===homeOrigin&&readMemo.fingerprint===fingerprint&&readMemo.until>now)return readMemo.data;}
  const cap=await boardApi600(new Request(new URL('/api/board/health',url.origin)),{enabled,secret,homeOrigin,adminAuthorized,fetcher});const body=cap.ok?await cap.json():null;
- const data=body&&body.state==='ready'&&body.perThread===1000&&body.nextThreads===true?{state:'ready',schema:1,perThread:1000,nextThreads:true,...(body.persistentPosterId===true?{persistentPosterId:true}:{}),...(body.reversibleThreadRemoval===true?{reversibleThreadRemoval:true}:{}),...(body.verifiedAdminPosting===true?{verifiedAdminPosting:true}:{})}:null;
+ const data=body&&body.state==='ready'&&body.perThread===1000&&body.nextThreads===true?{state:'ready',schema:1,perThread:1000,nextThreads:true,...(body.persistentPosterId===true?{persistentPosterId:true}:{}),...(body.reversibleThreadRemoval===true?{reversibleThreadRemoval:true}:{}),...(body.verifiedAdminPosting===true?{verifiedAdminPosting:true}:{}),...(body.activeCategoryPosting===true?{activeCategoryPosting:true,categoryRoutingVerified:true}:{}),...(body.autoPublishNewThreads===true?{autoPublishNewThreads:true}:{})}:null;
  if(memoize)readMemo={homeOrigin,fingerprint,until:now+ttl,data};return data;
 }
 export async function boardDeployment643(request,{env={},html,homeOrigin,adminReady=false,adminAuthorized,fetcher=fetch}={}){
@@ -23,7 +23,7 @@ export async function boardDeployment643(request,{env={},html,homeOrigin,adminRe
  if(!enabled&&['/rankings/board','/rankings/board/'].includes(path)&&['GET','HEAD'].includes(request.method)){
   return new Response(request.method==='HEAD'?null:preparation,{status:503,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
  }
- return dispatchBoard600(request,{enabled,secret,homeOrigin,html,adminAuthorized,fetcher,newCategory:'talk',require1000:request.method==='POST'});
+ return dispatchBoard600(request,{enabled,secret,homeOrigin,html,adminAuthorized,fetcher,categoryRouting:true,require1000:request.method==='POST'});
 }
 
 function boardConfig673(env,adminReady,adminAuthorized){
