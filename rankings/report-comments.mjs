@@ -20,7 +20,7 @@ export function recentComments(rows,from,to,{limit=10,viewer=false}={}){
 const isRateLimit=e=>e?.message==='rate-limited'||/^HTTP 429\b/.test(String(e?.message||''));
 const rateError=e=>{if(isRateLimit(e))throw Error('rate-limited');};
 export async function reportComments(session,io,{viewer=false}={}){
- const limit=viewer?30:10;
+ const limit=viewer?60:10;
  const {p,id,start,from}=session,rows=[];let to=session.to;
  try{if(p==='kick'){
   const read=async url=>JSON.parse(await io.fetchBounded(url,{headers:{accept:'application/json'}},1048576));
@@ -93,7 +93,7 @@ export async function messageServer(io,endpoint,signal){
 export async function readNicoSample(io,view,signal,rows,from,to=Date.now(),limit=10,{viewer=false}={}){
  const fields=io.activityFields,stamp=b=>b instanceof Uint8Array?Number(fields(b).get(1))*1000:NaN,decodeUrl=b=>io.activityFeedUrl(decode(b));
  const parse=chunk=>{const meta=chunk.get(1),raw=chunk.get(2);if(!meta||!raw)return;const at=stamp(fields(meta).get(2)),msg=fields(raw),chat=msg.get(1)||msg.get(20);if(chat&&at>=from&&at<=(viewer?Math.max(to,Date.now()):to)&&rows.length<1200)rows.push({at,body:decode(fields(chat).get(1))});};
- const segments=new Map(),backs=new Map(),seen=new Set();let cursor=null,readOk=false;
+ const segments=new Map(),backs=new Map(),seen=new Set();let cursor=null,readOk=false,viewerReads=0;
  const readView=async at=>{
   const u=new URL(view.href);u.searchParams.set('at',String(at));
   try{for await(const e of io.activityFrames(u,AbortSignal.any([signal,AbortSignal.timeout(3500)]))){
@@ -102,7 +102,7 @@ export async function readNicoSample(io,view,signal,rows,from,to=Date.now(),limi
    if(e.has(4)){cursor=Number(fields(e.get(4)).get(1));break;}if(segments.size>=8)break;
   }}catch(e){rateError(e);if(signal.aborted&&!segments.size&&!backs.size)throw e;}
  };
- const readSegments=async()=>{for(const {url} of [...segments.values()].sort((a,b)=>b.end-a.end).filter(x=>!seen.has(x.url.href)).slice(0,3)){if(signal.aborted)break;seen.add(url.href);try{for await(const chunk of io.activityFrames(url,signal)){parse(chunk);if(viewer&&rows.length>=limit)break;}readOk=true;if(viewer&&rows.length)break;}catch(e){rateError(e);}}};
+ const readSegments=async()=>{for(const {url} of [...segments.values()].sort((a,b)=>b.end-a.end).filter(x=>!seen.has(x.url.href)).slice(0,3)){if(signal.aborted||viewer&&viewerReads>=2)break;if(viewer)viewerReads++;seen.add(url.href);try{for await(const chunk of io.activityFrames(url,signal)){parse(chunk);if(viewer&&rows.length>=limit)break;}readOk=true;if(viewer&&rows.length>=limit)break;}catch(e){rateError(e);}}};
  await readView('now');await readSegments();
  if(rows.length<(viewer?1:limit)&&!signal.aborted){for(const {url} of [...backs.values()].sort((a,b)=>b.end-a.end).slice(0,1)){let next=url;for(let i=0;i<2&&next&&!signal.aborted&&rows.length<limit;i++){if(seen.has(next.href))break;seen.add(next.href);let oldest=Infinity;try{const packet=fields(await io.activityBytes(next,signal),1,b=>{const chunk=fields(b);if(chunk.has(1)){const at=stamp(fields(chunk.get(1)).get(2));if(Number.isFinite(at))oldest=Math.min(oldest,at);}parse(chunk);});readOk=true;if(oldest<=from||!packet.has(2))break;next=decodeUrl(fields(packet.get(2)).get(1));}catch(e){rateError(e);break;}}}}
  if(rows.length<(viewer?1:limit)&&!signal.aborted){const at=Math.floor(from/1000),now=Math.floor(Date.now()/1000);if(Number.isSafeInteger(at)&&at>=now-900&&at<=now+2){await readView(at);await readSegments();}if(!readOk&&!segments.size&&Number.isSafeInteger(cursor)&&cursor>=now-900&&cursor<=now+2&&!signal.aborted){await readView(cursor);await readSegments();}}
