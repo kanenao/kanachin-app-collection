@@ -6589,6 +6589,20 @@ const kickIntel=(function kickIntelligenceFactory(){
    }
    return [...out.values()].sort((a,b)=>Number(b.accountId==='57830692'||priority.has(b.accountId))-Number(a.accountId==='57830692'||priority.has(a.accountId))||b.reportedAt-a.reportedAt||a.slug.localeCompare(b.slug)).slice(0,100);
   }
+  // Operator-requested inclusion: exact official Kick slug+user ID+CDN+linked X
+  // handle confirmed 2026-12-30. The supplied KickBans screenshot is date-only.
+  // The API returned 500; no event timestamp is inferred from the screenshot.
+  const KICK_BAN_AKANE714=Object.freeze({slug:'akane_kick',accountId:'59011932',name:'AKANE_kick',profileIcon:'https://files.kick.com/images/user/59011932/profile_image/conversion/f3419326-9c6f-4495-9e75-c1a02a97aa34-fullsize.webp',sourceKind:'operator-provided-kickbans-date-only',releaseDate:'2026-12-29',releaseDayStart:Date.parse('2026-12-29T00:00:00+09:00'),releaseDayEnd:Date.parse('2026-12-30T00:00:00+09:00'),displayUntil:Date.parse('2027-01-29T00:00:00+09:00'),sourceDuration:'1日51分',sourcePage:'https://embed.kickbans.app/akane_kick?u'});
+  function isAkaneBanIdentity714(x){return x?.slug===KICK_BAN_AKANE714.slug&&kickBansId521(x.accountId)===KICK_BAN_AKANE714.accountId&&kickBansOfficialId524(x.profileIcon)===KICK_BAN_AKANE714.accountId;}
+  function akanePreciseLatest714(rows,now){
+   const x=retainKickBansLatest551([],rows.filter(isAkaneBanIdentity714),now)[0];if(!x)return null;
+   const k=KICK_BAN_AKANE714;
+   // Same-date exact UNBAN refines date-only evidence; a later confirmed BAN
+   // must actually be later or have an independently checked current status.
+   return x.reportedAt>=k.releaseDayEnd||x.type==='unban-report'&&x.reportedAt>=k.releaseDayStart||x.type==='ban-report'&&x.reportedAt>=k.releaseDayStart&&x.accountCheckedAt>=k.releaseDayEnd?x:null;
+  }
+  function akaneProvidedVisible714(rows,now){const k=KICK_BAN_AKANE714;return now>=k.releaseDayStart&&now<k.displayUntil&&!akanePreciseLatest714(rows,now);}
+  function visibleKickBanLatest714(rows,now){const precise=akanePreciseLatest714(rows,now);return rows.filter(x=>!isAkaneBanIdentity714(x)||x.type!=='ban-report'||precise?.type==='ban-report'&&precise.reportedAt===x.reportedAt);}
   const KICK_BAN_MONTH697=30*86400000;
   function kickBansEpisodes697(rows,now){
    const groups=new Map(),slugs=new Map();
@@ -6656,7 +6670,8 @@ const kickIntel=(function kickIntelligenceFactory(){
   async function updateKickBansAccounts551(now=Date.now()){
    const st=kickBansState515;if(current!=='kick'||document.hidden||st.accountBusy||st.accountBlocked||now<st.accountNextAt)return;
    const paired=kickBansEpisodes697(st.history697,now);
-   const candidates=st.latest.filter(x=>(x.type==='ban-report'||x.type==='unban-report'&&x.reportedAt>=now-KICK_BAN_MONTH697&&!x.accountCheckedAt&&!paired.some(v=>v.release?.accountId===x.accountId&&v.release.reportedAt===x.reportedAt&&v.ban))&&knownKickBansJapan521(x)&&(!st.accountDue.has(x.accountId)||st.accountDue.get(x.accountId)<=now)).sort((a,b)=>(a.accountCheckedAt||0)-(b.accountCheckedAt||0)).slice(0,2);
+   const k=KICK_BAN_AKANE714,allReports=[...st.latest,...st.history697],pendingAkane=akaneProvidedVisible714(allReports,now)?[{slug:k.slug,accountId:k.accountId,profileIcon:k.profileIcon,type:'unban-report',reportedAt:k.releaseDayStart}]:[]; // lower bound for query validation only, never stored/rendered as an event
+   const candidates=[...pendingAkane,...visibleKickBanLatest714(st.latest,now)].filter((x,i,a)=>a.findIndex(y=>y.accountId===x.accountId)===i).filter(x=>(x.type==='ban-report'||x.type==='unban-report'&&x.reportedAt>=now-KICK_BAN_MONTH697&&!x.accountCheckedAt&&!paired.some(v=>v.release?.accountId===x.accountId&&v.release.reportedAt===x.reportedAt&&v.ban))&&knownKickBansJapan521(x)&&(!st.accountDue.has(x.accountId)||st.accountDue.get(x.accountId)<=now)).sort((a,b)=>(a.accountCheckedAt||0)-(b.accountCheckedAt||0)).slice(0,2);
    if(!candidates.length)return;st.accountBusy=true;st.accountNextAt=now+60000;
    try{for(const x of candidates){st.accountDue.set(x.accountId,now+900000);try{
     const r=await fetch('https://api.kickbans.app/users/'+encodeURIComponent(x.slug),{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{accept:'application/json'}});
@@ -6670,6 +6685,7 @@ const kickIntel=(function kickIntelligenceFactory(){
   function knownKickBansJapan521(x){
    const id=kickBansOfficialId524(x.profileIcon);if(!id||id!==kickBansId521(x.accountId))return null;const r=latestRows.find(row=>row.id===x.slug&&creatorKey292('kick',row)==='u'+id);
    if(r)return {name:r.name||x.slug,icon:accountAvatar(r,'kick'),scope:'現在の日本語配信ランキング'};
+   if(isAkaneBanIdentity714(x))return {name:KICK_BAN_AKANE714.name,icon:KICK_BAN_AKANE714.profileIcon,scope:'運営者指定・公式ID照合済み'};
    const cached=kickBansState515.matches.get(x.slug+'|'+id);return cached?.result||null;
   }
   async function resolveKickBansJapan521(){
@@ -6700,7 +6716,7 @@ const kickIntel=(function kickIntelligenceFactory(){
   }
   function kickBansPanel515(){
    const st=kickBansState515,root=node('aside',null,'kickbans-report515');root.dataset.banSource515='external-unverified';root.dataset.sideKey354='kickbans-reference515';
-   root.append(node('h4','KickBans｜外部のBAN・解除報告'),node('p','非公式の外部報告。日本語配信ランキングで同一アカウントを確認できた配信者だけ表示します。解除未確認は継続掲載、解除報告から30日間（1か月）履歴を表示します。国籍や実際の停止・復帰は判定しません。'));
+   root.append(node('h4','KickBans｜外部のBAN・解除報告'),node('p','非公式の外部報告。日本語配信ランキングで同一アカウントを確認できた配信者と、運営者指定で公式IDを確認した配信者を表示します。解除未確認は継続掲載、解除報告から30日間（1か月）履歴を表示します。国籍や実際の停止・復帰は判定しません。'));
    const source=node('a','出典：KickBans（最新報告を見る ↗）','kickbans-source515');source.href='https://kickbans.app/';source.target='_blank';source.rel='noopener noreferrer';root.append(source);const xSource=node('a','KickBansのX（非公式）','kickbans-source515');xSource.href='https://x.com/Kick_Bans';xSource.target='_blank';xSource.rel='noopener noreferrer';root.append(xSource);
    const doc=st.doc,fmtTime=t=>new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hourCycle:'h23'});
    root.append(node('small',st.error?'外部報告を取得できません（前回の観測を保持・公式の停止件数は不明）':doc?'外部取得 '+fmtTime(doc.checkedAt)+' JST ／ 約2分ごとに更新'+(doc.direct?'（ブラウザで公開APIを取得）':''):'外部報告を取得中…'));
@@ -6709,10 +6725,11 @@ const kickIntel=(function kickIntelligenceFactory(){
    const episodes=kickBansEpisodes697([...st.history697,...st.latest],now);
    const duration=(a,b)=>{if(!a||!b||b<a)return '未取得';const m=Math.floor((b-a)/60000),days=Math.floor(m/1440),hours=Math.floor(m%1440/60),minutes=m%60;return (days?days+'日 ':'')+(hours?hours+'時間 ':'')+minutes+'分';};
    const released=episodes.filter(e=>e.release&&knownKickBansJapan521(e.release));
+   const akaneProvided=akaneProvidedVisible714([...st.latest,...st.history697],now),visibleLatest=visibleKickBanLatest714(st.latest,now);
    root.append(node('p','表示範囲：取得済みの外部報告・この端末の保存観測・個人履歴のみ。共有の過去30日全件は未対応。'+(st.observedSince697?' 端末観測開始 '+fmtTime(st.observedSince697)+' JST':''),'kickban-observation697'));
-   const summary=node('div',null,'kickban-summary697');summary.setAttribute('aria-label','取得済み・保存観測の件数');summary.append(node('span','解除未確認 '+st.latest.filter(x=>x.type==='ban-report'&&knownKickBansJapan521(x)).length+'件','kickban-active-count697'),node('span','解除報告済（30日） '+released.length+'件','kickban-released-count697'));root.append(summary);
+   const summary=node('div',null,'kickban-summary697');summary.setAttribute('aria-label','取得済み・保存観測の件数');summary.append(node('span','解除未確認 '+visibleLatest.filter(x=>x.type==='ban-report'&&knownKickBansJapan521(x)).length+'件','kickban-active-count697'),node('span','解除報告済（30日） '+(released.length+Number(akaneProvided))+'件','kickban-released-count697'));root.append(summary);
    const stateGroup=node('section',null,'kickbans-latest551');stateGroup.dataset.sideKey354='kickbans-latest551';stateGroup.append(node('h5','🔴 最新BAN報告・解除未確認（外部）'));
-   const active=st.latest.filter(x=>x.type==='ban-report').map(x=>({x,known:knownKickBansJapan521(x)})).filter(z=>z.known);
+   const active=visibleLatest.filter(x=>x.type==='ban-report').map(x=>({x,known:knownKickBansJapan521(x)})).filter(z=>z.known);
    const list551=node('div',null,'kickbans-latest-list551');
    for(const {x,known} of active){const row=node('article',null,'kickbans-state-row551');row.dataset.sideKey354=x.slug+'|'+x.accountId;
     const a=node('a',known.name);a.href='https://kickbans.app/user/'+encodeURIComponent(x.slug);a.target='_blank';a.rel='noopener noreferrer';const img=node('img',null,'kickbans-avatar521');img.src=x.profileIcon;img.alt=known.name+'の配信者アイコン';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();const identity=node('div',null,'kickbans-identity521');identity.append(img,a);
@@ -6720,11 +6737,17 @@ const kickIntel=(function kickIntelligenceFactory(){
    }
    if(!active.length)list551.append(node('p','照合済みの最新BAN報告は未取得／なし。停止0件とは限りません。'));stateGroup.append(list551,node('small','新着圏外・取得失敗では消しません。より新しい解除報告が確認された場合のみ更新。端末の最新観測（最大100件）を保持します。'));root.append(stateGroup);
    const closedGroup=node('section',null,'kickban-closed697');closedGroup.dataset.sideKey354='kickban-closed697';closedGroup.append(node('h5','🟢 解除報告済（外部・30日間）'));
-   const closedList=node('div',null,'kickban-closed-list697');for(const e of released){
+   const closedList=node('div',null,'kickban-closed-list697');
+   if(akaneProvided){
+    const k=KICK_BAN_AKANE714,row=node('article',null,'kickban-closed-row697');row.dataset.sideKey354=k.slug+'|'+k.accountId+'|date-only';row.dataset.sourceKind714=k.sourceKind;
+    const identity=node('div',null,'kickbans-identity521'),img=node('img',null,'kickbans-avatar521'),a=node('a',k.name),ref=node('a','外部出典：KickBans（提供報告）');
+    img.src=k.profileIcon;img.alt=k.name+'の配信者アイコン';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();a.href='https://kick.com/'+k.slug;a.target='_blank';a.rel='noopener noreferrer';identity.append(img,a);ref.href=k.sourcePage;ref.target='_blank';ref.rel='noopener noreferrer';
+    row.append(identity,node('strong','解除報告済（提供資料・公式未確認）'),node('small','BAN報告：時刻未取得'),node('small','解除報告：2026年12月29日 JST（時刻未確認）'),node('small','外部報告の間隔：'+k.sourceDuration+'（実際の停止期間ではありません）'),node('small','掲載期限：2027年1月28日まで（暦日・時刻未確認）'),node('small','運営者指定・公式ID照合済み。個別API取得未確認。'),ref);closedList.append(row);
+   }for(const e of released){
     const x=e.release,known=knownKickBansJapan521(x),row=node('article',null,'kickban-closed-row697');row.dataset.sideKey354=x.slug+'|'+x.accountId+'|'+x.reportedAt;
     const a=node('a',known.name),identity=node('div',null,'kickbans-identity521');a.href='https://kickbans.app/user/'+encodeURIComponent(x.slug);a.target='_blank';a.rel='noopener noreferrer';const img=node('img',null,'kickbans-avatar521');img.src=x.profileIcon;img.alt=known.name+'の配信者アイコン';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();identity.append(img,a);
     row.append(identity,node('strong','解除報告済（公式未確認）'),node('small','BAN報告：'+(e.ban?fmtTime(e.ban.reportedAt)+' JST':'未取得')),node('small','解除報告：'+fmtTime(x.reportedAt)+' JST'),node('small','報告間隔：'+duration(e.ban?.reportedAt,x.reportedAt)),node('small','掲載期限：'+fmtTime(x.reportedAt+KICK_BAN_MONTH697)+' JST'),node('small',known.scope+'・同一ID照合済み'));closedList.append(row);
-   }if(!released.length)closedList.append(node('p','取得済みの解除報告はありません／未取得。全件0とは限りません。'));closedGroup.append(closedList);root.append(closedGroup);
+   }if(!released.length&&!akaneProvided)closedList.append(node('p','取得済みの解除報告はありません／未取得。全件0とは限りません。'));closedGroup.append(closedList);root.append(closedGroup);
    const bulletin=node('details',null,'kickban-bulletin697');bulletin.dataset.sideKey354='kickban-bulletin697';bulletin.append(node('summary','直近12時間の速報履歴（外部）'));root.append(bulletin);
    for(const [type,title] of [['ban-report','🔴 BAN報告（外部検知）'],['unban-report','🟢 解除報告（外部検知）']]){
     const group=node('section',null,'kickbans-group527');group.dataset.group527=type;group.dataset.sideKey354='kickbans-group-'+type;
