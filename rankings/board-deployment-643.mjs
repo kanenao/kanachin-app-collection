@@ -5,7 +5,7 @@ async function readCapability655(url,{enabled,secret,homeOrigin,adminAuthorized,
  const ttl=8000,now=Date.now(),memoize=fetcher===fetch;
  let fingerprint=null;if(memoize){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));fingerprint=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');if(readMemo&&readMemo.homeOrigin===homeOrigin&&readMemo.fingerprint===fingerprint&&readMemo.until>now)return readMemo.data;}
  const cap=await boardApi600(new Request(new URL('/api/board/health',url.origin)),{enabled,secret,homeOrigin,adminAuthorized,fetcher});const body=cap.ok?await cap.json():null;
- const data=body&&body.state==='ready'&&body.perThread===1000&&body.nextThreads===true?{state:'ready',schema:1,perThread:1000,nextThreads:true,...(body.persistentPosterId===true?{persistentPosterId:true}:{}),...(body.reversibleThreadRemoval===true?{reversibleThreadRemoval:true}:{}),...(body.verifiedAdminPosting===true?{verifiedAdminPosting:true}:{}),...(body.hardThreadDeletion===true?{hardThreadDeletion:true}:{})}:null;
+ const data=body&&body.state==='ready'&&body.perThread===1000&&body.nextThreads===true?{state:'ready',schema:1,perThread:1000,nextThreads:true,...(body.persistentPosterId===true?{persistentPosterId:true}:{}),...(body.reversibleThreadRemoval===true?{reversibleThreadRemoval:true}:{}),...(body.verifiedAdminPosting===true?{verifiedAdminPosting:true}:{}),...(body.hardThreadDeletion===true?{hardThreadDeletion:true}:{}),...(body.adminPostModeration===true?{adminPostModeration:true}:{})}:null;
  if(memoize)readMemo={homeOrigin,fingerprint,until:now+ttl,data};return data;
 }
 export async function boardDeployment643(request,{env={},html,homeOrigin,adminReady=false,adminAuthorized,fetcher=fetch}={}){
