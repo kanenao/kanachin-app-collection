@@ -139,4 +139,23 @@ await dispatch('finish',{...one,lease,scene:'pan',at:one.photoLatestAt,photoChec
 const repeat=await dispatch('begin',{rows:[{...one,at:local+540000}]},local+540000);
 assert.equal(repeat.work[0].image,false);
 assert.equal(roster729({nico:{...f,entries:[{...r,editorialThumb551:{...r.editorialThumb551,source:'unknown'}}]}},now)[0].hasPhoto,false);
-console.log('Autopublish for 100 Nico and 50 Kick broadcasts, reused cached comments, verified thumbnail-only source, no duplicate photo inference, opt-in voice, exact sessions, privacy and UI PASS');
+// Common visual scenes remain descriptive, never person identity, emotion, speech or location inference.
+for(const [first,second,expected] of [
+ ['indoor','indoor','室内の様子'],['outdoor','outdoor','屋外の風景'],['interface','interface','アプリなどの操作画面'],
+ ['textcard','textcard','文字を中心とした画面'],['multiframe','multiframe','複数の映像枠'],['person','person','人物の姿'],
+ ['person','indoor',null],['unknown','person',null],['person is happy','person',null]
+]){
+ store.delete('wire729');let calls=0,prompts=[];
+ await refresh729(hub,{nico:frame('nico',Date.now(),1)},{comments:async()=>[],history,ai:{run:async(model,input)=>{
+  assert.ok(model.includes('scout'));const prompt=input.messages[0].content[1].text;prompts.push(prompt);assert.match(prompt,/人物の識別、容姿・感情・意図、発話、文字の内容、位置や私的な情報は推測・記述しない/);
+  return {response:++calls===1?first:second};
+ }}});
+ const edition=await dispatch('read');
+ assert.equal(edition.items[0].scene,!!expected);
+ if(expected){assert.ok(edition.items[0].article.includes(expected));assert.equal(edition.evidence.photoResults.classified,1);}
+ else assert.equal(edition.evidence.photoResults['ai-unconfirmed'],1);
+ assert.equal(calls,first==='unknown'||first==='person is happy'?1:2);
+ if(calls===2){assert.match(prompts[1],/独立した画像確認/);assert.ok(prompts[0].indexOf('"map"')<prompts[0].indexOf('"person"'));assert.ok(prompts[1].indexOf('"map"')>prompts[1].indexOf('"person"'));}
+ assert.ok(!edition.items[0].voice);
+}
+console.log('Autopublish for 100 Nico and 50 Kick broadcasts, cached comments, verified official thumbnails, independent neutral scene agreement, unknown rejected, opt-in voice, exact sessions, privacy and UI PASS');

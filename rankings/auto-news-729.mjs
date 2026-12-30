@@ -18,7 +18,9 @@ const scenes={
  drawing:'イラストの作業画面が映っています',craft:'手元と工作の道具が映っています',
  instrument:'楽器が映っています',stage:'ステージが映っています',pet:'犬や猫の姿が映っています',
  slide:'説明用のスライドが表示されています',code:'プログラムの編集画面が映っています',
- board:'盤面と駒が映っています',sports:'競技場やコートが映っています',chart:'グラフや表が表示されています'
+ board:'盤面と駒が映っています',sports:'競技場やコートが映っています',chart:'グラフや表が表示されています',
+ indoor:'室内の様子が映っています',outdoor:'屋外の風景が映っています',interface:'アプリなどの操作画面が表示されています',
+ textcard:'文字を中心とした画面が表示されています',multiframe:'複数の映像枠が並んでいます',person:'人物の姿が画面に映っています'
 };
 const voices={
  rules:'ルールについて説明しています',strategy:'攻略の手順について話しています',
@@ -190,8 +192,16 @@ async function classify729(ai,data,labels,image){
   const response=await ai.run(image?vision:textModel,{max_tokens:14,temperature:0,messages:[{role:'user',content}]});
   return String(response?.response??response?.choices?.[0]?.message?.content??'').trim().toLowerCase();
  };
- const answer=await call((image?'画像に実際に写っている内容':'発話から直接確認できる内容')+'を選ぶ。'+JSON.stringify(labels));
+ const policy='画像に実際に表示されている場面だけ。具体的な分類を優先し、一般分類は明確な場合のみ選ぶ。人物の識別、容姿・感情・意図、発話、文字の内容、位置や私的な情報は推測・記述しない。';
+ const answer=await call((image?policy:'発話から直接確認できる内容を選ぶ。')+JSON.stringify(labels));
  if(!allowed(labels,answer))return null;
+ if(image){
+  // A second selection sees the same image but not the first label. Reverse the order
+  // to reduce list-position bias. Never substitute a broader label on disagreement.
+  const reversed=Object.fromEntries(Object.entries(labels).reverse());
+  const check=await call('独立した画像確認。前の判断を引き継がず、一つの分類だけ選択。'+policy+JSON.stringify(reversed));
+  return check===answer?answer:null;
+ }
  const check=await call('独立した再判定。「'+labels[answer]+'」がこの資料だけで直接確認できるときだけyes。他はno。');
  return check==='yes'?answer:null;
 }
