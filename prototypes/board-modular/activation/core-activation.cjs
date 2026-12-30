@@ -22,15 +22,16 @@ class CoreActivationProof{
    this.db=new DatabaseSync(file(path.join(this.store,'journal.sqlite')));
    this.db.exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS releases(seq INTEGER PRIMARY KEY,version TEXT UNIQUE NOT NULL,manifest TEXT,raw BLOB NOT NULL,status TEXT NOT NULL); CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1),active INTEGER NOT NULL,previous INTEGER,floor INTEGER NOT NULL,seen INTEGER NOT NULL,pending INTEGER,phase TEXT NOT NULL,run TEXT NOT NULL,pid INTEGER); CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,at INTEGER NOT NULL,event TEXT NOT NULL);");
    tx(this.db,()=>{this.db.prepare('INSERT OR IGNORE INTO releases VALUES(1,?,?,?,?)').run('1.4.3',null,baseline,'active');this.db.exec("INSERT OR IGNORE INTO state VALUES(1,1,NULL,1,1,NULL,'idle','idle',NULL)")});
-   this.child=null;this.expectedExit=false;this.closed=false;this.busy=false;this.cycleBusy=false;this.autoCoreRequested=env.RANKING_AUTO_UPDATE!=='0';this.timer=null;
+   this.child=null;this.expectedExit=false;this.closed=false;this.busy=false;this.retentionBlocked=false;this.cycleBusy=false;this.autoCoreRequested=env.RANKING_AUTO_UPDATE!=='0';this.timer=null;
   }catch(e){try{this.db?.close()}catch{}this.lease.close();throw e}
  }
  state(){return this.db.prepare('SELECT * FROM state WHERE id=1').get()}
  event(name){this.db.prepare('INSERT INTO events(at,event) VALUES(?,?)').run(Date.now(),name)}
  active(){return this.release(this.state().active)}
+ feedState(){const s=this.state(),a=this.active(),p=s.pending!==null?this.release(s.pending):null;return {floor:s.floor,seen:s.seen,version:a.version,pending:s.pending,pendingSha:p?hash(p.bytes):null,pendingVersion:p?.version||null}}
  release(seq){
   const r=this.db.prepare('SELECT * FROM releases WHERE seq=?').get(seq);if(!r)throw Error('release missing');
-  const bytes=Buffer.from(r.raw);if(bytes.length>MAX)throw Error('release oversized');
+  const bytes=Buffer.from(r.raw);if(!bytes.length||bytes.length>MAX)throw Error('release archived or oversized');
   if(seq===1){if(r.version!=='1.4.3'||hash(bytes)!==BASELINE||r.manifest!==null)throw Error('baseline changed')}
   else{const m=JSON.parse(r.manifest);if(m.sequence!==seq||m.to!==r.version||hash(bytes)!==m.sha256||!inspect(m,'core',this.key,{floor:1,version:m.from}))throw Error('release verification failed')}
   const files=this.u.unpack(bytes,{schema:1,channel:'stable',version:r.version,bundle:'v'+r.version+'.json',sha256:hash(bytes)});
@@ -39,8 +40,32 @@ class CoreActivationProof{
  verifyFiles(release){
   const base=path.join(this.root,'.updates','v'+release.version);
   if(!fs.lstatSync(base).isDirectory())throw Error('unsafe version directory');
+  const actual=fs.readdirSync(base).sort(),expected=Object.keys(release.files).sort();if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('unexpected staged core files');
   for(const [name,source] of Object.entries(release.files)){const f=file(path.join(base,name));if(!fs.readFileSync(f).equals(Buffer.from(source)))throw Error('staged core bytes changed')}
   return path.join(base,'server.cjs');
+ }
+  // Clean ONLY unselected code artifacts created by this proof. Unknown files,
+ // altered bytes or non-directory paths are retained, never recursively removed.
+ cleanupRetired(){
+  const s=this.state(),keep=new Set([s.active,s.previous,s.pending].filter(x=>x!==null));let blocked=0,cleared=0;
+  const rows=this.db.prepare('SELECT seq,version FROM releases WHERE length(raw)>0').all();
+  for(const row of rows){if(keep.has(row.seq))continue;
+   try{
+    const r=this.release(row.seq),base=path.join(this.root,'.updates','v'+r.version);
+    if(this.u.readState(this.root)===r.version)throw Error('legacy active protected');
+    let exists=true;try{if(!fs.lstatSync(base).isDirectory())throw Error('unsafe retired directory')}catch(e){if(e.code==='ENOENT')exists=false;else throw e}
+    if(exists){
+     const names=fs.readdirSync(base);
+     // A partially interrupted prior cleanup is safe to resume if all remaining
+     // files are members of the exact signed whitelist and match byte-for-byte.
+     for(const name of names){if(!Object.hasOwn(r.files,name))throw Error('unknown retired file');const f=file(path.join(base,name));if(!fs.readFileSync(f).equals(Buffer.from(r.files[name])))throw Error('changed retired file')}
+     for(const name of names)fs.unlinkSync(path.join(base,name));fs.rmdirSync(base);
+    }
+    tx(this.db,()=>{this.db.prepare("UPDATE releases SET raw=X'' WHERE seq=?").run(row.seq);this.event('archive-code:'+row.version)});cleared++;
+   }catch{blocked++}
+  }
+  const retained=this.db.prepare('SELECT count(*) AS n FROM releases WHERE length(raw)>0').get().n;
+  this.retentionBlocked=blocked>0;return {retained,blocked,cleared};
  }
  async stage(manifest,bytes){
   if(this.closed||this.busy)throw Error('coordinator busy');this.busy=true;
@@ -48,6 +73,7 @@ class CoreActivationProof{
    const s=this.state(),current=this.active();
    if(s.phase!=='idle'||s.run!=='running'||!this.child||manifest.sequence<=s.seen||bytes.length>MAX||hash(bytes)!==manifest.sha256||!inspect(manifest,'core',this.key,{floor:s.floor,version:current.version}))throw Error('stage not authorized');
    if(this.db.prepare('SELECT seq FROM releases WHERE version=?').get(manifest.to))throw Error('immutable version already used');
+   if(this.cleanupRetired().retained>=3)throw Error('retained package capacity; cleanup required');
    const m={schema:1,channel:'stable',version:manifest.to,bundle:'v'+manifest.to+'.json',sha256:manifest.sha256};
    this.u.unpack(bytes,m);let count=0;
    const fetcher=async target=>{count++;if(target===this.u.BASE+'manifest.json')return new Response(JSON.stringify(m));if(target===this.u.BASE+m.bundle)return new Response(bytes);throw Error('unapproved fixture path')};
@@ -100,7 +126,7 @@ class CoreActivationProof{
   this.child=null;tx(this.db,()=>{this.db.prepare("UPDATE state SET run='idle',pid=NULL WHERE id=1").run();this.event('core-exit-confirmed')});
  }
  rejectPending(reason){
-  tx(this.db,()=>{const s=this.state();if(s.pending!==null)this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(s.pending);this.db.prepare("UPDATE state SET pending=NULL,phase='idle' WHERE id=1").run();this.event(reason)});
+  tx(this.db,()=>{const s=this.state();if(s.pending!==null)this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(s.pending);this.db.prepare("UPDATE state SET pending=NULL,phase='idle' WHERE id=1").run();this.event(reason)});this.cleanupRetired();
  }
  async start({failHealth=false}={}){
   if(this.closed||this.busy||this.child||this.state().run!=='idle')throw Error('dirty or busy core journal');
@@ -113,7 +139,7 @@ class CoreActivationProof{
    if(result)return result;
    await this.stopCore();const now=this.state();if(now.previous===null)throw Error('no verified startup rollback');
    const previous=this.release(now.previous);result=await this.launch(previous,{allowBoardDegraded:true});if(!result){await this.stopCore();throw Error('startup rollback failed')}
-   tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(now.active);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(previous.seq);if(now.pending!==null)this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(now.pending);this.db.prepare("UPDATE state SET active=?,previous=NULL,pending=NULL,phase='idle' WHERE id=1").run(previous.seq);this.event('startup-rollback')});
+   tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(now.active);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(previous.seq);if(now.pending!==null)this.db.prepare("UPDATE releases SET status='rejected' WHERE seq=?").run(now.pending);this.db.prepare("UPDATE state SET active=?,previous=NULL,pending=NULL,phase='idle' WHERE id=1").run(previous.seq);this.event('startup-rollback')});this.cleanupRetired();
    return result;
   }finally{this.busy=false}
  }
@@ -131,7 +157,7 @@ class CoreActivationProof{
    if(next){
     try{
      // Selected version, previous, floor and run state commit in a single transaction.
-     tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='previous' WHERE seq=?").run(current.seq);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(candidate.seq);this.db.prepare("UPDATE state SET active=?,previous=?,floor=?,pending=NULL,phase='idle',run='running' WHERE id=1").run(candidate.seq,current.seq,candidate.seq);this.event('commit-active')});
+     tx(this.db,()=>{this.db.prepare("UPDATE releases SET status='previous' WHERE seq=?").run(current.seq);this.db.prepare("UPDATE releases SET status='active' WHERE seq=?").run(candidate.seq);this.db.prepare("UPDATE state SET active=?,previous=?,floor=?,pending=NULL,phase='idle',run='running' WHERE id=1").run(candidate.seq,current.seq,candidate.seq);this.event('commit-active')});this.cleanupRetired();
      return {...next,updated:true,localTransitionMs:Date.now()-at};
     }catch(e){await this.stopCore();throw e}
    }
