@@ -40,12 +40,12 @@ const originals=['supervisor.cjs','updater.cjs','start.cmd','autostart-fixture.j
 function original(root){return Object.fromEntries(originals.map(n=>[n,v.digest(bytes(root,n))]))}
 const children=new Set();
 function start(f,version){return new Promise((resolve,reject)=>{
- const token=crypto.randomBytes(16).toString('hex'),child=fork(path.join(__dirname,'fixture-writer.cjs'),[path.join(f.root,'writer-lock.sqlite'),f.taskId,version,token],{env:{...process.env,RANKING_PROTECTED_MIGRATION_FIXTURE:'1'},stdio:['ignore','ignore','ignore','ipc']});
+ const startedAt=Date.now(),token=crypto.randomBytes(16).toString('hex'),child=fork(path.join(__dirname,'fixture-writer.cjs'),[path.join(f.root,'writer-lock.sqlite'),f.taskId,version,token],{env:{...process.env,RANKING_PROTECTED_MIGRATION_FIXTURE:'1'},stdio:['ignore','ignore','ignore','ipc']});
  children.add(child);child.once('exit',()=>children.delete(child));const timer=setTimeout(()=>{reject(Error('child start timeout'));child.disconnect()},10000);
  const done=()=>{clearTimeout(timer);child.off('exit',bad)};const bad=()=>{done();reject(Error('child rejected writer lease'))};child.once('exit',bad);
- child.once('message',m=>{done();if(m.kind!=='ready'||m.pid!==child.pid||m.token!==token||m.taskId!==f.taskId||m.version!==version){child.disconnect();reject(Error('bad child identity'))}else resolve({child,token,port:m.port,taskId:m.taskId,version,pid:m.pid})});
+ child.once('message',m=>{done();if(m.kind!=='ready'||m.pid!==child.pid||m.token!==token||m.taskId!==f.taskId||m.version!==version){child.disconnect();reject(Error('bad child identity'))}else resolve({child,token,port:m.port,taskId:m.taskId,version,pid:m.pid,startedAt,root:f.root})});
 })}
-async function health(p,scope){if(!p||p.child.exitCode!==null||p.child.pid!==p.pid)return false;try{const r=await fetch('http://127.0.0.1:'+p.port+'/health',{signal:AbortSignal.timeout(2000)}),m=await r.json();return r.ok&&m.pid===p.pid&&m.token===p.token&&m.taskId===scope.taskId&&m.version===scope.version}catch{return false}}
+async function health(p,scope){if(!p||p.child.exitCode!==null||p.child.pid!==p.pid)return false;if(win){const r=ps(path.join(__dirname,'verify-fixture-process.ps1'),['-FixturePid',String(p.pid),'-ParentPid',String(process.pid),'-Exe',process.execPath,'-Writer',path.join(__dirname,'fixture-writer.cjs'),'-Database',path.join(p.root,'writer-lock.sqlite'),'-TaskId',scope.taskId,'-Version',scope.version,'-Token',p.token,'-StartedAfterMs',String(p.startedAt)]);if(r.status!==0||r.stdout.trim()!=='FIXTURE_PROCESS_IDENTITY_PASS')return false}try{const r=await fetch('http://127.0.0.1:'+p.port+'/health',{signal:AbortSignal.timeout(2000)}),m=await r.json();return r.ok&&m.pid===p.pid&&m.token===p.token&&m.taskId===scope.taskId&&m.version===scope.version}catch{return false}}
 async function stop(p){if(!p||!p.child.connected)return false;return new Promise(resolve=>{const timer=setTimeout(()=>resolve(false),5000);p.child.once('exit',code=>{clearTimeout(timer);resolve(code===0)});p.child.send({kind:'shutdown',token:p.token})})}
 async function controller(f,{badTrial=false}={}){
  let old=await start(f,'1.4.2'),trial=null;
