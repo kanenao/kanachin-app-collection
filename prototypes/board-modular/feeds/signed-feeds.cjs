@@ -18,6 +18,26 @@ function inspect(m,service,key,state){
  if(service==='core'&&(!version(state.version)||m.from!==state.version||!newer(m.to,m.from)))throw Error('core version mismatch');
  return {manifest:m,package:service==='board'?'board-v'+m.sequence+'.cjs':'core-v'+m.to+'.json',limit:service==='board'?MAX_BOARD:MAX_CORE};
 }
+function durableDecision(service,m,state,candidate){
+ if(!candidate){
+  const matches=service==='board'?m.sequence===state.floor:m.to===state.version;
+  return {state:matches?'current':'not-new',sequence:m.sequence};
+ }
+ // Core owner journal separately records activation floor and highest attempted
+ // sequence. A rejected candidate is not installed, not a download to retry.
+ if(service==='core'&&state.seen!==undefined){
+  if(!Number.isSafeInteger(state.seen)||state.seen<state.floor)throw Error('invalid durable seen');
+  if(state.pending!==null&&state.pending!==undefined&&(!Number.isSafeInteger(state.pending)||state.pending<=state.floor||state.pending>state.seen||!validHash(state.pendingSha)||!version(state.pendingVersion)))throw Error('invalid durable pending');
+  if(m.sequence<=state.seen){
+   if(state.pending===m.sequence){
+    if(state.pendingSha!==m.sha256||state.pendingVersion!==m.to)throw Error('durable pending mismatch');
+    return {state:'pending',sequence:m.sequence};
+   }
+   return {state:'rejected',sequence:m.sequence};
+  }
+ }
+ return null;
+}
 async function download(fetcher,name,max){
  if(!/^(?:board-manifest\.json|core-manifest\.json|board-v[1-9][0-9]{0,15}\.cjs|core-v\d{1,4}\.\d{1,4}\.\d{1,4}\.json)$/.test(name))throw Error('invalid path');
  const url=BASE+name,r=await fetcher(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000),headers:{accept:'application/json,text/plain'}});
@@ -66,7 +86,8 @@ class SignedFeedsProof{
   try{
    const current=await this.read[service]();
    const raw=await download(this.fetcher,service+'-manifest.json',16384),m=JSON.parse(raw.toString('utf8')),candidate=inspect(m,service,this.keys[service],current);
-   if(!candidate){this.latest[service]={state:'current',checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service]}
+   const known=durableDecision(service,m,current,candidate);
+   if(known){this.latest[service]={...known,checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service]}
    const previous=this.pending[service];
    if(previous&&m.sequence<previous.sequence)throw Error('pending sequence regression');
    if(previous&&m.sequence===previous.sequence&&m.sha256!==previous.sha256)throw Error('pending sequence digest changed');
@@ -75,7 +96,8 @@ class SignedFeedsProof{
    if(!bytes.length||hash(bytes)!==m.sha256)throw Error('package digest mismatch');
    // Recheck actual persisted activation floor after download; no lower version staging.
    const after=await this.read[service]();
-   if(!inspect(m,service,this.keys[service],after)){this.latest[service]={state:'current',checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service]}
+   const afterCandidate=inspect(m,service,this.keys[service],after),afterKnown=durableDecision(service,m,after,afterCandidate);
+   if(afterKnown){this.latest[service]={...afterKnown,checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service]}
    await this.stage[service](m,bytes);
    this.pending[service]={sequence:m.sequence,sha256:m.sha256};
    this.latest[service]={state:'pending',sequence:m.sequence,checkedAt:at};this.next[service]=at+INTERVAL;return this.latest[service];
