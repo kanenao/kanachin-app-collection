@@ -18,8 +18,8 @@ class CoreActivationProof{
   this.root=root;this.data=dir(path.join(root,'core-data-fixture'));this.env={...env,RANKING_DATA_DIR:this.data,RANKING_AUTO_UPDATE:'0',RANKING_OFFLINE_TEST:'1',RANKING_BOARD_MODULAR_STAGE_TEST:'1'};
   this.port=Number(env.RANKING_PORT);if(!Number.isInteger(this.port)||this.port<1024||this.port>65535)throw Error('fixture port');
   this.url='http://127.0.0.1:'+this.port;this.key=crypto.createPublicKey(key);
-  this.compatibility=compatibility;if(compatibility){if(!this.operational)throw Error('integrated ABI policy requires operational fixture');compatibility.adapter.verifiedIntegratedProfile({root,manifest:compatibility.manifest,key:compatibility.key})}
-  this.u=require(path.join(root,'updater.cjs'));this.store=dir(path.join(root,'.core-activation-proof'));
+  this.compatibility=compatibility;if(compatibility){if(!this.operational)throw Error('integrated ABI policy requires operational fixture');compatibility.adapter.verifiedIntegratedProfile({root,manifest:compatibility.manifest,key:compatibility.key,reviewFingerprint:compatibility.reviewFingerprint,installed:true})}
+  this.u=compatibility?.engine||require(path.join(root,'updater.cjs'));this.store=dir(path.join(root,'.core-activation-proof'));
   this.lease=exclusive(path.join(this.store,'owner.sqlite'));
   try{
    this.db=new DatabaseSync(file(path.join(this.store,'journal.sqlite')));
@@ -28,7 +28,7 @@ class CoreActivationProof{
    this.child=null;this.expectedExit=false;this.closed=false;this.busy=false;this.retentionBlocked=false;this.cycleBusy=false;this.autoCoreRequested=env.RANKING_AUTO_UPDATE!=='0';this.timer=null;
   }catch(e){try{this.db?.close()}catch{}this.lease.close();throw e}
  }
- assertCompatibility(){const p=this.compatibility;if(p){const verified=p.adapter.verifiedIntegratedProfile({root:this.root,manifest:p.manifest,key:p.key});if(this.u.readState(this.root)!==verified.legacyActive)throw Error('legacy active pointer mismatch')}}
+ assertCompatibility(){const p=this.compatibility;if(p){const verified=p.adapter.verifiedIntegratedProfile({root:this.root,manifest:p.manifest,key:p.key,reviewFingerprint:p.reviewFingerprint,installed:true});if(this.u.readState(this.root)!==verified.legacyActive)throw Error('legacy active pointer mismatch')}}
  state(){return this.db.prepare('SELECT * FROM state WHERE id=1').get()}
  event(name){this.db.prepare('INSERT INTO events(at,event) VALUES(?,?)').run(Date.now(),name)}
  active(){return this.release(this.state().active)}
@@ -83,10 +83,10 @@ class CoreActivationProof{
    this.u.unpack(bytes,m);let count=0;
    const fetcher=async target=>{count++;if(target===this.u.BASE+'manifest.json')return new Response(JSON.stringify(m));if(target===this.u.BASE+m.bundle)return new Response(bytes);throw Error('unapproved fixture path')};
    const p=this.compatibility,originalPid=this.child.pid;
-   const integrated=p?await p.adapter.stageIntegrated({root:this.root,manifest:p.manifest,key:p.key,engine:this.u,coreFrom:current.version,release:m,raw:bytes}):null;
+   const integrated=p?await p.adapter.stageIntegrated({root:this.root,manifest:p.manifest,key:p.key,reviewFingerprint:p.reviewFingerprint,engine:this.u,coreFrom:current.version,release:m,raw:bytes}):null;
    const staged=integrated?integrated.prepared:await this.u.prepare(this.root,current.version,fetcher,this.u.testFiles);
    if(integrated)count=integrated.fetches;
-   if(staged!==manifest.to||count!==2||this.state().run!=='running'||!this.child||this.child.pid!==originalPid)throw Error('stage invariant');
+   if(staged!==manifest.to||count!==(p?.manifest.updaterAbi==='async5-synthetic'?1:2)||this.state().run!=='running'||!this.child||this.child.pid!==originalPid)throw Error('stage invariant');
    tx(this.db,()=>{this.db.prepare("INSERT INTO releases VALUES(?,?,?,?, 'staged')").run(manifest.sequence,manifest.to,JSON.stringify(manifest),bytes);this.db.prepare("UPDATE state SET seen=?,pending=?,phase='staged' WHERE id=1").run(manifest.sequence,manifest.sequence);this.event('staged')});
    return {prepared:staged,active:current.version,pid:this.child.pid};
   }finally{this.busy=false}
