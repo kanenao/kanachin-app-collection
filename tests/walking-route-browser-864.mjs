@@ -17,6 +17,7 @@ try{
   await page.route('**/*',async r=>{
    const u=new URL(r.request().url());
    if(u.hostname==='neet-walking-niigata-2026.pages.dev')otherSites.push(u.href);
+   if(u.hostname==='player.kick.com')return r.fulfill({contentType:'text/html',body:'<title>Player fixture</title>'});
    if(u.hostname!=='fixture.test')return r.abort();
    if(u.pathname==='/'+kind+'/kick-walking-2026')return r.fulfill({contentType:'text/html',body:h});
    if(u.pathname==='/api/kick-walking-live')return r.fulfill({json:{
@@ -27,7 +28,9 @@ try{
     if(stage===2)return r.fulfill({status:503,json:{status:'unavailable'}});
     const distanceProgress={kind:'official-event-distance-display',source:WALK_TEAM439,coveredTenths:stage?306:159,
      totalTenths:759,percentTenths:stage?403:209,checkedAt:time-(stage?0:2000)};
-    return r.fulfill({json:{...walkingFeed418(time),distanceProgress,routeSync864:{status:'ok'}}});
+    const changes=[{at:time-2000,tenths:159}];
+    if(stage)changes.unshift({at:time,tenths:306});
+    return r.fulfill({json:{...walkingFeed418(time),distanceProgress,routeSync864:{status:'ok',changes}}});
    }
    return r.fulfill({json:{status:'unavailable',rows:[]}});
   });
@@ -62,6 +65,14 @@ try{
   assert.ok(await page.locator('#empty865').isVisible());
   await page.locator('#filter865').fill('yokoyama');
   assert.deepEqual(otherSites,[]);
+  const news=page.locator('#walkNewsNormal862');
+  assert.match(await news.innerText(),/公式距離 15\.9 km.*残り 60\.0 km.*1枠.*横山緑/s);
+  assert.doesNotMatch(await news.innerText(),/休憩中/);
+  if(kind==='KANACHINTV'){
+   assert.equal(await page.locator('#walkAuto866').isVisible(),true);
+   assert.equal(await page.locator('#walkReferenceProgress830').isVisible(),false);
+   assert.match(await page.locator('#walkReferenceHistory839').textContent(),/参考履歴.*休憩中/);
+  }
   const pos=()=>marker.evaluate(el=>parseFloat(el.style.top));
   const start=await pos();
   assert.match(await marker.innerText(),/15\.9 km/);
@@ -73,6 +84,8 @@ try{
   for(let i=0;i<5&&await pos()===start;i++)await page.clock.fastForward(6500);
   await page.waitForFunction(()=>document.querySelector('#routeMarker864 b').textContent==='30.6 km',null,{timeout:8000});
   assert.ok(await pos()<start);
+  assert.match(await news.innerText(),/30\.6 km.*\+14\.7 km/s);
+  if(kind==='KANACHINTV')assert.match(await page.locator('#walkChanges866').textContent(),/30\.6 km\n.*15\.9 km/);
   assert.equal(await found.count(),1);
   assert.match(await page.locator('#next865').innerText(),/小出駅/);
   assert.equal(await page.locator('#left865').innerText(),'残り 45.3 km');
@@ -84,6 +97,28 @@ try{
   assert.equal(await marker.locator('b').innerText(),'30.6 km');
   await page.locator('button[data-walk-map-zoom860=reset]').click();
   assert.ok(await page.locator('#officialGeoMap442').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  if(kind==='KANACHINTV'&&width===1360){
+   await page.waitForFunction(()=>document.querySelector('#walkHeadline866').textContent.includes('再試行中'));
+   await page.locator('#walkOpenAll719').click();
+   const card=page.locator('#walkMultiGrid719 [data-slug719="yokoyamamidori"]');
+   const player=card.locator('iframe');
+   await player.evaluate(el=>el.dataset.retained='yes');
+   await card.getByText('全画面',{exact:true}).click();
+   const full=card.locator('.walk-news-full831');
+   await full.waitFor({state:'visible',timeout:5000});
+   assert.match(await full.innerText(),/前回確認分.*30\.6 km/s);
+   stage=3;
+   await page.clock.fastForward(6500);
+   await page.waitForFunction(()=>!document.querySelector('.walk-news-full831').textContent.includes('前回確認分'));
+   assert.match(await full.innerText(),/\+14\.7 km/);
+   await page.evaluate(()=>document.exitFullscreen());
+   await page.locator('#walkVideoOnly724').click();
+   const video=page.locator('#walkNews831');
+   assert.match(await video.innerText(),/30\.6 km.*\+14\.7 km/s);
+   stage=2;await page.clock.fastForward(6500);
+   await page.waitForFunction(()=>document.querySelector('#walkNews831').textContent.includes('前回確認分'));
+   assert.equal(await player.getAttribute('data-retained'),'yes');
+  }
   assert.deepEqual(errors,[]);
   await page.close();console.log('PASS',kind,width,'map refresh, zoom, last read');
  }

@@ -17,6 +17,7 @@ assert.equal(readDistance864(mixed,now),null);
 const fallback=applyRoute864(before,null,now);
 assert.equal(fallback.distanceProgress.snapshot,true);
 assert.equal(fallback.routeSync864.status,'reference');
+assert.deepEqual(fallback.routeSync864.changes,[]);
 let time=now,count=0,task,src=rows('17.3','22.8');
 const db=new Map(),ctx={storage:{get:k=>db.get(k),put:(k,v)=>db.set(k,v)},waitUntil(t){task=t;}};
 const env={WALK_BROWSER:{quickAction:async(action,options)=>{
@@ -33,14 +34,29 @@ try{
  const d=applyRoute864(before,rec,now);
  assert.equal(d.routeSync864.status,'ok');assert.equal(d.distanceProgress.totalTenths,759);
  assert.deepEqual(d.latest,before.latest);assert.deepEqual(d.referenceProgress,before.referenceProgress);
+ assert.deepEqual(d.routeSync864.changes,[{at:now,tenths:173}]);
  assert.equal(applyRoute864(before,rec,now+610000).routeSync864.status,'previous');
  src=test;time=rec.next+1;
  await routeCounter864(ctx,env);await task;
  const old=await routeCounter864(ctx,env);
  assert.equal(count,2);assert.equal(old.last.coveredTenths,173);assert.equal(old.status,'older');
  assert.equal(applyRoute864(before,old,time).routeSync864.status,'previous');
- time=old.next+1;await routeCounter864(ctx,{...env,WALK_ROUTE_PAUSE:'1'});
- time=WALK_END418;await routeCounter864(ctx,env);assert.equal(count,2);
+ assert.deepEqual(old.changes,rec.changes);
+ // Same reading, even after a failure, must not create a new headline.
+ time=old.next+1;src=rows('17.3','22.8');
+ await routeCounter864(ctx,env);await task;
+ const same=await routeCounter864(ctx,env);
+ assert.equal(same.last.checkedAt,time);assert.deepEqual(same.changes,rec.changes);
+ // A new UTC browser budget day keeps history even with no viewers.
+ time=Date.parse('2027-01-01T00:05:00Z');src=rows('18.1','23.8');
+ await routeCounter864(ctx,env);await task;
+ const moved=await routeCounter864(ctx,env);
+ assert.deepEqual(moved.changes,[{at:time,tenths:181},{at:now,tenths:173}]);
+ assert.deepEqual(applyRoute864(walkingFeed418(time),moved,time).routeSync864.changes,moved.changes);
+ const invalid={...moved,changes:[{at:time+1,tenths:181},{at:now,tenths:999}]};
+ assert.deepEqual(applyRoute864(walkingFeed418(time),invalid,time).routeSync864.changes,[{at:time,tenths:181}]);
+ time=moved.next+1;await routeCounter864(ctx,{...env,WALK_ROUTE_PAUSE:'1'});
+ time=WALK_END418;await routeCounter864(ctx,env);assert.equal(count,4);
 }finally{Date.now=oldTime}
 const html=fs.readFileSync('rankings/kick-walking-2026.html','utf8');
 for(const h of [html,walkingTvHtml753(html)]){
@@ -51,5 +67,20 @@ for(const h of [html,walkingTvHtml753(html)]){
  assert.equal(parse(fallback,now).percent,20.9);
  assert.ok(parse(fallback,now).snapshot);
  assert.equal(parse({...fallback,distanceProgress:{...fallback.distanceProgress,source:'https://other.test'}},now),null);
+ const helpers=script.slice(script.indexOf('let changes866='),script.indexOf('function paintNews831('));
+ const simulate=new Function('start','end','d','sync','now','fail',`
+  const newsDistance845=d,newsFailed831=fail,routeSync864=sync.status,newsTime831=t=>String(t);
+  ${helpers}
+  changes866=readChanges866(sync,d);
+  return {headline:progressHeadline866(now),ref:activeReference866({receivedAt:now-3600000},now)};
+ `);
+ const simulateAt=(doc,fail=false)=>simulate(before.start,before.end,parse(doc,now),doc.routeSync864,now,fail);
+ assert.equal(simulateAt(fallback).headline,'');
+ const current=applyRoute864(before,{last:readDistance864(rows('17.3','22.8'),now),status:'ok',
+  changes:[{at:now,tenths:173},{at:now-60000,tenths:159}]},now);
+ assert.match(simulateAt(current).headline,/17\.3 km.*58\.6 km.*\+1\.4 km/);
+ assert.equal(simulateAt(current).ref,null);
+ assert.match(simulateAt(current,true).headline,/前回確認分/);
+ assert.doesNotMatch(simulateAt(current).headline,/休憩|再開|到着|現在地/);
 }
 console.log('Both map pages, reported percentage, source validity, shared browser budget, failure and end of event PASS');

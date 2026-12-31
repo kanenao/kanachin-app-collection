@@ -29,6 +29,26 @@ export function readDistance864(doc,now){
  }
  return found;
 }
+// Keep the first observation of each distinct public counter value. Repeated
+// confirmations only advance last.checkedAt. Old deployments have last only.
+function changesFor(state){
+ const last=state?.last;
+ if(!valid(last)||last.snapshot)return [];
+ const changes=Array.isArray(state.changes)?state.changes:[];
+ const result=[];
+ for(const row of changes.slice(0,6)){
+  const prev=result.at(-1);
+  if(!Number.isSafeInteger(row?.at)||row.at<WALK_START418||row.at>last.checkedAt||
+     !Number.isInteger(row.tenths)||row.tenths<0||row.tenths>last.coveredTenths||
+     (prev&&(row.at>=prev.at||row.tenths>=prev.tenths)))break;
+  result.push({at:row.at,tenths:row.tenths});
+ }
+ if(!result.length||result[0].tenths!==last.coveredTenths){
+  if(result[0]?.at===last.checkedAt)result.length=0;
+  result.unshift({at:last.checkedAt,tenths:last.coveredTenths});
+ }
+ return result.slice(0,6);
+}
 async function collect(ctx,env,old,started){
  let used=reserve,reading=null,error='unavailable';
  try{
@@ -54,20 +74,22 @@ async function collect(ctx,env,old,started){
  const windowLeft=Math.max(0,Math.min((old.day+1)*day,WALK_END418)-now);
  const spacing=Math.ceil(windowLeft*Math.max(800,used)/remaining);
  const next=now+Math.max(60000,Math.min(day,spacing),failed?60000*2**failed:0);
- await ctx.storage.put('route864',{last:reading||last||null,day:old.day,spent,failed,next,attempt:started,error});
+ const updated=reading||last||null;
+ const changes=changesFor({last:updated,changes:changesFor(old)});
+ await ctx.storage.put('route864',{last:updated,changes,day:old.day,spent,failed,next,attempt:started,error});
 }
 
 // Single shared collector for both pages and the cron. The viewer never waits for rendering.
 export async function routeCounter864(ctx,env,now=Date.now()){
  const feed=walkingFeed418(now),today=Math.floor(now/day);
  let state=await ctx.storage.get('route864')||{};
- if(state.day!==today)state={day:today,last:state.last||null,spent:0,next:Math.max((state.attempt||0)+60000,0)};
+ if(state.day!==today)state={day:today,last:state.last||null,changes:changesFor(state),spent:0,next:Math.max((state.attempt||0)+60000,0)};
  const open=active(feed,now)&&env.WALK_ROUTE_PAUSE!=='1';
  if(open&&env.WALK_BROWSER?.quickAction&&now>=state.next&&state.spent+reserve<=budget){
   await ctx.storage.put('route864',{...state,attempt:now,next:now+90000,spent:state.spent+reserve});
   ctx.waitUntil(collect(ctx,env,state,now));
  }
- return {last:state.last||null,status:!open?'paused':!env.WALK_BROWSER?.quickAction?'unavailable':
+ return {last:state.last||null,changes:changesFor(state),status:!open?'paused':!env.WALK_BROWSER?.quickAction?'unavailable':
   state.spent+reserve>budget?'limited':state.error||(!state.last?'pending':'ok'),next:state.next||0};
 }
 const sample864={
@@ -76,10 +98,11 @@ const sample864={
 };
 export function applyRoute864(feed,record,now=Date.now()){
  const last=record?.last,d=feed.distanceProgress;
- const fresh=valid(last)&&last.checkedAt<=now&&last.checkedAt>=sample864.checkedAt;
+ const fresh=valid(last)&&!last.snapshot&&last.checkedAt<=now&&last.checkedAt>=sample864.checkedAt;
  const best=fresh?last:now>=sample864.checkedAt?sample864:null;
  const use=best&&(!d||best.checkedAt>=d.checkedAt&&best.coveredTenths>=d.coveredTenths);
  return {...feed,distanceProgress:use?best:d,routeSync864:{
+  changes:use&&fresh?changesFor(record):[],
   status:!active(feed,now)?'paused':!use||!fresh?'reference':record.status==='ok'&&now-best.checkedAt<600000?'ok':'previous',
   next:Number.isSafeInteger(record?.next)?record.next:0
  }};
