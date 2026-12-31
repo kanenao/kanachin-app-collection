@@ -25,7 +25,8 @@ const label={broadcast:'公式企画配信開始（出発・進行未確認）',
 const WALK_REFERENCE_PROGRESS830=Object.freeze({kind:'checkpoint-reference',source:'user-provided-unverified',receivedAt:Date.parse('2026-12-31T13:46:00+09:00'),label:'塩沢方面の途中地点に到着'});
 const WALK_REFERENCE_PASS839=Object.freeze({kind:'pass-reference',source:'user-provided-unverified',receivedAt:Date.parse('2026-12-31T14:30:00+09:00'),label:'南魚沼市方面で道の駅付近を通過'});
 const WALK_REFERENCE_REST844=Object.freeze({kind:'rest-reference',source:'user-provided-unverified',receivedAt:Date.parse('2026-12-31T15:15:00+09:00'),label:'企画途中で休憩中'});
-const WALK_REFERENCE_UPDATES839=Object.freeze([WALK_REFERENCE_REST844,WALK_REFERENCE_PASS839,WALK_REFERENCE_PROGRESS830]);
+const WALK_REFERENCE_ROUTE_PASS848=Object.freeze({kind:"route-pass-reference",source:"user-provided-unverified",receivedAt:Date.parse("2026-12-31T15:39:00+09:00"),label:"企画が途中地点を通過"});
+const WALK_REFERENCE_UPDATES839=Object.freeze([WALK_REFERENCE_ROUTE_PASS848,WALK_REFERENCE_REST844,WALK_REFERENCE_PASS839,WALK_REFERENCE_PROGRESS830]);
 // Aggregate distance displayed by the official public event page; not an inferred position.
 const WALK_DISTANCE845=Object.freeze({kind:'official-event-distance-display',coveredTenths:113,totalTenths:759,plannedTenths:770,checkedAt:Date.parse('2026-12-31T15:23:00+09:00'),source:WALK_TEAM439});
 export function walkingFeed418(now=Date.now(),updates=WALK_UPDATES418){
