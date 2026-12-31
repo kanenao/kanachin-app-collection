@@ -14,8 +14,8 @@ try{
     const u=new URL(r.request().url());
     if(u.hostname!=='fixture.test')return r.abort();
     assert.equal(r.request().method(),'GET');
-    const t=await page.evaluate(()=>Date.now());
     if(u.pathname===route)return r.fulfill({contentType:'text/html',body:route.startsWith('/rankings')?special:tv});
+    const t=await page.evaluate(()=>Date.now());
     calls.push(u.pathname);
     if(u.pathname==='/api/kick-walking-2026')return r.fulfill({json:walkingFeed418(t)});
     if(u.pathname==='/api/kick-walking-live')return r.fulfill({json:{schema:1,status:'ok',partial:mode==='unknown',source:'official-user-batch',requested:27,checkedAt:t,rows:mode==='live'?[{slug:'yokoyamamidori',accountId:'56511144',startedAt:new Date(start).toISOString(),streamKey:'00000000-0000-0000-0000-000000000001'}]:[]}});
