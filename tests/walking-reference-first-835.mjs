@@ -16,7 +16,7 @@ for(const width of process.env.WIDTH?[Number(process.env.WIDTH)]:[1480,390,320])
   if(u.pathname==='/KANACHINTV/kick-walking-2026')return route.fulfill({contentType:'text/html',body:html});
   calls.push(u.pathname);
   if(u.pathname==='/api/kick-walking-2026'){if(delayEvent)await eventGate;const d=newer?{...fixture,referenceProgress:{...fixture.referenceProgress,receivedAt:fixtureNow}}:fixture;try{return await route.fulfill({json:d});}catch{return;}}
-  if(u.pathname==='/api/kick-walking-live'){if(delayBatch)await batchGate;try{return await route.fulfill({json:{schema:1,status:'ok',source:'official-user-batch',requested:27,partial:true,checkedAt:fixtureNow,rows:[]}});}catch{return;}}
+  if(u.pathname==='/api/kick-walking-live'){if(delayBatch)await batchGate;try{return await route.fulfill({json:{schema:1,status:'ok',source:'official-user-batch',requested:28,partial:true,checkedAt:fixtureNow,rows:[]}});}catch{return;}}
   if(u.pathname==='/api/kick-walking-weather')return route.fulfill({json:{status:'unavailable',checkedAt:fixtureNow}});
   if(u.pathname==='/api/home-ranking-data')return route.fulfill({json:{status:'unavailable'}});
   return route.abort();
