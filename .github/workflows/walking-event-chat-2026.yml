@@ -6,6 +6,7 @@ on:
       - 'tests/walking-event-chat-2026.mjs'
       - 'tests/walking-event-chat-worker-2026.mjs'
       - 'tests/walking-event-chat-workerd-2026.mjs'
+      - 'tests/walking-event-chat-browser-2026.mjs'
       - 'worker.js'
       - '.github/workflows/walking-event-chat-2026.yml'
 permissions:
@@ -19,5 +20,7 @@ jobs:
         with:
           node-version: '24'
       - run: node tests/walking-event-chat-2026.mjs
-      - run: npm install --no-save --no-audit --no-fund miniflare@4.20251210.0
+      - run: npm install --no-save --no-audit --no-fund miniflare@4.20251210.0 playwright@1.56.1
       - run: node tests/walking-event-chat-workerd-2026.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/walking-event-chat-browser-2026.mjs
