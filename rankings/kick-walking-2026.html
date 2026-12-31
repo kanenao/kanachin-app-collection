@@ -180,7 +180,9 @@ body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719
 body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719{pointer-events:auto;cursor:pointer}
 .walk-tap896{display:none}
 body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]:not([data-walk-controls896=true]) .walk-tap896{display:block;position:absolute;inset:0;z-index:5;width:100%;height:100%;border:0;background:transparent;cursor:pointer;touch-action:manipulation;padding:0}
-.walk-tap896:focus-visible{outline:2px solid #8fdfb9;outline-offset:-2px}
+.walk-tap896{opacity:0;background:none!important;box-shadow:none!important}.walk-tap896:focus-visible{opacity:1;outline:2px solid #8fdfb9;outline-offset:-2px}
+#walkVideoFlow726[data-chat-health898=paused],#walkFlowToggle726[data-chat-health898=paused]{background:#fff0b0!important;color:#633e00!important;border-color:#ddb650!important}
+#walkVideoFlow726[data-chat-health898=on],#walkFlowToggle726[data-chat-health898=on]{background:#21774a!important;color:white!important;border-color:#72dba2!important}
 body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719{padding:2px 5px;min-height:24px;max-height:26px;line-height:1.2;flex-wrap:nowrap}
 body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719 .walk-tile-avatar769{width:20px;height:20px;flex:0 0 20px}
 body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719 strong{font-size:13px;line-height:1.2}
@@ -633,7 +635,7 @@ function paintMulti719(){
   if(open)opened++;
  }
  $('walkOpenAll719').disabled=live.size===0;$('walkVideoOnly724').disabled=live.size===0;if(!opened&&!multiOpen719.size){flowOverride794.clear();}if(videoOnly724&&!opened&&!multiOpen719.size)leaveVideo724(false);if(videoOnly724)layoutVideo724(opened,reserved854);$('walkCloseAll719').disabled=!multiOpen719.size&&!multiAll719&&!resumeWanted806.size;$('walkResume806').disabled=!inEvent||!(resumeAll853?live.size:[...resumeWanted806].some(id=>live.has(id)));$('walkResume806').hidden=!resumeWanted806.size&&!resumeAll853;$('walkResume806').textContent=resumeAll853?'全配信を再開（ミュート）':'前回の枠を再開（ミュート）';$('walkMuteAll719').disabled=!multiAudio719&&!individualAudio794.size;
- syncChats726();paintHostFlow833(live);const allFlow=allFlowOn798();for(const id of ['walkFlowToggle726','walkVideoFlow726']){const b=$(id);b.disabled=!opened;b.setAttribute('aria-pressed',String(allFlow));b.textContent='全枠 流しコメント '+(allFlow?'OFF':'ON');b.title='開いている全枠の流しコメントを'+(allFlow?'停止':'開始');}const allAudio=opened>0&&[...multiOpen719].every(id=>audioOn794(id,live.get(id)));for(const id of ['walkAudioAll798','walkVideoAudioAll798'])$(id).disabled=!opened||allAudio;
+ syncChats726();paintHostFlow833(live);paintChatHealth898(live,opened);const allAudio=opened>0&&[...multiOpen719].every(id=>audioOn794(id,live.get(id)));for(const id of ['walkAudioAll798','walkVideoAudioAll798'])$(id).disabled=!opened||allAudio;
  const batch=activeBatch724(now),direct849=live.has('gorori3737')&&!verifiedLive719(now,false).has('gorori3737');$('walkMultiCount719').textContent=!inEvent?(now<start?'開催前・視聴待ち':'開催期間終了'):(batch?'公式一括取得成功 '+live.size+'件（観測時点'+(batch.partial?'・一部照合不可':'')+'）':(direct849?'ランキング・個別公式確認分 ':'ランキング確認分 ')+live.size+'件 ／ 公式一括未取得（'+(direct849?'その他':'')+'順位外未確認）')+(direct849?' ／ ゴロリ：公式個別確認':'')+' ／ 表示中 '+opened+'件'+(multiOpen719.size>opened?' ／ 選択保持 '+(multiOpen719.size-opened)+'件・確認待ち':'')+((batch?.checkedAt||rankAt)?' ／ 観測 '+fmt(batch?.checkedAt||rankAt)+' JST':'');
  saveConfig806();ownControls756();const event=data?.latest;$('walkMultiProgress719').textContent=event?'公式進行：'+event.label+(event.area?'（公表エリア '+event.area+'）':'')+' ｜ '+event.summary+' ｜ 公表 '+fmt(event.reportedAt)+' JST':'進行：公式発表待ち（現在地の推測なし）';
 }
@@ -644,7 +646,8 @@ $('walkAudioAll798').onclick=audioAll798;$('walkVideoAudioAll798').onclick=audio
 function clearFlow726(c){if(!c)return;for(const timer of c.flowTimers802||[])clearTimeout(timer);c.flowTimers802=new Set();c.flowPending823=[];const layer=c.strip.querySelector('.walk-flow726');if(layer){for(const el of layer.children)clearTimeout(el.flowTimer726);layer.remove();}c.strip.hidden=true;}
 function forgetFeed726(id,f){f.ctrl?.abort();clearFlow726(f.card);chatFeeds726.delete(id);}
 function noteFlow827(c,text){if(!c?.flowNote)return;if(c.flowNote.textContent!==text)c.flowNote.textContent=text;c.flowNote.hidden=!text;}
-function sampleFlow827(f){if(!f?.flow)return '';if(f.waiting)return (f.reason827||'配信元コメント：取得待ち')+(f.card.flowPending823?.length?'（前回取得分を表示）':'');if(!f.checked)return '配信元コメント：取得待ち';return '直近取得 '+(f.sampleCount827||0)+'件 ｜ '+(f.latest827?fmt(f.latest827)+' JST':'新着未確認')+'（時刻同期なし）';}
+function paintChatHealth898(live=verifiedLive719(),opened=[...multiOpen719].filter(id=>live.has(id)).length){const enabled=[...multiOpen719].filter(id=>live.has(id)&&flowOn794(id,live.get(id))).length,all=opened>0&&enabled===opened,paused=enabled>0&&Date.now()<chatPause726,sec=Math.max(0,Math.ceil((chatPause726-Date.now())/1000)),state=enabled===0?'off':paused?'paused':all?'on':'mixed';for(const id of ['walkFlowToggle726','walkVideoFlow726']){const b=$(id);if(!b)continue;b.disabled=!opened;b.setAttribute('aria-pressed',String(all));b.dataset.chatHealth898=state;const label=state==='paused'?'コメント再取得 '+sec+'秒待ち':state==='mixed'?'流しコメント 一部ON':state==='on'?'全枠 流しコメント ON':'全枠 流しコメント OFF';if(b.textContent!==label)b.textContent=label;b.title='現在：'+(paused?'取得制限・自動再開待ち':state==='mixed'?enabled+'/'+opened+'枠ON':all?'ON':'OFF')+' ／ 押すと全枠を'+(all?'OFF':'ON')+'に切替';}}
+function sampleFlow827(f){if(!f?.flow)return '';if(Date.now()<chatPause726)return '配信元コメント：取得制限・自動で再開待ち';if(f.waiting)return (f.reason827||'配信元コメント：取得待ち')+(f.card.flowPending823?.length?'（前回取得分を表示）':'');if(!f.checked)return '配信元コメント：取得待ち';return '直近取得 '+(f.sampleCount827||0)+'件 ｜ '+(f.latest827?fmt(f.latest827)+' JST':'新着未確認')+'（時刻同期なし）';}
 function syncChats726(){
  if(document.hidden){for(const f of chatFeeds726.values()){f.ctrl?.abort();clearFlow726(f.card);}return;}const live=verifiedLive719(),wanted=new Map();
  if(!document.hidden&&inWindow(Date.now()))for(const [p,c] of multiCards719){const r=live.get(p.slug),selected=!videoOnly724&&multiChat719?.slug===p.slug;
@@ -704,7 +707,7 @@ window.addEventListener('pagehide',()=>{if(chatTimer895!==null){clearInterval(ch
 window.addEventListener('pageshow',()=>startChatTimer895());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void loadChat719();});
 function loadChat719(){
- syncChats726();drainFlow823();const now=Date.now();if(document.hidden||chatRunning726>=2||now<chatNext726||now<chatPause726)return;
+ syncChats726();drainFlow823();paintChatHealth898();const now=Date.now();if(document.hidden||chatRunning726>=2||now<chatNext726||now<chatPause726)return;
  const live=verifiedLive719(now),eligible=[...chatFeeds726].filter(([id,f])=>!f.ctrl&&f.due<=now&&live.has(id)&&rowStart719(live.get(id))===f.start&&f.card.stage.querySelector('iframe')).sort((a,b)=>a[1].due-b[1].due);const host=otherDispatch833>=3?eligible.find(([id,f])=>id===hostSlug833&&f.flow):null,next=host||eligible[0];if(!next)return;
  otherDispatch833=next[0]===hostSlug833?0:Math.min(3,otherDispatch833+1);chatNext726=now+(chatFeeds726.size>1?850:0);void requestChat726(...next);
 }
