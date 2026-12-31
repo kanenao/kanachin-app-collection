@@ -79,7 +79,7 @@ export function applyRoute864(feed,record,now=Date.now()){
  const fresh=valid(last)&&last.checkedAt<=now&&last.checkedAt>=sample864.checkedAt;
  const best=fresh?last:now>=sample864.checkedAt?sample864:null;
  const use=best&&(!d||best.checkedAt>=d.checkedAt&&best.coveredTenths>=d.coveredTenths);
- return {...feed,distanceProgress:use?best:d,routeSync864:{
+ return {...feed,distanceProgress:use?best:d,officialDistanceProgress:fresh?last:null,routeSync864:{
   status:!active(feed,now)?'paused':!use||!fresh?'reference':record.status==='ok'&&now-best.checkedAt<600000?'ok':'previous',
   next:Number.isSafeInteger(record?.next)?record.next:0
  }};
