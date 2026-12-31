@@ -18,7 +18,7 @@ try{
     const t=fixtureNow;
     calls.push(u.pathname);
     if(u.pathname==='/api/kick-walking-2026')return r.fulfill({json:walkingFeed418(t)});
-    if(u.pathname==='/api/kick-walking-live')return r.fulfill({json:{schema:1,status:'ok',partial:mode==='unknown',source:'official-user-batch',requested:28,checkedAt:t,rows:mode==='live'?[{slug:'yokoyamamidori',accountId:'56511144',startedAt:new Date(start).toISOString(),streamKey:'00000000-0000-0000-0000-000000000001'}]:[]}});
+    if(u.pathname==='/api/kick-walking-live')return r.fulfill({json:{schema:1,status:'ok',partial:mode==='unknown',source:'official-user-batch',requested:27,checkedAt:t,rows:mode==='live'?[{slug:'yokoyamamidori',accountId:'56511144',startedAt:new Date(start).toISOString(),streamKey:'00000000-0000-0000-0000-000000000001'}]:[]}});
     if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames:{kick:{status:'ok',home:true,stale:false,fetchedAt:new Date(t).toISOString(),entries:[]}}}});
     if(u.pathname==='/api/kick-walking-weather')return r.fulfill({json:{status:'unavailable',checkedAt:t}});
     return r.abort();
