@@ -1,0 +1,20 @@
+name: Walking reference progress separate from official report
+on:
+  pull_request:
+    paths:
+      - 'rankings/kick-walking-418.mjs'
+      - 'rankings/kick-walking-2026.html'
+      - 'rankings/walking-tv-753.mjs'
+      - 'rankings/watch-721.mjs'
+      - 'rankings/v23.html'
+      - 'tests/walking-reference-progress-830.mjs'
+      - '.github/workflows/walking-reference-progress-830.yml'
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check rankings/kick-walking-418.mjs && node --check rankings/watch-721.mjs && node tests/walking-reference-progress-830.mjs
