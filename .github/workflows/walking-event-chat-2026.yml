@@ -1,0 +1,26 @@
+name: Walking event temporary shared comments
+on:
+  pull_request:
+    paths:
+      - 'rankings/walking-event-chat-2026.mjs'
+      - 'tests/walking-event-chat-2026.mjs'
+      - 'tests/walking-event-chat-worker-2026.mjs'
+      - 'tests/walking-event-chat-workerd-2026.mjs'
+      - 'tests/walking-event-chat-browser-2026.mjs'
+      - 'worker.js'
+      - '.github/workflows/walking-event-chat-2026.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/walking-event-chat-2026.mjs
+      - run: npm install --no-save --no-audit --no-fund miniflare@4.20251210.0 playwright@1.56.1
+      - run: node tests/walking-event-chat-workerd-2026.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/walking-event-chat-browser-2026.mjs
