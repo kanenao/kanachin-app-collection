@@ -842,8 +842,12 @@ var detailsMap2026=(()=>{
   layer.on('tileerror',()=>{state.bad++;});
   layer.on('load',()=>{
    clearTimeout(state.timer);
-   if(state===pending){if(state.good)finishBase(state);else if(state.bad)baseFailed(state);}
-   else if(state===active&&state.bad&&!state.good&&!pending){state.tried=new Set([state.key]);baseFailed(state);}
+   // Leaflet may still finish its tile callback after firing load; never detach it in that stack.
+   queueMicrotask(()=>{
+    if(!map)return;
+    if(state===pending){if(state.good)finishBase(state);else if(state.bad)baseFailed(state);}
+    else if(state===active&&state.bad&&!state.good&&!pending){state.tried=new Set([state.key]);baseFailed(state);}
+   });
   });
   setText(status,'詳細地図を取得中。失敗時は安定版へ自動復旧します。');arm();layer.addTo(map);
  }
@@ -914,7 +918,7 @@ var detailsMap2026=(()=>{
   const token=++sequence;clearTimeout(retry);panel.hidden=false;open.textContent='詳細地図を閉じる';open.setAttribute('aria-expanded','true');canvas.dataset.staging='true';setText(status,'詳細地図を準備中・安定版は表示を継続');
   try{
    const L=await loadLeaflet();if(!wanted||token!==sequence)return;
-   map=L.map(canvas,{minZoom:7,maxZoom:18,zoomSnap:1,scrollWheelZoom:false,attributionControl:true});
+   map=L.map(canvas,{minZoom:7,maxZoom:18,zoomSnap:1,scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false,attributionControl:true});
    route=L.polyline(geo,{color:'#2166bd',weight:4,opacity:.9}).addTo(map);
    covered=L.polyline([],{color:'#16854d',weight:5}).addTo(map);facilities=L.layerGroup().addTo(map);
    for(const stop of [{name:'越後湯沢駅',pct:0},{name:'六日町駅',pct:24.3809},{name:'小出駅',pct:53.0674},{name:'長岡駅',pct:100}]){

@@ -81,11 +81,14 @@ try{
   await page.locator('#walkDetailFull2026').click();await page.clock.fastForward(300);
   await page.locator('#walkDetailClose2026').click();assert.ok(await legacy.isVisible());assert.equal(await panel.isVisible(),false);
   // Primary tile outage -> alternate provider, then both unavailable -> stable map never removed.
-  tiles='osm-only';await page.locator('#walkDetailBase2026').evaluate(e=>e.value='gsi');await open.click();
+  tiles='osm-only';await page.reload({waitUntil:'domcontentloaded'});await open.click();
   await page.waitForFunction(()=>document.getElementById('walkDetailLoad2026').textContent==='OpenStreetMapを表示中',null,{timeout:16000});
-  await page.locator('#walkDetailClose2026').click();tiles='none';await open.click();
+  await page.locator('#walkDetailClose2026').click();tiles='none';await page.reload({waitUntil:'domcontentloaded'});await open.click();
   await page.waitForFunction(()=>document.getElementById('walkDetailLoad2026').textContent.includes('安定版を表示し30秒後'),null,{timeout:16000});
   assert.ok(await legacy.isVisible());assert.equal(await panel.isVisible(),false);
+  tiles='ok';await page.clock.fastForward(31000);
+  await page.waitForFunction(()=>document.getElementById('walkDetailCanvas2026').dataset.staging==='false',null,{timeout:16000});
+  assert.ok(await panel.isVisible());assert.equal(await legacy.isVisible(),false);
   assert.deepEqual(errors,[]);await page.close();
   console.log('PASS',kind,width,'Leaflet, CSP, stable fallback, manual/auto, POI, full screen');
  }
