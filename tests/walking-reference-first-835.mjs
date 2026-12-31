@@ -24,9 +24,9 @@ for(const width of process.env.WIDTH?[Number(process.env.WIDTH)]:[1480,390,320])
  await page.goto('https://fixture.test/KANACHINTV/kick-walking-2026');
  await waitFor(()=>calls.includes('/api/kick-walking-live'));
  const ref=page.locator('#eventLive756 #walkReferenceProgress830');await ref.waitFor({timeout:5000});
- assert.match(await ref.innerText(),/途中地点に到着（利用者提供・主催公式未確認）.*2026\/12\/31 13:46 JST.*実際の到着時刻ではありません/);
+ assert.match(await ref.innerText(),/塩沢方面の途中地点に到着.*2026\/12\/31 13:46 JST/);
  assert.match(await page.locator('#eventPhase756').innerText(),/公式企画配信開始/);
- assert.match(await page.locator('#walkNews831').textContent(),/利用者提供・公式未確認.*途中地点(?:に)?到着.*13:46 JST/);
+ assert.match(await page.locator('#walkNews831').textContent(),/塩沢方面の途中地点に到着.*13:46 JST/);assert.match(await page.locator('#eventLive756').innerText(),/参考速報は提供情報で、主催公式発表ではありません/);assert.match(await page.locator('#walkNews831 .walk-news-reference831').getAttribute('aria-label'),/主催公式発表ではありません/);assert.doesNotMatch(await ref.innerText(),/利用者提供・主催公式未確認/);
  assert.equal(await page.locator('a[href="/rankings/kick-walking-2026"]').count(),3);assert.equal(await page.locator('a[href="/rankings/kick-walking-2026"]:visible').count(),2);const fullNewsLink=page.locator('#walkNews831 a[href="/rankings/kick-walking-2026"]');assert.equal(await fullNewsLink.count(),1);assert.equal(await fullNewsLink.isVisible(),false);
  assert.equal(await ref.getAttribute('class'),'walkReferenceCard835');assert.equal(await ref.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 244, 218)');
  assert.equal(calls.filter(x=>x==='/api/kick-walking-2026').length,1);assert.equal(calls.filter(x=>x==='/api/kick-walking-live').length,1);assert.equal(calls.filter(x=>x==='/api/home-ranking-data').length,0);
