@@ -1,0 +1,18 @@
+name: Walking TV reference first response
+on:
+  pull_request:
+    paths:
+      - 'rankings/walking-tv-753.mjs'
+      - 'tests/walking-reference-first-835.mjs'
+      - '.github/workflows/walking-reference-first-835.yml'
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix /tmp/walk835 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/walk835/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/walk835/node_modules node tests/walking-reference-first-835.mjs
