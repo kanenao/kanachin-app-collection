@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {walkingFeed418,WALK_START418,WALK_END418} from '../rankings/kick-walking-418.mjs';
+import {readDistance864,reconcileDistance889,distanceHistory889,applyRoute864} from '../rankings/walking-route-864.mjs';
+import {walkingTvHtml753} from '../rankings/walking-tv-753.mjs';
+const html=fs.readFileSync('rankings/kick-walking-2026.html','utf8'),tv=walkingTvHtml753(html),now=Date.parse('2026-12-31T21:30:00+09:00');
+const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const functions=slice('function walkReferenceLabel839','function draw()')+slice('function distanceValid845','function officialMapDistance884')+slice('let newsArchive889=','function paintTicker889');
+const labels={broadcast:'公式配信開始',started:'公式出発',walking:'公式進行',rest:'公式休憩',arrived:'公式到着',finished:'公式終了',canceled:'公式中止',stopped:'公式中断'};
+const fn=new Function('start','end','newsLabels831','multiRoster719',functions+';return {build:buildNewsArchive889,queue:activeNewsQueue889,retire:walkRetirement871,weather:updateNewsWeather889,getWeather:()=>newsWeather889}')(WALK_START418,WALK_END418,labels,[{slug:'dojou2525',name:'ドジョウ'}]);
+const d=walkingFeed418(now),ret=fn.retire({...d,participantReports:[...d.participantReports,...d.participantReports]},now);assert.equal(ret.length,2);const archive=fn.build(d,now),queue=fn.queue(archive,null);
+assert.equal(queue[0].type,'リタイア速報');assert.match(queue[0].text,/ドジョウ/);assert(queue.some(x=>x.type==='状況速報'));assert(queue.some(x=>x.type==='距離速報'));assert.equal(new Set(archive.map(x=>x.key)).size,archive.length);
+const withdrawn={...d,participantCorrections:[{key:'dojou',source:'user-provided-unverified',receivedAt:now}]};const changed=fn.build(withdrawn,now);assert(changed.some(x=>x.type==='訂正速報'));assert(!changed.some(x=>x.type==='リタイア速報'&&/ドジョウ/.test(x.text)));assert(fn.retire(withdrawn,now).some(x=>/野田/.test(x.label)));
+const official=fn.build({...d,officialParticipantResults:[{slug:'dojou2525',status:'finished',reportedAt:now-10,confirmedAt:now,source:'https://kickers.tokyo/news/122'}]},now);assert(official.some(x=>/ドジョウ 完歩/.test(x.text)));assert(!official.some(x=>x.type==='リタイア速報'&&/ドジョウ/.test(x.text)));fn.weather({observation:{observedAt:new Date(now-60000).toISOString(),rows:[{temp:1.2},{temp:3.4}]},forecast:{issuedAt:new Date(now-60000).toISOString(),today:{weather:'雨か雪'}}},now);assert.match(fn.getWeather().text,/1.2〜3.4℃.*雨か雪/);assert(fn.queue(archive,fn.getWeather()).some(x=>x.type==='天候速報'));
+const reading=(tenths,at)=>({kind:'official-event-distance-display',source:'https://kickers.tokyo/news/122',coveredTenths:tenths,totalTenths:759,percentTenths:Math.round(tenths/759*1000),checkedAt:at});
+const prior=reading(310,now-180000),low=reading(300,now-120000),again=reading(300,now);const first=reconcileDistance889(prior,low);assert.equal(first.reading,null);assert.equal(first.error,'correction-pending');assert.equal(reconcileDistance889(prior,reading(0,now),first.pending).reading,null);const corrected=reconcileDistance889(prior,again,first.pending).reading;assert.equal(corrected.coveredTenths,300);assert.equal(corrected.correctedFromTenths,310);const hist=distanceHistory889(distanceHistory889([],prior),corrected);assert.equal(hist.length,2);assert.equal(distanceHistory889(hist,{...corrected,checkedAt:now+1000}).length,2);
+const merged=applyRoute864(d,{last:corrected,history:hist,status:'ok'},now);assert.equal(merged.distanceProgress.coveredTenths,300);assert.equal(merged.distanceHistory.length,2);assert.equal(fn.queue(fn.build(merged,now),null)[0].type,'訂正速報');
+const smaller=reading(270,now);assert.equal(applyRoute864(d,{last:smaller,status:'ok'},now).distanceProgress.coveredTenths,283);
+for(const text of [html,tv]){assert.match(text,/function paintTicker889/);assert.match(text,/paintTicker889\(bar,now\)/);assert.match(text,/walk-news-full831 \.walk-ticker889/);assert.match(text,/startNewsTimer888/);}
+console.log('PASS: prioritized fullscreen news queue, dedupe, explicit withdrawal, weather and verified official distance correction');
