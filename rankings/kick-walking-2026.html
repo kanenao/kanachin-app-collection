@@ -196,6 +196,25 @@ body[data-walk-video724=true] #walkVideoBar724 .walk-clock875 time{font-size:14p
 @media(max-width:600px){body[data-walk-video724=true] #walkMultiGrid719{grid-template-rows:repeat(var(--walkMobileRows896,1),minmax(125px,1fr))}
 body[data-walk-video724=true] #walkMultiGrid719[data-walk-reserve896=true]{grid-template-rows:repeat(var(--walkMobileRows896,1),minmax(125px,1fr)) 30px}
 body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719 strong{font-size:11px}}
+
+/* Optional detailed map; the verified static map stays available during loading/failure. */
+#walkDetailed2026{position:relative;margin:10px 0;border:1px solid #b2c8c6;border-radius:10px;background:#f6fbfc;padding:8px;min-width:0;color:#193344}
+#walkDetailed2026[hidden],#officialGeoMap442[hidden]{display:none!important}
+#walkDetailed2026 .detail-row2026{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:3px 0;min-width:0}
+#walkDetailed2026 button,#walkDetailed2026 select,#walkDetailed2026 input[type=number]{font:inherit;min-height:34px;border:1px solid #a1b6b2;border-radius:5px;background:white;color:#193344;padding:4px 8px;max-width:100%}
+#walkDetailed2026 button{cursor:pointer;font-weight:650}#walkDetailed2026 button:disabled{opacity:.6}
+#walkDetailed2026 label{font-size:12px;display:inline-flex;align-items:center;gap:3px}
+#walkDetailed2026 input[type=number]{width:88px}#walkDetailed2026 .detail-status2026{font-size:12px;overflow-wrap:anywhere;margin:3px 0}
+#walkDetailNews2026{font-size:12px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#e4eef3;padding:4px 8px;border-left:4px solid #2166bd;border-radius:4px;margin:4px 0}
+#walkDetailNews2026[data-urgent=true]{border-color:#b42318;background:#fff0ee;color:#8b1d12;font-weight:700}
+#walkDetailCanvas2026{height:clamp(340px,60vh,650px);width:100%;border-radius:7px;background:#e3edf0;isolation:isolate;z-index:0}
+#walkDetailCanvas2026[data-staging=true]{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
+#walkDetailed2026 .leaflet-container a{color:#126a98}#walkDetailed2026 .leaflet-control-attribution{font-size:10px}
+#walkDetailed2026:fullscreen,#walkDetailed2026[data-expanded=true]{display:flex!important;flex-direction:column;width:100%;height:100dvh;padding:8px;background:#f6fbfc;margin:0;border:0;border-radius:0}
+#walkDetailed2026[data-expanded=true]{position:fixed;inset:0;z-index:10000}
+#walkDetailed2026:fullscreen #walkDetailCanvas2026,#walkDetailed2026[data-expanded=true] #walkDetailCanvas2026{flex:1;min-height:0;height:auto}
+#walkDetailed2026:fullscreen .detail-status2026,#walkDetailed2026[data-expanded=true] .detail-status2026{flex:none}
+@media(max-width:600px){#walkDetailed2026{padding:5px}#walkDetailed2026 .detail-row2026{gap:4px}#walkDetailed2026 button,#walkDetailed2026 select{font-size:12px;min-height:38px}#walkDetailCanvas2026{height:clamp(300px,53vh,500px)}}
 </style></head><body><main>
 <header><a href="/rankings/next?platform=kick">← Kickランキング</a><p class="eyebrow">KANACHIN LIVE RANKING / 年末年始特設</p><h1>❄ 地獄の極寒ニートウォーキング</h1><p>横山緑 主催 ｜ 新潟・越後湯沢から長岡へ</p><div class="bar"><span class="chip" id="state">開催予定</span><span id="count" class="count">開始まで計算中</span></div><p id="clock"></p><div class="links"><a class="btn primary" href="https://kick.com/yokoyamamidori" target="_blank" rel="noopener noreferrer">横山緑の公式チャンネル ↗</a><a class="btn" href="https://kickers.tokyo/news/122" target="_blank" rel="noopener noreferrer">キッカーズ公式告知 ↗</a><a class="btn" href="/KANACHINTV/kick-walking-2026">KANACHINTV 臨時マルチLIVE視聴 →</a><a class="btn primary" id="walkOwnJump771" href="#tvOwnChat756">💬 KANACHINTV独自コメント ↓</a></div></header>
 <section id="walkNewsTop832" class="walk-news831 walk-news-top832" aria-label="進行状況・速報" aria-live="polite"><b>進行速報</b><div class="walk-news-main832"><strong class="walk-news-official831">公式公表待ち</strong><a class="walk-news-source832" hidden target="_blank" rel="noopener noreferrer">主催者公式出典 ↗</a></div><p class="walk-news-reference831" hidden></p><p class="walk-news-note832">主催者の確認済み公表情報と利用者提供の参考情報を区別しています。参考情報の時刻は提供時刻であり、実際の到着時刻・現在地ではありません。</p></section>
@@ -225,7 +244,7 @@ body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719
   <small>名前を押すと個別視聴を開きます。LIVEは配信状況を示します。</small>
  </div>
 </details>
-</div><p class="geo-legend442"><i class="geo-line442" aria-hidden="true"></i>予定ルート <i class="walk-line864" aria-hidden="true"></i>公式公表距離の目安（現在地ではない） <span class="muted">北が上</span></p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><label for="mapBase2026">背景地図</label><select id="mapBase2026"><option value="gsi">地理院地図（安定版）</option><option value="osm">OpenStreetMap</option></select><small id="mapBaseStatus2026" aria-live="polite"></small></div><p id="officialGeoStatus442" class="muted" aria-live="polite"></p><p class="muted">地図出典：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院（淡色地図）</a> ｜ 予定経路：<a href="https://kickers.tokyo/news/122" target="_blank" rel="noopener noreferrer">キッカーズ公式告知</a>（12月27日確認）</p></div></section><section class="live-map440" aria-label="公式予定ルートと公表進行地図"><div class="bar"><h3>🗺 公表進行マップ（自動更新）</h3><span id="mapMode440" class="chip">公式発表待ち</span></div><p id="mapStage440" class="lm-stage">最終公表エリア：未発表</p><div id="walkMapProgress841" aria-label="予定ルートの進行速報" aria-live="polite" style="margin:8px 0;padding:10px 12px;border-radius:8px;background:#f0f6fa;border:1px solid #90adbc;overflow-wrap:anywhere"><strong>企画進行速報</strong><div class="walk-distance-card845 walk-map-distance-summary848" hidden style="margin:8px 0;padding:8px 10px;border-radius:8px;background:#eef8f1;color:#164e35;border:1px solid #80b395;overflow-wrap:anywhere"><strong class="walk-distance-text845"></strong><progress class="walk-distance-bar845" aria-label="企画全体の累計距離の進捗" max="100" value="0" style="display:block;width:100%;height:14px;accent-color:#2b8b4e;margin-top:5px"></progress><small>出典：<a href="https://kickers.tokyo/news/122" target="_blank" rel="noopener noreferrer">キッカーズ公式サイト</a>の過去公表値または利用者提供の累計距離を区別して表示。全長約77kmは予定ルート基準。現在地の推定ではありません。</small></div><p id="walkMapOfficial841" style="margin:5px 0;font-weight:700">主催者発表待ち</p><p id="walkMapReference841" hidden style="margin:5px 0;padding:7px;background:#fff4da;color:#66410c;border-left:4px solid #c08422;border-radius:4px;font-weight:700"></p><p id="walkMapHistory841" hidden class="muted" style="margin:5px 0"></p><small>独自速報は提供時刻。予定ルートの線・地図は実際の通過記録や現在地を示しません。</small></div><div class="lm-layout"><svg id="eventMap440" viewBox="0 0 495 410" role="img" aria-label="北を上にした公式予定ルート簡略図。公表エリア未発表。実際の現在地ではありません。">
+</div><p class="geo-legend442"><i class="geo-line442" aria-hidden="true"></i>予定ルート <i class="walk-line864" aria-hidden="true"></i>公式公表距離の目安（現在地ではない） <span class="muted">北が上</span></p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><label for="mapBase2026">背景地図</label><select id="mapBase2026"><option value="gsi">地理院地図（安定版）</option><option value="osm">OpenStreetMap</option></select><small id="mapBaseStatus2026" aria-live="polite"></small></div><div class="links" style="margin:8px 0"><button class="btn primary" type="button" id="walkDetailOpen2026" aria-controls="walkDetailed2026" aria-expanded="false">詳細地図（Leaflet）を開く</button><small id="walkDetailLoad2026" aria-live="polite"></small></div><div id="walkDetailed2026" hidden aria-label="予定ルート詳細地図"><div class="detail-row2026"><label>背景 <select id="walkDetailBase2026"><option value="gsi">地理院地図</option><option value="osm">OpenStreetMap</option></select></label><button id="walkDetailFit2026" type="button">全コース</button><button id="walkDetailFull2026" type="button">全画面</button><button id="walkDetailClose2026" type="button">安定版に戻る</button></div><div class="detail-row2026" aria-label="施設の表示"><label><input type="checkbox" data-walk-poi2026="convenience" checked> コンビニ</label><label><input type="checkbox" data-walk-poi2026="roadside" checked> 道の駅</label><label><input type="checkbox" data-walk-poi2026="station" checked> 駅</label><label><input type="checkbox" data-walk-poi2026="public" checked> 公共施設</label></div><div class="detail-row2026"><label>累計距離 <select id="walkDetailMode2026"><option value="auto">自動（公表・参考値）</option><option value="manual">手動（自分の画面のみ）</option></select></label><label id="walkDetailManualLabel2026" hidden><input id="walkDetailKm2026" type="number" min="0" max="77" step="0.1" inputmode="decimal" aria-label="手動累計距離（km）"> km</label><strong id="walkDetailDistance2026" aria-live="polite">公表値待ち</strong></div><div id="walkDetailNews2026" title="状況速報を確認中">状況速報を確認中</div><div id="walkDetailCanvas2026" data-staging="true" role="region" aria-label="地図。予定ルートの距離目安であり個人の現在地ではありません"></div><p class="detail-status2026" id="walkDetailPoiStatus2026" aria-live="polite">施設は拡大すると自動取得します（地図データ：© OpenStreetMap contributors）。</p><p class="detail-status2026">青：予定経路 ／ 緑：累計距離に対応する区間（現在地ではありません）。施設情報は地図データの参考表示で、営業状況は未確認です。</p></div><p id="officialGeoStatus442" class="muted" aria-live="polite"></p><p class="muted">地図出典：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院（淡色地図）</a> ｜ 予定経路：<a href="https://kickers.tokyo/news/122" target="_blank" rel="noopener noreferrer">キッカーズ公式告知</a>（12月27日確認）</p></div></section><section class="live-map440" aria-label="公式予定ルートと公表進行地図"><div class="bar"><h3>🗺 公表進行マップ（自動更新）</h3><span id="mapMode440" class="chip">公式発表待ち</span></div><p id="mapStage440" class="lm-stage">最終公表エリア：未発表</p><div id="walkMapProgress841" aria-label="予定ルートの進行速報" aria-live="polite" style="margin:8px 0;padding:10px 12px;border-radius:8px;background:#f0f6fa;border:1px solid #90adbc;overflow-wrap:anywhere"><strong>企画進行速報</strong><div class="walk-distance-card845 walk-map-distance-summary848" hidden style="margin:8px 0;padding:8px 10px;border-radius:8px;background:#eef8f1;color:#164e35;border:1px solid #80b395;overflow-wrap:anywhere"><strong class="walk-distance-text845"></strong><progress class="walk-distance-bar845" aria-label="企画全体の累計距離の進捗" max="100" value="0" style="display:block;width:100%;height:14px;accent-color:#2b8b4e;margin-top:5px"></progress><small>出典：<a href="https://kickers.tokyo/news/122" target="_blank" rel="noopener noreferrer">キッカーズ公式サイト</a>の過去公表値または利用者提供の累計距離を区別して表示。全長約77kmは予定ルート基準。現在地の推定ではありません。</small></div><p id="walkMapOfficial841" style="margin:5px 0;font-weight:700">主催者発表待ち</p><p id="walkMapReference841" hidden style="margin:5px 0;padding:7px;background:#fff4da;color:#66410c;border-left:4px solid #c08422;border-radius:4px;font-weight:700"></p><p id="walkMapHistory841" hidden class="muted" style="margin:5px 0"></p><small>独自速報は提供時刻。予定ルートの線・地図は実際の通過記録や現在地を示しません。</small></div><div class="lm-layout"><svg id="eventMap440" viewBox="0 0 495 410" role="img" aria-label="北を上にした公式予定ルート簡略図。公表エリア未発表。実際の現在地ではありません。">
 <rect x="0" y="0" width="495" height="410" rx="10" fill="#eaf4f7"/>
 <text x="15" y="20" fill="#30586a" font-size="12" font-weight="bold">↑ 北</text>
 <g><rect data-area="長岡市" class="map-band440" x="48" y="32" width="355" height="82" rx="8"/><text x="415" y="76" fill="#30586a" font-size="13">長岡市</text><rect data-area="小千谷市" class="map-band440" x="48" y="116" width="355" height="45" rx="8"/><text x="415" y="142" fill="#30586a" font-size="13">小千谷市</text><rect data-area="魚沼市" class="map-band440" x="48" y="163" width="355" height="54" rx="8"/><text x="415" y="194" fill="#30586a" font-size="13">魚沼市</text><rect data-area="南魚沼市" class="map-band440" x="48" y="219" width="355" height="95" rx="8"/><text x="415" y="271" fill="#30586a" font-size="13">南魚沼市</text><rect data-area="湯沢町" class="map-band440" x="48" y="316" width="355" height="64" rx="8"/><text x="415" y="352" fill="#30586a" font-size="13">湯沢町</text></g>
@@ -541,7 +560,7 @@ function paintNews831(){
  for(const bar of document.querySelectorAll('.walk-news831')){paintTicker889(bar,now);const a=bar.querySelector('.walk-news-official831'),b=bar.querySelector('.walk-news-reference831');const officialText=official+(newsDistance845?' ｜ '+distanceText845(newsDistance845):'');if(a.textContent!==officialText)a.textContent=officialText;if(a.title!==officialText)a.title=officialText;if(b.textContent!==referenceNews871)b.textContent=referenceNews871;b.hidden=!referenceNews871;const check=bar.querySelector('.walk-news-check867'),checkText=status867+(check867?' ｜ '+(newsFailed831?'前回確認 ':'最新確認 ')+check867:'');if(check&&check.textContent!==checkText)check.textContent=checkText;if(referenceNews871){b.title='独自速報は提供情報で、主催公式発表ではありません。時刻は提供時刻です。';b.setAttribute('aria-label',referenceNews871+'。'+b.title);}else{b.removeAttribute('title');b.removeAttribute('aria-label');}const source=bar.querySelector('.walk-news-source832');if(source){source.hidden=!o?.source;if(o?.source&&source.getAttribute('href')!==o.source)source.href=o.source;else if(!o?.source)source.removeAttribute('href');}}
  for(const n of document.querySelectorAll('[data-walk-geo-reference853]')){n.hidden=!reference;if(n.textContent!==reference)n.textContent=reference;}
  paintParticipantNews889();paintReferenceRegion858(newsMapReference869);
- paintDistance845();paintRoute864();
+ paintDistance845();paintRoute864();detailsMap2026?.paint(newsDistance845,activeNewsQueue889(newsArchive889,newsWeather889));
 }
 // A shared news-only poll: never redraw or rebuild the selected player grid.
 let eventNewsInFlight847=null,eventNewsCached847=null,eventNewsCacheAt847=0,eventNewsController847=null,newsOnlyDue847=0,newsOnlyBusy862=false;
@@ -738,6 +757,220 @@ function walkNewsReferences871(reference,current,retired){const reports=Array.is
 function walkReferenceText830(r){return r?'独自速報｜'+(r.label||walkReferenceLabel839(r.kind))+' ／ 提供時刻 '+new Date(r.receivedAt+32400000).toISOString().slice(0,16).replace('T',' ').replaceAll('-','/')+' JST':'';}
 function walkReferenceHistory839(doc,now){const current=walkReference830(doc,now);if(!current||!Array.isArray(doc?.referenceUpdates)||doc.referenceUpdates.length>60)return [];const old=doc.referenceUpdates.map(r=>walkReferenceValid839(r,now)).filter(r=>r&&r.receivedAt<current.receivedAt).sort((a,b)=>b.receivedAt-a.receivedAt);return old.slice(0,5);}
 function walkReferenceHistoryText839(doc,now){return walkReferenceHistory839(doc,now).map(r=>walkReferenceText830(r).replace('独自速報｜','独自速報履歴｜')).join(' ／ ');}
+// Optional map shared by the ranking and TV renderers. No device or individual location is used.
+var detailsMap2026=(()=>{
+ const by=id=>document.getElementById(id),panel=by('walkDetailed2026'),legacy=by('officialGeoMap442'),path=by('officialGeoRoute442');
+ if(!panel||!legacy||!path)return null;
+ const canvas=by('walkDetailCanvas2026'),open=by('walkDetailOpen2026'),close=by('walkDetailClose2026'),base=by('walkDetailBase2026'),status=by('walkDetailLoad2026'),poiStatus=by('walkDetailPoiStatus2026'),mode=by('walkDetailMode2026'),manual=by('walkDetailKm2026'),distance=by('walkDetailDistance2026'),news=by('walkDetailNews2026');
+ const prefs=[...panel.querySelectorAll('[data-walk-poi2026]')];
+ const tiles={gsi:{url:'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',credit:'<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'},osm:{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',credit:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}};
+ const other=k=>k==='gsi'?'osm':'gsi';
+ const points=path.getAttribute('points').trim().split(/\s+/).map(pair=>pair.split(',').map(Number));
+ // The existing SVG and tiles share a 420 x 560 viewBox; derive the Web Mercator origin
+ // from the actual first tile, not from an unverified third-party marker or device.
+ const first=legacy.querySelector('img[data-tile]'),tile=first?.dataset.tile.match(/\/(\d+)\/(\d+)\/(\d+)\.png$/);
+ if(!tile||points.length<2||points.some(p=>p.length!==2||!p.every(Number.isFinite)))return null;
+ const span=256*2**Number(tile[1]),ox=Number(tile[2])*256-parseFloat(first.style.left)*4.2,oy=Number(tile[3])*256-parseFloat(first.style.top)*5.6;
+ if(![span,ox,oy].every(Number.isFinite))return null;
+ const toLatLng=([x,y])=>[Math.atan(Math.sinh(Math.PI*(1-2*(oy+y)/span)))*180/Math.PI,(ox+x)/span*360-180];
+ const geo=points.map(toLatLng),lengths=points.map(([x,y],i)=>i?Math.hypot(x-points[i-1][0],y-points[i-1][1]):0),total=lengths.reduce((a,b)=>a+b,0);
+ if(!Number.isFinite(total)||total<=0)return null;
+ function routePart(percent){
+  let left=total*Math.max(0,Math.min(100,percent))/100,i=1;
+  while(i<points.length-1&&left>lengths[i])left-=lengths[i++];
+  const end=points[i-1].map((v,j)=>v+(points[i][j]-v)*(lengths[i]?Math.min(1,left/lengths[i]):0));
+  return [...geo.slice(0,i),toLatLng(end)];
+ }
+ const setText=(el,v)=>{if(el.textContent!==v)el.textContent=v;};
+ let map=null,route=null,covered=null,tip=null,facilities=null,active=null,pending=null,retry=0,sequence=0,wanted=false,ready=false,resources=null,auto=null,lastKey='',viewTimer=0,poiTimer=0,poiRequest=null,poiLast=0,poiFailures=0,poiNext=0,poiData=[],poiKey='',poiCache=new Map();
+ const resourceBase='/assets/walking-leaflet/';
+ function loadResource(type,name,integrity){
+  return new Promise((resolve,reject)=>{
+   const el=document.createElement(type==='css'?'link':'script');
+   if(type==='css'){el.rel='stylesheet';el.href=resourceBase+name;}else{el.src=resourceBase+name;el.async=true;}
+   el.integrity=integrity;el.crossOrigin='anonymous';
+   const finish=ok=>{clearTimeout(timer);el.onload=el.onerror=null;if(!ok)el.remove();ok?resolve(el):reject(Error(name));};
+   const timer=setTimeout(()=>finish(false),12000);
+   el.onload=()=>finish(true);el.onerror=()=>finish(false);document.head.append(el);
+  });
+ }
+ async function loadLeaflet(){
+  if(!resources)resources=Promise.allSettled([
+   loadResource('css','leaflet.css','sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='),
+   loadResource('js','leaflet.js','sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=')
+  ]).then(results=>{
+   if(results.some(x=>x.status==='rejected')||!window.L?.map){for(const x of results)if(x.status==='fulfilled')x.value.remove();resources=null;throw Error('Leaflet');}
+   return window.L;
+  });
+  return resources;
+ }
+ function cancelPoi(){clearTimeout(poiTimer);poiTimer=0;if(poiRequest){poiRequest.abort();poiRequest=null;}}
+ function clearLayer(state){if(!state)return;clearTimeout(state.timer);state.layer.off();if(map?.hasLayer(state.layer))map.removeLayer(state.layer);}
+ function expandOff(){if(document.fullscreenElement===panel)document.exitFullscreen?.().catch(()=>{});delete panel.dataset.expanded;}
+ function destroy(){
+  clearTimeout(viewTimer);cancelPoi();clearLayer(pending);clearLayer(active);pending=active=null;
+  if(map){map.remove();map=null;}route=covered=tip=facilities=null;ready=false;lastKey='';poiKey='';poiData=[];
+  canvas.dataset.staging='true';legacy.hidden=false;expandOff();
+ }
+ function showStable(message,recover){
+  sequence++;destroy();panel.hidden=true;open.textContent='詳細地図（Leaflet）を開く';open.setAttribute('aria-expanded','false');setText(status,message);
+  clearTimeout(retry);if(recover&&wanted)retry=setTimeout(()=>{if(wanted&&!document.hidden&&!legacy.closest('#officialGeoPanel442')?.hidden)void start();},30000);
+ }
+ function finishBase(state){
+  if(!map||state!==pending||!state.good)return;
+  clearTimeout(state.timer);const previous=active;pending=null;active=state;state.layer.setOpacity(1);clearLayer(previous);
+  base.value=state.key;state.tried=new Set([state.key]);ready=true;canvas.dataset.staging='false';legacy.hidden=true;
+  setText(status,state.key==='gsi'?'地理院地図を表示中':'OpenStreetMapを表示中');
+  map.invalidateSize({pan:false});paint();schedulePoi();
+ }
+ function baseFailed(state){
+  if(!map||state!==pending&&state!==active)return;
+  if(state===pending){pending=null;clearLayer(state);}else{active=null;clearLayer(state);}
+  if(state.tried.size<2){switchBase(other(state.key),state.tried);return;}
+  if(active){base.value=active.key;setText(status,'背景切り替えに失敗。前の地図を継続表示');return;}
+  showStable('詳細地図の取得に失敗。安定版を表示し30秒後に再試行します。',true);
+ }
+ function switchBase(key,tried=new Set()){
+  if(!map)return;if(pending)clearLayer(pending);pending=null;
+  if(active?.key===key){base.value=key;setText(status,'前の背景地図を継続表示');return;}
+  const L=window.L,def=tiles[key];if(!def)return;
+  const layer=L.tileLayer(def.url,{attribution:def.credit,maxZoom:18,maxNativeZoom:18,minZoom:7,keepBuffer:1,updateWhenIdle:true,opacity:active?0:1});
+  const state={key,layer,tried:new Set([...tried,key]),good:0,bad:0,timer:0};pending=state;
+  const arm=()=>{clearTimeout(state.timer);state.timer=setTimeout(()=>{if(state===pending&&state.good)finishBase(state);else if(!state.good)baseFailed(state);},12000);};
+  layer.on('loading',()=>{state.good=state.bad=0;arm();});
+  layer.on('tileload',()=>{state.good++;});
+  layer.on('tileerror',()=>{state.bad++;});
+  layer.on('load',()=>{
+   clearTimeout(state.timer);
+   if(state===pending){if(state.good)finishBase(state);else if(state.bad)baseFailed(state);}
+   else if(state===active&&state.bad&&!state.good&&!pending){state.tried=new Set([state.key]);baseFailed(state);}
+  });
+  setText(status,'詳細地図を取得中。失敗時は安定版へ自動復旧します。');arm();layer.addTo(map);
+ }
+ function updateDistance(){
+  if(!ready||!map)return;
+  const d=auto,manualMode=mode.value==='manual',max=d?d.totalTenths/10:77;
+  if(!manualMode)manual.max=String(max);
+  const value=manual.valueAsNumber,valid=manualMode&&Number.isFinite(value)&&value>=0&&value<=Number(manual.max),den=manualMode?Number(manual.max):max;
+  const pct=manualMode?(valid?value/den*100:null):d?d.percent:null;
+  const km=manualMode?value:d?d.coveredTenths/10:0;
+  const label=manualMode?'手動・自分の画面のみ':d?.reference||d?.snapshot?'参考値':'公表値';
+  const msg=pct===null?(manualMode?'0〜'+manual.max+' km を入力':'公表値待ち'):label+' '+km.toFixed(1)+'／'+den.toFixed(1)+' km ('+pct.toFixed(1)+'%)';
+  setText(distance,msg);const key=[pct,km,label,d?.checkedAt].join('|');if(lastKey===key)return;lastKey=key;
+  if(pct===null){covered.setLatLngs([]);if(tip){tip.remove();tip=null;}return;}
+  const part=routePart(pct);covered.setLatLngs(part);
+  const pos=part[part.length-1];if(!tip)tip=window.L.circleMarker(pos,{radius:7,weight:2,color:'#fff',fillColor:'#15803d',fillOpacity:1}).addTo(map);else tip.setLatLng(pos);
+  const text=document.createElement('span');text.textContent=msg+'（予定ルート上の距離目安・現在地ではない）';tip.bindPopup(text);
+ }
+ function paint(next,items){
+  if(next!==undefined)auto=next;
+  if(items){const item=items.find(x=>['緊急速報','リタイア速報','訂正速報'].includes(x.type))||items.find(x=>x.type==='状況速報')||items[0];const msg=item?item.type+'｜'+item.text+' ／ '+newsTime831(item.at):'状況速報｜公表を確認中';setText(news,msg);if(news.title!==msg)news.title=msg;news.dataset.urgent=String(!!item&&['緊急速報','リタイア速報','訂正速報'].includes(item.type));}
+  updateDistance();
+ }
+ const colors={convenience:'#d97706',roadside:'#9333ea',station:'#2166bd',public:'#087e75'};
+ const names={convenience:'コンビニ',roadside:'道の駅',station:'駅',public:'公共施設'};
+ function category(tags){
+  if(tags.shop==='convenience')return'convenience';
+  if(tags.highway==='rest_area'||String(tags.name||'').startsWith('道の駅'))return'roadside';
+  if(tags.railway==='station')return'station';
+  if(['toilets','townhall','library','community_centre','police','hospital'].includes(tags.amenity))return'public';
+  return null;
+ }
+ function renderPois(){
+  if(!facilities)return;facilities.clearLayers();const enabled=new Set(prefs.filter(p=>p.checked).map(p=>p.dataset.walkPoi2026));
+  for(const f of poiData){if(!enabled.has(f.kind))continue;const text=document.createElement('span');text.textContent=names[f.kind]+'｜'+f.name;window.L.circleMarker([f.lat,f.lon],{radius:5,weight:1.5,color:'#fff',fillColor:colors[f.kind],fillOpacity:.95}).bindPopup(text).addTo(facilities);}
+ }
+ function schedulePoi(){clearTimeout(poiTimer);if(!ready||!map||document.hidden)return;poiTimer=setTimeout(()=>void fetchPois(),700);}
+ async function fetchPois(){
+  if(!map||!ready||document.hidden)return;
+  if(!prefs.some(p=>p.checked)){cancelPoi();facilities.clearLayers();setText(poiStatus,'施設表示オフ');return;}
+  const b=map.getBounds();
+  if(map.getZoom()<13||b.getNorth()-b.getSouth()>.14||b.getEast()-b.getWest()>.19){cancelPoi();facilities.clearLayers();poiData=[];poiKey='';setText(poiStatus,'ズーム13以上に拡大すると施設を取得します。');return;}
+  const minLat=Math.min(...geo.map(p=>p[0]))-.08,maxLat=Math.max(...geo.map(p=>p[0]))+.08,minLon=Math.min(...geo.map(p=>p[1]))-.08,maxLon=Math.max(...geo.map(p=>p[1]))+.08;
+  const box=[Math.max(minLat,Math.floor(b.getSouth()*100)/100),Math.max(minLon,Math.floor(b.getWest()*100)/100),Math.min(maxLat,Math.ceil(b.getNorth()*100)/100),Math.min(maxLon,Math.ceil(b.getEast()*100)/100)].map(x=>Number(x.toFixed(4)));
+  if(box[0]>=box[2]||box[1]>=box[3]){cancelPoi();facilities.clearLayers();poiData=[];poiKey='';setText(poiStatus,'予定ルート周辺で施設を表示します。');return;}
+  const key=box.join(','),cache=poiCache.get(key),now=Date.now();
+  if(cache&&now-cache.at<600000){cancelPoi();poiData=cache.rows;poiKey=key;renderPois();setText(poiStatus,'施設データ '+poiData.length+' 件（OpenStreetMap・参考）');return;}
+  if(poiRequest){if(poiRequest.key===key)return;poiRequest.abort();poiRequest=null;}
+  if(poiKey!==key){poiData=[];facilities.clearLayers();poiKey='';}
+  const wait=Math.max(poiNext,poiLast+15000)-now;
+  if(wait>0){setText(poiStatus,'施設データの再取得待ち');poiTimer=setTimeout(()=>void fetchPois(),wait);return;}
+  const c=new AbortController();c.key=key;poiRequest=c;poiLast=now;setText(poiStatus,'周辺施設を取得中…');
+  const timer=setTimeout(()=>c.abort(),18000);
+  const clauses=['["shop"="convenience"]','["highway"="rest_area"]','["name"~"^道の駅"]','["railway"="station"]','["amenity"~"^(toilets|townhall|library|community_centre|police|hospital)$"]'];
+  const query='[out:json][timeout:12];('+clauses.map(t=>'nwr'+t+'('+key+');').join('')+');out center 200;';
+  try{
+   const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query),{signal:c.signal,credentials:'omit'});
+   if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(poiRequest!==c||!ready||document.hidden)return;
+   if(!Array.isArray(data.elements)||data.remark)throw Error('response');
+   const seen=new Set(),rows=[];
+   for(const e of data.elements.slice(0,200)){const tags=e.tags||{},kind=category(tags),lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon,id=e.type+':'+e.id;if(!kind||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<box[0]||lat>box[2]||lon<box[1]||lon>box[3]||seen.has(id))continue;seen.add(id);rows.push({kind,lat,lon,name:String(tags['name:ja']||tags.name||names[kind]).slice(0,100)});}
+   poiData=rows;poiKey=key;poiCache.set(key,{at:Date.now(),rows});if(poiCache.size>12)poiCache.delete(poiCache.keys().next().value);poiFailures=poiNext=0;renderPois();setText(poiStatus,'施設データ '+rows.length+' 件（OpenStreetMap・参考'+(data.elements.length>=200?'・最大200件':'')+'）');
+  }catch{if(poiRequest===c&&ready){poiFailures=Math.min(5,poiFailures+1);const delay=Math.min(300000,15000*2**poiFailures);poiNext=Date.now()+delay;setText(poiStatus,'施設取得失敗。地図はそのまま表示し、自動再試行します。');poiTimer=setTimeout(()=>void fetchPois(),delay);}}
+  finally{clearTimeout(timer);if(poiRequest===c)poiRequest=null;}
+ }
+ async function start(){
+  if(!wanted||document.hidden||map)return;
+  const token=++sequence;clearTimeout(retry);panel.hidden=false;open.textContent='詳細地図を閉じる';open.setAttribute('aria-expanded','true');canvas.dataset.staging='true';setText(status,'詳細地図を準備中・安定版は表示を継続');
+  try{
+   const L=await loadLeaflet();if(!wanted||token!==sequence)return;
+   map=L.map(canvas,{minZoom:7,maxZoom:18,zoomSnap:1,scrollWheelZoom:false,attributionControl:true});
+   route=L.polyline(geo,{color:'#2166bd',weight:4,opacity:.9}).addTo(map);
+   covered=L.polyline([],{color:'#16854d',weight:5}).addTo(map);facilities=L.layerGroup().addTo(map);
+   for(const stop of [{name:'越後湯沢駅',pct:0},{name:'六日町駅',pct:24.3809},{name:'小出駅',pct:53.0674},{name:'長岡駅',pct:100}]){
+    const p=routePart(stop.pct),label=document.createElement('span');label.textContent=stop.name+'（予定コース参考地点）';L.circleMarker(p[p.length-1],{radius:4,color:'#2166bd',fillColor:'#fff',fillOpacity:1}).bindPopup(label).addTo(map);
+   }
+   map.fitBounds(route.getBounds(),{padding:[18,18]});
+   map.on('moveend zoomend',schedulePoi);
+   switchBase(base.value);
+  }catch{if(token===sequence&&wanted)showStable('詳細地図を読み込めません。安定版を表示し30秒後に再試行します。',true);}
+ }
+ open.onclick=()=>{if(!panel.hidden){wanted=false;clearTimeout(retry);showStable('安定版を表示中',false);}else{wanted=true;void start();}};
+ close.onclick=()=>{wanted=false;clearTimeout(retry);showStable('安定版を表示中',false);};
+ base.onchange=()=>{if(map)switchBase(base.value);};
+ by('walkDetailFit2026').onclick=()=>{if(map&&route)map.fitBounds(route.getBounds(),{padding:[18,18]});};
+ const full=by('walkDetailFull2026');
+ function resize(){clearTimeout(viewTimer);viewTimer=setTimeout(()=>{if(map)map.invalidateSize({pan:false});full.textContent=document.fullscreenElement===panel||panel.dataset.expanded==='true'?'全画面解除':'全画面';},100);}
+ full.onclick=async()=>{if(!ready)return;if(document.fullscreenElement===panel||panel.dataset.expanded==='true'){expandOff();resize();return;}try{if(!panel.requestFullscreen)throw Error('unsupported');await panel.requestFullscreen();}catch{panel.dataset.expanded='true';}resize();};
+ document.addEventListener('fullscreenchange',resize);window.addEventListener('resize',resize,{passive:true});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.dataset.expanded){expandOff();resize();}});
+ mode.onchange=()=>{by('walkDetailManualLabel2026').hidden=mode.value!=='manual';if(mode.value==='manual'){manual.max=String(auto?auto.totalTenths/10:77);if(!manual.value&&auto)manual.value=(auto.coveredTenths/10).toFixed(1);}updateDistance();};
+ manual.oninput=updateDistance;for(const p of prefs)p.onchange=()=>{renderPois();schedulePoi();};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelPoi();}else if(wanted){if(!map)void start();else{resize();schedulePoi();}}});
+ window.addEventListener('online',()=>{if(wanted&&!document.hidden){if(!map)void start();else{poiNext=0;schedulePoi();}}});
+ by('officialGeoShow442')?.addEventListener('click',()=>{if(by('officialGeoPanel442')?.hidden&&wanted){wanted=false;clearTimeout(retry);showStable('安定版を表示中',false);}});
+ return {paint};
+})();
+
+// Stable map also works in the shared TV renderer, including bounded recovery.
+(()=>{
+ const select=byId2026('mapBase2026'),status=byId2026('mapBaseStatus2026'),layer=document.querySelector('#officialGeoMap442 .walk-map-layer860');
+ function byId2026(id){return document.getElementById(id);}
+ if(!select||!layer)return;
+ const bases=[...layer.querySelectorAll('img[data-tile]')];let generation=0,overlays=[];
+ for(const img of bases){
+  let retries=0,timer=0;
+  const loaded=()=>{clearTimeout(timer);img.hidden=false;};
+  const failed=()=>{clearTimeout(timer);if(retries>=3)return;timer=setTimeout(()=>{if(document.hidden)return;retries++;img.src=img.dataset.tile+'?retry='+retries;},2000*2**retries);};
+  img.addEventListener('load',loaded);img.addEventListener('error',failed);
+  if(img.complete){if(img.naturalWidth)loaded();else failed();}
+  window.addEventListener('online',()=>{if(img.complete&&!img.naturalWidth){retries=0;failed();}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&img.complete&&!img.naturalWidth)failed();});
+ }
+ select.addEventListener('change',async()=>{
+  const token=++generation;for(const img of overlays)img.remove();overlays=[];
+  if(select.value==='gsi'){status.textContent='地理院地図を表示';return;}
+  status.textContent='OpenStreetMapを取得中';
+  try{
+   const images=await Promise.all(bases.map(original=>new Promise((resolve,reject)=>{
+    const m=original.dataset.tile.match(/\/(\d+)\/(\d+)\/(\d+)\.png$/);if(!m){reject();return;}
+    const img=new Image();img.alt='';img.style.cssText=original.style.cssText;img.style.pointerEvents='none';const timer=setTimeout(reject,10000);img.onload=()=>{clearTimeout(timer);resolve(img);};img.onerror=()=>{clearTimeout(timer);reject();};img.src='https://tile.openstreetmap.org/'+m[1]+'/'+m[2]+'/'+m[3]+'.png';
+   })));
+   if(token!==generation)return;
+   for(const img of images)layer.insertBefore(img,layer.querySelector('svg'));overlays=images;status.textContent='© OpenStreetMap contributors';
+  }catch{if(token!==generation)return;select.value='gsi';status.textContent='取得失敗：地理院地図を継続表示';}
+ });
+})();
+
 function draw(){const now=Date.now();$('clock').textContent='現在 '+fmt(now)+' JST';$('state').textContent=phase(now);$('state').classList.toggle('live',inWindow(now)&&data?.latest?.stage==='walking');let d=Math.max(0,Math.floor((start-now)/1000));$('count').textContent=now<start?'開始まで '+Math.floor(d/86400)+'日 '+String(Math.floor(d/3600)%24).padStart(2,'0')+':'+String(Math.floor(d/60)%60).padStart(2,'0')+':'+String(d%60).padStart(2,'0'):inWindow(now)?'予定期間中':'予定期間終了／公式情報を確認';
  const elapsed=walkBroadcastClock824(now);if(elapsed)$('count').textContent='公式配信開始から '+elapsed.value+' 経過 ｜ '+elapsed.status+'（実歩行時間ではありません）';
 }
@@ -771,6 +1004,4 @@ $('yamadaThumb681').addEventListener('error',()=>{$('yamadaThumb681').hidden=tru
 $('showYamada681').onclick=()=>{const panel=$('yamadaMapPanel681'),button=$('showYamada681');if(!panel.hidden){panel.replaceChildren();panel.hidden=true;$('yamadaPreview681').hidden=false;button.setAttribute('aria-expanded','false');button.textContent='このページで地図を大きく表示';return;}const iframe=node('iframe');iframe.title='山田マップ v8（第三者の予定ルート参考資料）';iframe.src='https://www.google.com/maps/d/embed?mid=1odsb00PMPECAcvtANygUZfw_LWlCfKE&ll=37.192164491985714%2C138.88419649999997&z=10';iframe.referrerPolicy='no-referrer';iframe.setAttribute('allow',"geolocation 'none'; camera 'none'; microphone 'none'; autoplay 'none'");iframe.loading='lazy';panel.replaceChildren(iframe);panel.hidden=false;$('yamadaPreview681').hidden=true;button.setAttribute('aria-expanded','true');button.textContent='地図を閉じる';};
 $('refresh').onclick=()=>void load(true);setInterval(()=>{draw();paintMulti719();void refreshNewsOnly847();void loadWeather595();const active=inWindow(Date.now());if(active!==wasWindow){wasWindow=active;nextDue=0;nextRankDue=0;if(Date.now()>=start&&demoIndex>=0)stopDemo440();}void load()},1000);document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseWalk806();paintMulti719();}else{nextDue=0;nextRankDue=0;weatherDue595=0;paintMulti719();void refreshNewsOnly847();void load(true);void loadWeather595();}});window.addEventListener('pagehide',pauseWalk806);window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){nextDue=0;nextRankDue=0;paintMulti719();void load(true);}});startNewsTimer888();startChatTimer895();draw();paintMulti719();void refreshNewsOnly847();void load(true);void loadWeather595();
 })();
-// Keep the verified base tiles in place until every alternate tile loads.
-(()=>{const select=document.getElementById('mapBase2026'),status=document.getElementById('mapBaseStatus2026'),layer=document.querySelector('#officialGeoMap442 .walk-map-layer860');if(!select||!layer)return;let generation=0,overlays=[];select.addEventListener('change',async()=>{const token=++generation;for(const img of overlays)img.remove();overlays=[];if(select.value==='gsi'){status.textContent='地理院地図を表示';return;}status.textContent='OpenStreetMapを取得中';const bases=[...layer.querySelectorAll('img[data-tile]')];try{const images=await Promise.all(bases.map(base=>new Promise((resolve,reject)=>{const m=base.dataset.tile.match(/\/(\d+)\/(\d+)\/(\d+)\.png$/);if(!m){reject();return;}const img=new Image();img.alt='';img.style.cssText=base.style.cssText;img.style.pointerEvents='none';const timer=setTimeout(reject,10000);img.onload=()=>{clearTimeout(timer);resolve(img);};img.onerror=()=>{clearTimeout(timer);reject();};img.src='https://tile.openstreetmap.org/'+m[1]+'/'+m[2]+'/'+m[3]+'.png';})));if(token!==generation)return;for(const img of images)layer.insertBefore(img,layer.querySelector('svg'));overlays=images;status.textContent='© OpenStreetMap contributors';}catch{if(token!==generation)return;select.value='gsi';status.textContent='取得失敗：地理院地図を継続表示';}});})();
 </script></body></html>

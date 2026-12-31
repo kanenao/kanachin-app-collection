@@ -37,7 +37,7 @@ try{
  src=test;time=rec.next+1;
  await routeCounter864(ctx,env);await task;
  const old=await routeCounter864(ctx,env);
- assert.equal(count,2);assert.equal(old.last.coveredTenths,173);assert.equal(old.status,'older');
+ assert.equal(count,2);assert.equal(old.last.coveredTenths,173);assert.equal(old.status,'correction-pending');
  assert.equal(applyRoute864(before,old,time).routeSync864.status,'previous');
  time=old.next+1;await routeCounter864(ctx,{...env,WALK_ROUTE_PAUSE:'1'});
  time=WALK_END418;await routeCounter864(ctx,env);assert.equal(count,2);
@@ -54,4 +54,4 @@ for(const h of [html,walkingTvHtml753(html)]){
 }
 console.log('Both map pages, reported percentage, source validity, shared browser budget, failure and end of event PASS');
 
-const late884=Date.parse('2026-12-31T20:10:00+09:00'),ref884=walkingFeed418(late884),official884=readDistance864(rows('27.3','35.9'),late884);const both884=applyRoute864(ref884,{last:official884,status:'ok'},late884);assert.equal(both884.distanceProgress.coveredTenths,283);assert.equal(both884.officialDistanceProgress.coveredTenths,273);assert.equal(applyRoute864(ref884,null,late884).officialDistanceProgress,null);for(const h of [html,walkingTvHtml753(html)]){const script=h.match(/<script>([\s\S]*?)<\/script>/)[1];const pick884=new Function('start','end',script.slice(script.indexOf('function distanceValid845'),script.indexOf('function distanceText845'))+';return officialMapDistance884')(before.start,before.end);assert.equal(pick884(both884,late884).coveredTenths,273);assert.equal(pick884({...both884,officialDistanceProgress:both884.distanceProgress},late884),null);assert.match(h,/d=selected\?\.reference\?newsOfficialDistance884:selected/);assert.match(h,/face864" aria-hidden="true">公式<\/span>/);assert.match(h,/公式公表距離の目安（現在地ではない）/);}
+const late884=Date.parse('2026-12-31T20:10:00+09:00'),ref884=walkingFeed418(late884),official884=readDistance864(rows('27.3','35.9'),late884);const both884=applyRoute864(ref884,{last:official884,status:'ok'},late884);assert.equal(both884.distanceProgress.coveredTenths,283);assert.equal(both884.officialDistanceProgress.coveredTenths,273);assert.equal(applyRoute864(ref884,null,late884).officialDistanceProgress,null);for(const h of [html,walkingTvHtml753(html)]){const script=h.match(/<script>([\s\S]*?)<\/script>/)[1];const pick884=new Function('start','end',script.slice(script.indexOf('function distanceValid845'),script.indexOf('function distanceText845'))+';return officialMapDistance884')(before.start,before.end);assert.equal(pick884(both884,late884).coveredTenths,273);assert.equal(pick884({...both884,officialDistanceProgress:both884.distanceProgress},late884),null);assert.match(h,/selected=newsDistance845,d=selected/);assert.match(h,/face864" aria-hidden="true"><img src="https:\/\/files\.kick\.com\/images\/user\//);assert.match(h,/公式公表距離の目安（現在地ではない）/);}
