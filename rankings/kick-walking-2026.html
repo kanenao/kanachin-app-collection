@@ -207,7 +207,7 @@ body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719
 #walkDetailed2026 input[type=number]{width:88px}#walkDetailed2026 .detail-status2026{font-size:12px;overflow-wrap:anywhere;margin:3px 0}
 #walkDetailNews2026{font-size:12px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#e4eef3;padding:4px 8px;border-left:4px solid #2166bd;border-radius:4px;margin:4px 0}
 #walkDetailNews2026[data-urgent=true]{border-color:#b42318;background:#fff0ee;color:#8b1d12;font-weight:700}
-#walkDetailCanvas2026{height:clamp(340px,60vh,650px);width:100%;border-radius:7px;background:#e3edf0;isolation:isolate;z-index:0}
+#walkDetailCanvas2026{position:relative;overflow:hidden;height:clamp(340px,60vh,650px);width:100%;border-radius:7px;background:#e3edf0;isolation:isolate;z-index:0}
 #walkDetailCanvas2026[data-staging=true]{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
 #walkDetailed2026 .leaflet-container a{color:#126a98}#walkDetailed2026 .leaflet-control-attribution{font-size:10px}
 #walkDetailed2026:fullscreen,#walkDetailed2026[data-expanded=true]{display:flex!important;flex-direction:column;width:100%;height:100dvh;padding:8px;background:#f6fbfc;margin:0;border:0;border-radius:0}
@@ -805,7 +805,7 @@ var detailsMap2026=(()=>{
   return resources;
  }
  function cancelPoi(){clearTimeout(poiTimer);poiTimer=0;if(poiRequest){poiRequest.abort();poiRequest=null;}}
- function clearLayer(state){if(!state)return;clearTimeout(state.timer);state.layer.off();if(map?.hasLayer(state.layer))map.removeLayer(state.layer);}
+ function clearLayer(state){if(!state)return;clearTimeout(state.timer);state.layer.off('loading tileload tileerror load');if(map?.hasLayer(state.layer))map.removeLayer(state.layer);}
  function expandOff(){if(document.fullscreenElement===panel)document.exitFullscreen?.().catch(()=>{});delete panel.dataset.expanded;}
  function destroy(){
   clearTimeout(viewTimer);cancelPoi();clearLayer(pending);clearLayer(active);pending=active=null;
