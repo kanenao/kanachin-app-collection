@@ -5,6 +5,7 @@ import {walkingTvHtml753} from '../rankings/walking-tv-753.mjs';
 const special=fs.readFileSync('rankings/kick-walking-2026.html','utf8'),tv=walkingTvHtml753(special),v23=fs.readFileSync('rankings/v23.html','utf8'),fixed=fs.readFileSync('rankings/watch-721.mjs','utf8');
 const start=Date.parse('2026-12-31T11:46:20+09:00'),now=Date.parse('2026-12-31T13:01:00+09:00'),end=Date.parse('2027-01-02T00:00:00+09:00'),data=walkingFeed418(now);
 const helper=special.slice(special.indexOf('function walkBroadcastAt824'),special.indexOf('function draw(){'));
+assert.doesNotMatch(helper,/\b(?:fetch|setInterval|setTimeout)\b/);
 const create=new Function('data','end','activeBatch724','fmt',helper+';return walkBroadcastClock824');
 let batch=null;
 const clock=create(data,end,()=>batch,x=>new Date(x).toISOString());
