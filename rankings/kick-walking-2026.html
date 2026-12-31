@@ -284,7 +284,7 @@ function paintRoute864(){
   routeSync864==='ok'&&now-selected.checkedAt<600000?'ok':'previous';
  const key=[status,selected?.checkedAt,selected?.coveredTenths,d?.checkedAt,d?.coveredTenths,d?.totalTenths,d?.percent].join('|');
  if(lastRoute864===key)return;
- rail865(selected);
+ rail865(d??selected,!!(selected?.reference&&d));
  const labels={ok:'公式距離を自動反映',previous:'前回の確認値',reference:'参考値を表示',pending:'距離の取得待ち',paused:now<start?'開始前':'更新停止'};
  badge.dataset.state=status;
  badge.querySelector('span').textContent=labels[status];
@@ -340,18 +340,19 @@ function setupPan864(map,scale){
 // Reference board station ratios are approximate landmarks on the existing planned course.
 // Event distance is shared with the map. No account is assigned a distance or position.
 const stops865=Array.from(document.querySelectorAll('[data-stop865]'));
-function rail865(d){
+function rail865(d,officialSeparate=false){
  const pin=$('pin865'),pct=d?.percent??0;
  pin.hidden=!d||d.reference;
  pin.parentElement.style.setProperty('--done',pct+'%');
  if(d&&!d.reference){
   pin.style.setProperty('--host-icon','url("'+multiRoster719[0].icon+'")');
-  pin.setAttribute('aria-label','進捗アイコンに戻る '+(d.coveredTenths/10).toFixed(1)+' km');
+  pin.setAttribute('aria-label','公式の企画進捗目安に戻る '+(d.coveredTenths/10).toFixed(1)+' km（個人の現在地ではありません）');
+  pin.title='主催者アイコン・公式進捗の目安（現在地ではありません）';
  }
  for(const b of stops865)b.dataset.reached=String(!!d&&!d.reference&&Number(b.dataset.stop865)<=pct);
  const next=stops865.find(b=>Number(b.dataset.stop865)>pct);
- $('next865').textContent=!d||d.reference?'予定ルートの駅名で付近を拡大':next?'次の目安　'+next.textContent:'コース全長に到達';
- $('left865').textContent=d?'残り '+((d.totalTenths-d.coveredTenths)/10).toFixed(1)+' km':'';
+ $('next865').textContent=!d||d.reference?'予定ルートの駅名で付近を拡大':next?(officialSeparate?'公式の次の目安　':'次の目安　')+next.textContent:'コース全長に到達';
+ $('left865').textContent=d?(officialSeparate?'公式 残り ':'残り ')+((d.totalTenths-d.coveredTenths)/10).toFixed(1)+' km':'';
 }
 function markStop865(selected){
  for(const b of stops865)b.setAttribute('aria-pressed',String(b===selected));
