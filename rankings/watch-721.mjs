@@ -421,11 +421,11 @@ function hostPanel801(box,t){
  if(t.p!=='kick'||t.id!=='yokoyamamidori')return;
  const panel=el('section',null,'creator-event801');panel.id='creatorEvent801';panel.hidden=true;panel.setAttribute('aria-label','地獄の極寒ニートウォーキング企画情報');
  const title=el('h2','地獄の極寒ニートウォーキング｜企画情報'),clock=el('strong','開始予定まで確認中','creator-event-clock801'),schedule=el('p','12月31日12:00 JST 開始予定・1月1日23:59 JST ゴール期限'),route=el('p','予定経路：越後湯沢駅 → 六日町駅 → 小出駅 → 長岡駅');
- const grid=el('div',null,'creator-event-grid801'),progress=el('article'),weather=el('article'),phase=el('p','開催前・公式公表待ち'),observed=el('small','公式公表・確認時刻：未取得'),temps=el('p','開催期間中に取得します'),forecast=el('p','天気予報：未取得'),stamp=el('small','気象確認時刻：未取得');
- progress.append(el('h3','主催の公表・企画全体'),phase,observed);weather.append(el('h3','気象庁｜予定地域の気象'),temps,forecast,stamp);grid.append(progress,weather);
+ const grid=el('div',null,'creator-event-grid801'),progress=el('article'),weather=el('article'),phase=el('p','開催前・公式公表待ち'),observed=el('small','公式公表・確認時刻：未取得'),reference=el('p','','muted'),temps=el('p','開催期間中に取得します'),forecast=el('p','天気予報：未取得'),stamp=el('small','気象確認時刻：未取得');
+ reference.id='walkReferenceProgress830';reference.hidden=true;progress.append(el('h3','主催の公表・企画全体'),phase,observed,reference);weather.append(el('h3','気象庁｜予定地域の気象'),temps,forecast,stamp);grid.append(progress,weather);
  const links=el('div',null,'creator-event-links801');for(const pair of [['KANACHINTV マルチLIVE視聴','/KANACHINTV/kick-walking-2026'],['企画特設・公式情報・地図','/rankings/kick-walking-2026']]){const a=el('a',pair[0]+' ↗');a.href=pair[1];links.append(a);}
  panel.append(title,schedule,clock,route,grid,el('small','主催者が公開した企画全体の進行、固定観測所の気温・予報です。配信者個人の現在地や行動は示しません。'),links);box.append(panel);
- hostEvent801={panel,clock,phase,observed,temps,forecast,stamp,proofAt:0,proofStatus:'',proofStart:0,broadcastAt:0,broadcastStop:0,broadcastStopReason:'',event:null,eventCheck:0,eventError:false,eventDue:0,eventCtrl:null,weather:null,weatherError:false,weatherDue:0,weatherCtrl:null,attempted:false};
+ hostEvent801={panel,clock,phase,observed,reference,referenceReceivedAt:0,temps,forecast,stamp,proofAt:0,proofStatus:'',proofStart:0,broadcastAt:0,broadcastStop:0,broadcastStopReason:'',event:null,eventCheck:0,eventError:false,eventDue:0,eventCtrl:null,weather:null,weatherError:false,weatherDue:0,weatherCtrl:null,attempted:false};
 }
 function hostAbort801(){const h=hostEvent801;if(!h)return;h.eventCtrl?.abort();h.weatherCtrl?.abort();h.eventCtrl=null;h.weatherCtrl=null;}
 function hostRevoke801(){const h=hostEvent801;if(!h)return;h.proofAt=0;h.panel.hidden=true;hostAbort801();}
@@ -446,7 +446,7 @@ async function hostLoad801(h,kind){
  try{
   const res=await fetch(isEvent?'/api/kick-walking-2026':'/api/kick-walking-weather',{cache:'no-store',signal:AbortSignal.any([c.signal,AbortSignal.timeout(15000)])}),d=res.ok?await res.json():null,t=Date.now();
   if(hostEvent801!==h||h[ctrlName]!==c||c.signal.aborted||!hostEventActive801(h,t))return;
-  if(isEvent){const e=hostEventValid801(d,t);if(e===undefined||h.event&&(!e||e.at<h.event.at||e.at===h.event.at&&e.confirmed<h.event.confirmed))throw Error('event');h.event=e;const broadcasts=d.updates.filter(r=>r?.stage==='broadcast'&&r.source==='https://kick.com/yokoyamamidori'&&r.area===null&&Number.isSafeInteger(r.reportedAt)&&Number.isSafeInteger(r.confirmedAt)&&r.reportedAt>0&&r.reportedAt<=r.confirmedAt&&r.confirmedAt<=t);if(broadcasts.length===1)h.broadcastAt=broadcasts[0].reportedAt;h.eventCheck=t;h.eventError=false;}
+  if(isEvent){const e=hostEventValid801(d,t);if(e===undefined||h.event&&(!e||e.at<h.event.at||e.at===h.event.at&&e.confirmed<h.event.confirmed))throw Error('event');h.event=e;const broadcasts=d.updates.filter(r=>r?.stage==='broadcast'&&r.source==='https://kick.com/yokoyamamidori'&&r.area===null&&Number.isSafeInteger(r.reportedAt)&&Number.isSafeInteger(r.confirmedAt)&&r.reportedAt>0&&r.reportedAt<=r.confirmedAt&&r.confirmedAt<=t);if(broadcasts.length===1)h.broadcastAt=broadcasts[0].reportedAt;const ref=d.referenceProgress;h.referenceReceivedAt=ref?.kind==='checkpoint-reference'&&ref.source==='user-provided-unverified'&&Number.isSafeInteger(ref.receivedAt)&&ref.receivedAt>=hostStart801&&ref.receivedAt<=t?ref.receivedAt:0;h.eventCheck=t;h.eventError=false;}
   else{if(!d||!['ok','partial'].includes(d.status)||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>t+300000||t-d.checkedAt>300000)throw Error('weather');h.weather=d;h.weatherError=false;}
  }catch{if(h[ctrlName]===c&&!c.signal.aborted){if(isEvent)h.eventError=true;else{h.weatherError=true;h.weatherDue=Date.now()+60000;}}}
  finally{if(h[ctrlName]===c){h[ctrlName]=null;if(isEvent)h.attempted=true;hostTick801();}}
@@ -464,6 +464,7 @@ function hostTick801(){
  }else rightText354(h.clock,terminal?hostStages801[h.event.stage]:before?'開始予定まで '+(sec>=86400?Math.floor(sec/86400)+'日 ':'')+clock:h.event?hostStages801[h.event.stage]:'開催予定期間内・公式進行確認中');
  rightText354(h.phase,before?'開催前・公式公表待ち':h.event?hostStages801[h.event.stage]+(h.event.area?' ｜ 企画全体の公表エリア：'+h.event.area:'')+(h.eventError?'（前回確認）':''):h.eventError?'公式進行を取得できません':'主催の公表待ち');
  rightText354(h.observed,(h.event?.stage==='broadcast'?'配信開始：':'公表：')+(h.event?editorialTime(h.event.at)+' JST':'未取得')+' ｜ 確認：'+(h.eventCheck?editorialTime(h.eventCheck)+' JST':'未取得')+(terminal?' ／ 取得終了':''));
+ h.reference.hidden=!h.referenceReceivedAt;rightText354(h.reference,h.referenceReceivedAt?'参考進行｜途中地点に到着（利用者提供・主催公式未確認） ／ 提供時刻 '+new Date(h.referenceReceivedAt+32400000).toISOString().slice(0,16).replace('T',' ').replaceAll('-','/')+' JST（実際の到着時刻ではありません）':'');
  const w=h.weather,obs=w?.observation,at=Date.parse(obs?.observedAt),f=w?.forecast,issued=Date.parse(f?.issuedAt),day=new Date(now+32400000).toISOString().slice(0,10),today=f?.today?.date===day?f.today:null;
  const goodObs=Number.isFinite(at)&&at<=now+300000&&now-at<=21600000,goodF=Number.isFinite(issued)&&issued<=now+300000&&now-issued<=129600000;
  const temp=goodObs&&Array.isArray(obs.rows)?Object.entries(hostStations801).map(([code,name])=>{const hits=obs.rows.filter(r=>r?.code===code),v=hits.length===1?hits[0].temp:null;return name+' '+(Number.isFinite(v)&&v>=-60&&v<=60?v+'℃':'未取得');}):[];
