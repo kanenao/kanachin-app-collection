@@ -89,13 +89,17 @@ export function walkingTvHtml753(source){
    if(!inWindow(Date.now())){tvAbort753();return;}
    const batch=await batchRequest;
    if(seq!==tvSeq753||c.signal.aborted||document.hidden||!inWindow(Date.now()))return;
-   hostObserve792(batch,Date.now());batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];
-   if(!activeBatch724(Date.now())){
+   hostObserve792(batch,Date.now());
+   // Commit a verified replacement atomically. While a fallback is pending or
+   // unavailable, keep only the prior evidence within its original freshness limit.
+   if(activeBatch724(Date.now(),batch)){batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];}
+   else{
     const doc=await get('/api/home-ranking-data?lite=kick');
     if(seq!==tvSeq753||c.signal.aborted||document.hidden||!inWindow(Date.now()))return;
     const f=doc?.frames?.kick,at=Date.parse(f?.fetchedAt),t=Date.now();
-    rankFresh=doc?.status==='ok'&&f?.status==='ok'&&f?.home===true&&!f.stale&&Array.isArray(f.entries)&&Number.isFinite(at)&&t-at>=-30000&&t-at<180000;
-    rankAt=rankFresh?at:0;liveRows719=rankFresh?f.entries.slice(0,100):[];
+    const fresh842=doc?.status==='ok'&&f?.status==='ok'&&f?.home===true&&!f.stale&&Array.isArray(f.entries)&&Number.isFinite(at)&&t-at>=-30000&&t-at<180000;
+    if(fresh842){batchLive724=batch;rankFresh=true;rankAt=at;liveRows719=f.entries.slice(0,100);}
+    else if(!activeBatch724(t)&&(!rankFresh||!rankAt||t-rankAt>=180000)){batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];}
    }
    $('updated').textContent=activeBatch724(Date.now())||rankFresh?'取得確認 '+fmt(Date.now())+' JST':'最新LIVE確認待ち';
   }finally{if(seq===tvSeq753){busy=false;tvController753=null;paintMulti719();tvPhase753();}}
