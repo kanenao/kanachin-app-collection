@@ -60,6 +60,8 @@ export function walkingTvHtml753(source){
   }else if(hits.length===0&&!batch.partial&&hostWatch792&&batch.checkedAt>hostWatch792.last){hostWatch792.stop=batch.checkedAt;hostWatch792.reason='横山緑の配信終了を確認した時点';}
  }
  function hostTimer792(now){
+  const elapsed=walkBroadcastClock824(now);
+  if(elapsed){infoText756('tvCountdownLabel790','横山緑｜公式配信開始からの経過時間');infoText756('tvCountdownValue790',elapsed.value);infoText756('tvCountdownBasis792',new Date(elapsed.at+32400000).toISOString().slice(11,19)+' JSTの公式配信開始を基準 ｜ '+elapsed.status+'（実歩行時間ではありません）');return true;}
   const terminal=['finished','canceled','stopped'].includes(data?.latest?.stage),h=hostWatch792;
   if(now<start)return false;
   if(!h)return false;
