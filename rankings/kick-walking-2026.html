@@ -277,7 +277,7 @@ function focus864(map,x,y){
  map.style.setProperty('--origin-y',Math.min(1,Math.max(0,y))*100+'%');
 }
 function paintRoute864(){
- const map=$('officialGeoMap442'),badge=$('routeState864'),pin=$('routeMarker864'),selected=newsDistance845,d=selected?.reference?newsOfficialDistance884:selected;
+ const map=$('officialGeoMap442'),badge=$('routeState864'),pin=$('routeMarker864'),selected=newsDistance845,d=selected;
  if(!map||!badge||!pin)return;
  const now=Date.now(),active=inWindow(now);
  const status=!active?'paused':newsFailed831?'previous':!selected?'pending':selected.snapshot||selected.reference?'reference':
@@ -291,7 +291,7 @@ function paintRoute864(){
  badge.querySelector('small').textContent=selected?(selected.snapshot?'提供資料 ':selected.reference?'情報提供 ':'公式ページ確認 ')+newsTime831(selected.checkedAt)+(selected.reference&&d?' ／ 公式進捗ピン '+(d.coveredTenths/10).toFixed(1)+'km・確認 '+newsTime831(d.checkedAt):''):'公表値を確認しています';
  const path=$('officialGeoRoute442'),stroke=$('routeProgress864');
  if(!path||!stroke)return;
- if(!d||d.reference){pin.hidden=true;stroke.style.visibility='hidden';lastRoute864=key;return;}
+ if(!d){pin.hidden=true;stroke.style.visibility='hidden';lastRoute864=key;return;}
  const portion=d.percent/100;
  const points=path.getAttribute('points').trim().split(/\s+/).map(pair=>pair.split(',').map(Number));
  const lengths=points.map(([x,y],i)=>i?Math.hypot(x-points[i-1][0],y-points[i-1][1]):0);
@@ -310,7 +310,7 @@ function paintRoute864(){
  pin.classList.toggle('left864',x>=211||y>=374&&y<=440&&x>=182);
  const km=(d.coveredTenths/10).toFixed(1)+' km';
  pin.querySelector('b').textContent=km;
- pin.setAttribute('aria-label','公式公表の企画累計 '+km+'、予定ルート上の距離の目安 '+d.percent.toFixed(1)+'%、確認 '+newsTime831(d.checkedAt)+'。個人の現在地ではありません。');
+ pin.setAttribute('aria-label',(d.reference||d.snapshot?'提供された参考距離 ':'公式公表の企画累計 ')+km+'、予定ルート上の距離の目安 '+d.percent.toFixed(1)+'%、確認 '+newsTime831(d.checkedAt)+'。個人の現在地ではありません。');
  pin.title=pin.getAttribute('aria-label');
  pin.dataset.synced=String(status==='ok');pin.hidden=false;lastRoute864=key;
 }
