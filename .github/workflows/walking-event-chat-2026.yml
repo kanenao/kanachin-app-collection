@@ -1,0 +1,19 @@
+name: Walking event temporary shared comments
+on:
+  pull_request:
+    paths:
+      - 'rankings/walking-event-chat-2026.mjs'
+      - 'tests/walking-event-chat-2026.mjs'
+      - 'worker.js'
+      - '.github/workflows/walking-event-chat-2026.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/walking-event-chat-2026.mjs
