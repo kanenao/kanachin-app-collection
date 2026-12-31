@@ -46,3 +46,5 @@ for(const name of ['加瀬ちゃん','伊藤福島','ゴロリ']){assert.ok(spec
 assert.match(special,/supportRole849\?3:0/);assert.match(special,/walkSupport849=supportRole849/);
 
 for(const slug850 of ['ikesuka','zuieki_kicktv']){assert.match(special,new RegExp('data-multi-excluded850="true">[\\s\\S]*?href="https://kick.com/'+slug850+'"'));assert.doesNotMatch(tv.match(/<section hidden id="plannedParticipants711">[\s\S]*?<\/section>/)?.[0]??'',new RegExp('href="https://kick.com/'+slug850+'"'));}assert.doesNotMatch(special,/<article id="walkLinkOnly827"/);assert.doesNotMatch(tv,/<article id="walkLinkOnly827"/);assert.match(special,/https:\/\/kick\.com\/znk2525/);
+
+assert.match(special,/else if\(!document\.hidden\)\{void refreshSupport849\(\);\}/);assert.doesNotMatch(special.slice(special.indexOf('async function refreshSupport849'),special.indexOf('function pauseSupport849')),/verifiedLive719\(now,false\)\.has/);
