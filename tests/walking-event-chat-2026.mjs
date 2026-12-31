@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {walkingChatInternal,walkingChatAlarm,walkingChatRoute,walkingTempChatHtml,WALK_CHAT_CLIENT,WALK_CHAT_NAME} from '../rankings/walking-event-chat-2026.mjs';
+class Store{map=new Map();alarm=null;async get(k){return this.map.get(k)}async put(k,v){this.map.set(k,structuredClone(v))}async delete(k){this.map.delete(k)}async transaction(fn){return fn(this)}async setAlarm(a){this.alarm=a}async getAlarm(){return this.alarm}}
+const start=Date.parse('2026-12-31T12:00:00+09:00'),end=Date.parse('2027-01-02T00:00:00+09:00'),DAY=86400000;let now=start;
+const storage=new Store(),url='https://internal/walking-event-chat-2026',origin='https://fixture.test',actor='a'.repeat(32);
+const req=(body)=>new Request(url,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});
+assert.equal((await walkingChatInternal(req(),storage,now)).status,200);
+const text='<img src=x> fixture';const first=await walkingChatInternal(req({actor,net:'192.0.2.1',body:text}),storage,now);assert.equal(first.status,200);const d=await first.json();assert.equal(d.rows[0].body,text);assert.match(d.rows[0].alias,/^視聴者 [a-f0-9]{8}$/);assert.ok(!JSON.stringify([...storage.map]).includes('192.0.2.1'));assert.ok(!JSON.stringify([...storage.map]).includes(actor));
+assert.equal((await walkingChatInternal(req({actor,net:'192.0.2.1',body:'two'}),storage,now)).status,200);
+assert.equal((await walkingChatInternal(req({actor,net:'192.0.2.1',body:'three'}),storage,now)).status,200);
+assert.equal((await walkingChatInternal(req({actor,net:'192.0.2.1',body:'four'}),storage,now)).status,429);
+assert.equal((await walkingChatInternal(req({actor:'b'.repeat(32),net:'192.0.2.1',body:'network fourth'}),storage,now)).status,200);
+assert.equal((await walkingChatInternal(req({actor:'c'.repeat(32),net:'192.0.2.1',body:'network fifth'}),storage,now)).status,429);
+const before=storage.alarm;assert.equal(before,start+DAY+1);assert.equal((await walkingChatInternal(req(),storage,start+DAY)).status,200);assert.deepEqual((await(await walkingChatInternal(req(),storage,start+DAY)).json()).rows,[]);
+assert.equal(await walkingChatAlarm(storage,start+DAY+1),true);assert.ok(!storage.map.has('walk-chat-2026-data'));
+assert.equal((await walkingChatInternal(req({actor,net:'192.0.2.1',body:'closed'}),storage,end)).status,410);
+assert.equal((await walkingChatInternal(req(),storage,end)).status,410);assert.equal(await walkingChatAlarm(new Store(),now),false);
+const cap=new Store();for(let i=0;i<3000;i++){const r=await walkingChatInternal(req(),cap,now);assert.equal(r.status,200);}const limit=await walkingChatInternal(req(),cap,now);assert.equal(limit.status,429);assert.equal(limit.headers.get('retry-after'),'900');
+const alt=new Store();let reads=0;const ctx={exports:{RankingLiveHub:{idFromName:n=>{assert.equal(n,WALK_CHAT_NAME);return n},get:()=>({fetch:async (u,o)=>{reads++;return walkingChatInternal(new Request(u,o),alt,now)}})}}};const cache={store:new Map(),match(r){return this.store.get(r.url)?.clone()},put(r,res){this.store.set(r.url,res.clone())},delete(r){this.store.delete(r.url)}};
+const publicGet=()=>new Request(origin+'/api/walking-event-chat-2026');const publicPost=(bad=false)=>new Request(origin+'/api/walking-event-chat-2026',{method:'POST',headers:{'content-type':'application/json',origin:bad?'https://other.test':origin,'sec-fetch-site':'same-origin','cf-connecting-ip':'192.0.2.2'},body:JSON.stringify({actor,body:'shared fixture'})});
+assert.equal((await walkingChatRoute(publicPost(true),ctx,cache,now)).status,403);const many=await Promise.all(Array.from({length:200},()=>walkingChatRoute(publicGet(),ctx,cache,now)));assert.ok(many.every(x=>x.status===200));assert.equal(reads,1);assert.equal((await walkingChatRoute(publicPost(),ctx,cache,now)).status,200);const refreshed=await walkingChatRoute(publicGet(),ctx,cache,now);assert.equal((await refreshed.json()).rows[0].body,'shared fixture');
+const html=walkingTempChatHtml('<html><body><div id="tvOwnChat756"></div></body></html>');assert.ok(html.includes('イベント限定・共有コメント'));assert.equal(walkingTempChatHtml('<body></body>'),'<body></body>');new Function(WALK_CHAT_CLIENT);assert.match(WALK_CHAT_CLIENT,/textContent=r\.alias/);assert.doesNotMatch(WALK_CHAT_CLIENT,/localStorage|sessionStorage|tvOwnBody756/);
+console.log('PASS event-only shared chat: capacity, 200 reads coalesced, no private history, XSS as text, rate, origin, 24h expiry and cleanup');
