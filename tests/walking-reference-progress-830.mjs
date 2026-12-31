@@ -32,3 +32,15 @@ const promise1=fn847.fetch(),promise2=fn847.refresh();assert.equal(requests847,1
 console.log('PASS: user reference separate from official stage/elapsed/location, receipt time only, all four display paths; shared deduplicated news poll');
 
 const routeAt848=Date.parse('2026-12-31T15:39:00+09:00'),route848=walkingFeed418(routeAt848);assert.equal(route848.referenceProgress.kind,'route-pass-reference');assert.match(f(route848,routeAt848),/企画が途中地点を通過.*15:39 JST/);assert.equal(route848.referenceUpdates.length,4);assert.deepEqual(route848.distanceProgress,dp.distanceProgress);assert.match(special,/walk-map-distance848/);assert.match(tv,/ゴロリ（サポート役）/);assert.match(v23,/ウォーキングサポート役/);
+
+const supportPart849=special.slice(special.indexOf('let supportRow849='),special.indexOf('function leaveVideo724'));
+const n849=Date.parse('2026-12-31T15:50:00+09:00'),at849=new Date(n849-1000).toISOString();
+const row849={id:'gorori3737',kickOfficialId:'56727504',viewerBroadcasterId288:56727504,viewerObservedAt287:n849,viewerObservationVerified287:true,live:true,startedAt:at849};
+const doc849={status:'live',source:'Kick公式公開チャンネル',p:'kick',id:'gorori3737',uid:'56727504',checkedAt:n849,rows:[row849]};
+const f849=new Function('n849','doc849',`let batch=null;let rankFresh=false,rankAt=0,liveRows719=[];const multiRoster719=[{slug:'gorori3737',id:'56727504'}],document={hidden:false},inWindow=()=>true,rowStart719=r=>Date.parse(r?.startedAt||''),activeBatch724=()=>batch; `+supportPart849+`;return {valid:supportValid849,put:r=>supportRow849=r,live:verifiedLive719,batch:b=>batch=b}`)(n849,doc849);
+assert.deepEqual(f849.valid(doc849,n849),row849);assert.equal(f849.valid({...doc849,uid:'123'},n849),null);assert.equal(f849.valid({...doc849,rows:[{...row849,viewerObservedAt287:n849-90000}]},n849),null);assert.equal(f849.valid({...doc849,status:'offline'},n849),null);f849.put(row849);assert.equal(f849.live(n849).size,1);assert.equal(f849.live(n849,false).size,0);assert.equal(f849.live(n849+90000).size,0);f849.batch({partial:false,rows:[]});assert.equal(f849.live(n849).size,0);f849.batch({partial:true,rows:[]});assert.equal(f849.live(n849).size,1);assert.match(tv,/refreshSupport849/);assert.ok(special.indexOf('id="walkingRoute849"')<special.indexOf('id="plannedParticipants711"'));assert.match(special,/<div id="officialGeoPanel442">/);
+console.log('Exact support fallback, freshness, complete-batch precedence and open map PASS');
+
+for(const name of ['加瀬ちゃん','伊藤福島','ゴロリ']){assert.ok(special.includes(name+'（サポート役）'));assert.ok(tv.includes(name+'（サポート役）'));}
+
+assert.match(special,/supportRole849\?3:0/);assert.match(special,/walkSupport849=supportRole849/);
