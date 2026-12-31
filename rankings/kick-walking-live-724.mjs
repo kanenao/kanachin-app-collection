@@ -19,11 +19,18 @@ export function projectWalkingLive724(raw,now){
 const unavailable=(status,now)=>({schema:1,status,source:'official-user-batch',checkedAt:now,requested:WALK_ROSTER724.length,partial:true,rows:[]});
 function acceptable(d,now){return d?.schema===1&&d.source==='official-user-batch'&&['ok','unavailable'].includes(d.status)&&d.requested===WALK_ROSTER724.length&&Number.isSafeInteger(d.checkedAt)&&d.checkedAt<=now&&now-d.checkedAt<(d.status==='ok'?TTL:FAIL_TTL)&&Array.isArray(d.rows)&&d.rows.length<=WALK_ROSTER724.length&&new Set(d.rows.map(x=>x.accountId)).size===d.rows.length&&d.rows.every(x=>bySlug.get(x.slug)===x.accountId&&validUuid(x.streamKey)&&Number.isFinite(Date.parse(x.startedAt))&&Date.parse(x.startedAt)<=d.checkedAt+1000)&&(d.status==='ok'||d.rows.length===0);}
 async function bounded(r){if(!r.ok||r.redirected||!r.body||!/^application\/json(?:;|$)/i.test(r.headers.get('content-type')||'')||Number(r.headers.get('content-length')||0)>MAX)throw Error('request failed');const rd=r.body.getReader(),parts=[];let n=0;try{for(;;){const q=await rd.read();if(q.done)break;n+=q.value.byteLength;if(n>MAX){await rd.cancel();throw Error('oversize')}parts.push(q.value);}}finally{rd.releaseLock()}const bytes=new Uint8Array(n);let off=0;for(const x of parts){bytes.set(x,off);off+=x.byteLength;}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}
+// Optional public individual status only for the user-designated support channel.
+// Keep official batch status untouched; never turn a failed batch into a successful one.
+export function walkingSupport854(d,now){
+ const r=Array.isArray(d?.rows)&&d.rows.length===1?d.rows[0]:null,at=Date.parse(r?.startedAt||'');
+ if(d?.status!=='live'||d.source!=='Kick公式公開チャンネル'||d.p!=='kick'||d.id!=='gorori3737'||String(d.uid)!=='56727504'||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>now+1000||now-d.checkedAt>=90000||r?.id!=='gorori3737'||String(r.kickOfficialId)!=='56727504'||String(r.viewerBroadcasterId288)!=='56727504'||r.live!==true||r.viewerObservationVerified287!==true||r.held||r.stale||!Number.isFinite(at)||at>now+1000||!Number.isSafeInteger(r.viewerObservedAt287)||r.viewerObservedAt287<at||r.viewerObservedAt287>now+1000||now-r.viewerObservedAt287>=90000)return null;
+ return {status:'live',source:'Kick公式公開チャンネル',p:'kick',id:'gorori3737',uid:'56727504',checkedAt:d.checkedAt,rows:[{id:'gorori3737',kickOfficialId:'56727504',viewerBroadcasterId288:56727504,viewerObservedAt287:r.viewerObservedAt287,viewerObservationVerified287:true,live:true,startedAt:new Date(at).toISOString()}]};
+}
 export function makeWalkingLive724(){
  let memo=null;const gate=makeSnapshotGate780({leaseMs:15000,waitSteps:[100,200,400,800,1200,1800,2500,2500]});
- return async function get(request,{cache=null,readCachedToken,fetcher=fetch,clock=Date.now,active=true}={}){
+ return async function get(request,{cache=null,readCachedToken,readSupport,fetcher=fetch,clock=Date.now,active=true}={}){
   const now=clock();if(request.method!=='GET'||new URL(request.url).search)return {status:'invalid',rows:[]};if(!active||!window724(now))return unavailable('inactive',now);
-  if(acceptable(memo,now))return memo;const key=new Request(new URL('/__cache/kick-walking-live-724',request.url));
+  if(acceptable(memo,now))return memo;const key=new Request(new URL('/__cache/kick-walking-live-724-support854',request.url));
   try{const hit=await cache?.match(key);const data=hit&&await hit.json();if(acceptable(data,now)){memo=data;return data}}catch{}
   return gate({usable:d=>acceptable(d,clock()),fallback:()=>unavailable(window724(clock())?'unavailable':'inactive',clock()),refresh:async()=>{let d;try{
    // The existing worker token store is read-only here. Never request a new token.
@@ -32,6 +39,7 @@ export function makeWalkingLive724(){
    const r=await fetcher(u.toString(),{method:'GET',redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(9000),headers:{authorization:'Bearer '+token,accept:'application/json'}});
    if(r.status>=300&&r.status<400){try{await r.body?.cancel()}catch{}throw Error('redirect rejected');}if(r.url&&r.url!==u.toString())throw Error('response URL mismatch');d=projectWalkingLive724(await bounded(r),clock());
   }catch{d=unavailable('unavailable',clock())}
+  if((d.status!=='ok'||d.partial)&&!d.rows.some(r=>r.slug==='gorori3737')&&typeof readSupport==='function'){try{const support=walkingSupport854(await readSupport(),clock());if(support)d={...d,supportLive:support};}catch{}}
   if(!window724(clock()))return unavailable('inactive',clock());memo=d;
   try{await cache?.put(key,new Response(JSON.stringify(d),{headers:{'content-type':'application/json','cache-control':'public, max-age='+(d.status==='ok'?30:60)}}))}catch{}return d;
   }});
