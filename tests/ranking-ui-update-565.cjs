@@ -31,12 +31,13 @@ const frame=p=>({status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISO
    await page.waitForTimeout(2200);assert.equal(navs,1,'visible modal defers confirmed version');
    await page.evaluate(()=>{document.getElementById('fixtureModal').close();document.getElementById('fixtureModal').remove();document.activeElement?.blur();window.scrollTo(0,160);});
    await page.waitForTimeout(2200);
+   assert.equal(navs,1,'confirmed UI version must not auto-reload during idle');assert.match(await status.innerText(),/データは自動更新中/);const prevHomeCalls=homeCalls;await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('body').dataset.rankingMetric==='momentum');assert.equal(navs,1,'data refresh must not reload document');await page.getByRole('button',{name:'新版を適用',exact:true}).click();
    await page.waitForFunction(()=>sessionStorage.getItem('kanachin-web-reload-guard565')!==null,null,{timeout:15000});
    await page.waitForFunction(()=>document.querySelector('body').dataset.rankingMetric==='momentum'&&document.querySelector('#discoveryQuery').value==='fixture0');
-   assert.equal(navs,2,'new UI causes exactly one reload');
+   assert.equal(navs,2,'explicit apply causes exactly one reload');
    if(width===320){await page.waitForTimeout(4300);assert.equal(navs,2,'staggered deployment guard prevents loop');assert.match(await status.innerText(),/再読込ループ防止/);}
    else{assert.equal(await page.locator('meta[name="kanachin-ranking-ui-version"]').getAttribute('content'),B);await page.waitForTimeout(2300);assert.equal(navs,2);assert.match(await status.innerText(),/最新確認済み/);}
-   assert.ok(checks>=3);assert.ok(homeCalls>=2);assert.deepEqual(errors,[]);console.log('UI release vs data, safe modal/input delay, restoration and loop guard',width,'PASS');
+   assert.ok(checks>=3);assert.ok(homeCalls>=2);assert.deepEqual(errors,[]);console.log('UI release is manual, data auto refresh, restoration and loop guard',width,'PASS');
   }finally{await page.close();}
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
