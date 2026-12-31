@@ -24,3 +24,5 @@ const areaSource=html.slice(html.indexOf('function officialWideNews890'),html.in
 for(const text of [html,tv]){assert.match(text,/\.walk-ticker889 \.walk-tile-avatar769\{[^}]*width:28px;height:28px;max-width:28px;max-height:28px;overflow:hidden/);assert.match(text,/\.walk-ticker889 \.walk-tile-avatar769 img\{[^}]*object-fit:cover/);}
 
 for(const text of [html,tv]){assert.match(text,/\.walk-ticker889\{box-sizing:border-box;[^}]*max-height:34px/);assert.match(text,/#walkNews831,\.walk-news-full831\{flex-wrap:nowrap/);assert.match(text,/#walkNews831>\.walk-news-reference831[^}]*display:none!important/);assert.match(text,/#walkNewsNormal862:has\(\.walk-history889\[open\]\)/);}
+
+for(const text of [html,tv]){assert.match(text,/#walkNewsNormal862,#walkNewsNormal862:has\(\.walk-history889\[open\]\)\{position:relative;display:flex;flex-wrap:nowrap;[^}]*max-height:38px/);assert.match(text,/#walkNewsNormal862>\.walk-history889\[open\]>ol\{position:absolute/);}
