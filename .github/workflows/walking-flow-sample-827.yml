@@ -1,0 +1,21 @@
+name: Walking flow sample presentation and fallback
+on:
+  pull_request:
+    paths:
+      - 'rankings/kick-walking-2026.html'
+      - 'rankings/walking-tv-753.mjs'
+      - 'tests/walking-flow-sample-827.mjs'
+      - '.github/workflows/walking-flow-sample-827.yml'
+permissions:
+  contents: read
+jobs:
+  flow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 && npx playwright install chromium --with-deps
+      - run: node tests/walking-flow-sample-827.mjs
