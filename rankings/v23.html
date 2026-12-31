@@ -7957,7 +7957,7 @@ function releaseState619(input,now){
  const fresh=p=>home?.connected===true&&home.services?.[p]?.fresh&&now-home.services[p].at<=180000,all=fresh('nico')&&fresh('kick'),activeHome=homeChangedAt>0&&now-homeChangedAt<300000,activeWeb=webRestoredAt>0&&now-webRestoredAt<300000;
  const old=Object.entries(display||{}).some(([p,x])=>x?.stale&&(!home?.connected||!home.services?.[p]?.fresh||input.platform===p));
  if(webApplying)return {state:'updating',title:'お知らせ｜Web版を切替中',detail:'直前の正常ランキングを最大15分の有効範囲内で保持し、新版取得後に自動再表示します。'};
- if(webPending)return {state:'updating',title:'お知らせ｜Web新版を確認・切替待ち',detail:'閲覧・視聴・操作が落ち着いてから切替します。直前取得分は有効期限内で保持します。'};
+ if(webPending)return {state:'updating',title:'お知らせ｜Web新版を確認・適用できます',detail:'ランキング・速報は自動更新を継続します。画面の新版は「新版を適用」を押した時だけ切替します。'};
  if(advance)return {state:'updating',title:'お知らせ｜自宅サーバー新版の配布を確認',detail:version.slice(8)+' → '+knownTarget.slice(8)+' ／ 自動適用待ち。'+(home.connected?'現在の取得状況を表示しています。':'現在は接続・適用状況未確認です。停止の原因は断定できません。')};
  if(activeHome||activeWeb){return {state:all?'recovered':'updating',title:'お知らせ｜'+(activeHome?'自宅版更新を確認':'Web版更新を確認')+(all?'・取得復旧':'・ランキング再取得中'),detail:all?'通常の最新ランキングへ復帰しました。':'サービスごとの取得を確認中です。直前取得分は有効期限内で表示し、現在LIVEとは扱いません。'};}
  if((homeChecked&&!all)||old)return {state:'unknown',title:'お知らせ｜ランキングの取得状態を確認中',detail:'更新による停止とは確認できません。直前取得分は時刻付きで最大15分表示し、取得できない場合は未取得とします。'};
@@ -7974,7 +7974,7 @@ function paintRelease619(now){
 
 function readWebSession565(key){try{const raw=sessionStorage.getItem(key);return raw&&raw.length<32768?JSON.parse(raw):null;}catch{return null;}}
 function markWebUi565(text,state='normal',button=false){
- const n=by('webUpdate565'),t=by('webUpdateText565'),b=by('webUpdateCheck565');if(!n||!t||!b)return;n.hidden=false;n.dataset.state=state;t.textContent=text;b.hidden=!button;
+ const n=by('webUpdate565'),t=by('webUpdateText565'),b=by('webUpdateCheck565');if(!n||!t||!b)return;n.hidden=false;n.dataset.state=state;if(t.textContent!==text)t.textContent=text;b.hidden=!button;const action=webUiConfirmed565&&validWebVersion565(webUiCandidate565)&&webUiCandidate565!==ownWebVersion565?'新版を適用':'更新確認';if(b.textContent!==action)b.textContent=action;
 }
 function noteHomeVersion565(v){
  if(!/^hybrid-v\d+\.\d+\.\d+$/.test(v||''))return;
@@ -7995,10 +7995,10 @@ function webUiSnapshot565(target,now){
  const rail=by('rankingRightRail384'),state={schema:1,at:now,target,platform,metric,kickMode:platform==='kick'?kickIntel.selectedMode():'',query:String(query).slice(0,300),search:[...searchByView534].slice(0,30).map(([k,v])=>[String(k).slice(0,100),String(v).slice(0,300)]),favoritesOnly:!!favoritesOnly,nicoProgramFilter:nicoProgramFilter362,kickTeamFilter:kickTeamFilter407,scroll:Math.max(0,Math.round(window.scrollY)),railScroll:Math.max(0,Math.round(rail?.scrollTop||0))};
  try{sessionStorage.setItem(WEB_UI_STATE_565,JSON.stringify(state));sessionStorage.setItem(WEB_UI_GUARD_KEY_565,JSON.stringify({target,at:now}));return true;}catch{return false;}
 }
-function maybeReloadWebUi565(now=Date.now()){
+function maybeReloadWebUi565(now=Date.now(),explicit=false){
  if(webUiReloading565||!webUiConfirmed565||!validWebVersion565(webUiCandidate565)||webUiCandidate565===ownWebVersion565)return;
  const guard=readWebSession565(WEB_UI_GUARD_KEY_565);if(guard?.target===webUiCandidate565&&Number.isSafeInteger(guard.at)&&now-guard.at>=0&&now-guard.at<WEB_UI_GUARD_565){markWebUi565('Web新版を確認・切替確認待ち（再読込ループ防止）','pending',true);return;}
- if(webUiBlocked565(now)){markWebUi565('Web新版を確認・閲覧や操作終了後に自動反映','pending',true);return;}
+ if(!explicit){markWebUi565('Web新版あり（データは自動更新中）','pending',true);return;}
  if(!webUiSnapshot565(webUiCandidate565,now)){markWebUi565('Web新版あり・再読込で反映（状態保存不可）','pending',true);return;}
  webUiReloading565=true;markWebUi565('Web新版へ更新中…','pending',false);paintRelease619(now);location.reload();
 }
@@ -8008,7 +8008,7 @@ async function checkWebUi565(now=Date.now(),force=false){
  try{const r=await fetch('/api/ranking-ui-version',{cache:'no-store',signal:AbortSignal.timeout(6000),credentials:'same-origin'});if(!r.ok)throw Error('version');const d=await r.json();if(d?.status!=='ok'||d.schema!==1||!validWebVersion565(d.version))throw Error('invalid version');
   if(d.version===ownWebVersion565){webUiCandidate565='';webUiConfirmed565=false;markWebUi565('Web版 最新確認済み','normal',false);}
   else if(d.version!==webUiCandidate565){webUiCandidate565=d.version;webUiConfirmed565=false;webUiDue565=Date.now()+WEB_UI_CONFIRM_565;markWebUi565('Web新版を確認中…','pending',true);}
-  else{webUiConfirmed565=true;markWebUi565('Web新版あり・安全に自動反映待ち','pending',true);}
+  else{webUiConfirmed565=true;markWebUi565('Web新版あり（データは自動更新中）','pending',true);}
  }catch{webUiConfirmed565=false;webUiCandidate565='';markWebUi565('Web版の更新確認待ち（ランキング取得とは別）','normal',true);}
  finally{webUiBusy565=false;maybeReloadWebUi565();}
 }
@@ -8033,7 +8033,7 @@ function restoreWebScroll565(){
 }
 function installWebUi565(){
  if(!validWebVersion565(ownWebVersion565))return;
- markWebUi565('Web版 更新確認中…','normal',false);by('webUpdateCheck565').onclick=()=>void checkWebUi565(Date.now(),true);
+ markWebUi565('Web版 更新確認中…','normal',false);by('webUpdateCheck565').onclick=()=>{if(webUiConfirmed565&&validWebVersion565(webUiCandidate565)&&webUiCandidate565!==ownWebVersion565)maybeReloadWebUi565(Date.now(),true);else void checkWebUi565(Date.now(),true);};
  // Scrolling, typing and interacting defer reload. Ignore automatic DOM/scroll updates.
  for(const type of ['pointerdown','keydown','input','wheel','touchstart'])document.addEventListener(type,()=>{webUiInteraction565=Date.now();},{passive:true,capture:true});
  setInterval(()=>{const now=Date.now();if(!document.hidden){void checkWebUi565(now);void checkReleaseTarget619(now);maybeReloadWebUi565(now);restoreWebScroll565();paintRelease619(now);}},2000);

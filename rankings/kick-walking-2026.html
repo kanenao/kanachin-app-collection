@@ -85,7 +85,7 @@ function openSelection806(id,r){if(!r)return;resumeWanted806.delete(id);multiOpe
 function pauseWalk806(){metaCtrl806?.abort();weatherCtrl806?.abort();for(const f of chatFeeds726.values()){f.ctrl?.abort();clearFlow726(f.card);}saveConfig806();ownControls756();}
 function finishSelection806(id){multiOpen719.delete(id);selectedStart806.delete(id);resumeWanted806.delete(id);savedFlow806.delete(id);savedFit806.delete(id);}
 restoreConfig806();
-function activeBatch724(now=Date.now()){return batchLive724?.status==='ok'&&batchLive724.source==='official-user-batch'&&batchLive724.requested===multiRoster719.filter(p=>p.slug).length&&Number.isSafeInteger(batchLive724.checkedAt)&&batchLive724.checkedAt<=now+30000&&now-batchLive724.checkedAt<90000&&Array.isArray(batchLive724.rows)&&batchLive724.rows.length<=multiRoster719.filter(p=>p.slug).length?batchLive724:null;}
+function activeBatch724(now=Date.now(),candidate=batchLive724){return candidate?.status==='ok'&&candidate.source==='official-user-batch'&&candidate.requested===multiRoster719.filter(p=>p.slug).length&&Number.isSafeInteger(candidate.checkedAt)&&candidate.checkedAt<=now+30000&&now-candidate.checkedAt<90000&&Array.isArray(candidate.rows)&&candidate.rows.length<=multiRoster719.filter(p=>p.slug).length?candidate:null;}
 function verifiedLive719(now=Date.now()){
  const out=new Map();if(!inWindow(now)||document.hidden)return out;
  const batch=activeBatch724(now);if(batch){
