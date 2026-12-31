@@ -8,18 +8,21 @@ export const WALK_MAP439='https://www.google.com/maps/d/u/0/viewer?mid=1vevFvXzY
 export const WALK_ROUTE439=Object.freeze(['越後湯沢駅','六日町駅','小出駅','長岡駅']);
 // Official organizer list: other participants are added only after an explicit public confirmation.
 export const WALK_PARTICIPANTS439=Object.freeze([{name:'横山緑',slug:'yokoyamamidori',role:'主催',source:WALK_TEAM439}]);
-// Updates require an explicit public statement by the organizer or official team.
-// { stage: started|walking|rest|arrived|finished|canceled|stopped, area: broad public municipality or null,
+// Physical event updates require an explicit public statement by the organizer or official team.
+// A broadcast update records only verified public channel metadata, never physical progress.
+// { stage: broadcast|started|walking|rest|arrived|finished|canceled|stopped, area: broad public municipality or null,
 // summary: short verified event status, source: official post URL, reportedAt: ISO date,
 // confirmedAt: timestamp of verification }. Never infer a precise live location or travel distance.
-export const WALK_UPDATES418=[];
+// The official public channel metadata confirmed this event-titled stream began at 11:46:20 JST.
+// Confirmation is recorded to the minute (11:53); no physical departure or progress was confirmed.
+export const WALK_UPDATES418=[{stage:'broadcast',area:null,summary:'横山緑の公式Kickチャンネルで企画名一致の配信開始を確認（11:46）。実際の出発時刻・進行状況は未確認。',source:WALK_CHANNEL418,reportedAt:'2026-12-31T11:46:20+09:00',confirmedAt:'2026-12-31T11:53:00+09:00'}];
 const areas=new Set(['湯沢町','南魚沼市','魚沼市','小千谷市','長岡市','新潟県中越地域','新潟県内']);
-const stages=new Set(['started','walking','rest','arrived','finished','canceled','stopped']);
+const stages=new Set(['broadcast','started','walking','rest','arrived','finished','canceled','stopped']);
 function validSource418(v){try{const u=new URL(v);if(u.protocol!=='https:'||u.username||u.password||u.port)return null;if(['x.com','twitter.com'].includes(u.hostname)&&/^\/kubotayokoyama\/status\/\d+$/.test(u.pathname)||u.hostname==='kick.com'&&u.pathname==='/yokoyamamidori'||['kickers.tokyo','www.kickers.tokyo'].includes(u.hostname))return u.href;return null;}catch{return null;}}
 function ts(v){return typeof v==='number'?v:Date.parse(v||'');}
-const label={started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
+const label={broadcast:'公式企画配信開始（出発・進行未確認）',started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
 export function walkingFeed418(now=Date.now(),updates=WALK_UPDATES418){
- const rows=[],seen=new Set();for(const r of Array.isArray(updates)?updates:[]){const source=validSource418(r?.source),reportedAt=ts(r?.reportedAt),confirmedAt=ts(r?.confirmedAt),stage=r?.stage,summary=typeof r?.summary==='string'?r.summary.trim():'';if(!source||!stages.has(stage)||!Number.isFinite(reportedAt)||!Number.isFinite(confirmedAt)||reportedAt>now+30000||confirmedAt>now+30000||confirmedAt<reportedAt||reportedAt<Date.parse('2026-12-17T00:00:00+09:00')||!summary||summary.length>180||/[\x00-\x1f\x7f]/u.test(summary)||seen.has(source+'|'+reportedAt+'|'+stage))continue;seen.add(source+'|'+reportedAt+'|'+stage);rows.push({stage,label:label[stage],area:areas.has(r.area)?r.area:null,summary,source,reportedAt,confirmedAt});}
- rows.sort((a,b)=>b.reportedAt-a.reportedAt||b.confirmedAt-a.confirmedAt);const latest=rows[0]??null;let state=now<WALK_START418?'開催予定':now>=WALK_END418?'予定期間終了・公式結果未確認':'予定期間中・公式進行確認待ち';if(latest)state=latest.label;
+ const rows=[],seen=new Set();for(const r of Array.isArray(updates)?updates:[]){const source=validSource418(r?.source),reportedAt=ts(r?.reportedAt),confirmedAt=ts(r?.confirmedAt),stage=r?.stage,summary=typeof r?.summary==='string'?r.summary.trim():'';if(!source||!stages.has(stage)||stage==='broadcast'&&(source!==WALK_CHANNEL418||confirmedAt>now)||!Number.isFinite(reportedAt)||!Number.isFinite(confirmedAt)||reportedAt>now+30000||confirmedAt>now+30000||confirmedAt<reportedAt||reportedAt<Date.parse('2026-12-17T00:00:00+09:00')||!summary||summary.length>180||/[\x00-\x1f\x7f]/u.test(summary)||seen.has(source+'|'+reportedAt+'|'+stage))continue;seen.add(source+'|'+reportedAt+'|'+stage);rows.push({stage,label:label[stage],area:stage!=='broadcast'&&areas.has(r.area)?r.area:null,summary,source,reportedAt,confirmedAt});}
+ rows.sort((a,b)=>b.reportedAt-a.reportedAt||b.confirmedAt-a.confirmedAt);const latest=rows[0]??null;let state=now<WALK_START418?'開催予定':now>=WALK_END418?'予定期間終了・公式結果未確認':'予定期間中・公式進行確認待ち';if(latest&&!(latest.stage==='broadcast'&&now>=WALK_END418))state=latest.label;
  return {status:'ok',title:'地獄の極寒ニートウォーキング',start:WALK_START418,end:WALK_END418,state,source:WALK_SOURCE418,channel:WALK_CHANNEL418,teamSource:WALK_TEAM439,map:null,route:WALK_ROUTE439,participants:WALK_PARTICIPANTS439,participantStatus:'その他の参加配信者は正式発表待ち',latest,updates:rows.slice(0,60),totalUpdates:rows.length};
 }

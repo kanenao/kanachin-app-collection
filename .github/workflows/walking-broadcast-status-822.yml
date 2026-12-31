@@ -1,0 +1,19 @@
+name: Walking official broadcast status
+on:
+  pull_request:
+    paths:
+      - 'rankings/kick-walking-418.mjs'
+      - 'rankings/walking-tv-753.mjs'
+      - 'rankings/watch-721.mjs'
+      - 'rankings/v23.html'
+      - 'tests/walking-broadcast-status-822.mjs'
+      - '.github/workflows/walking-broadcast-status-822.yml'
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check rankings/kick-walking-418.mjs && node --check rankings/walking-tv-753.mjs && node --check rankings/watch-721.mjs && node tests/walking-broadcast-status-822.mjs
