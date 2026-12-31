@@ -1,7 +1,7 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
 import {walkingTvHtml753} from '../rankings/walking-tv-753.mjs';import {walkingFeed418} from '../rankings/kick-walking-418.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright'),special=fs.readFileSync('rankings/kick-walking-2026.html','utf8'),html=walkingTvHtml753(special),now=Date.parse('2026-12-31T14:03:00+09:00'),fixture=walkingFeed418(now);
-assert.match(html,/walkReferenceCard835/);assert.match(html,/const eventRequest=get\('\/api\/kick-walking-2026'\),batchRequest=get\('\/api\/kick-walking-live'\)/);
+assert.match(html,/walkReferenceCard835/);assert.match(html,/const eventRequest=fetchEventNews847\(\),batchRequest=get\('\/api\/kick-walking-live'\)/);
 assert.ok(html.indexOf('const event=await eventRequest')<html.indexOf('paintNews831();tvInfo756();tvPhase753();'));
 assert.ok(html.indexOf('paintNews831();tvInfo756();tvPhase753();')<html.indexOf('const batch=await batchRequest'));
 new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
