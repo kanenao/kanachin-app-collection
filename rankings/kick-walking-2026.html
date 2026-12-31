@@ -106,7 +106,7 @@ function verifiedLive719(now=Date.now(),allowSupport=true){
 }
 async function refreshSupport849(){
  const now=Date.now(),batch=activeBatch724(now);
- if(document.hidden||!inWindow(now)||supportCtrl849||now<supportDue849||batch&&!batch.partial||verifiedLive719(now,false).has('gorori3737'))return;
+ if(document.hidden||!inWindow(now)||supportCtrl849||now<supportDue849||batch&&!batch.partial)return;
  supportDue849=now+60000;const ctrl=new AbortController();supportCtrl849=ctrl;
  try{const r=await fetch('/api/watch-creator-live?platform=kick&id=gorori3737',{signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])});if(!r.ok)return;const d=await r.json();if(ctrl.signal.aborted||document.hidden||!inWindow(Date.now()))return;supportRow849=supportValid849(d,Date.now());}catch{}finally{if(supportCtrl849===ctrl)supportCtrl849=null;}
 }
@@ -205,7 +205,7 @@ for(const p of multiRoster719){
  const ownJump771=$('walkOwnJump771');if(ownJump771)ownJump771.onclick=()=>{toggleOwn768(true);requestAnimationFrame(()=>$('tvOwnBody756').focus({preventScroll:true}));};$('walkOwnToggle768').onclick=()=>toggleOwn768();$('walkVideoOwnToggle768').onclick=()=>toggleOwn768();$('tvOwnClose768').onclick=()=>{toggleOwn768(false);$(videoOnly724?'walkVideoOwnToggle768':'walkOwnToggle768').focus();};
 
 function paintMulti719(){
- const now=Date.now(),inEvent=inWindow(now),live=verifiedLive719(now);if(!inEvent){pauseSupport849();supportRow849=null;}if(!inEvent&&(multiAll719||multiOpen719.size||multiAudio719||multiChat719||(now>=end||['finished','canceled','stopped'].includes(data?.latest?.stage))&&resumeWanted806.size))stopMulti719();
+ const now=Date.now(),inEvent=inWindow(now),live=verifiedLive719(now);if(!inEvent){pauseSupport849();supportRow849=null;}else if(!document.hidden){void refreshSupport849();}if(!inEvent&&(multiAll719||multiOpen719.size||multiAudio719||multiChat719||(now>=end||['finished','canceled','stopped'].includes(data?.latest?.stage))&&resumeWanted806.size))stopMulti719();
  if(document.hidden&&inEvent){const proof=activeBatch724(now)||rankFresh&&rankAt&&now-rankAt<180000;if(!proof)for(const c of multiCards719.values())if(c.key){clearFlow726(c);c.stage.replaceChildren();c.key=null;}return;}
  const batchNow=activeBatch724(now);if(multiAll719){for(const [id,r] of live)if(!multiOpen719.has(id)||selectedStart806.get(id)!==rowStart719(r))openSelection806(id,r);}
  for(const id of [...multiOpen719]){const r=live.get(id),old=selectedStart806.get(id);if(r&&old!==rowStart719(r)||!r&&batchNow&&!batchNow.partial){if(!r||!multiAll719){resumeWanted806.add(id);multiOpen719.delete(id);selectedStart806.delete(id);}}}
