@@ -81,7 +81,7 @@ export function walkingTvHtml753(source){
   busy=true;tvDue753=now+30000;tvPhase753();const c=new AbortController(),seq=++tvSeq753;tvController753=c;
   const get=async path=>{try{const r=await fetch(path,{cache:'no-store',signal:AbortSignal.any([c.signal,AbortSignal.timeout(12000)])});return r.ok?await r.json():null;}catch{return null;}};
   try{
-   const eventRequest=get('/api/kick-walking-2026'),batchRequest=get('/api/kick-walking-live');
+   const eventRequest=fetchEventNews847(),batchRequest=get('/api/kick-walking-live');
    // A slow official live-list response must not delay the already received reference update.
    const event=await eventRequest;
    if(seq!==tvSeq753||c.signal.aborted||document.hidden||Date.now()>=end||Date.now()<start)return;
@@ -105,7 +105,7 @@ export function walkingTvHtml753(source){
   }finally{if(seq===tvSeq753){busy=false;tvController753=null;paintMulti719();tvPhase753();}}
  }
  $('refresh').onclick=()=>void tvLoad753(true);
- function tvTick753(){if(document.hidden){paintMulti719();return;}tvInfo756();if(!inWindow(Date.now())){if(tvController753||weatherController756||multiOpen719.size||multiAll719||batchLive724||rankFresh)tvAbort753();else{paintMulti719();tvPhase753();}return;}paintMulti719();tvPhase753();void tvLoad753();void tvWeatherLoad756();void loadChat719();}
+ function tvTick753(){if(document.hidden){paintMulti719();return;}tvInfo756();if(!inWindow(Date.now())){if(tvController753||weatherController756||multiOpen719.size||multiAll719||batchLive724||rankFresh)tvAbort753();else{paintMulti719();tvPhase753();}return;}paintMulti719();tvPhase753();void refreshNewsOnly847();void tvLoad753();void tvWeatherLoad756();void loadChat719();}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)tvPause806();else{tvDue753=0;tvTick753();}});
  window.addEventListener('pagehide',()=>{clearInterval(tvTimer753);tvPause806();});
  window.addEventListener('pageshow',e=>{if(e.persisted){clearInterval(tvTimer753);tvTimer753=setInterval(tvTick753,1000);tvDue753=0;tvTick753();}});
