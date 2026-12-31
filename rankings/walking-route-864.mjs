@@ -29,6 +29,22 @@ export function readDistance864(doc,now){
  }
  return found;
 }
+// A downward correction is accepted only after two independent, matching official readings.
+export function reconcileDistance889(last,reading,pending=null){
+ if(!valid(reading)||reading.checkedAt<=Number(last?.checkedAt||0))return {reading:null,pending:null,error:'older'};
+ if(valid(last)&&reading.coveredTenths<last.coveredTenths){
+  if(reading.coveredTenths===0)return {reading:null,pending:null,error:'older'};
+  if(valid(pending)&&pending.coveredTenths===reading.coveredTenths&&pending.checkedAt>last.checkedAt&&reading.checkedAt-pending.checkedAt>=60000&&reading.checkedAt-pending.checkedAt<=1800000)return {reading:{...reading,correctedFromTenths:last.coveredTenths},pending:null,error:null};
+  return {reading:null,pending:reading,error:'correction-pending'};
+ }
+ if(valid(last)&&reading.coveredTenths===last.coveredTenths&&Number.isSafeInteger(last.correctedFromTenths))reading={...reading,correctedFromTenths:last.correctedFromTenths};
+ return {reading,pending:null,error:null};
+}
+export function distanceHistory889(old,reading){
+ const rows=(Array.isArray(old)?old:[]).filter(valid).slice(0,59);
+ if(!valid(reading)||rows[0]?.coveredTenths===reading.coveredTenths&&rows[0]?.correctedFromTenths===reading.correctedFromTenths)return rows;
+ return [reading,...rows].slice(0,60);
+}
 async function collect(ctx,env,old,started){
  let used=reserve,reading=null,error='unavailable';
  try{
@@ -45,29 +61,28 @@ async function collect(ctx,env,old,started){
   }else error=response.status===429?'limited':'upstream';
  }catch{}
  const now=Date.now(),last=old.last;
- // Do not replace the last confirmed value with a loading zero or a stale correction.
- if(reading&&(reading.coveredTenths<(last?.coveredTenths||0)||reading.checkedAt<=Number(last?.checkedAt||0))){
-  error='older';reading=null;
- }
+ // Do not replace verified data with loading zero or an unconfirmed downward revision.
+ let pending=old.pending||null;if(reading){const result=reconcileDistance889(last,reading,pending);reading=result.reading;pending=result.pending;error=result.error;}
+ const history=distanceHistory889(distanceHistory889(old.history,last),reading);
  const failed=reading?0:Math.min((old.failed||0)+1,5);
  const spent=(old.spent||0)+used,remaining=Math.max(1,budget-spent-reserve);
  const windowLeft=Math.max(0,Math.min((old.day+1)*day,WALK_END418)-now);
  const spacing=Math.ceil(windowLeft*Math.max(800,used)/remaining);
  const next=now+Math.max(60000,Math.min(day,spacing),failed?60000*2**failed:0);
- await ctx.storage.put('route864',{last:reading||last||null,day:old.day,spent,failed,next,attempt:started,error});
+ await ctx.storage.put('route864',{last:reading||last||null,pending,history,day:old.day,spent,failed,next,attempt:started,error});
 }
 
 // Single shared collector for both pages and the cron. The viewer never waits for rendering.
 export async function routeCounter864(ctx,env,now=Date.now()){
  const feed=walkingFeed418(now),today=Math.floor(now/day);
  let state=await ctx.storage.get('route864')||{};
- if(state.day!==today)state={day:today,last:state.last||null,spent:0,next:Math.max((state.attempt||0)+60000,0)};
+ if(state.day!==today)state={day:today,last:state.last||null,history:state.history||[],spent:0,next:Math.max((state.attempt||0)+60000,0)};
  const open=active(feed,now)&&env.WALK_ROUTE_PAUSE!=='1';
  if(open&&env.WALK_BROWSER?.quickAction&&now>=state.next&&state.spent+reserve<=budget){
   await ctx.storage.put('route864',{...state,attempt:now,next:now+90000,spent:state.spent+reserve});
   ctx.waitUntil(collect(ctx,env,state,now));
  }
- return {last:state.last||null,status:!open?'paused':!env.WALK_BROWSER?.quickAction?'unavailable':
+ return {last:state.last||null,history:(Array.isArray(state.history)?state.history:[]).filter(valid).slice(0,60),status:!open?'paused':!env.WALK_BROWSER?.quickAction?'unavailable':
   state.spent+reserve>budget?'limited':state.error||(!state.last?'pending':'ok'),next:state.next||0};
 }
 const sample864={
@@ -79,7 +94,7 @@ export function applyRoute864(feed,record,now=Date.now()){
  const fresh=valid(last)&&last.checkedAt<=now&&last.checkedAt>=sample864.checkedAt;
  const best=fresh?last:now>=sample864.checkedAt?sample864:null;
  const use=best&&(!d||best.checkedAt>=d.checkedAt&&best.coveredTenths>=d.coveredTenths);
- return {...feed,distanceProgress:use?best:d,officialDistanceProgress:fresh?last:null,routeSync864:{
+ return {...feed,distanceProgress:use?best:d,officialDistanceProgress:fresh?last:null,distanceHistory:(Array.isArray(record?.history)?record.history:[]).filter(x=>valid(x)&&x.checkedAt<=now).slice(0,60),routeSync864:{
   status:!active(feed,now)?'paused':!use||!fresh?'reference':record.status==='ok'&&now-best.checkedAt<600000?'ok':'previous',
   next:Number.isSafeInteger(record?.next)?record.next:0
  }};
