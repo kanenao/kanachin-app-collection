@@ -33,7 +33,8 @@ const WALK_REFERENCE_WIDE_REST868=Object.freeze({kind:'wide-rest-reference',sour
 const WALK_REFERENCE_WIDE_REST870=Object.freeze({kind:'wide-rest-reference',source:'user-provided-unverified',receivedAt:Date.parse('2026-12-31T18:54:00+09:00'),label:'南魚沼市方面で企画休憩中'});
 const WALK_REFERENCE_ROUTE_PASS876=Object.freeze({kind:'route-pass-reference',source:'user-provided-unverified',receivedAt:Date.parse('2026-12-31T19:36:00+09:00'),label:'南魚沼市方面の途中地点を通過'});
 const WALK_REFERENCE_WIDE_REST879=Object.freeze({kind:'wide-rest-reference',source:'user-provided-unverified',receivedAt:Date.parse('2026-12-31T19:54:00+09:00'),label:'南魚沼市方面で企画休憩中'});
-const WALK_REFERENCE_UPDATES839=Object.freeze([WALK_REFERENCE_WIDE_REST879,WALK_REFERENCE_ROUTE_PASS876,WALK_REFERENCE_WIDE_REST870,WALK_REFERENCE_WIDE_REST868,WALK_REFERENCE_ROUTE_PASS866,WALK_REFERENCE_WIDE_REST856,WALK_REFERENCE_ROUTE_PASS852,WALK_REFERENCE_ROUTE_PASS848,WALK_REFERENCE_REST844,WALK_REFERENCE_PASS839,WALK_REFERENCE_PROGRESS830]);
+const WALK_REFERENCE_RESUME883=Object.freeze({kind:'resume-reference',source:'user-provided-unverified',receivedAt:Date.parse('2026-12-31T20:08:00+09:00'),label:'休憩終了・企画を再開'});
+const WALK_REFERENCE_UPDATES839=Object.freeze([WALK_REFERENCE_RESUME883,WALK_REFERENCE_WIDE_REST879,WALK_REFERENCE_ROUTE_PASS876,WALK_REFERENCE_WIDE_REST870,WALK_REFERENCE_WIDE_REST868,WALK_REFERENCE_ROUTE_PASS866,WALK_REFERENCE_WIDE_REST856,WALK_REFERENCE_ROUTE_PASS852,WALK_REFERENCE_ROUTE_PASS848,WALK_REFERENCE_REST844,WALK_REFERENCE_PASS839,WALK_REFERENCE_PROGRESS830]);
 // Aggregate distance displayed by the official public event page; not an inferred position.
 const WALK_DISTANCE845=Object.freeze({kind:'official-event-distance-display',coveredTenths:113,totalTenths:759,plannedTenths:770,checkedAt:Date.parse('2026-12-31T15:23:00+09:00'),source:WALK_TEAM439});
 // For explicitly provided event-wide cumulative distance only. Never infer it from a location.
