@@ -171,6 +171,23 @@ body[data-walk-video724=true] .walk-multi-card719[data-open719=true]>.walk-multi
 #walkNewsNormal862>.walk-history889>summary{cursor:pointer;font-size:11px;padding:2px 4px}
 #walkNewsNormal862>.walk-history889[open]>ol{position:absolute;z-index:45;right:0;top:100%;width:min(650px,90vw);max-height:220px;overflow:auto;margin:0;padding:8px 8px 8px 30px;background:#172b35;color:#f5f8fa;border:1px solid #527080;border-radius:5px;white-space:normal;box-shadow:0 4px 12px #0005}
 @media(max-width:600px){#walkNewsNormal862>.walk-news-check867{display:none}#walkNewsNormal862>.walk-history889>summary{font-size:10px}}
+/* Video-only: compact name/avatar, full video; individual controls remain in normal view. */
+body[data-walk-video724=true] #walkMultiGrid719{grid-template-rows:repeat(var(--walkRows724,1),minmax(100px,1fr));gap:2px}
+body[data-walk-video724=true] #walkMultiGrid719[data-walk-reserve896=true]{grid-template-rows:repeat(var(--walkRows724,1),minmax(100px,1fr)) 30px}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-individual794{display:none!important}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719{padding:2px 5px;min-height:24px;max-height:26px;line-height:1.2;flex-wrap:nowrap}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719 .walk-tile-avatar769{width:20px;height:20px;flex:0 0 20px}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719 strong{font-size:13px;line-height:1.2}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-player719{flex:1 1 0;height:0;min-height:56px;max-height:none}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-gorori-reserve854=true][data-open719=false]{grid-column:1/-1;order:99!important;display:flex!important;flex-direction:row;align-items:center;min-height:0;overflow:hidden}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-gorori-reserve854=true][data-open719=false]>.walk-multi-name719{display:flex!important;padding:2px 6px;gap:5px;flex:1 1 auto;min-height:0;flex-wrap:nowrap;font-size:12px}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-gorori-reserve854=true][data-open719=false]>.walk-multi-name719 .walk-tile-avatar769{width:20px;height:20px;flex:0 0 20px}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-gorori-reserve854=true][data-open719=false]>.walk-multi-name719 .tv-player-clock765,body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-gorori-reserve854=true][data-open719=false]>.walk-multi-player719{display:none!important}
+body[data-walk-video724=true] #walkVideoBar724 .walk-clock875{padding:3px 6px;font-size:11px;gap:4px}
+body[data-walk-video724=true] #walkVideoBar724 .walk-clock875 time{font-size:14px}
+@media(max-width:600px){body[data-walk-video724=true] #walkMultiGrid719{grid-template-rows:repeat(var(--walkMobileRows896,1),minmax(125px,1fr))}
+body[data-walk-video724=true] #walkMultiGrid719[data-walk-reserve896=true]{grid-template-rows:repeat(var(--walkMobileRows896,1),minmax(125px,1fr)) 30px}
+body[data-walk-video724=true] #walkMultiGrid719>.walk-multi-card719[data-open719=true]>.walk-multi-name719 strong{font-size:11px}}
 </style></head><body><main>
 <header><a href="/rankings/next?platform=kick">← Kickランキング</a><p class="eyebrow">KANACHIN LIVE RANKING / 年末年始特設</p><h1>❄ 地獄の極寒ニートウォーキング</h1><p>横山緑 主催 ｜ 新潟・越後湯沢から長岡へ</p><div class="bar"><span class="chip" id="state">開催予定</span><span id="count" class="count">開始まで計算中</span></div><p id="clock"></p><div class="links"><a class="btn primary" href="https://kick.com/yokoyamamidori" target="_blank" rel="noopener noreferrer">横山緑の公式チャンネル ↗</a><a class="btn" href="https://kickers.tokyo/news/122" target="_blank" rel="noopener noreferrer">キッカーズ公式告知 ↗</a><a class="btn" href="/KANACHINTV/kick-walking-2026">KANACHINTV 臨時マルチLIVE視聴 →</a><a class="btn primary" id="walkOwnJump771" href="#tvOwnChat756">💬 KANACHINTV独自コメント ↓</a></div></header>
 <section id="walkNewsTop832" class="walk-news831 walk-news-top832" aria-label="進行状況・速報" aria-live="polite"><b>進行速報</b><div class="walk-news-main832"><strong class="walk-news-official831">公式公表待ち</strong><a class="walk-news-source832" hidden target="_blank" rel="noopener noreferrer">主催者公式出典 ↗</a></div><p class="walk-news-reference831" hidden></p><p class="walk-news-note832">主催者の確認済み公表情報と利用者提供の参考情報を区別しています。参考情報の時刻は提供時刻であり、実際の到着時刻・現在地ではありません。</p></section>
@@ -536,8 +553,8 @@ let newsTimer888=null;function startNewsTimer888(){if(newsTimer888!==null)return
 window.addEventListener('pagehide',()=>{if(newsTimer888!==null){clearInterval(newsTimer888);newsTimer888=null;}});
 window.addEventListener('pageshow',()=>{startNewsTimer888();newsOnlyDue847=0;void refreshNewsOnly847();});
 function layoutVideo724(opened,reserved=0){
- const slots=opened+reserved,grid=$('walkMultiGrid719'),cols=slots<=1?1:slots<=4?2:slots<=9?3:slots<=16?4:6;
- grid.style.setProperty('--walkCols724',cols);grid.style.setProperty('--walkRows724',Math.max(1,Math.ceil(slots/cols)));grid.style.setProperty('--walkMobileCols724',slots<=1?1:2);
+ const slots=opened,grid=$('walkMultiGrid719'),cols=slots<=1?1:slots<=4?2:slots<=9?3:slots<=16?4:6,mobileCols=slots<=1?1:2;
+ grid.dataset.walkReserve896=String(!!reserved);grid.style.setProperty('--walkCols724',cols);grid.style.setProperty('--walkRows724',Math.max(1,Math.ceil(slots/cols)));grid.style.setProperty('--walkMobileCols724',mobileCols);grid.style.setProperty('--walkMobileRows896',Math.max(1,Math.ceil(slots/mobileCols)));
  const select=$('walkVideoAudio724'),names=multiRoster719.filter(p=>p.slug&&multiOpen719.has(p.slug)),signature=names.map(p=>p.slug).join('|');
  if(select.dataset.signature!==signature){select.replaceChildren();const off=node('option','すべてミュート');off.value='';select.append(off);const individual=node('option','個別音声設定');individual.value='__individual';individual.disabled=true;select.append(individual);for(const p of names){const o=node('option',p.name);o.value=p.slug;select.append(o);}select.dataset.signature=signature;}const value=multiAudio719|| (individualAudio794.size?'__individual':'');if(select.value!==value)select.value=value;
  $('walkVideoCount724').textContent=opened+'画面'+(reserved?'＋ゴロリ待機1枠':'')+(!opened&&multiOpen719.size?' ｜ 選択保持・公式再確認待ち':'');
