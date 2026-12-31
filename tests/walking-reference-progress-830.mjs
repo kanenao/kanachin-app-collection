@@ -61,10 +61,12 @@ const restAt856=Date.parse('2026-12-31T16:23:00+09:00'),rest856=walkingFeed418(r
 
 for(const h of [special,tv]){assert.match(h,/data-walk-region-area858="南魚沼市"/);assert.match(h,/参考の広域エリア/);}const region858=new Function(special.slice(special.indexOf('function referenceRegion858'),special.indexOf('function paintReferenceRegion858'))+';return referenceRegion858;')();assert.equal(region858(rest856.referenceProgress),'南魚沼市');assert.equal(region858({kind:'arbitrary',area:'南魚沼市'}),null);assert.equal(region858({kind:'finish-reference'}),null);
 
-for(const h of [special,tv]){assert.match(h,/data-walk-map-area859 hidden/);assert.match(h,/広域参考（現在地ではありません）/);assert.match(h,/n\.hidden=area!=='南魚沼市'/);}
+for(const h of [special,tv]){assert.doesNotMatch(h,/class="walk-map-area859"/);assert.match(h,/参考の広域エリア/);assert.match(h,/data-walk-region-text858/);}
 
 const at860=Date.parse('2026-12-31T16:37:00+09:00'),ref860=walkingFeed418(at860);assert.equal(ref860.distanceProgress.coveredTenths,159);assert.equal(walkingFeed418(at860-1).distanceProgress.coveredTenths,157);assert.match(validate.text(validate.valid(ref860,at860)),/参考距離.*15\.9／約77\.0 km（20\.6%）.*16:37/);for(const h of [special,tv]){assert.match(h,/class="walk-map-layer860"/);assert.match(h,/data-walk-map-zoom860="in"/);assert.match(h,/data-walk-map-zoom860="full"/);}
 
 const retireAt869=Date.parse('2026-12-31T18:46:00+09:00'),retire869=walkingFeed418(retireAt869),beforeRetire869=walkingFeed418(retireAt869-1);assert.deepEqual(retire869,beforeRetire869);assert.doesNotMatch(f(retire869,retireAt869),/かつき リタイア/);
 
 const restAt871=Date.parse('2026-12-31T18:54:00+09:00'),rest871=walkingFeed418(restAt871);const news871=new Function('start','end',h+';return {retire:walkRetirement871,render:walkNewsReferences871}')(start,after.end);assert.equal(news871.retire(rest871,restAt871),null);assert.doesNotMatch(history(rest871,restAt871),/かつき リタイア/);assert.doesNotMatch(news871.render(f(rest871,restAt871),rest871.referenceProgress,news871.retire(rest871,restAt871)),/かつき リタイア/);assert.equal(rest871.referenceUpdates.length,9);assert.equal(rest871.distanceProgress.coveredTenths,233);
+
+for(const source of [special,tv]){assert.match(source,/class="walk-map-host873"/);assert.match(source,/data-walk-map-host873 width="26" height="26" alt="横山緑"/);assert.match(source,/organizer\.setAttribute\('src',multiRoster719\[0\]\.icon\)/);assert.match(source,/if\(!d\|\|d\.reference\)\{pin\.hidden=true/);}
