@@ -6481,7 +6481,7 @@ function walkRankElapsed824(now=Date.now()){
  for(const node of nodes){node.hidden=!at;if(node.textContent!==label)node.textContent=label;}
 }
 function walkElapsedNode824(){const n=el('strong','');n.dataset.walkElapsed824='';n.hidden=true;n.setAttribute('role','timer');n.setAttribute('aria-live','off');return n;}
-function walkReferenceText830(doc,now){const r=doc?.referenceProgress;return r?.kind==='checkpoint-reference'&&r.source==='user-provided-unverified'&&Number.isSafeInteger(r.receivedAt)&&r.receivedAt>=walkStart418&&r.receivedAt<=now?'参考進行｜途中地点に到着（利用者提供・主催公式未確認） ／ 提供時刻 '+editorialTime(r.receivedAt)+' JST（実際の到着時刻ではありません）':'';}
+function walkReferenceText830(doc,now){const r=doc?.referenceProgress;return r?.kind==='checkpoint-reference'&&r.source==='user-provided-unverified'&&Number.isSafeInteger(r.receivedAt)&&r.receivedAt>=walkStart418&&r.receivedAt<=now?'参考進行｜途中地点に到着（利用者提供・主催公式未確認） ／ 提供時刻 '+new Date(r.receivedAt+32400000).toISOString().slice(0,16).replace('T',' ').replaceAll('-','/')+' JST（実際の到着時刻ではありません）':'';}
 function walkingVerifiedLive418(now){const f=frames.kick;if(!validFrame(f,now)||staleFrame(f,now))return false;return f.entries.some(r=>r.id==='yokoyamamidori'&&!r.held&&!r.stale&&r.live!==false&&/極寒ニートウォーキング|ニートウォーキング|ニートウォーク/i.test(r.title||'')&&!/歌枠|カラオケ|音楽ライブ/i.test(r.title||''));}
 function walkStopPlayer418(){if(walkTop418.iframe){walkTop418.iframe.remove();walkTop418.iframe=null;}}
 function walkingMap418(area){

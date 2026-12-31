@@ -464,7 +464,7 @@ function hostTick801(){
  }else rightText354(h.clock,terminal?hostStages801[h.event.stage]:before?'開始予定まで '+(sec>=86400?Math.floor(sec/86400)+'日 ':'')+clock:h.event?hostStages801[h.event.stage]:'開催予定期間内・公式進行確認中');
  rightText354(h.phase,before?'開催前・公式公表待ち':h.event?hostStages801[h.event.stage]+(h.event.area?' ｜ 企画全体の公表エリア：'+h.event.area:'')+(h.eventError?'（前回確認）':''):h.eventError?'公式進行を取得できません':'主催の公表待ち');
  rightText354(h.observed,(h.event?.stage==='broadcast'?'配信開始：':'公表：')+(h.event?editorialTime(h.event.at)+' JST':'未取得')+' ｜ 確認：'+(h.eventCheck?editorialTime(h.eventCheck)+' JST':'未取得')+(terminal?' ／ 取得終了':''));
- h.reference.hidden=!h.referenceReceivedAt;rightText354(h.reference,h.referenceReceivedAt?'参考進行｜途中地点に到着（利用者提供・主催公式未確認） ／ 提供時刻 '+editorialTime(h.referenceReceivedAt)+' JST（実際の到着時刻ではありません）':'');
+ h.reference.hidden=!h.referenceReceivedAt;rightText354(h.reference,h.referenceReceivedAt?'参考進行｜途中地点に到着（利用者提供・主催公式未確認） ／ 提供時刻 '+new Date(h.referenceReceivedAt+32400000).toISOString().slice(0,16).replace('T',' ').replaceAll('-','/')+' JST（実際の到着時刻ではありません）':'');
  const w=h.weather,obs=w?.observation,at=Date.parse(obs?.observedAt),f=w?.forecast,issued=Date.parse(f?.issuedAt),day=new Date(now+32400000).toISOString().slice(0,10),today=f?.today?.date===day?f.today:null;
  const goodObs=Number.isFinite(at)&&at<=now+300000&&now-at<=21600000,goodF=Number.isFinite(issued)&&issued<=now+300000&&now-issued<=129600000;
  const temp=goodObs&&Array.isArray(obs.rows)?Object.entries(hostStations801).map(([code,name])=>{const hits=obs.rows.filter(r=>r?.code===code),v=hits.length===1?hits[0].temp:null;return name+' '+(Number.isFinite(v)&&v>=-60&&v<=60?v+'℃':'未取得');}):[];

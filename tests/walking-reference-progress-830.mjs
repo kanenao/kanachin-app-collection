@@ -9,7 +9,7 @@ assert.deepEqual(after.latest,before.latest);assert.equal(after.latest.stage,'br
 const special=fs.readFileSync('rankings/kick-walking-2026.html','utf8'),tv=walkingTvHtml753(special),fixed=fs.readFileSync('rankings/watch-721.mjs','utf8'),v23=fs.readFileSync('rankings/v23.html','utf8');
 const start=after.start,h=special.slice(special.indexOf('function walkReference830'),special.indexOf('function draw(){'));
 const f=new Function('start','fmt',h+';return (d,now)=>walkReferenceText830(walkReference830(d,now))')(start,()=> '13:46');
-assert.match(f(after,receivedAt),/利用者提供・主催公式未確認.*提供時刻 13:46.*実際の到着時刻ではありません/);assert.equal(f(after,receivedAt-1),'');
+assert.match(f(after,receivedAt),/利用者提供・主催公式未確認.*提供時刻 2026\/12\/31 13:46 JST.*実際の到着時刻ではありません/);assert.equal(f(after,receivedAt-1),'');
 assert.equal(f({...after,referenceProgress:{...after.referenceProgress,source:'official'}},receivedAt),'');
 assert.doesNotMatch(f({...after,referenceProgress:{...after.referenceProgress,label:'PRIVATE_EXACT_LOCATION'}},receivedAt),/PRIVATE_EXACT_LOCATION/);
 for(const source of [special,tv,fixed,v23])assert.match(source,/途中地点に到着（利用者提供・主催公式未確認）/);
