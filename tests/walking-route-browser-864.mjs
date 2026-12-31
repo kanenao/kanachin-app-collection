@@ -27,7 +27,8 @@ try{
     if(stage===2)return r.fulfill({status:503,json:{status:'unavailable'}});
     const distanceProgress={kind:'official-event-distance-display',source:WALK_TEAM439,coveredTenths:stage?306:159,
      totalTenths:759,percentTenths:stage?403:209,checkedAt:time-(stage?0:2000)};
-    return r.fulfill({json:{...walkingFeed418(time),distanceProgress,routeSync864:{status:'ok'}}});
+    const chosen=stage===3?{kind:'user-event-distance-reference',source:'user-provided-unverified',coveredTenths:310,totalTenths:770,plannedTenths:770,checkedAt:time+1000}:distanceProgress;
+    return r.fulfill({json:{...walkingFeed418(time),distanceProgress:chosen,officialDistanceProgress:distanceProgress,routeSync864:{status:stage===3?'reference':'ok'}}});
    }
    return r.fulfill({json:{status:'unavailable',rows:[]}});
   });
@@ -66,7 +67,9 @@ try{
   const start=await pos();
   assert.match(await marker.innerText(),/15\.9 km/);
   assert.equal(await page.locator('#officialGeoMap442 [data-walk-percent848]').innerText(),'20.9%');
-  assert.ok(await marker.evaluate(el=>getComputedStyle(el.querySelector('span'),'::after').backgroundImage.includes('/56511144/')));
+  assert.equal(await marker.locator('.face864').innerText(),'公式');
+  assert.equal(await marker.evaluate(el=>getComputedStyle(el.querySelector('span'),'::after').backgroundImage),'none');
+  assert.match(await marker.getAttribute('aria-label'),/個人の現在地ではありません/);
   await page.locator('button[data-walk-map-zoom860=in]').click();
   await page.locator('button[data-walk-map-zoom860=in]').click();
   stage=1;
@@ -82,6 +85,10 @@ try{
   assert.ok(p.x>box.x&&p.y>box.y&&p.x+p.width<box.x+box.width&&p.y+p.height<box.y+box.height);
   stage=2;await page.clock.fastForward(12000);
   assert.equal(await marker.locator('b').innerText(),'30.6 km');
+  stage=3;for(let i=0;i<6;i++)await page.clock.fastForward(6500);
+  await page.waitForFunction(()=>document.querySelector('#officialGeoMap442 [data-walk-covered848]').textContent==='31.0',null,{timeout:8000});
+  assert.equal(await marker.locator('b').innerText(),'30.6 km');assert.ok(await marker.isVisible());
+  assert.match(await page.locator('#routeState864').innerText(),/公式進捗ピン 30\.6km/);
   await page.locator('button[data-walk-map-zoom860=reset]').click();
   assert.ok(await page.locator('#officialGeoMap442').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   assert.deepEqual(errors,[]);
