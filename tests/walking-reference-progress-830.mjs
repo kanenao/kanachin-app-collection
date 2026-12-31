@@ -61,7 +61,7 @@ const restAt856=Date.parse('2026-12-31T16:23:00+09:00'),rest856=walkingFeed418(r
 
 for(const h of [special,tv]){assert.match(h,/data-walk-region-area858="南魚沼市"/);assert.match(h,/参考の広域エリア/);}const region858=new Function(special.slice(special.indexOf('function referenceRegion858'),special.indexOf('function paintReferenceRegion858'))+';return referenceRegion858;')();assert.equal(region858(rest856.referenceProgress),'南魚沼市');assert.equal(region858({kind:'arbitrary',area:'南魚沼市'}),null);assert.equal(region858({kind:'finish-reference'}),null);
 
-for(const h of [special,tv]){assert.match(h,/data-walk-map-area859 hidden/);assert.match(h,/広域参考（現在地ではありません）/);assert.match(h,/n\.hidden=area!=='南魚沼市'/);}
+for(const h of [special,tv]){assert.doesNotMatch(h,/class="walk-map-area859"/);assert.match(h,/参考の広域エリア/);assert.match(h,/data-walk-region-text858/);}
 
 const at860=Date.parse('2026-12-31T16:37:00+09:00'),ref860=walkingFeed418(at860);assert.equal(ref860.distanceProgress.coveredTenths,159);assert.equal(walkingFeed418(at860-1).distanceProgress.coveredTenths,157);assert.match(validate.text(validate.valid(ref860,at860)),/参考距離.*15\.9／約77\.0 km（20\.6%）.*16:37/);for(const h of [special,tv]){assert.match(h,/class="walk-map-layer860"/);assert.match(h,/data-walk-map-zoom860="in"/);assert.match(h,/data-walk-map-zoom860="full"/);}
 
