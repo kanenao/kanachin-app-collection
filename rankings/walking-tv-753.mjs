@@ -46,7 +46,7 @@ export function walkingTvHtml753(source){
    const r=await fetch('/api/kick-walking-weather',{cache:'no-store',signal:AbortSignal.any([c.signal,AbortSignal.timeout(18000)])}),w=r.ok?await r.json():null,t=Date.now();
    if(weatherController756!==c||c.signal.aborted||document.hidden||!inWindow(t))return;
    if(!w||!['ok','partial','unavailable'].includes(w.status)||!Number.isSafeInteger(w.checkedAt)||w.checkedAt>t+300000||t-w.checkedAt>300000||w.status==='unavailable')throw Error('weather');
-   weatherDoc756=w;weatherError756=false;
+   weatherDoc756=w;weatherError756=false;updateNewsWeather889(w,t);
   }catch{if(weatherController756===c&&!c.signal.aborted&&inWindow(Date.now())){weatherError756=true;weatherDue756=Date.now()+60000;}}
   finally{if(weatherController756===c){weatherController756=null;tvInfo756();}}
  }
