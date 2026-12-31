@@ -102,7 +102,7 @@ export function walkingTvHtml753(source){
     else if(!activeBatch724(t)&&(!rankFresh||!rankAt||t-rankAt>=180000)){batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];}
    }
    $('updated').textContent=activeBatch724(Date.now())||rankFresh?'取得確認 '+fmt(Date.now())+' JST':'最新LIVE確認待ち';
-  }finally{if(seq===tvSeq753){busy=false;tvController753=null;paintMulti719();tvPhase753();}}
+  }finally{if(seq===tvSeq753){busy=false;tvController753=null;paintMulti719();tvPhase753();void refreshSupport849();}}
  }
  $('refresh').onclick=()=>void tvLoad753(true);
  function tvTick753(){if(document.hidden){paintMulti719();return;}tvInfo756();if(!inWindow(Date.now())){if(tvController753||weatherController756||multiOpen719.size||multiAll719||batchLive724||rankFresh)tvAbort753();else{paintMulti719();tvPhase753();}return;}paintMulti719();tvPhase753();void refreshNewsOnly847();void tvLoad753();void tvWeatherLoad756();void loadChat719();}
