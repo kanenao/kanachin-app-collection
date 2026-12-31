@@ -1,0 +1,51 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {walkingTvHtml753} from '../rankings/walking-tv-753.mjs';
+import {walkingFeed418,WALK_TEAM439} from '../rankings/kick-walking-418.mjs';
+const browser=await createRequire(import.meta.url)('playwright').chromium.launch({headless:true});
+const raw=fs.readFileSync('rankings/kick-walking-2026.html','utf8');
+const time=Date.parse('2026-12-31T17:10:00+09:00');
+try{
+ for(const width of [1360,390,320])for(const [kind,h] of [['rankings',raw],['KANACHINTV',walkingTvHtml753(raw)]]){
+  const page=await browser.newPage({viewport:{width,height:860}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.clock.install({time:new Date(time)});
+  let stage=0;
+  await page.route('**/*',async r=>{
+   const u=new URL(r.request().url());
+   if(u.hostname!=='fixture.test')return r.abort();
+   if(u.pathname==='/'+kind+'/kick-walking-2026')return r.fulfill({contentType:'text/html',body:h});
+   if(u.pathname==='/api/kick-walking-2026'){
+    if(stage===2)return r.fulfill({status:503,json:{status:'unavailable'}});
+    const distanceProgress={kind:'official-event-distance-display',source:WALK_TEAM439,coveredTenths:stage?306:159,
+     totalTenths:759,percentTenths:stage?403:209,checkedAt:time-(stage?0:2000)};
+    return r.fulfill({json:{...walkingFeed418(time),distanceProgress,routeSync864:{status:'ok'}}});
+   }
+   return r.fulfill({json:{status:'unavailable',rows:[]}});
+  });
+  await page.goto('https://fixture.test/'+kind+'/kick-walking-2026',{waitUntil:'domcontentloaded'});
+  const marker=page.locator('#routeMarker864'),viewport=page.locator('.walk-viewport864');
+  await marker.waitFor({state:'visible',timeout:8000});await marker.scrollIntoViewIfNeeded();
+  const pos=()=>marker.evaluate(el=>parseFloat(el.style.top));
+  const start=await pos();
+  assert.match(await marker.innerText(),/15\.9 km/);
+  assert.equal(await page.locator('#officialGeoMap442 [data-walk-percent848]').innerText(),'20.9%');
+  assert.ok(await marker.evaluate(el=>getComputedStyle(el.querySelector('span'),'::after').backgroundImage.includes('/56511144/')));
+  await page.locator('button[data-walk-map-zoom860=in]').click();
+  await page.locator('button[data-walk-map-zoom860=in]').click();
+  stage=1;
+  for(let i=0;i<5&&await pos()===start;i++)await page.clock.fastForward(6500);
+  await page.waitForFunction(()=>document.querySelector('#routeMarker864 b').textContent==='30.6 km',null,{timeout:8000});
+  assert.ok(await pos()<start);
+  assert.equal(await page.locator('#officialGeoMap442').evaluate(e=>e.style.getPropertyValue('--walk-map-scale860')),'1.5');
+  const box=await viewport.boundingBox(),p=await marker.boundingBox();
+  assert.ok(p.x>box.x&&p.y>box.y&&p.x+p.width<box.x+box.width&&p.y+p.height<box.y+box.height);
+  stage=2;await page.clock.fastForward(12000);
+  assert.equal(await marker.locator('b').innerText(),'30.6 km');
+  await page.locator('button[data-walk-map-zoom860=reset]').click();
+  assert.ok(await page.locator('#officialGeoMap442').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  assert.deepEqual(errors,[]);
+  await page.close();console.log('PASS',kind,width,'map refresh, zoom, last read');
+ }
+}finally{await browser.close();}

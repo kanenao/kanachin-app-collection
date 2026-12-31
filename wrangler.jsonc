@@ -1,6 +1,7 @@
 {
   "name": "kanachin-app-collection",
-  "compatibility_date": "2025-09-01",
+  "compatibility_date": "2026-03-24",
+  "browser": { "binding": "WALK_BROWSER" },
   "workers_dev": true,
   "keep_vars": true,
   "vars": { "BOARD_ENABLED": "1" },
@@ -20,7 +21,10 @@
     }
   ],
   "compatibility_flags": [
-    "enable_ctx_exports"
+    "no_websocket_standard_binary_type",
+    "delete_all_preserves_alarm",
+    "no_writable_stream_spec_compliant_writer",
+    "no_encoder_stream_spec_compliant_backpressure"
   ],
   "migrations": [
     {
