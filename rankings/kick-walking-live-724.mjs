@@ -1,7 +1,7 @@
 // Event-only read-only status metadata. No media, chat or token issuance.
 import {WALK_START418,WALK_END418} from './kick-walking-418.mjs';
 import {makeSnapshotGate780} from './snapshot-gate-780.mjs';
-export const WALK_ROSTER724=Object.freeze([["yokoyamamidori","56511144"],["shimitchan2525","57830692"],["minaminomao","56791489"],["hashimotokun78","12926647"],["zingisukan2525","57435527"],["hoshishibuya","59801563"],["220ninimaru","9201758"],["kurosawa2525","57143254"],["orehareowakiga","83926653"],["sinyacho","58157738"],["sinzi_jimny","119712976"],["koiwaiking","131890019"],["neji_kouchou","80784156"],["akane_kick","59011932"],["ikesuka","84507101"],["nodazourip","57844209"],["doku_m","57834074"],["nobuheadchef","57502260"],["annonkun","124829353"],["sisiku","58266681"],["kofunaba_kent","56810108"],["himawari_sunflower","58259129"]].map(x=>Object.freeze(x)));
+export const WALK_ROSTER724=Object.freeze([["yokoyamamidori","56511144"],["shimitchan2525","57830692"],["minaminomao","56791489"],["hashimotokun78","12926647"],["zingisukan2525","57435527"],["hoshishibuya","59801563"],["220ninimaru","9201758"],["kurosawa2525","57143254"],["orehareowakiga","83926653"],["sinyacho","58157738"],["sinzi_jimny","119712976"],["koiwaiking","131890019"],["neji_kouchou","80784156"],["akane_kick","59011932"],["ikesuka","84507101"],["nodazourip","57844209"],["doku_m","57834074"],["nobuheadchef","57502260"],["annonkun","124829353"],["sisiku","58266681"],["kofunaba_kent","56810108"],["himawari_sunflower","58259129"],["dojou2525","57772149"]].map(x=>Object.freeze(x)));
 const bySlug=new Map(WALK_ROSTER724),byId=new Map(WALK_ROSTER724.map(([s,id])=>[id,s]));
 const TTL=30000,FAIL_TTL=60000,MAX=131072;
 const window724=now=>now>=WALK_START418&&now<WALK_END418;
