@@ -21,11 +21,11 @@ const browser=await chromium.launch({headless:true});try{for(const width of [148
 }
  // Production fallback is often necessary while the batch is unavailable. Keep the existing
  // player mounted throughout a slow or failed refresh, without extending freshness.
- for(const width of [1480,390,320]){
+ for(const width of [1480,390,320])for(const path of ['/rankings/kick-walking-2026','/KANACHINTV/kick-walking-2026']){
  const page=await browser.newPage({viewport:{width,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));let fallback=0,slow=false,allow=null,now=passAt+60000;
  await page.clock.install({time:new Date(now)});
  await page.route('**/*',async r=>{const u=new URL(r.request().url());
- if(u.hostname==='fixture.test'&&u.pathname==='/KANACHINTV/kick-walking-2026')return r.fulfill({contentType:'text/html',body:tv});
+ if(u.hostname==='fixture.test'&&u.pathname===path)return r.fulfill({contentType:'text/html',body:path.startsWith('/KANACHINTV')?tv:html});
  if(u.hostname==='player.kick.com')return r.fulfill({contentType:'text/html',body:'<title>fixture player</title>'});
  if(r.request().resourceType()==='image')return r.fulfill({status:204});
  if(u.pathname==='/api/kick-walking-live')return r.fulfill({json:{status:'unavailable',source:'official-user-batch',requested:27,partial:true,checkedAt:now,rows:[]}});
@@ -33,8 +33,8 @@ const browser=await chromium.launch({headless:true});try{for(const width of [148
  if(u.pathname==='/api/home-ranking-data'){fallback++;if(slow){await new Promise(resolve=>allow=resolve);return r.fulfill({status:503,json:{status:'unavailable'}});}return r.fulfill({json:{status:'ok',frames:{kick:{status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:'yokoyamamidori',viewerBroadcasterId288:56511144,viewerObservationVerified287:true,viewerObservedAt287:now,startedAt:new Date(broadcast).toISOString(),live:true}]}}}});}
  return r.fulfill({json:{status:'unavailable'}});
  });
- try{await page.goto(base+'/KANACHINTV/kick-walking-2026');const host=page.locator('[data-slug719="yokoyamamidori"]');await page.locator('#walkOpenAll719:enabled').waitFor();await host.getByRole('button',{name:'▶ 開く',exact:true}).click();await page.locator('#walkVideoOnly724').click();const frame=await host.locator('iframe').elementHandle();assert.ok(frame);
- slow=true;now+=31000;await page.clock.fastForward(31000);for(let i=0;i<20&&!allow;i++)await new Promise(resolve=>setTimeout(resolve,50));assert.ok(allow&&fallback>=2,'fallback in progress');await page.clock.fastForward(3000);assert.ok(await frame.evaluate(el=>el.isConnected),'in-flight fallback must not remove player');allow();await page.locator('#refresh:enabled').waitFor({state:'attached'});assert.ok(await frame.evaluate(el=>el.isConnected),'failed fallback must retain unexpired proof');assert.equal(await host.locator('iframe').count(),1);assert.deepEqual(errors,[]);console.log('walking failed fallback does not reload playing iframe',width,'PASS');
+ try{await page.goto(base+path);const host=page.locator('[data-slug719="yokoyamamidori"]');await page.locator('#walkOpenAll719:enabled').waitFor();await host.getByRole('button',{name:'▶ 開く',exact:true}).click();await page.locator('#walkVideoOnly724').click();const frame=await host.locator('iframe').elementHandle();assert.ok(frame);
+ slow=true;now+=31000;await page.clock.fastForward(31000);for(let i=0;i<20&&!allow;i++)await new Promise(resolve=>setTimeout(resolve,50));assert.ok(allow&&fallback>=2,'fallback in progress');await page.clock.fastForward(3000);assert.ok(await frame.evaluate(el=>el.isConnected),'in-flight fallback must not remove player');allow();await page.locator('#refresh:enabled').waitFor({state:'attached'});assert.ok(await frame.evaluate(el=>el.isConnected),'failed fallback must retain unexpired proof');assert.equal(await host.locator('iframe').count(),1);assert.deepEqual(errors,[]);console.log('walking failed fallback does not reload playing iframe',path,width,'PASS');
  }finally{if(allow)allow();await page.close();}
  }
 }finally{await browser.close()}
