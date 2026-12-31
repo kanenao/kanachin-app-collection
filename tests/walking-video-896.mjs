@@ -14,5 +14,17 @@ for(const html of [raw,walkingTvHtml753(raw)]){
   context.layoutVideo724(opened,reserve);assert.equal(css['--walkCols724'],cols);assert.equal(css['--walkRows724'],rows);assert.equal(css['--walkMobileRows896'],mobile);assert.equal(grid.dataset.walkReserve896,String(!!reserve));assert.equal(count.textContent,opened+'画面'+(reserve?'＋ゴロリ待機1枠':''));
  }
  assert.ok(html.includes('startChatTimer895()'));
+ const cb=html.indexOf('let videoControls896=null;'),ce=html.indexOf('function leaveVideo724',cb);
+ const heading=()=>({setAttribute:(k,v)=>{}});
+ const card=()=>({dataset:{open719:'true'},querySelector:heading,contains:()=>true});
+ const c1=card(),c2=card(),events={};
+ const ctl={videoOnly724:true,document:{addEventListener:(k,fn)=>events[k]=fn}};
+ vm.createContext(ctl);vm.runInContext(html.slice(cb,ce),ctl);
+ ctl.toggleVideoControls896(c1);assert.equal(c1.dataset.walkControls896,'true');
+ ctl.toggleVideoControls896(c2);assert.equal(c1.dataset.walkControls896,undefined);assert.equal(c2.dataset.walkControls896,'true');
+ ctl.toggleVideoControls896(c2);assert.equal(c2.dataset.walkControls896,undefined);
+ ctl.videoOnly724=false;ctl.toggleVideoControls896(c1);assert.equal(c1.dataset.walkControls896,undefined);
+ assert.match(html,/data-walk-controls896=true\]>.walk-individual794\{display:flex!important;position:absolute/);
+ assert.ok(html.includes("tap896.className='walk-tap896'"));
 }
 console.log('PASS: both pages, compact controls, avatar, 18+1 uses three video rows plus 30px reserve, mobile rows, comments retained, JavaScript parses');
