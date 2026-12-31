@@ -274,7 +274,7 @@ function paintRoute864(){
  badge.querySelector('small').textContent=d?(d.snapshot?'提供資料 ':d.reference?'情報提供 ':'公式ページ確認 ')+newsTime831(d.checkedAt):'公表値を確認しています';
  const path=$('officialGeoRoute442'),stroke=$('routeProgress864');
  if(!path||!stroke)return;
- if(!d){pin.hidden=true;stroke.style.visibility='hidden';return;}
+ if(!d||d.reference){pin.hidden=true;stroke.style.visibility='hidden';lastRoute864=key;return;}
  const portion=d.percent/100;
  const points=path.getAttribute('points').trim().split(/\s+/).map(pair=>pair.split(',').map(Number));
  const lengths=points.map(([x,y],i)=>i?Math.hypot(x-points[i-1][0],y-points[i-1][1]):0);
@@ -325,15 +325,15 @@ function setupPan864(map,scale){
 const stops865=Array.from(document.querySelectorAll('[data-stop865]'));
 function rail865(d){
  const pin=$('pin865'),pct=d?.percent??0;
- pin.hidden=!d;
+ pin.hidden=!d||d.reference;
  pin.parentElement.style.setProperty('--done',pct+'%');
- if(d){
+ if(d&&!d.reference){
   pin.style.setProperty('--host-icon','url("'+multiRoster719[0].icon+'")');
   pin.setAttribute('aria-label','進捗アイコンに戻る '+(d.coveredTenths/10).toFixed(1)+' km');
  }
- for(const b of stops865)b.dataset.reached=String(!!d&&Number(b.dataset.stop865)<=pct);
+ for(const b of stops865)b.dataset.reached=String(!!d&&!d.reference&&Number(b.dataset.stop865)<=pct);
  const next=stops865.find(b=>Number(b.dataset.stop865)>pct);
- $('next865').textContent=!d?'駅名で付近を拡大':next?'次の目安　'+next.textContent:'コース全長に到達';
+ $('next865').textContent=!d||d.reference?'予定ルートの駅名で付近を拡大':next?'次の目安　'+next.textContent:'コース全長に到達';
  $('left865').textContent=d?'残り '+((d.totalTenths-d.coveredTenths)/10).toFixed(1)+' km':'';
 }
 function markStop865(selected){
