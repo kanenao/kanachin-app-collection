@@ -42,3 +42,5 @@ assert.deepEqual(f849.valid(doc849,n849),row849);assert.equal(f849.valid({...doc
 console.log('Exact support fallback, freshness, complete-batch precedence and open map PASS');
 
 for(const name of ['加瀬ちゃん','伊藤福島','ゴロリ']){assert.ok(special.includes(name+'（サポート役）'));assert.ok(tv.includes(name+'（サポート役）'));}
+
+assert.match(special,/supportRole849\?3:0/);assert.match(special,/walkSupport849=supportRole849/);
