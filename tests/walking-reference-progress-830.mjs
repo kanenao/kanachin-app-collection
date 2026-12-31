@@ -22,4 +22,11 @@ assert.match(fixed,/referenceReceivedAt/);
 assert.match(v23,/kickWalkReference830/);
 for(const id of ['ranking-next-core','ranking-next-ui'])new Function(v23.split('<script id="'+id+'">')[1].split('</script>')[0]);
 new Function(tv.match(/<script>([\s\S]*?)<\/script>/)[1]);
-console.log('PASS: user reference separate from official stage/elapsed/location, receipt time only, all four display paths; no new polls');
+
+// Two consumers of the same public event feed share one in-flight request and cache.
+// The full-screen news loop paints only the news, never the player or ranking.
+const snippet=special.slice(special.indexOf('let eventNewsInFlight847='),special.indexOf('function layoutVideo724('));let mockAt=restAt+1000,requests847=0,paints847=0,accepts847=0,resolve847;const doc847={hidden:false,fullscreenElement:null,addEventListener(){}};const win847={addEventListener(){}};
+const fn847=new Function('fetch','Date','document','window','videoOnly724','inWindow','newsAccept831','newsFail831','paintNews831',snippet+';return {fetch:fetchEventNews847,refresh:refreshNewsOnly847}')((url)=>{assert.equal(url,'/api/kick-walking-2026');requests847++;return new Promise(resolve=>resolve847=resolve);},{now:()=>mockAt},doc847,win847,true,()=>true,()=>accepts847++,()=>{},()=>paints847++);
+const promise1=fn847.fetch(),promise2=fn847.refresh();assert.equal(requests847,1);resolve847({ok:true,json:async()=>rest});await Promise.all([promise1,promise2]);assert.equal(accepts847,1);assert.equal(paints847,1);await fn847.fetch();assert.equal(requests847,1);mockAt+=6000;const next847=fn847.refresh();assert.equal(requests847,2);resolve847({ok:true,json:async()=>dp});await next847;assert.equal(paints847,2);doc847.hidden=true;mockAt+=6000;await fn847.refresh();assert.equal(requests847,2);
+
+console.log('PASS: user reference separate from official stage/elapsed/location, receipt time only, all four display paths; shared deduplicated news poll');
