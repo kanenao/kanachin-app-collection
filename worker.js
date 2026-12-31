@@ -1,5 +1,6 @@
 import {kickProgramState774,nicoProgramState774} from './rankings/watch-program-state-774.mjs';
 import {kickFrameNames720,kickDirectoryNames720,kickNameRow720,exactKickAlias720,verifiedKickName720,kickGiftNames720} from "./rankings/kick-display-names-720.mjs";
+import {exactSisikuQuery838,sisikuSearchResult838,sisikuRecordsResult838} from "./rankings/kick-sisiku-profile-838.mjs";
 import boardHtml600 from "./rankings/board-600.html";
 import {boardDeployment643,boardDiagnostic673} from "./rankings/board-deployment-643.mjs";
 import {jmaEarthquakeResponse622} from "./rankings/jma-earthquake-622.mjs";
@@ -3441,10 +3442,15 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(url.pathname==='/api/legacy-ranking-archive')return legacyArchiveRoute308(request,ctx);
  if(request.method==='GET'&&['/api/creator-search','/api/creator-records'].includes(url.pathname)&&url.searchParams.get('platform')==='kick'){
  const fetchDirectory=async(req)=>await relayHomeArchive308(req,url.pathname.slice(5))||(url.pathname==='/api/creator-search'?await creatorSearchRoute307(req,ctx):await creatorRecordsRoute292(req,ctx));
- const original=await fetchDirectory(request);if(!original.ok)return original;
+ const exactProfile=url.pathname==='/api/creator-search'&&!url.searchParams.has('after')?exactSisikuQuery838(url.searchParams.get('q')):null;
+ const target=exactProfile?new URL(url):null;if(target)target.searchParams.set('q',exactProfile);
+ // Exact known profile uses the same single archive request with canonical identity.
+ const original=await fetchDirectory(target?new Request(target,request):request);if(!original.ok)return original;
  try{
   let d=await original.clone().json();
-  if(url.pathname==='/api/creator-search'&&d.status==='ok'&&d.platform==='kick'&&Array.isArray(d.rows)&&!d.rows.length&&!url.searchParams.has('after')){
+  if(exactProfile)d=sisikuSearchResult838(d);
+  if(url.pathname==='/api/creator-records'&&!url.searchParams.has('before'))d=sisikuRecordsResult838(d,url.searchParams.get('id'));
+  if(!exactProfile&&url.pathname==='/api/creator-search'&&d.status==='ok'&&d.platform==='kick'&&Array.isArray(d.rows)&&!d.rows.length&&!url.searchParams.has('after')){
    const alias=exactKickAlias720(url.searchParams.get('q'));if(alias){const target=new URL(url);target.searchParams.set('q','u'+alias.id);const other=await fetchDirectory(new Request(target,request));if(other.ok){const found=await other.json();if(found.status==='ok'&&found.platform==='kick'&&Array.isArray(found.rows)){const rows=found.rows.filter(row=>verifiedKickName720(row)?.id===alias.id);if(rows.length)d={...d,rows,displayAliasSearch720:true};}}}
   }
   const renamed=kickDirectoryNames720(d,'kick',url.searchParams.get('id'));const headers=new Headers(original.headers);headers.delete('content-length');return new Response(JSON.stringify(renamed),{status:original.status,headers});

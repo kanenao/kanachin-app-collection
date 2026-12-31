@@ -1,0 +1,13 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {exactSisikuQuery838,sisikuSearchResult838} from '../rankings/kick-sisiku-profile-838.mjs';import {kickDirectoryNames720} from '../rankings/kick-display-names-720.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright'),html=fs.readFileSync('rankings/creator-search.html','utf8'),base='https://fixture.test',empty={status:'ok',platform:'kick',rows:[],indexComplete:true,nextCursor:null,storage:'home'};
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--single-process']}: {})});try{
+for(const width of process.env.WIDTH?[Number(process.env.WIDTH)]:[1480,390,320]){
+ const page=await browser.newPage({viewport:{width,height:900}}),calls=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname!=='fixture.test')return r.abort();if(u.pathname==='/rankings/creator-search')return r.fulfill({contentType:'text/html',body:html});if(u.pathname==='/api/creator-search'){const q=u.searchParams.get('q');calls.push(q);return r.fulfill({json:exactSisikuQuery838(q)?kickDirectoryNames720(sisikuSearchResult838(empty),'kick'):empty});}if(u.pathname==='/api/home-ranking-data')throw Error('profile-only must not start ranking snapshot');return r.abort();});
+ await page.goto(base+'/rankings/creator-search?platform=kick&q=sisiku');
+ const card=page.locator('#list-kick [data-creator-id="u58266681"]');await card.waitFor();
+ const check=async()=>{assert.equal(await card.locator('.name').innerText(),'449');assert.match(await card.innerText(),/@sisiku.*ID 58266681/s);assert.match(await card.innerText(),/公式公開プロフィール/);assert.match(await card.innerText(),/ランキング保存配信記録：未取得/);assert.doesNotMatch(await card.innerText(),/イベント・支援記録/);assert.equal(await card.locator('.badge.live').isVisible(),false);assert.match(await card.getAttribute('href'),/platform=kick&id=u58266681&slug=sisiku/);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));};
+ await check();await page.locator('#query').fill('449');await page.locator('#searchForm').evaluate(f=>f.requestSubmit());await page.waitForFunction(()=>new URL(location.href).searchParams.get('q')==='449');await card.waitFor();await check();
+ assert.deepEqual(calls,['sisiku','449']);assert.deepEqual(errors,[]);await page.unrouteAll({behavior:'wait'});await page.close();console.log('PASS exact sisiku and 449 profile-only search, no extra snapshot '+width+'px');
+}
+}finally{await browser.close();}

@@ -1,0 +1,23 @@
+name: Exact Kick creator profile search 838
+on:
+  pull_request:
+    paths:
+      - 'rankings/kick-sisiku-profile-838.mjs'
+      - 'rankings/creator-search.html'
+      - 'rankings/creator.html'
+      - 'worker.js'
+      - 'tests/kick-sisiku-profile-838.mjs'
+      - 'tests/kick-sisiku-profile-browser-838.mjs'
+      - '.github/workflows/kick-sisiku-profile-838.yml'
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check worker.js && node tests/kick-sisiku-profile-838.mjs
+      - run: npm install --prefix /tmp/sisiku838 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/sisiku838/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/sisiku838/node_modules node tests/kick-sisiku-profile-browser-838.mjs
