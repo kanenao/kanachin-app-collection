@@ -20,13 +20,13 @@ export function walkingTvHtml753(source){
  const runtime=String.raw`
  let hostWatch792=null,hostProof792=false;let tvController753=null,tvTimer753=null,tvDue753=0,tvSeq753=0;
  let eventChecked756=0,eventError756=false,eventLatest756=null,weatherDue756=0,weatherController756=null,weatherDoc756=null,weatherError756=false;
- const stageNames756={started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
+ const stageNames756={broadcast:'公式企画配信開始（出発・進行未確認）',started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
  const stationNames756={'54841':'湯沢','54676':'十日町（近隣参考）','54616':'小出','54501':'長岡'};
  function infoText756(id,v){const n=$(id);if(n.textContent!==v)n.textContent=v;}
  function validStage756(v,now){const at=v?.reportedAt,confirmed=v?.confirmedAt;return Object.hasOwn(stageNames756,v?.stage||'')&&Number.isSafeInteger(at)&&Number.isSafeInteger(confirmed)&&at>=Date.parse('2026-12-17T00:00:00+09:00')&&at<=now+30000&&confirmed>=at&&confirmed<=now+30000?{stage:v.stage,at,confirmed}:null;}
  function tvInfo756(){
   ownControls756();const now=Date.now(),before=now<start,ended=now>=end||['finished','canceled','stopped'].includes(data?.latest?.stage),at=eventLatest756?.at;
-  infoText756('eventPhase756',before?'開催前｜12月31日12:00 JST 開始予定':at?stageNames756[eventLatest756.stage]+' ｜ 公表 '+fmt(at)+' JST'+(eventError756?'（前回確認）':''):ended?'予定期間終了・公式結果未確認':eventError756?'主催の公表情報を取得できません':'予定期間中・主催の公表待ち');
+  infoText756('eventPhase756',before?'開催前｜12月31日12:00 JST 開始予定':at?stageNames756[eventLatest756.stage]+' ｜ '+(eventLatest756.stage==='broadcast'?'配信開始 ':'公表 ')+fmt(at)+' JST'+(eventError756?'（前回確認）':''):ended?'予定期間終了・公式結果未確認':eventError756?'主催の公表情報を取得できません':'予定期間中・主催の公表待ち');
   infoText756('eventCheck756','確認時刻：'+(eventChecked756?fmt(eventChecked756)+' JST':'未取得')+(eventError756?' ／ 最新取得失敗':'')+(ended?' ／ 取得終了':'')+(eventLatest756?' ／ 登録確認 '+fmt(eventLatest756.confirmed)+' JST':''));
   const w=weatherDoc756,obs=w?.observation,observed=Date.parse(obs?.observedAt),f=w?.forecast,issued=Date.parse(f?.issuedAt),day=new Date(now+9*3600000).toISOString().slice(0,10),today=f?.today?.date===day?f.today:null;
   const validObs=Number.isFinite(observed)&&observed<=now+300000&&now-observed<=21600000,validF=Number.isFinite(issued)&&issued<=now+300000&&now-issued<=129600000;

@@ -414,7 +414,7 @@ function creatorAboutRender761(u,d){
 }
 const hostStart801=Date.parse('2026-12-31T12:00:00+09:00'),hostEnd801=Date.parse('2027-01-02T00:00:00+09:00'),hostSeason801=hostStart801-172800000;
 let hostEvent801=null;
-const hostStages801={started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
+const hostStages801={broadcast:'公式企画配信開始（出発・進行未確認）',started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
 const hostAreas801=new Set(['湯沢町','南魚沼市','魚沼市','小千谷市','長岡市','新潟県中越地域','新潟県内']);
 const hostStations801={'54841':'湯沢','54676':'十日町（近隣参考）','54616':'小出','54501':'長岡'};
 function hostPanel801(box,t){
@@ -437,7 +437,7 @@ function hostEventValid801(d,now){
  if(d?.status!=='ok'||d.start!==hostStart801||d.end!==hostEnd801||!Array.isArray(d.updates))return undefined;
  const e=d.latest;if(e===null)return null;
  if(!Object.hasOwn(hostStages801,e?.stage||'')||!Number.isSafeInteger(e.reportedAt)||!Number.isSafeInteger(e.confirmedAt)||e.reportedAt<Date.parse('2026-12-17T00:00:00+09:00')||e.reportedAt>now+30000||e.confirmedAt<e.reportedAt||e.confirmedAt>now+30000)return undefined;
- return {stage:e.stage,area:hostAreas801.has(e.area)?e.area:null,at:e.reportedAt,confirmed:e.confirmedAt};
+ return {stage:e.stage,area:e.stage!=='broadcast'&&hostAreas801.has(e.area)?e.area:null,at:e.reportedAt,confirmed:e.confirmedAt};
 }
 async function hostLoad801(h,kind){
  const now=Date.now(),isEvent=kind==='event',ctrlName=isEvent?'eventCtrl':'weatherCtrl',due=isEvent?'eventDue':'weatherDue';
@@ -458,7 +458,7 @@ function hostTick801(){
  const before=now<hostStart801,terminal=['finished','canceled','stopped'].includes(h.event?.stage),sec=Math.max(0,Math.ceil((hostStart801-now)/1000)),clock=[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(v=>String(v).padStart(2,'0')).join(':');
  rightText354(h.clock,terminal?hostStages801[h.event.stage]:before?'開始予定まで '+(sec>=86400?Math.floor(sec/86400)+'日 ':'')+clock:h.event?hostStages801[h.event.stage]:'開催予定期間内・公式進行確認中');
  rightText354(h.phase,before?'開催前・公式公表待ち':h.event?hostStages801[h.event.stage]+(h.event.area?' ｜ 企画全体の公表エリア：'+h.event.area:'')+(h.eventError?'（前回確認）':''):h.eventError?'公式進行を取得できません':'主催の公表待ち');
- rightText354(h.observed,'公表：'+(h.event?editorialTime(h.event.at)+' JST':'未取得')+' ｜ 確認：'+(h.eventCheck?editorialTime(h.eventCheck)+' JST':'未取得')+(terminal?' ／ 取得終了':''));
+ rightText354(h.observed,(h.event?.stage==='broadcast'?'配信開始：':'公表：')+(h.event?editorialTime(h.event.at)+' JST':'未取得')+' ｜ 確認：'+(h.eventCheck?editorialTime(h.eventCheck)+' JST':'未取得')+(terminal?' ／ 取得終了':''));
  const w=h.weather,obs=w?.observation,at=Date.parse(obs?.observedAt),f=w?.forecast,issued=Date.parse(f?.issuedAt),day=new Date(now+32400000).toISOString().slice(0,10),today=f?.today?.date===day?f.today:null;
  const goodObs=Number.isFinite(at)&&at<=now+300000&&now-at<=21600000,goodF=Number.isFinite(issued)&&issued<=now+300000&&now-issued<=129600000;
  const temp=goodObs&&Array.isArray(obs.rows)?Object.entries(hostStations801).map(([code,name])=>{const hits=obs.rows.filter(r=>r?.code===code),v=hits.length===1?hits[0].temp:null;return name+' '+(Number.isFinite(v)&&v>=-60&&v<=60?v+'℃':'未取得');}):[];
