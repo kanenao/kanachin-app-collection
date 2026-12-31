@@ -16,7 +16,7 @@ const history=new Function('start','end',h+';return walkReferenceHistoryText839'
 assert.match(f(rest,restAt),/企画途中で休憩中.*15:15 JST/);assert.match(history(rest,restAt),/南魚沼市方面で道の駅付近を通過.*14:30 JST/);assert.match(history(rest,restAt),/塩沢方面の途中地点に到着.*13:46 JST/);assert.doesNotMatch(f({...rest,referenceProgress:{...rest.referenceProgress,label:'PRIVATE_EXACT_LOCATION'}},restAt),/PRIVATE_EXACT_LOCATION/);assert.match(f(after,receivedAt),/塩沢方面の途中地点に到着.*提供時刻 2026\/12\/31 13:46 JST/);assert.equal(f(after,receivedAt-1),'');
 assert.equal(f({...after,referenceProgress:{...after.referenceProgress,source:'official'}},receivedAt),'');
 assert.doesNotMatch(f({...after,referenceProgress:{...after.referenceProgress,label:'PRIVATE_EXACT_LOCATION'}},receivedAt),/PRIVATE_EXACT_LOCATION/);
-for(const source of [special,tv,fixed,v23]){assert.match(source,/塩沢方面の途中地点に到着/);assert.match(source,/参考速報は提供情報で、主催公式発表ではありません/);assert.doesNotMatch(source,/塩沢方面の途中地点に到着（/);}
+for(const source of [special,tv,fixed,v23]){assert.match(source,/塩沢方面の途中地点に到着/);assert.match(source,/独自速報は提供情報で、主催公式発表ではありません/);assert.doesNotMatch(source,/塩沢方面の途中地点に到着（/);}
 assert.match(tv,/referenceProgress:walkReference830\(event,at\)/);
 assert.match(fixed,/referenceReceivedAt/);
 assert.match(v23,/kickWalkReference830/);
