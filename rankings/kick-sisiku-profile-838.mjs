@@ -19,10 +19,10 @@ function compatible(row){
 const reference=()=>({platform:'kick',id,slug,name,avatar,official,profileOnly838:true,profileCheckedAt838,source838:'official-public-profile-reference',lastSeen:null,lastStream:null,lastEvent:null,streamTitle:''});
 export function sisikuSearchResult838(d){
  if(d?.status!=='ok'||d.platform!=='kick'||!Array.isArray(d.rows))return d;
- if(d.rows.length){
-  // Preserve real archive rows in preference to the profile reference.
-  return {...d,rows:d.rows.map(r=>compatible(r)?{...r,slug:r.slug||slug,avatar:r.avatar||avatar}:r)};
- }
+ // Exact canonical lookup must never expose substring matches for another person.
+ const matched=d.rows.filter(compatible).map(r=>({...r,slug:r.slug||slug,avatar:r.avatar||avatar}));
+ // Identity search is not a browse list: do not offer unrelated cursor pages.
+ if(matched.length)return {...d,rows:matched,nextCursor:null};
  return {...d,rows:[reference()],nextCursor:null,profileReference838:true};
 }
 export function sisikuRecordsResult838(d,idParam){
