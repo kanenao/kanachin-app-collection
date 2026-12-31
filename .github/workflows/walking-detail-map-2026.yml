@@ -1,0 +1,23 @@
+name: Walking detailed map 2026
+on:
+  pull_request:
+    paths: ['rankings/kick-walking-2026.html','rankings/walking-tv-753.mjs','worker.js','assets/walking-leaflet/**','.assetsignore','tests/walking-detail-map-2026.mjs','tests/walking-route*864.mjs','.github/workflows/walking-detail-map-2026.yml']
+  push:
+    branches: [main]
+    paths: ['rankings/kick-walking-2026.html','rankings/walking-tv-753.mjs','worker.js','assets/walking-leaflet/**','.assetsignore','tests/walking-detail-map-2026.mjs','tests/walking-route*864.mjs','.github/workflows/walking-detail-map-2026.yml']
+permissions:
+  contents: read
+jobs:
+  map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check worker.js && node tests/walking-route-864.mjs
+      - run: npm install --prefix /tmp/walk-detail --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/walk-detail/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/walk-detail/node_modules node tests/walking-detail-map-2026.mjs
+      - run: NODE_PATH=/tmp/walk-detail/node_modules node tests/walking-route-browser-864.mjs

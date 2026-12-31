@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {walkingTvHtml753} from '../rankings/walking-tv-753.mjs';
 import {walkingFeed418,WALK_TEAM439} from '../rankings/kick-walking-418.mjs';
-const browser=await createRequire(import.meta.url)('playwright').chromium.launch({headless:true});
+const browser=await createRequire(import.meta.url)('playwright').chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 const raw=fs.readFileSync('rankings/kick-walking-2026.html','utf8');
 const time=Date.parse('2026-12-31T17:10:00+09:00');
 try{
@@ -67,7 +67,7 @@ try{
   const start=await pos();
   assert.match(await marker.innerText(),/15\.9 km/);
   assert.equal(await page.locator('#officialGeoMap442 [data-walk-percent848]').innerText(),'20.9%');
-  assert.equal(await marker.locator('.face864').innerText(),'公式');
+  assert.equal(await marker.locator('.face864 img').count(),1);
   assert.equal(await marker.evaluate(el=>getComputedStyle(el.querySelector('span'),'::after').backgroundImage),'none');
   assert.match(await marker.getAttribute('aria-label'),/個人の現在地ではありません/);
   await page.locator('button[data-walk-map-zoom860=in]').click();
@@ -87,9 +87,9 @@ try{
   assert.equal(await marker.locator('b').innerText(),'30.6 km');
   stage=3;for(let i=0;i<6;i++)await page.clock.fastForward(6500);
   await page.waitForFunction(()=>document.querySelector('#officialGeoMap442 [data-walk-covered848]').textContent==='31.0',null,{timeout:8000});
-  assert.equal(await marker.locator('b').innerText(),'30.6 km');assert.ok(await marker.isVisible());
-  assert.match(await page.locator('#routeState864').innerText(),/公式進捗ピン 30\.6km/);
-  assert.ok(await page.locator('#pin865').isVisible());assert.match(await page.locator('#pin865').getAttribute('aria-label'),/公式の企画進捗目安.*現在地ではありません/);assert.equal(await page.locator('#left865').innerText(),'公式 残り 45.3 km');assert.equal(await rail.evaluate(e=>e.style.getPropertyValue('--done')),'40.3%');
+  assert.equal(await marker.locator('b').innerText(),'31.0 km');assert.ok(await marker.isVisible());
+  assert.match(await page.locator('#routeState864').innerText(),/参考値を表示/);
+  assert.ok(!(await page.locator('#pin865').isVisible()));assert.match(await marker.getAttribute('aria-label'),/参考距離.*現在地ではありません/);assert.equal(await page.locator('#left865').innerText(),'参考 残り 46.0 km');assert.equal(await rail.evaluate(e=>e.style.getPropertyValue('--done')),'40.3%');
   await page.locator('button[data-walk-map-zoom860=reset]').click();
   assert.ok(await page.locator('#officialGeoMap442').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   assert.deepEqual(errors,[]);
