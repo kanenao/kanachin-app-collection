@@ -1,5 +1,6 @@
 import {strict as assert} from 'node:assert';
 import fs from 'node:fs';
+import editorialEnabledFixture803 from './editorial-enabled-fixture-803.cjs';
 import vm from 'node:vm';
 import {reportSessions,reportStore,reportRoute,composeReport} from '../rankings/live-reporter.mjs';
 import {recentComments,reportComments,readNicoSample} from '../rankings/report-comments.mjs';
@@ -62,7 +63,7 @@ assert.equal((await send({...sample,start:start+1})).status,409);
 assert.equal(calls,0);
 const response=await send(sample);assert.equal(response.status,409);assert.equal((await response.json()).error,'authorized-local-material-required');assert.equal(calls,0);
 const legacy=composeReport(scope,raw).auto;assert(legacy);assert((await store('local-article',{item:legacy})).published);assert.deepEqual(await store('read'),[]);const management=await store('article-list',{});assert.equal(management.rows.length,1);assert.equal(management.rows[0].public,false);
-const core=fs.readFileSync('rankings/v23.html','utf8').split('<script id="ranking-next-core">')[1].split('</script>')[0];
+const core=editorialEnabledFixture803(fs.readFileSync('rankings/v23.html','utf8')).split('<script id="ranking-next-core">')[1].split('</script>')[0];
 const reports=vm.runInNewContext(core+';((d,f,t)=>{liveDesk=d;return journalismItems(null,f,"nico",t);})',{URL,Date});
 const doc={status:'ok',reports:[legacy],changes:{nico:{home:true,from:now-60000,at:now,rows:[{id:show.id,start,V:30,comments:15,G:null,S:null}]}}};
 const shown=reports(doc,frame,now);assert.equal(shown.news.length,1);assert.equal(shown.news[0].fact520,true);assert.match(shown.news[0].body,/コメント累計 \+15件/);assert.equal(shown.papers.length,1);assert.equal(shown.papers[0].paperFact528,true);assert.equal(shown.articles.length,0);assert.match(shown.papers[0].body,/公開番組.*観測/s);assert.equal(reports(doc,{...frame,stale:true},now).news.length,0);assert.equal(reports({...doc,changes:{}},frame,now).news.length,0);

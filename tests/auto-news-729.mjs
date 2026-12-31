@@ -4,7 +4,7 @@ import editorialEnabledFixture803 from './editorial-enabled-fixture-803.cjs';
 import {roster729,wireStorage729,refresh729,source729} from '../rankings/auto-news-729.mjs';
 const now=Date.now(),start=now-800000;
 const frame=(p,at,n)=>({status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:Array.from({length:n},(_,i)=>({
- id:p==='nico'?'lv12345'+i:'c'+i,startedAt:start,name:'NAME',title:'TITLE',visitors:100,viewers:40,comments:14,advertising:90,gift:12,kicksGift:1,giftedSubscriptions:2,
+ id:p==='nico'?'lv12345'+i:'c'+i,startedAt:start,providerKind:p==='nico'?'user':undefined,name:'NAME',title:'TITLE',visitors:100,viewers:40,comments:14,advertising:90,gift:12,kicksGift:1,giftedSubscriptions:2,
  editorialThumb551:{source:'official-saved-static-v1',start,lastAt:now-15000}
 }))});
 export const frames={nico:frame('nico',now-2000,100),kick:frame('kick',now-2000,50)};
