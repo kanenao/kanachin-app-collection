@@ -60,6 +60,8 @@ export function walkingTvHtml753(source){
   }else if(hits.length===0&&!batch.partial&&hostWatch792&&batch.checkedAt>hostWatch792.last){hostWatch792.stop=batch.checkedAt;hostWatch792.reason='横山緑の配信終了を確認した時点';}
  }
  function hostTimer792(now){
+  const elapsed=walkBroadcastClock824(now);
+  if(elapsed){infoText756('tvCountdownLabel790','横山緑｜公式配信開始からの経過時間');infoText756('tvCountdownValue790',elapsed.value);infoText756('tvCountdownBasis792',new Date(elapsed.at+32400000).toISOString().slice(11,19)+' JSTの公式配信開始を基準 ｜ '+elapsed.status+'（実歩行時間ではありません）');return true;}
   const terminal=['finished','canceled','stopped'].includes(data?.latest?.stage),h=hostWatch792;
   if(now<start)return false;
   if(!h)return false;
@@ -80,7 +82,7 @@ export function walkingTvHtml753(source){
   try{
    const [event,batch]=await Promise.all([get('/api/kick-walking-2026'),get('/api/kick-walking-live')]);
    if(seq!==tvSeq753||c.signal.aborted||document.hidden||Date.now()>=end||Date.now()<start)return;
-   if(event?.status==='ok'&&Array.isArray(event.updates)){const at=Date.now(),latest=validStage756(event.latest,at);if(event.latest!=null&&!latest||eventLatest756&&(!latest||latest.at<eventLatest756.at||latest.at===eventLatest756.at&&latest.confirmed<eventLatest756.confirmed)){eventError756=true;}else{eventLatest756=latest;eventChecked756=at;eventError756=false;data={latest:latest?{stage:latest.stage}:null};}}else eventError756=true;tvInfo756();
+   if(event?.status==='ok'&&Array.isArray(event.updates)){const at=Date.now(),latest=validStage756(event.latest,at);if(event.latest!=null&&!latest||eventLatest756&&(!latest||latest.at<eventLatest756.at||latest.at===eventLatest756.at&&latest.confirmed<eventLatest756.confirmed)){eventError756=true;}else{eventLatest756=latest;eventChecked756=at;eventError756=false;const broadcastAt=walkBroadcastAt824(event,at),broadcast=broadcastAt?event.updates.find(r=>r.stage==='broadcast'&&r.source==='https://kick.com/yokoyamamidori'&&r.area===null&&r.reportedAt===broadcastAt&&Number.isSafeInteger(r.confirmedAt)&&r.confirmedAt>=broadcastAt&&r.confirmedAt<=at):null;data={latest:latest?{stage:latest.stage}:null,updates:broadcast?[{stage:'broadcast',area:null,source:'https://kick.com/yokoyamamidori',reportedAt:broadcastAt,confirmedAt:broadcast.confirmedAt}]:(data?.updates||[])};}}else eventError756=true;tvInfo756();
    if(!inWindow(Date.now())){tvAbort753();return;}
    hostObserve792(batch,Date.now());batchLive724=batch;rankFresh=false;rankAt=0;liveRows719=[];
    if(!activeBatch724(Date.now())){

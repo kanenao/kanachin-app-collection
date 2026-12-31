@@ -1,0 +1,23 @@
+name: Walking official broadcast elapsed clock
+on:
+  pull_request:
+    paths:
+      - 'rankings/kick-walking-2026.html'
+      - 'rankings/walking-tv-753.mjs'
+      - 'rankings/watch-721.mjs'
+      - 'rankings/v23.html'
+      - 'tests/walking-elapsed-825.mjs'
+      - 'tests/walking-elapsed-browser-825.mjs'
+      - '.github/workflows/walking-elapsed-825.yml'
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/walking-elapsed-825.mjs
+      - run: npm install --prefix /tmp/walk825 --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/walk825/node_modules/.bin/playwright install --with-deps chromium
+      - run: NODE_PATH=/tmp/walk825/node_modules node tests/walking-elapsed-browser-825.mjs

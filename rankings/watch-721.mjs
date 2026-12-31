@@ -425,11 +425,11 @@ function hostPanel801(box,t){
  progress.append(el('h3','主催の公表・企画全体'),phase,observed);weather.append(el('h3','気象庁｜予定地域の気象'),temps,forecast,stamp);grid.append(progress,weather);
  const links=el('div',null,'creator-event-links801');for(const pair of [['KANACHINTV マルチLIVE視聴','/KANACHINTV/kick-walking-2026'],['企画特設・公式情報・地図','/rankings/kick-walking-2026']]){const a=el('a',pair[0]+' ↗');a.href=pair[1];links.append(a);}
  panel.append(title,schedule,clock,route,grid,el('small','主催者が公開した企画全体の進行、固定観測所の気温・予報です。配信者個人の現在地や行動は示しません。'),links);box.append(panel);
- hostEvent801={panel,clock,phase,observed,temps,forecast,stamp,proofAt:0,event:null,eventCheck:0,eventError:false,eventDue:0,eventCtrl:null,weather:null,weatherError:false,weatherDue:0,weatherCtrl:null,attempted:false};
+ hostEvent801={panel,clock,phase,observed,temps,forecast,stamp,proofAt:0,proofStatus:'',proofStart:0,broadcastAt:0,broadcastStop:0,broadcastStopReason:'',event:null,eventCheck:0,eventError:false,eventDue:0,eventCtrl:null,weather:null,weatherError:false,weatherDue:0,weatherCtrl:null,attempted:false};
 }
 function hostAbort801(){const h=hostEvent801;if(!h)return;h.eventCtrl?.abort();h.weatherCtrl?.abort();h.eventCtrl=null;h.weatherCtrl=null;}
 function hostRevoke801(){const h=hostEvent801;if(!h)return;h.proofAt=0;h.panel.hidden=true;hostAbort801();}
-function hostAccept801(d){if(!hostEvent801)return;if(d.uid!=='56511144'||d.source!=='Kick公式公開チャンネル'){hostRevoke801();return;}hostEvent801.proofAt=d.checkedAt;hostTick801();}
+function hostAccept801(d){if(!hostEvent801)return;if(d.uid!=='56511144'||d.source!=='Kick公式公開チャンネル'){hostRevoke801();return;}hostEvent801.proofAt=d.checkedAt;hostEvent801.proofStatus=d.status;hostEvent801.proofStart=d.rows?.length===1?Date.parse(d.rows[0].startedAt||''):0;hostTick801();}
 function hostEventActive801(h,now){
  return !document.hidden&&h.proofAt>0&&h.proofAt<=now+30000&&now-h.proofAt<=90000&&now>=hostStart801&&now<hostEnd801&&!['finished','canceled','stopped'].includes(h.event?.stage);
 }
@@ -446,7 +446,7 @@ async function hostLoad801(h,kind){
  try{
   const res=await fetch(isEvent?'/api/kick-walking-2026':'/api/kick-walking-weather',{cache:'no-store',signal:AbortSignal.any([c.signal,AbortSignal.timeout(15000)])}),d=res.ok?await res.json():null,t=Date.now();
   if(hostEvent801!==h||h[ctrlName]!==c||c.signal.aborted||!hostEventActive801(h,t))return;
-  if(isEvent){const e=hostEventValid801(d,t);if(e===undefined||h.event&&(!e||e.at<h.event.at||e.at===h.event.at&&e.confirmed<h.event.confirmed))throw Error('event');h.event=e;h.eventCheck=t;h.eventError=false;}
+  if(isEvent){const e=hostEventValid801(d,t);if(e===undefined||h.event&&(!e||e.at<h.event.at||e.at===h.event.at&&e.confirmed<h.event.confirmed))throw Error('event');h.event=e;const broadcasts=d.updates.filter(r=>r?.stage==='broadcast'&&r.source==='https://kick.com/yokoyamamidori'&&r.area===null&&Number.isSafeInteger(r.reportedAt)&&Number.isSafeInteger(r.confirmedAt)&&r.reportedAt>0&&r.reportedAt<=r.confirmedAt&&r.confirmedAt<=t);if(broadcasts.length===1)h.broadcastAt=broadcasts[0].reportedAt;h.eventCheck=t;h.eventError=false;}
   else{if(!d||!['ok','partial'].includes(d.status)||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>t+300000||t-d.checkedAt>300000)throw Error('weather');h.weather=d;h.weatherError=false;}
  }catch{if(h[ctrlName]===c&&!c.signal.aborted){if(isEvent)h.eventError=true;else{h.weatherError=true;h.weatherDue=Date.now()+60000;}}}
  finally{if(h[ctrlName]===c){h[ctrlName]=null;if(isEvent)h.attempted=true;hostTick801();}}
@@ -456,7 +456,12 @@ function hostTick801(){
  const available=h.proofAt>0&&h.proofAt<=now+30000&&now-h.proofAt<=90000&&now>=hostSeason801&&now<hostEnd801;h.panel.hidden=!available;
  if(!available){hostAbort801();return;}
  const before=now<hostStart801,terminal=['finished','canceled','stopped'].includes(h.event?.stage),sec=Math.max(0,Math.ceil((hostStart801-now)/1000)),clock=[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(v=>String(v).padStart(2,'0')).join(':');
- rightText354(h.clock,terminal?hostStages801[h.event.stage]:before?'開始予定まで '+(sec>=86400?Math.floor(sec/86400)+'日 ':'')+clock:h.event?hostStages801[h.event.stage]:'開催予定期間内・公式進行確認中');
+ const broadcastAt=h.broadcastAt;
+ if(broadcastAt&&h.proofAt>=broadcastAt&&!h.broadcastStop&&(h.proofStatus==='offline'||h.proofStatus==='live'&&Number.isFinite(h.proofStart)&&h.proofStart>broadcastAt)){h.broadcastStop=h.proofAt;h.broadcastStopReason=h.proofStatus==='offline'?'配信終了を確認した時点':'別配信枠を確認した時点';}
+ if(broadcastAt&&now>=broadcastAt){
+  const elapsedSec=Math.max(0,Math.floor(((h.broadcastStop||Math.min(now,hostEnd801))-broadcastAt)/1000)),elapsed=[Math.floor(elapsedSec/3600),Math.floor(elapsedSec%3600/60),elapsedSec%60].map(v=>String(v).padStart(2,'0')).join(':');
+  rightText354(h.clock,'公式配信開始から '+elapsed+' 経過 ｜ '+(h.broadcastStop?h.broadcastStopReason+' '+editorialTime(h.broadcastStop)+' JST（実際の終了時刻は未確認）':h.proofStatus==='live'&&h.proofStart===broadcastAt?'同一公式LIVE確認済み':'現在のLIVE状態未確認')+'（実歩行時間ではありません）');
+ }else rightText354(h.clock,terminal?hostStages801[h.event.stage]:before?'開始予定まで '+(sec>=86400?Math.floor(sec/86400)+'日 ':'')+clock:h.event?hostStages801[h.event.stage]:'開催予定期間内・公式進行確認中');
  rightText354(h.phase,before?'開催前・公式公表待ち':h.event?hostStages801[h.event.stage]+(h.event.area?' ｜ 企画全体の公表エリア：'+h.event.area:'')+(h.eventError?'（前回確認）':''):h.eventError?'公式進行を取得できません':'主催の公表待ち');
  rightText354(h.observed,(h.event?.stage==='broadcast'?'配信開始：':'公表：')+(h.event?editorialTime(h.event.at)+' JST':'未取得')+' ｜ 確認：'+(h.eventCheck?editorialTime(h.eventCheck)+' JST':'未取得')+(terminal?' ／ 取得終了':''));
  const w=h.weather,obs=w?.observation,at=Date.parse(obs?.observedAt),f=w?.forecast,issued=Date.parse(f?.issuedAt),day=new Date(now+32400000).toISOString().slice(0,10),today=f?.today?.date===day?f.today:null;
