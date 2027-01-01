@@ -14,9 +14,9 @@ b.files['live-stats.cjs']=replace(b.files['live-stats.cjs'],line[0],'const homeA
 const oldHash='9c9b9b900ed10acb02e71b93496fa93f50350bfa376466d484b5af5bb8b40350',oldName='home-v23-905-9c9b9b900ed10acb.br',oldAddon=fs.readFileSync(path.join(updates,oldName));if(hash(oldAddon)!==oldHash)throw Error('base addon fingerprint');
 let addon;
 if(process.argv[2])addon=fs.readFileSync(process.argv[2]);else{const {buildSharedWorker902}=await import('./home-web-905.mjs');const a=JSON.parse(zlib.brotliDecompressSync(oldAddon));a.worker=await buildSharedWorker902(root);addon=zlib.brotliCompressSync(Buffer.from(JSON.stringify(a)),{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:7}});}
-const addonHash=hash(addon),name='home-v23-905-'+addonHash.slice(0,16)+'.br';
+const addonHash=hash(addon),name='home-v23-911-'+addonHash.slice(0,16)+'.br';
 if(addon.length>2*1024*1024)throw Error('addon limit');
-b.files['image-relay.cjs']=replace(replace(b.files['image-relay.cjs'],oldHash,addonHash),oldName,name);
+b.files['image-relay.cjs']=replace(replace(replace(b.files['image-relay.cjs'],oldHash,addonHash),oldName,name),'home-v23-905-[a-f0-9]{16}','home-v23-911-[a-f0-9]{16}');
 for(const [f,s] of Object.entries(b.files)){if(Buffer.byteLength(s)>512*1024)throw Error(f+' file cap');if(f.endsWith('.cjs'))new Function('require','module','exports','__dirname','__filename',s);}
 const out=Buffer.from(JSON.stringify(b,null,2)+'\n');if(out.length>2*1024*1024)throw Error('bundle limit');fs.writeFileSync(path.join(updates,name),addon);fs.writeFileSync(path.join(updates,'v'+version+'.json'),out);
 fs.writeFileSync(path.join(updates,'home-summon-911.json'),JSON.stringify({schema:1,version,filename:name,sha256:addonHash,bundleSHA256:hash(out)},null,2)+'\n');console.log(version,hash(out),out.length,name,addon.length);
