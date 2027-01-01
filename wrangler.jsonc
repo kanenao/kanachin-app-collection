@@ -8,7 +8,17 @@
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
-    "run_worker_first": true
+    "run_worker_first": [
+      "/*",
+      "!/server-status",
+      "!/server-status/",
+      "!/server-status.html",
+      "!/assets/event-badges-335/*.webp",
+      "!/assets/kick-walking-2026-poster.jpg",
+      "!/assets/walking-leaflet/leaflet.css",
+      "!/assets/walking-leaflet/leaflet.js",
+      "!/assets/walking-leaflet/images/*.png"
+    ]
   },
   "main": "worker.js",
   "build": { "command": "node tools/build-development-history.cjs" },

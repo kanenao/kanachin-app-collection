@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+const read=p=>readFileSync(fileURLToPath(new URL('../'+p,import.meta.url)),'utf8');
+const config=JSON.parse(read('wrangler.jsonc')), patterns=config.assets.run_worker_first;
+assert.deepEqual(patterns,['/*','!/server-status','!/server-status/','!/server-status.html','!/assets/event-badges-335/*.webp','!/assets/kick-walking-2026-poster.jpg','!/assets/walking-leaflet/leaflet.css','!/assets/walking-leaflet/leaflet.js','!/assets/walking-leaflet/images/*.png']);
+const matches=(p,path)=>new RegExp('^'+p.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replaceAll('*','.*')+'$').test(path);
+const worker=path=>patterns.some(p=>!p.startsWith('!')&&matches(p,path))&&!patterns.some(p=>p.startsWith('!')&&matches(p.slice(1),path));
+for(const path of ['/','/index.html','/api/home-ranking-data','/api/ranking-audience','/rankings','/rankings/next','/admin','/admin/board-check','/api/board/write','/KANACHINTV/kick-walking-2026','/assets/other.html','/assets/walking-leaflet/other.html'])assert.equal(worker(path),true,path);
+for(const path of ['/server-status','/server-status/','/server-status.html','/assets/event-badges-335/red.webp','/assets/walking-leaflet/leaflet.js','/assets/walking-leaflet/images/marker-icon.png'])assert.equal(worker(path),false,path);
+assert.match(read('.assetsignore'),/^!\/server-status\.html$/m);
+const standby=read('server-status.html');assert.match(standby,/https:\/\/kane-nao\.tail7d733c\.ts\.net\/dashboard/);assert.doesNotMatch(standby,/<script|<iframe|http-equiv=["']refresh|<form|<img/i);
+const html=read('rankings/v23.html');
+const budget=html.match(/const CF_BUDGET901=[^\n]+;\nconst rankPollInterval901=[^\n]+;/)?.[0];assert.ok(budget);
+for(const [hostname,expected] of [['kanachin-app-collection.kanenao0224.workers.dev',[60000,60000,30000]],['kane-nao.tail7d733c.ts.net',[10000,15000,30000]],['127.0.0.1',[10000,15000,30000]]]) {
+ const actual=vm.runInNewContext(budget+';[rankPollInterval901(false,false),rankPollInterval901(false,true),rankPollInterval901(true,false)]',{location:{hostname}});
+ assert.deepEqual(Array.from(actual),expected,hostname);
+}
+assert.match(html,/interval=rankPollInterval901\(watchOnly,small\);if\(!document.hidden&&!requests.has\(key\)/);
+assert.match(html,/nicoCountsState417\.due=now\+\(CF_BUDGET901\?60000:15000\)/);
+assert.match(html,/nicoCountsState417\.due=Date\.now\(\)\+\(CF_BUDGET901\?120000:30000\)/);
+assert.match(html,/省通信版・60秒更新｜自宅版へ/);
+assert.match(html,/attempts\.clear\(\);deckDue=0/);
+let count=0;for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(/\bsrc\s*=|type\s*=\s*["'](?:application\/json|application\/ld\+json|module)/i.test(m[1]))continue;new vm.Script(m[2],{filename:'ranking-script-'+(++count)+'.js'});}
+assert.ok(count>0);
+console.log('PASS: public static allowlist; no API/admin bypass; Cloudflare 60s, home 10/15s, viewing 30s; all '+count+' inline scripts parse.');
+const cutoff=Date.parse('2027-01-01T13:41:28+09:00'),decl=html.match(/const walkStart418=Date\.parse\('[^']+'\),walkEnd418=Date\.parse\('[^']+'\);[\s\S]*?const walkDisplayEnd901=Date\.parse\('[^']+'\);/)?.[0];
+assert.ok(decl);const card=html.match(/function walkingCardActive826\(now\)\{[^\n]+\}/)?.[0],top=html.match(/function walkingTopActive418\(now\)\{[^\n]+\}/)?.[0];
+assert.ok(card&&top);
+const ctx={cutoff,platform:'kick',document:{body:{dataset:{}}},walkLive418:{data:{latest:{stage:'broadcast'}}}};
+assert.deepEqual(Array.from(vm.runInNewContext(decl+'\n'+card+'\n'+top+'\n[walkingCardActive826(cutoff-1),walkingCardActive826(cutoff),walkingTopActive418(cutoff-1),walkingTopActive418(cutoff)]',ctx)),[true,false,true,false]);
+assert.match(html,/if\(now>=walkDisplayEnd901\)return;const inWindow/);
+assert.match(html,/if\(now>=walkDisplayEnd901\)\{if\(box\)box.hidden=true;return;\}/);
+assert.match(read('index.html'),/walk624" data-season-from="[^"]+" data-season-until="2027-01-01T13:41:28\+09:00"/);
+const tv=read('rankings/watch-home-731.mjs'),phase=tv.match(/function watchWalkingPhase746\(now\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(phase);assert.deepEqual(Array.from(vm.runInNewContext(phase+';[watchWalkingPhase746(cutoff-1),watchWalkingPhase746(cutoff)]',{cutoff})),['window','hidden']);
+assert.match(tv,/'2026-12-31T12:00:00\+09:00','2027-01-01T13:41:28\+09:00'/);
+const creator=read('rankings/watch-721.mjs');
+assert.match(creator,/hostEnd801=Date.parse\('2027-01-02T00:00:00\+09:00'\)/);
+assert.match(creator,/now>=hostStart801&&now<hostDisplayEnd901/);
+assert.match(creator,/now>=hostSeason801&&now<hostDisplayEnd901;h.panel.hidden/);
+assert.match(creator,/d\.end!==hostEnd801/);
+console.log('PASS: promotion disappears at owner-reported closure; planned official deadline remains unchanged.');
