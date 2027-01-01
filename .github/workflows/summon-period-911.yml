@@ -1,0 +1,39 @@
+name: Summon period and home cache 911
+on:
+  pull_request:
+    paths:
+      - 'tools/home-summon-911-source.cjs'
+      - 'tools/build-home-summon-911.mjs'
+      - 'tests/summon-period-911.cjs'
+      - 'tests/summon-home-911.mjs'
+      - 'live-ranking-updates/home-summon-911.json'
+      - 'live-ranking-updates/v1.4.6.json'
+      - '.github/workflows/summon-period-911.yml'
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            node: '24'
+          - os: windows-2022
+            node: '24'
+          - os: windows-2022
+            node: '26.15.0'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/summon-period-911.cjs
+      - run: node tests/summon-home-911.mjs
+      - if: runner.os == 'Linux'
+        run: npm install --no-save --no-audit --no-fund esbuild@0.25.0
+      - if: runner.os == 'Linux'
+        run: node tests/summon-package-911.mjs

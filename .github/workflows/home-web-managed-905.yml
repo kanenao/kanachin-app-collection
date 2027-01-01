@@ -8,7 +8,8 @@ on:
       - 'rankings/home-web-managed-905.cjs'
       - 'tests/home-web-managed-905.mjs'
       - 'tests/home-web-package-905.mjs'
-      - 'live-ranking-updates/home-v23-905*'
+      - 'live-ranking-updates/home-v23-905-9c9b9b900ed10acb.br'
+      - 'live-ranking-updates/home-v23-905.json'
       - 'live-ranking-updates/v1.4.5.json'
       - '.github/workflows/home-web-managed-905.yml'
 permissions:
