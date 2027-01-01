@@ -1,0 +1,40 @@
+name: PC managed V23 frontend review
+on:
+  pull_request:
+    paths:
+      - 'tools/home-web-905.mjs'
+      - 'tools/home-web-worker-905.cjs'
+      - 'tools/build-home-web-managed-905.mjs'
+      - 'rankings/home-web-managed-905.cjs'
+      - 'tests/home-web-managed-905.mjs'
+      - 'tests/home-web-package-905.mjs'
+      - 'live-ranking-updates/home-v23-905*'
+      - 'live-ranking-updates/v1.4.5.json'
+      - '.github/workflows/home-web-managed-905.yml'
+permissions:
+  contents: read
+jobs:
+  managed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            node: '24'
+          - os: windows-2022
+            node: '24'
+          - os: windows-2022
+            node: '26.15.0'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0 playwright@1.56.1
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - run: node tests/home-web-package-905.mjs
+      - run: node tests/home-web-managed-905.mjs
+        env:
+          HOME_WEB_BROWSER: ${{ runner.os == 'Linux' && '1' || '0' }}
