@@ -8,6 +8,7 @@ on:
       - 'tests/home-web-902.mjs'
       - 'tests/home-web-bridge-902.mjs'
       - 'tools/build-home-web-bridge-902.cjs'
+      - 'tools/preflight-902.*'
       - 'live-ranking-updates/v1.4.4.json'
       - '.github/workflows/home-web-902.yml'
 permissions:
@@ -48,3 +49,11 @@ jobs:
       - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0
       - run: node tests/home-web-902.mjs
       - run: node tests/home-web-bridge-902.mjs
+      - name: Validate read-only diagnostic script on Windows
+        shell: powershell
+        run: |
+          $tokens = $null; $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path tools/preflight-902.ps1), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -ne 0) { throw "diagnostic syntax failure" }
+          & ./tools/preflight-902.ps1
+          if (!$?) { throw "diagnostic execution failed" }
