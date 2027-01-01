@@ -8,6 +8,7 @@ on:
       - 'tests/home-web-902.mjs'
       - 'tests/home-web-bridge-902.mjs'
       - 'tools/build-home-web-bridge-902.cjs'
+      - 'live-ranking-updates/v1.4.4.json'
       - '.github/workflows/home-web-902.yml'
 permissions:
   contents: read
@@ -28,17 +29,22 @@ jobs:
         env:
           HOME_WEB_BROWSER: '1'
       - run: node tools/build-home-web-bridge-902.cjs v1.4.4-home-web-candidate.json
+      - run: node -e "const fs=require('node:fs'); if(!fs.readFileSync('live-ranking-updates/v1.4.4.json').equals(fs.readFileSync('v1.4.4-home-web-candidate.json')))throw Error('immutable bundle mismatch');"
       - uses: actions/upload-artifact@v4
         with:
           name: home-v1.4.4-bridge-review-only
           path: v1.4.4-home-web-candidate.json
   windows:
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24', '26.15.0']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: ${{ matrix.node }}
       - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0
       - run: node tests/home-web-902.mjs
       - run: node tests/home-web-bridge-902.mjs
