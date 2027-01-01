@@ -16,7 +16,7 @@ try{
  const get=p=>originalFetch('http://127.0.0.1:19402'+p);
  for(const path of ['/dashboard','/rankings/next','/rankings/next/kick','/rankings/next/niconico','/rankings/next/combined']){
   const r=await get(path);assert.equal(r.status,200,path);assert.equal(r.headers.get('x-home-frontend'),'v23-shared-readonly');
-  const html=await r.text();assert.match(html,/ランキング/);if(path!=='/rankings/next/combined'){assert.match(html,/rankPollInterval901/);assert.match(html,/api\/home-ranking-data/);}
+  const html=await r.text();assert.match(html,/ランキング/);if(path!=='/rankings/next/combined'){assert.match(html,/rankPollInterval901/);assert.match(html,/api\/home-ranking-data/);assert.match(html,/id="incidentNotice903"/);assert.match(html,/サーバー障害のお詫び/);assert.match(html,/30分ごとの自動監視/);assert.match(html,/id="releaseNotice619"/);}
  }
  let r=await get('/api/home-ranking-data');assert.equal(r.status,200);const f=await r.json();assert.equal(f.status,'ok');assert.equal(f.frames.nico.entries[0].id,'lv12345678');assert.equal(f.frames.nico.entries[0].gift,0);assert.equal(f.frames.nico.entries[0].advertising,null);assert.equal(f.frames.kick.entries[0].viewers,17);
  r=await get('/api/kick-viewer-rank-archive');assert.equal(r.status,200);assert.deepEqual(await r.json(),archive);
@@ -36,9 +36,20 @@ try{
    await page.goto('http://127.0.0.1:19402/dashboard');
    await page.locator('#rows').getByText('fixture Nico',{exact:false}).first().waitFor({timeout:15000});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'nico '+width);
+   const notice=page.locator('#incidentNotice903');
+   assert.ok(await notice.isVisible(),'incident visible '+width);
+   assert.match(await notice.innerText(),/ご迷惑をおかけし/);
+   assert.equal(await notice.locator('details').getAttribute('open'),null);
+   await notice.locator('summary').click();
+   assert.ok(await notice.locator('details').evaluate(e=>e.open));
+   assert.match(await notice.innerText(),/未取得データは推測で補わず/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'expanded notice '+width);
+   await notice.locator('summary').click();
+   assert.equal(await notice.locator('details').getAttribute('open'),null);
    await page.goto('http://127.0.0.1:19402/rankings/next/kick');
    await page.locator('#rows').getByText('fixture Kick',{exact:false}).first().waitFor({timeout:15000});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'kick '+width);
+   assert.ok(await page.locator('#incidentNotice903').isVisible(),'kick notice '+width);
    await page.close();
   }}finally{await browser.close();}
   console.log('PASS V23 PC and mobile, both live rows via the real HTTP entrypoint');
