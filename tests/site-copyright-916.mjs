@@ -13,7 +13,7 @@ assert.equal(count(injected),1);assert.ok(injected.indexOf(marker)<injected.inde
 assert.equal(appendSiteCopyright916(injected),injected);
 assert.equal(appendSiteCopyright916('<main>準備中</main>').endsWith(COPYRIGHT_FOOTER916),true);
 assert.equal(count(appendSiteCopyright916('<HTML><BODY>HTML</BODY></HTML>')),1);
-for(const old of ['© 2026-2027 KANACHINLIVE AI RANKING. All rights reserved.','&copy; 2026-2027 <strong>KANACHINLIVE AI RANKING</strong>. All rights reserved.'])assert.equal(appendSiteCopyright916(old),old);
+for(const old of ['© 2026-2027 KANACHINLIVE AI RANKING. All rights reserved.','&copy; 2026-2027 <strong>KANACHINLIVE AI RANKING</strong>. All rights reserved.','<footer id="rankingCopyright915">© 2026-2027 <strong>KANACHINLIVE AI RANKING</strong>. All rights reserved.</footer>'])assert.equal(appendSiteCopyright916(old),old);
 for(const origin of ['https://kanachin-app-collection.kanenao0224.workers.dev','https://kane-nao.tail7d733c.ts.net']){
  for(const path of ['/','/rankings/next','/rankings/next?lite=1','/rankings/next/niconico','/rankings/next/kick','/rankings/next/combined','/rankings/creator','/rankings/nico-gift-encyclopedia?summon-ranking=1','/rankings/thumb-history','/rankings/kick-program-archive','/KANACHINTV','/KANACHINTV/multi','/KANACHINTV/creator/kick/example','/rankings/kick-walking-2026','/rankings/board','/rankings/board/admin','/admin','/admin/board-check']){
   const r=await withSiteCopyright916(new Request(origin+path),response());const body=await r.text();assert.equal(count(body),1,path);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(r.headers.get('x-site-revision'),'fixture');assert.match(r.headers.get('content-security-policy'),/default-src/);assert.equal(r.headers.get('content-length'),null);assert.equal(r.headers.get('etag'),null);
@@ -47,7 +47,7 @@ if(process.env.RUN_BROWSER==='1'){
    const page=await context.newPage();
    for(const p of browserCases){
     const body=file(p),full=appendSiteCopyright916(body);await page.setContent(full,{waitUntil:'domcontentloaded'});
-    const footer=page.locator('#kanachinCopyright916');assert.equal(await footer.count(),1,p);assert.equal(await footer.innerText(),COPYRIGHT_TEXT916,p);
+    const footer=page.locator('footer#kanachinCopyright916,footer#rankingCopyright915');assert.equal(await footer.count(),1,p);assert.equal(await footer.innerText(),COPYRIGHT_TEXT916,p);
     const box=await footer.boundingBox();assert.ok(box&&box.width>0&&box.width<=width+1,JSON.stringify({p,width,box}));assert.equal(await footer.evaluate(e=>getComputedStyle(e).position),'static');
     assert.ok(await footer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),p);
    }
