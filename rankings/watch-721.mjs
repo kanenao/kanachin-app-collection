@@ -412,7 +412,7 @@ function creatorAboutRender761(u,d){
  for(const x of a.links.slice(0,5)){if(!Object.hasOwn(defs,x?.service)||typeof x.handle!=='string'||seen.has(x.service))continue;const [label,base,pattern]=defs[x.service];if(!pattern.test(x.handle))continue;seen.add(x.service);const link=el('a',label+'  @'+x.handle+' ↗','creator-about-link761');link.href=(x.service==='youtube'&&/^UC[A-Za-z0-9_-]{22}$/.test(x.handle)?'https://www.youtube.com/channel/':base)+encodeURIComponent(x.handle);link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';links.append(link);}
  rightText354(stamp,'Kick公式プロフィール掲載情報 ｜ '+editorialTime(d.checkedAt)+' 確認');
 }
-const hostStart801=Date.parse('2026-12-31T12:00:00+09:00'),hostEnd801=Date.parse('2027-01-02T00:00:00+09:00'),hostSeason801=hostStart801-172800000;
+const hostStart801=Date.parse('2026-12-31T12:00:00+09:00'),hostEnd801=Date.parse('2027-01-02T00:00:00+09:00'),hostSeason801=hostStart801-172800000,hostDisplayEnd901=Date.parse('2027-01-01T13:41:28+09:00');
 let hostEvent801=null;
 const hostStages801={broadcast:'公式企画配信開始（出発・進行未確認）',started:'開始確認',walking:'移動中の公表',rest:'休憩の公表',arrived:'到着の公表',finished:'終了確認',canceled:'中止の公表',stopped:'中断の公表'};
 const hostAreas801=new Set(['湯沢町','南魚沼市','魚沼市','小千谷市','長岡市','新潟県中越地域','新潟県内']);
@@ -431,7 +431,7 @@ function hostAbort801(){const h=hostEvent801;if(!h)return;h.eventCtrl?.abort();h
 function hostRevoke801(){const h=hostEvent801;if(!h)return;h.proofAt=0;h.panel.hidden=true;hostAbort801();}
 function hostAccept801(d){if(!hostEvent801)return;if(d.uid!=='56511144'||d.source!=='Kick公式公開チャンネル'){hostRevoke801();return;}hostEvent801.proofAt=d.checkedAt;hostEvent801.proofStatus=d.status;hostEvent801.proofStart=d.rows?.length===1?Date.parse(d.rows[0].startedAt||''):0;hostTick801();}
 function hostEventActive801(h,now){
- return !document.hidden&&h.proofAt>0&&h.proofAt<=now+30000&&now-h.proofAt<=90000&&now>=hostStart801&&now<hostEnd801&&!['finished','canceled','stopped'].includes(h.event?.stage);
+ return !document.hidden&&h.proofAt>0&&h.proofAt<=now+30000&&now-h.proofAt<=90000&&now>=hostStart801&&now<hostDisplayEnd901&&!['finished','canceled','stopped'].includes(h.event?.stage);
 }
 function hostDistanceValid845(doc,now){const r=doc?.distanceProgress,reference=r?.kind==='user-event-distance-reference'&&r.source==='user-provided-unverified'&&r.totalTenths===770&&r.plannedTenths===770;if((!reference&&(r?.kind!=='official-event-distance-display'||r.source!=='https://kickers.tokyo/news/122'))||!Number.isSafeInteger(r.coveredTenths)||!Number.isSafeInteger(r.totalTenths)||r.totalTenths<=0||r.totalTenths>10000||r.coveredTenths<0||r.coveredTenths>r.totalTenths||!Number.isSafeInteger(r.checkedAt)||r.checkedAt<hostStart801||r.checkedAt>=hostEnd801||r.checkedAt>now)return null;const planned=r.plannedTenths===770?770:r.totalTenths;return {reference,coveredTenths:r.coveredTenths,totalTenths:planned,officialTotalTenths:r.totalTenths,planned:r.plannedTenths===770,checkedAt:r.checkedAt,percent:Math.min(100,Math.round(r.coveredTenths/planned*1000)/10)};}
 function hostEventValid801(d,now){
@@ -454,7 +454,7 @@ async function hostLoad801(h,kind){
 }
 function hostTick801(){
  const h=hostEvent801,now=Date.now();if(!h)return;if(document.hidden){hostAbort801();return;}
- const available=h.proofAt>0&&h.proofAt<=now+30000&&now-h.proofAt<=90000&&now>=hostSeason801&&now<hostEnd801;h.panel.hidden=!available;
+ const available=h.proofAt>0&&h.proofAt<=now+30000&&now-h.proofAt<=90000&&now>=hostSeason801&&now<hostDisplayEnd901;h.panel.hidden=!available;
  if(!available){hostAbort801();return;}
  const before=now<hostStart801,terminal=['finished','canceled','stopped'].includes(h.event?.stage),sec=Math.max(0,Math.ceil((hostStart801-now)/1000)),clock=[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(v=>String(v).padStart(2,'0')).join(':');
  const broadcastAt=h.broadcastAt;

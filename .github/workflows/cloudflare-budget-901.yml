@@ -1,0 +1,57 @@
+name: Cloudflare free request budget
+on:
+  pull_request:
+    paths:
+      - 'wrangler.jsonc'
+      - '.assetsignore'
+      - 'server-status.html'
+      - 'rankings/v23.html'
+      - 'tests/cloudflare-budget-901.mjs'
+      - '.github/workflows/cloudflare-budget-901.yml'
+  push:
+    paths:
+      - 'wrangler.jsonc'
+      - '.assetsignore'
+      - 'server-status.html'
+      - 'rankings/v23.html'
+      - 'tests/cloudflare-budget-901.mjs'
+      - '.github/workflows/cloudflare-budget-901.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/cloudflare-budget-901.mjs
+      - name: Validate routing using local dummy Worker (no deployment)
+        shell: bash
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_HIDE_BANNER: 'true'
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/public/assets/event-badges-335"
+          cp server-status.html "$tmp/public/"
+          printf 'badge-fixture' > "$tmp/public/assets/event-badges-335/test.webp"
+          printf 'private-fixture' > "$tmp/public/private.html"
+          node --input-type=module -e 'import fs from "node:fs";const original=JSON.parse(fs.readFileSync("wrangler.jsonc","utf8"));const dest=process.argv[1];fs.writeFileSync(dest+"/wrangler.jsonc",JSON.stringify({name:"cf-budget-fixture",compatibility_date:original.compatibility_date,main:"worker.mjs",assets:{...original.assets,directory:"./public"}}));fs.writeFileSync(dest+"/worker.mjs","export default {fetch(r){return new Response(\"WORKER:\"+new URL(r.url).pathname,{headers:{\"x-test-worker\":\"1\"}})}}")' "$tmp"
+          cd "$tmp"
+          npm install --no-audit --no-fund wrangler@4.177.0
+          npx wrangler deploy --dry-run --outdir "$tmp/build"
+          npx wrangler dev --local --ip 127.0.0.1 --port 18901 > "$tmp/dev.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18901/api/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS -L --max-redirs 2 http://127.0.0.1:18901/server-status.html | grep '接続案内'
+          test "$(curl -fsS http://127.0.0.1:18901/assets/event-badges-335/test.webp)" = badge-fixture
+          for path in /api/home-ranking-data /admin /private.html /rankings/next; do
+            test "$(curl -fsS "http://127.0.0.1:18901$path")" = "WORKER:$path"
+          done
