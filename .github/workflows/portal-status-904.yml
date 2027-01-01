@@ -1,0 +1,24 @@
+name: Top portal incident notice and direct health 904
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'rankings/home-status-public-680.mjs'
+      - 'tests/portal-status-904.mjs'
+      - '.github/workflows/portal-status-904.yml'
+permissions:
+  contents: read
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/portal-status-904.mjs
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/portal-status-904.mjs
+        env:
+          PORTAL_BROWSER904: '1'
