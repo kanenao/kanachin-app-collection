@@ -1,3 +1,4 @@
+import {withSiteCopyright916} from './rankings/site-copyright-916.mjs';
 import {kickProgramState774,nicoProgramState774} from './rankings/watch-program-state-774.mjs';
 import {kickFrameNames720,kickDirectoryNames720,kickNameRow720,exactKickAlias720,verifiedKickName720,kickGiftNames720} from "./rankings/kick-display-names-720.mjs";
 import {exactSisikuQuery838,sisikuSearchResult838,sisikuRecordsResult838} from "./rankings/kick-sisiku-profile-838.mjs";
@@ -3392,6 +3393,7 @@ async function publicViewerKickSession422(id,origin,includeState774=false){
  return includeState774&&programState774?(session?{...session,programState774}:programState774.state!=='live'?{p:'kick',id,programState774}:null):session;
 }
 export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.RankingLiveHub;const hub=ns.get(ns.idFromName("shared-rankings-v1"));const jobs=[...(!HOME_ARCHIVE_PRIMARY308?[cfGiftNews180(new Request("https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-news"),ctx),hub.fetch(new Request("https://internal/rankings-warm",{method:"POST"})),ns.get(ns.idFromName("nico-official-gift-events-v1")).fetch(new Request("https://internal/nico-official-gift-warm",{method:"POST"}))]:[])];if(!HOME_ARCHIVE_PRIMARY308)jobs.push((async()=>{const r=await cfGiftEvents121(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-gift-events'),ctx);if(r.ok)await recordCreatorGifts302(ctx,null,null,await r.json());})());jobs.push((async()=>{const r=await enhancedHomeRanking(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),ctx,env);const snapshot=await r.json();await Promise.allSettled([recordCreatorFrames292(ctx,snapshot.frames),refreshCreatorDaily293(ctx,snapshot.frames,env),refreshLiveDesk(env,ctx,snapshot),EDITORIAL_PAUSED803||env.NEWSROOM_PAUSED==="1"?null:refresh729(deskHub(ctx),snapshot.frames,{ai:env.AI,comments:wireComments729,history:cfThumbHistory175,backup:p=>emergencyOfficialFrame316(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/home-ranking-data'),env,p)})]);})());if(!HOME_ARCHIVE_PRIMARY308&&cloudflareOwnsKickWebhook(env))jobs.push(hub.fetch(new Request("https://internal/home-gift-sync",{method:"POST"})));const eventNow=Date.now();if(eventNow>=WALK_START418&&eventNow<WALK_END418)jobs.push(routeFeed864(ctx,eventNow));if(eventNow>=FESTIVAL_START416&&eventNow<FESTIVAL_END416+60000)jobs.push(festivalOfficialPoll430(new Request('https://kanachin-app-collection.kanenao0224.workers.dev/api/nico-festival-2026-results'),eventNow,ctx));await Promise.allSettled(jobs);}catch{}},async fetch(request,env,ctx){
+ const routed916=await (async()=>{
  const url=new URL(request.url),match=/^\/api\/rankings\/(nico|kick)$/.exec(url.pathname);
  if(pausedEditorialRoute803(url))return new Response(request.method==="HEAD"?null:"この機能は現在停止中です。通常のランキングをご利用ください。",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
  if(url.pathname==="/admin/board-check")return boardDiagnostic673(request,{env,homeOrigin:HOME_RANKING_ORIGIN,adminReady:adminSecretReady(env.KICK_ADMIN_PASSWORD),adminAuthorized:()=>kickAdminAuthorized(request,env)});
@@ -3579,6 +3581,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  const type=match[1];
  if(type==="kick"&&url.searchParams.get("stream")==="1")return kickRankingStream(request,env);
  const response=await rankingResponse(request,env,type);if(type!=='kick'||!response.ok)return response;try{const d=kickRankingNames720(await response.clone().json()),headers=new Headers(response.headers);headers.delete('content-length');return new Response(JSON.stringify(d),{status:response.status,headers});}catch{return response;}
+ })();return withSiteCopyright916(request,routed916);
 }};
 function kickRankingNames720(d){return Array.isArray(d?.entries)?{...d,entries:d.entries.map(kickNameRow720),...(Array.isArray(d.extraPrograms)?{extraPrograms:d.extraPrograms.map(kickNameRow720)}:{})}:d;}
 async function rankingResponse(request,env,type,emit=null,wide=false){
