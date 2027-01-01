@@ -7,6 +7,10 @@ on:
       - 'server-status.html'
       - 'rankings/v23.html'
       - 'tests/cloudflare-budget-901.mjs'
+      - 'tests/walking-promotion-901.mjs'
+      - 'tests/portal-directory-731.cjs'
+      - 'rankings/watch-home-731.mjs'
+      - 'index.html'
       - '.github/workflows/cloudflare-budget-901.yml'
   push:
     paths:
@@ -15,6 +19,10 @@ on:
       - 'server-status.html'
       - 'rankings/v23.html'
       - 'tests/cloudflare-budget-901.mjs'
+      - 'tests/walking-promotion-901.mjs'
+      - 'tests/portal-directory-731.cjs'
+      - 'rankings/watch-home-731.mjs'
+      - 'index.html'
       - '.github/workflows/cloudflare-budget-901.yml'
 permissions:
   contents: read
@@ -55,3 +63,12 @@ jobs:
           for path in /api/home-ranking-data /admin /private.html /rankings/next; do
             test "$(curl -fsS "http://127.0.0.1:18901$path")" = "WORKER:$path"
           done
+  browser-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund --no-save playwright@1.56.1 esbuild@0.25.0 && npx playwright install chromium --with-deps
+      - run: node tests/walking-promotion-901.mjs
