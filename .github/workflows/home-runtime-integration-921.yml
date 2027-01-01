@@ -1,0 +1,42 @@
+name: Current home runtime shared capability offline 921
+on:
+  pull_request:
+    paths:
+      - 'prototypes/home-runtime-integration-921/**'
+      - '.github/workflows/home-runtime-integration-921.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+        node: ['24','26.15.0']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Build from immutable isolated module inputs
+        shell: bash
+        run: |
+          git fetch --no-tags origin refs/heads/prototype/home-tv-shared-chat-770 refs/heads/prototype/home-capability-current-918 refs/heads/prototype/home-supervisor-lease-920
+          cd prototypes/home-runtime-integration-921
+          git show 1bcec59509b9cb269cc30228c08e2a5bba878d52:rankings/tv-shared-chat-home-770.cjs > chat-fixture.cjs
+          git show f2962b7af86e8b7adc6f9c81b1f87e7ae171e09b:prototypes/home-capability-918/build-isolated.cjs > build-modules.cjs
+          git show d3aaee52d53feb69053e2c1d067ca5775d9b6499:prototypes/home-supervisor-920/committed-gate-920.cjs > committed-gate.cjs
+          node build-modules.cjs ../../live-ranking-updates/v1.4.6.json chat-fixture.cjs modules
+          node build-runtime-921.cjs ../../live-ranking-updates/v1.4.6.json modules/board-candidate.cjs modules/chat-candidate.cjs committed-gate.cjs core
+          node -e "const fs=require('node:fs');fs.writeFileSync('base.zip',Buffer.from(fs.readFileSync('../../live-ranking-updates/validation/v0.4.7.zip.b64','utf8'),'base64'));"
+          python -m zipfile -e base.zip fixture
+          mkdir -p fixture/live-ranking-server-v0.4.7/.updates/v1.4.6
+          cp core/* fixture/live-ranking-server-v0.4.7/.updates/v1.4.6/
+          node -e "const u=require('./fixture/live-ranking-server-v0.4.7/updater.cjs');u.testFiles(require('node:path').resolve('fixture/live-ranking-server-v0.4.7/.updates/v1.4.6'));"
+          node test-offline-921.cjs fixture/live-ranking-server-v0.4.7
