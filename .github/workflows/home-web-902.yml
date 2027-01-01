@@ -6,6 +6,8 @@ on:
       - 'rankings/**'
       - 'tools/home-web-902.mjs'
       - 'tests/home-web-902.mjs'
+      - 'tests/home-web-bridge-902.mjs'
+      - 'tools/build-home-web-bridge-902.cjs'
       - '.github/workflows/home-web-902.yml'
 permissions:
   contents: read
@@ -22,6 +24,14 @@ jobs:
       - run: node tests/home-web-902.mjs
         env:
           HOME_WEB_BROWSER: '1'
+      - run: node tests/home-web-bridge-902.mjs
+        env:
+          HOME_WEB_BROWSER: '1'
+      - run: node tools/build-home-web-bridge-902.cjs v1.4.4-home-web-candidate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-v1.4.4-bridge-review-only
+          path: v1.4.4-home-web-candidate.json
   windows:
     runs-on: windows-2022
     steps:
@@ -31,3 +41,4 @@ jobs:
           node-version: '24'
       - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0
       - run: node tests/home-web-902.mjs
+      - run: node tests/home-web-bridge-902.mjs
