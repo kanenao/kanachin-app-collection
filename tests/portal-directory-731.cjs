@@ -10,6 +10,7 @@ module.exports=async browser=>{
   await page.routeWebSocket('**/*',ws=>ws.close());
   await page.route('**/*',async r=>{const u=new URL(r.request().url());
    if(u.hostname==='fixture.test'&&u.pathname==='/')return r.fulfill({contentType:'text/html',body:legacyNotice622(original.replaceAll('__SITE_REVISION__','fixture-revision'),{mode:'top',now,url:u})});
+   if(u.hostname==='fixture.test'&&u.pathname==='/assets/ranking-failover-907.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync('assets/ranking-failover-907.js','utf8')});
    if(u.pathname==='/api/home-ranking-status'){healthCalls++;return r.fulfill({json:{status:'online',rankingReady:true,checkedAt:now,publicHealth680:{state:'healthy',updatedAt:now,nico:{state:mode,fetchedAt:now},kick:{state:'healthy',fetchedAt:now}}}});}
    if(u.pathname==='/api/ranking-notices')return r.fulfill({json:{status:'ok',notices:[]}});
    if(u.hostname==='api.github.com'&&u.pathname.endsWith('/releases')){releaseCalls++;return r.fulfill({json:[{tag_name:'v1.2.3',published_at:'2026-12-01T01:00:00Z',prerelease:false,draft:false,body:'Fixture version',assets:[{id:1,name:'app.zip',download_count:4}]}]});}

@@ -11,6 +11,7 @@ const iso=t=>new Date(t).toISOString();
  const b=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']}: {})});try{for(const width of [1480,390,320]){
  const p=await b.newPage({viewport:{width,height:900}});let calls=0,mode='healthy';await p.clock.install({time:new Date(now)});
  await p.route('**/*',async r=>{const u=new URL(r.request().url());if(u.hostname!=='fixture.test')return r.abort();if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:html});
+ if(u.pathname==='/assets/ranking-failover-907.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync('assets/ranking-failover-907.js','utf8')});
  if(u.pathname==='/api/home-ranking-status'){calls++;const at=await p.evaluate(()=>Date.now());const latest={...good,updatedAt:iso(at-2000),niconicoFetchedAt:iso(at-3000),kickFetchedAt:iso(at-4000)},data=mode==='healthy'?latest:mode==='degraded'?{...latest,status:'partial',niconicoStale:true,kick:50}:mode==='maintenance'?{...latest,status:'maintenance'}:mode==='pending'?{...latest,status:'pending'}:null;if(mode==='fail')return r.fulfill({status:503,json:{status:'error'}});return r.fulfill({json:{status:mode==='maintenance'?'offline':'online',checkedAt:at,rankingReady:mode==='healthy',publicHealth680:project(data,at)}});}
  return r.fulfill({json:{status:'unavailable'}});});
  await p.goto('https://fixture.test/');const card=p.locator('#portalHealth680'),row=key=>card.locator('[data-platform="'+key+'"]');

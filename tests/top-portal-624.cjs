@@ -9,6 +9,7 @@ async function setup(browser,width,at,offline=false){
  await page.route('**/*',route=>{
   const u=new URL(route.request().url());calls.push(u.pathname);
   if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html',body:html.replaceAll('__SITE_REVISION__','test-rev')});
+  if(u.origin===origin&&u.pathname==='/assets/ranking-failover-907.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync('assets/ranking-failover-907.js','utf8')});
   if(u.origin===origin&&u.pathname.startsWith('/rankings/'))return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Destination</title><h1>'+u.pathname+'</h1>'});
   if(u.hostname==='api.github.com')return route.fulfill({json:release});
   if(u.pathname==='/api/home-ranking-status')return route.fulfill({json:{status:offline?'offline':'online',rankingReady:!offline,checkedAt:Date.parse(at)}});
