@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('rankings/nico-gift-encyclopedia.html','utf8');
 const v23=readFileSync('rankings/v23.html','utf8');
+assert.ok(html.includes('</main>\n<footer id="rankingCopyright915" class="rankingCopyright915">© 2026-2027 <strong>KANACHINLIVE AI RANKING</strong>. All rights reserved.</footer>')); // footer remains visible outside the mode-switched main
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];new Function(script);
 const asset=script.match(/function asset\(r\)\{.*?\}\n/)[0];
 const core=script.split('// BEGIN SUMMON RANKING VERIFIED')[1].split('// END SUMMON RANKING VERIFIED')[0];
@@ -49,6 +50,7 @@ if(process.env.RUN_BROWSER==='1'){
    await page.goto('https://test.invalid/rankings/nico-gift-encyclopedia?summon-ranking=1');
    await page.locator('#summonCatalogStatus909').filter({hasText:'全保存ページ確認済み'}).waitFor();
    assert.equal(await page.locator('#summonRanking903 .card').count(),3);
+   assert.ok(await page.locator('#rankingCopyright915').isVisible());assert.equal(await page.locator('#rankingCopyright915').innerText(),'© 2026-2027 KANACHINLIVE AI RANKING. All rights reserved.');
    const panels=await page.locator('.summonPanel910').evaluateAll(es=>es.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y})));if(width>850){assert.equal(panels[0].y,panels[1].y);assert.ok(panels[1].x>panels[0].x);}else assert.ok(panels[1].y<panels[0].y);
    await page.locator('.summonPopular910 .card').first().evaluate(e=>e.dataset.identity='retained');
    assert.equal(await page.locator('#summonPersonSort909').inputValue(),'count');
