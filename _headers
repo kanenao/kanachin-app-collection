@@ -1,0 +1,23 @@
+/
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+  X-Site-Revision: __SITE_REVISION__
+/index.html
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+  X-Site-Revision: __SITE_REVISION__
+/ranking-failover
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+/ranking-failover.html
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+/ranking-failover-sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+  X-Content-Type-Options: nosniff
+/assets/ranking-failover-907.js
+  Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
