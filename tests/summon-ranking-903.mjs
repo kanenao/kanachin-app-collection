@@ -68,6 +68,15 @@ if(process.env.RUN_BROWSER==='1'){
    assert.match(await page.locator('.summonPeople903 li').first().innerText(),/150,000pt/);
    assert.equal(calls.filter(x=>x.includes('gift-usage-detail')).length,3); // persisted cache means no duplicate details on reload
    await page.close();
+   const fastPage=await browser.newPage({viewport:{width,height:900}}),fastCalls=[];
+   const month=new Date(Date.now()+9*3600000).toISOString().slice(0,7),year=month.slice(0,4);
+   await fastPage.route('https://test.invalid/**',r=>{const u=new URL(r.request().url());if(u.pathname==='/rankings/nico-gift-encyclopedia')return r.fulfill({contentType:'text/html',body:html});fastCalls.push(u.pathname+u.search);if(u.pathname!=='/api/gift-usage'||u.searchParams.get('summon')!=='1')return r.abort();const period=u.searchParams.get('period'),gift=period===month?b:a;return r.fulfill({json:{status:'ok',summonSchema:1,platform:'nico',period,checkedAt:Date.now(),gifts:[gift],recipients:[{...recipient('u1','One',gift.count,gift.points),kinds:1,received:[gift]}],creatorCount:1,availablePeriods:[year,month],unknownOwnerReceipts:0,truncated:false,partial:true,firstAt:Date.now(),lastAt:Date.now()}});});
+   await fastPage.route('https://ir.cdn.nimg.jp/**',r=>r.fulfill({contentType:'image/png',body:img}));await fastPage.route('https://img.nicoprofile.nimg.jp/**',r=>r.fulfill({contentType:'image/png',body:img}));
+   await fastPage.goto('https://test.invalid/rankings/nico-gift-encyclopedia?summon-ranking=1');await fastPage.getByText('受取配信者 1人',{exact:false}).waitFor();assert.equal(fastCalls.length,1);
+   const dropdown=fastPage.locator('#summonPeriod911');await dropdown.selectOption(year);await fastPage.locator('#summonCatalogStatus909').filter({hasText:year}).waitFor();assert.equal(fastCalls.length,2);
+   await dropdown.selectOption(month);await fastPage.locator('.summonPeople903 li').filter({hasText:'50,000pt'}).waitFor();assert.equal(fastCalls.length,3);
+   await dropdown.selectOption('all');await fastPage.locator('.summonPeople903 li').filter({hasText:'100,000pt'}).waitFor();assert.equal(fastCalls.length,3);
+   assert.ok(fastCalls.every(x=>!x.includes('gift-usage-detail')));assert.ok(await fastPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await fastPage.close();
   }
  }finally{await browser.close();}
 }

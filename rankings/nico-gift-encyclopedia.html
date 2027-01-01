@@ -145,7 +145,9 @@ function startSummonRanking903(){
  const note=node('p','公式画像ファイルと実受信名の一致を確認済みの10種・保存取得分のみ。ギフト額面は1pt＝1円で換算した目安、推定収益は従来サイト基準の仮40%試算です。実支払額・公式還元率・確定収益ではありません。同名ギフトは保存APIの名称単位で合算される場合があります。','notice');
  const bar=node('div',null,'tools'),refresh=node('button','取得・更新（上位200種）','btn primary'),scan=node('button','全保存ページを確認','btn'),people=node('button','受取配信者を再集計','btn'),back=node('a','ギフト図鑑へ','btn');back.href='/rankings/nico-gift-encyclopedia';
  for(const b of [refresh,scan,people])b.type='button';bar.append(refresh,scan,people,back);
- const status=node('p','保存データを確認しています…','status');status.id='summonCatalogStatus909';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const period=node('select');period.id='summonPeriod911';period.setAttribute('aria-label','集計期間');bar.prepend(period);const nowMonth=new Date(Date.now()+9*3600000).toISOString().slice(0,7),previousMonth=new Date(Date.UTC(Number(nowMonth.slice(0,4)),Number(nowMonth.slice(5))-2,1)).toISOString().slice(0,7);
+ function periodOptions(values=[]){const old=period.value||'all',periods=[...new Set([nowMonth.slice(0,4),String(Number(nowMonth.slice(0,4))-1),nowMonth,previousMonth,...values].filter(v=>/^20\d{2}(?:-(?:0[1-9]|1[0-2]))?$/.test(v)&&v<=nowMonth))];period.replaceChildren(new Option('全保存期間','all'),...periods.filter(v=>v.length===4).sort().reverse().map(v=>new Option(v+'年 年間',v)),...periods.filter(v=>v.length===7).sort().reverse().map(v=>new Option(v.replace('-','年')+'月 月間',v)));period.value=old;}
+ periodOptions();const status=node('p','保存データを確認しています…','status');status.id='summonCatalogStatus909';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  function controls(title,id){const block=node('div',null,'summonHead909'),h=node('h2',title),s=node('select');s.id=id;for(const [v,t] of [['count','受信回数順'],['points','累計pt順（金額順）']])s.append(new Option(t,v));s.setAttribute('aria-label',title+'の並び順');block.append(h,s);return {block,s};}
  const personHead=controls('受取配信者ランキング','summonPersonSort909'),typeHead=controls('人気召喚獣ランキング','summonTypeSort909');
  const personStatus=node('p','種類別の取得後、自動で集計します。','status');personStatus.id='summonRecipientStatus909';personStatus.setAttribute('role','status');
@@ -156,7 +158,7 @@ function startSummonRanking903(){
  function creatorIcon(r){const box=node('span',Array.from(r.name||'？')[0],'summonAvatar910'),url=summonAvatarUrl910(r.id);if(url){const im=node('img');im.alt='';im.width=im.height=40;im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();im.src=url;box.textContent='';box.append(im);im.addEventListener('error',()=>{box.textContent=Array.from(r.name||'？')[0];},{once:true});}return box;}
  function receivedIcons(r){const box=node('div',null,'summonReceived910');box.setAttribute('aria-label','受け取った召喚獣');for(const g of [...r.received].sort((a,b)=>b.count-a.count||b.points-a.points)){const chip=node('span',null,'summonChip910'),url=asset(g);if(url){const im=node('img');im.alt='';im.width=im.height=28;im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();im.src=url;chip.append(im);}chip.append(node('span',g.name+' ×'+fmt(g.count)));chip.title=g.name+' '+fmt(g.points)+'pt';box.append(chip);}return box;}
  function changePage(n){personPage=n;paint();left.scrollIntoView({block:'start'});}prev.onclick=()=>changePage(Math.max(1,personPage-1));next.onclick=()=>changePage(personPage+1);
- let gifts=[],recipients=[],busy=false,coverage='',recipientCoverage='',stop=false,cache={entries:{},autoAt:0};
+ let gifts=[],recipients=[],busy=false,coverage='',recipientCoverage='',stop=false,cache={entries:{},autoAt:0};let fastMode=false,fastGen=0,fastTimer=null;const periodCache=new Map();
  try{const raw=localStorage.getItem(SUMMON_CACHE909);if(raw&&raw.length<=1500000){const d=JSON.parse(raw);if(d&&typeof d.entries==='object'&&!Array.isArray(d.entries))cache={entries:d.entries||{},autoAt:Number.isSafeInteger(d.autoAt)?d.autoAt:0};}}catch{}
  function saveCache(){try{localStorage.setItem(SUMMON_CACHE909,JSON.stringify(cache));}catch{}}
  let nextRequestAt=0;
@@ -173,14 +175,14 @@ function startSummonRanking903(){
   const offset=(personPage-1)*pageSize,visible=rankedPeople.slice(offset,offset+pageSize),ps=JSON.stringify([personPage,visible]);
   if(ps!==personSig){personSig=ps;list.replaceChildren(...visible.map(r=>{const li=node('li'),a=node('a',r.name||r.id);a.href='/rankings/creator?platform=nico&id='+r.id;const rank=node('b',r.rank+'位'),who=node('div',null,'summonWho909'),label=node('div');label.append(a,node('small',r.kinds+' 種を受信'));who.append(creatorIcon(r),label);li.append(rank,who,node('strong',fmt(r.count)+'回','summonCount909'),receivedIcons(r),amounts(r));return li;}));}
   range.textContent=rankedPeople.length?fmt(offset+1)+'–'+fmt(offset+visible.length)+' / '+fmt(rankedPeople.length)+'人':'0人';prev.disabled=personPage<=1;next.disabled=personPage>=pages;pager.hidden=pages<=1;
-  status.textContent=coverage||'保存データ未取得';personStatus.textContent=recipientCoverage||'種類別の取得後、自動で集計します。';refresh.disabled=scan.disabled=busy;people.disabled=busy||!gifts.length;
+  status.textContent=coverage||'保存データ未取得';personStatus.textContent=recipientCoverage||'種類別の取得後、自動で集計します。';refresh.disabled=scan.disabled=busy;people.disabled=busy||!gifts.length;period.disabled=busy;scan.hidden=fastMode;people.hidden=fastMode;
  }
- async function loadCatalog(full){
+ async function loadCatalog(full,initial=null){
   if(busy)return;busy=true;stop=false;coverage='保存データを取得中…';recipientCoverage='種類別の取得後、自動で集計します。';paint();
   const found=new Map(),conflicts=new Set(),names=new Set();let complete=false,allTypes=null,failed=false;
   try{for(let p=1;p<=(full?100:1);p++){
    if(stop||document.hidden){failed=true;break;}
-   if(p>1)await paced();const d=sanitize(await request('/api/gift-usage',{platform:'nico',sort:'points',page:String(p)}),p);
+   if(p>1)await paced();const d=sanitize(p===1&&initial?initial:await request('/api/gift-usage',{platform:'nico',sort:'points',page:String(p)}),p);
    if(d.status!=='ok'||!Number.isSafeInteger(d.types)||d.types<0||(allTypes!==null&&allTypes!==d.types)){failed=true;break;}allTypes=d.types;
    for(const r of d.rows){if(names.has(r.name)){failed=true;conflicts.add(r.name);}names.add(r.name);if(!verifiedSummon903(r))continue;if(!found.has(r.name))found.set(r.name,r);}
    if(!d.nextPage){complete=names.size===allTypes&&!failed;break;}if(d.nextPage!==p+1){failed=true;break;}
@@ -224,7 +226,17 @@ function startSummonRanking903(){
   }}
   try{await Promise.all([worker(),worker()]);}finally{busy=false;apply(true);}
  }
- refresh.onclick=()=>void loadCatalog(false);scan.onclick=()=>void loadCatalog(true);people.onclick=()=>void loadPeople(false);personHead.s.onchange=()=>{personPage=1;paint();};typeHead.s.onchange=paint;document.addEventListener('visibilitychange',()=>{if(document.hidden)stop=true;});paint();void loadCatalog(false);
+ function validFast(d,key){return d?.summonSchema===1&&d.platform==='nico'&&d.period===key&&d.status==='ok'&&Number.isSafeInteger(d.checkedAt)&&d.checkedAt<=Date.now()+30000&&Array.isArray(d.gifts)&&d.gifts.length<=10&&d.gifts.every(verifiedSummon903)&&Array.isArray(d.recipients)&&d.recipients.length<=1000&&Number.isSafeInteger(d.creatorCount)&&d.creatorCount>=d.recipients.length&&d.recipients.every(r=>/^[uc][1-9]\d{0,14}$/.test(r.id||'')&&typeof r.name==='string'&&r.name.length<=100&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isSafeInteger(r.points)&&r.points>=0&&Array.isArray(r.received)&&r.received.length<=10&&r.received.every(verifiedSummon903)&&r.received.reduce((n,g)=>n+g.count,0)===r.count&&r.received.reduce((n,g)=>n+g.points,0)===r.points);}
+ function showFast(d){fastMode=true;gifts=d.gifts;recipients=d.recipients;recipientVersion++;personPage=1;periodOptions(d.availablePeriods||[]);coverage='保存済み実受信ログ（日本時間） ｜ '+(d.period==='all'?'全期間':d.period)+(d.stale?' ｜ 前回取得値':'')+' ｜ 最終集計 '+date(d.checkedAt)+(d.firstAt?' ｜ 保存範囲 '+date(d.firstAt)+' ～ '+date(d.lastAt):' ｜ 保存記録なし（未取得の可能性）');recipientCoverage='受取配信者 '+fmt(d.creatorCount)+'人'+(d.truncated?' ｜ 表示上限あり':'')+' ｜ 受取人未取得 '+fmt(d.unknownOwnerReceipts)+'件 ｜ 保存取得分の参考順位';paint();}
+ async function loadPeriod(force=false,retry=false){if(busy)return;const key=period.value||'all',token=++fastGen;clearTimeout(fastTimer);const saved=periodCache.get(key);if(saved&&Date.now()-saved.savedAt<90000&&!force){showFast(saved.data);return;}if(saved)showFast(saved.data);else{gifts=[];recipients=[];recipientVersion++;personPage=1;coverage='保存済みの集計を取得中…';recipientCoverage='受取配信者を取得中…';}busy=true;paint();
+  try{const d=await request('/api/gift-usage',{platform:'nico',summon:'1',period:key});if(token!==fastGen)return;
+   if(validFast(d,key)){periodCache.set(key,{data:d,savedAt:Date.now()});showFast(d);return;}
+   if(d?.summonSchema===1&&d.status==='waiting'){fastMode=true;coverage='サーバーで集計中…';recipientCoverage='取得待ち';if(!retry)fastTimer=setTimeout(()=>{if(!document.hidden&&period.value===key)void loadPeriod(true,true);},12000);return;}
+   if(!d?.summonSchema&&key==='all'&&d?.platform==='nico'&&Array.isArray(d.rows)){fastMode=false;busy=false;fastGen++;void loadCatalog(false,d);return;}
+   if(saved){showFast(saved.data);coverage+=' ｜ 通信失敗・前回値';}else{coverage=key==='all'?'保存データ未取得':'この期間の集計は自宅サーバー更新後に利用できます。';recipientCoverage='未取得';}
+  }catch{if(saved){showFast(saved.data);coverage+=' ｜ 通信失敗・前回値';}else{coverage='保存データ取得失敗';recipientCoverage='未取得';}}finally{if(token===fastGen){busy=false;paint();}}
+ }
+ refresh.onclick=()=>void loadPeriod(true);scan.onclick=()=>void loadCatalog(true);people.onclick=()=>void loadPeople(false);period.onchange=()=>void loadPeriod();personHead.s.onchange=()=>{personPage=1;paint();};typeHead.s.onchange=paint;document.addEventListener('visibilitychange',()=>{if(document.hidden)stop=true;});paint();void loadPeriod();
 }
 if(isSummonRanking903)startSummonRanking903();else{document.addEventListener('visibilitychange',()=>{if(!document.hidden)void loadAuthors413();});void go(1);}
 </script></body></html>
