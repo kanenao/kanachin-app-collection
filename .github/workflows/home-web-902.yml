@@ -1,0 +1,59 @@
+name: PC home V23 shared frontend
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'rankings/**'
+      - 'tools/home-web-902.mjs'
+      - 'tests/home-web-902.mjs'
+      - 'tests/home-web-bridge-902.mjs'
+      - 'tools/build-home-web-bridge-902.cjs'
+      - 'tools/preflight-902.*'
+      - 'live-ranking-updates/v1.4.4.json'
+      - '.github/workflows/home-web-902.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0 playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/home-web-902.mjs
+        env:
+          HOME_WEB_BROWSER: '1'
+      - run: node tests/home-web-bridge-902.mjs
+        env:
+          HOME_WEB_BROWSER: '1'
+      - run: node tools/build-home-web-bridge-902.cjs v1.4.4-home-web-candidate.json
+      - run: node -e "const fs=require('node:fs'); if(!fs.readFileSync('live-ranking-updates/v1.4.4.json').equals(fs.readFileSync('v1.4.4-home-web-candidate.json')))throw Error('immutable bundle mismatch');"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-v1.4.4-bridge-review-only
+          path: v1.4.4-home-web-candidate.json
+  windows:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24', '26.15.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0
+      - run: node tests/home-web-902.mjs
+      - run: node tests/home-web-bridge-902.mjs
+      - name: Validate read-only diagnostic script on Windows
+        shell: powershell
+        run: |
+          $tokens = $null; $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path tools/preflight-902.ps1), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -ne 0) { throw "diagnostic syntax failure" }
+          & ./tools/preflight-902.ps1
+          if (!$?) { throw "diagnostic execution failed" }
