@@ -139,10 +139,10 @@ function startSummonRanking903(){
  const note=node('p','公式画像ファイルと実受信名の一致を確認済みの10種・保存取得分のみ。ギフト額面は1pt＝1円で換算した目安、推定収益は従来サイト基準の仮40%試算です。実支払額・公式還元率・確定収益ではありません。同名ギフトは保存APIの名称単位で合算される場合があります。','notice');
  const bar=node('div',null,'tools'),refresh=node('button','取得・更新（上位200種）','btn primary'),scan=node('button','全保存ページを確認','btn'),people=node('button','受取配信者を再集計','btn'),back=node('a','ギフト図鑑へ','btn');back.href='/rankings/nico-gift-encyclopedia';
  for(const b of [refresh,scan,people])b.type='button';bar.append(refresh,scan,people,back);
- const status=node('p','保存データを確認しています…','status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const status=node('p','保存データを確認しています…','status');status.id='summonCatalogStatus909';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  function controls(title,id){const block=node('div',null,'summonHead909'),h=node('h2',title),s=node('select');s.id=id;for(const [v,t] of [['count','受信回数順'],['points','累計pt順（金額順）']])s.append(new Option(t,v));s.setAttribute('aria-label',title+'の並び順');block.append(h,s);return {block,s};}
  const personHead=controls('受取配信者ランキング','summonPersonSort909'),typeHead=controls('人気召喚獣ランキング','summonTypeSort909');
- const personStatus=node('p','種類別の取得後、自動で集計します。','status');personStatus.setAttribute('role','status');
+ const personStatus=node('p','種類別の取得後、自動で集計します。','status');personStatus.id='summonRecipientStatus909';personStatus.setAttribute('role','status');
  const list=node('ol',null,'summonPeople903'),types=node('ul',null,'grid');wrap.append(note,bar,status,personHead.block,personStatus,list,typeHead.block,types);main.append(wrap);
  let gifts=[],recipients=[],busy=false,coverage='',recipientCoverage='',stop=false,cache={entries:{},autoAt:0};
  try{const raw=localStorage.getItem(SUMMON_CACHE909);if(raw&&raw.length<=1500000){const d=JSON.parse(raw);if(d&&typeof d.entries==='object'&&!Array.isArray(d.entries))cache={entries:d.entries||{},autoAt:Number.isSafeInteger(d.autoAt)?d.autoAt:0};}}catch{}
