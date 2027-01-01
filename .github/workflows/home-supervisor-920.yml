@@ -1,0 +1,25 @@
+name: Current engine committed-child lease isolated 920
+on:
+  pull_request:
+    paths:
+      - 'prototypes/home-supervisor-920/**'
+      - '.github/workflows/home-supervisor-920.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+        node: ['24','26.15.0']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --check prototypes/home-supervisor-920/build-supervisor-920.cjs
+      - run: node --check prototypes/home-supervisor-920/test-supervisor-920.cjs
+      - run: node prototypes/home-supervisor-920/gate-unit-920.cjs
