@@ -52,7 +52,7 @@ async function setup(browser,width,at,offline=false){
  assert.deepEqual(errors,[]);
  await page.close();console.log(width+' portal and app/release/search PASS');
  }
- for(const [at,season,award,walking] of [['2026-12-26T23:59:59+09:00',false,false,false],['2026-12-27T00:00:00+09:00',true,true,true],['2026-12-31T23:59:59+09:00',true,true,true],['2027-01-01T00:00:00+09:00',true,false,true],['2027-01-01T23:59:59+09:00',true,false,true],['2027-01-02T00:00:00+09:00',false,false,false]]){
+ for(const [at,season,award,walking] of [['2026-12-26T23:59:59+09:00',false,false,false],['2026-12-27T00:00:00+09:00',true,true,true],['2026-12-31T23:59:59+09:00',true,true,true],['2027-01-01T00:00:00+09:00',true,false,true],['2027-01-01T13:41:27+09:00',true,false,true],['2027-01-01T13:41:28+09:00',false,false,false],['2027-01-01T23:59:59+09:00',false,false,false],['2027-01-02T00:00:00+09:00',false,false,false]]){
  const {page,errors}=await setup(browser,390,at,true);
  assert.equal(await page.locator('#portal-season624').isVisible(),season);
  assert.equal(await page.locator('.portal-season624:not(.walk624)').isVisible(),award);

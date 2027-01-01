@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {chromium} from 'playwright';import {build} from 'esbuild';
 const bundle=await build({entryPoints:['rankings/watch-home-731.mjs'],bundle:true,keepNames:true,format:'esm',platform:'browser',write:false}),mod=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')),html=mod.watchHomeHtml731();
-const before=Date.parse('2026-12-30T00:00:00+09:00'),start=Date.parse('2026-12-31T12:00:00+09:00'),end=Date.parse('2027-01-02T00:00:00+09:00');
+const before=Date.parse('2026-12-30T00:00:00+09:00'),start=Date.parse('2026-12-31T12:00:00+09:00'),end=Date.parse('2027-01-01T13:41:28+09:00');
 for(const [at,expected] of [[before-1,'hidden'],[before,'planned'],[start-1,'planned'],[start,'window'],[end-1,'window'],[end,'hidden'],[NaN,'hidden']])assert.equal(mod.watchWalkingPhase746(at),expected);
 assert.ok(html.length<42000,html.length);new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.doesNotMatch(html,/\b__name\(/);
 const browser=await chromium.launch({headless:true});try { for(const width of [1480,390,320]){
