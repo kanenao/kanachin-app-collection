@@ -1,5 +1,5 @@
 /* Public GET navigation and two read-only API observations. No auth, admin, writes or data caching. */
-const VERSION='kanachin-ranking-failover-907-v1',SHELL='/ranking-failover',ORIGIN=self.location.origin;
+const VERSION='kanachin-ranking-failover-907-v2',SHELL='/ranking-failover',ORIGIN=self.location.origin;
 const ROUTES=new Set(['/','/index.html','/rankings/next','/rankings/next/','/rankings/next/niconico','/rankings/next/niconico/','/rankings/next/kick','/rankings/next/kick/','/rankings/next/combined','/rankings/next/combined/']);
 const forced=new Map(),READ=new Set(['/api/home-ranking-data','/api/ranking-notices']);
 const safe=u=>u.origin===ORIGIN&&ROUTES.has(u.pathname)&&!u.searchParams.has('watch')&&!u.searchParams.has('watchOnly')&&u.search.length<512;
