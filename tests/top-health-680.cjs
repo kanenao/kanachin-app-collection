@@ -16,7 +16,10 @@ const iso=t=>new Date(t).toISOString();
  await p.goto('https://fixture.test/');const card=p.locator('#portalHealth680'),row=key=>card.locator('[data-platform="'+key+'"]');
  await p.waitForFunction(()=>document.querySelector('#portalHealth680 [data-platform=home]').dataset.state==='healthy');assert.equal(calls,1);assert.equal(await row('nico').getAttribute('data-state'),'healthy');assert.equal(await row('kick').getAttribute('data-state'),'healthy');assert.match(await card.locator('#portalHealthChecked680').innerText(),/JST/);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await card.locator('img').count(),0);
  for(const [next,home,nico,kick] of [['degraded','degraded','stale','healthy'],['pending','pending','pending','pending'],['maintenance','maintenance','unknown','unknown'],['fail','unknown','unknown','unknown'],['healthy','healthy','healthy','healthy']]){
-  mode=next;const prior=calls;await p.clock.fastForward(31000);await p.waitForFunction(([h,n,k])=>['home','nico','kick'].map(x=>document.querySelector('#portalHealth680 [data-platform="'+x+'"]').dataset.state).join(',')===[h,n,k].join(','),[home,nico,kick]);assert.equal(calls,prior+1);if(next==='fail')assert.match(await card.locator('#portalHealthChecked680').innerText(),/未取得/);
+  mode=next;const prior=calls;const recovering=next==='healthy';
+  if(recovering){await p.clock.fastForward(31000);assert.equal(calls,prior,'no early retry after outage');await p.clock.fastForward(31000);}else await p.clock.fastForward(31000);
+  await p.waitForFunction(([h,n,k])=>['home','nico','kick'].map(x=>document.querySelector('#portalHealth680 [data-platform="'+x+'"]').dataset.state).join(',')===[h,n,k].join(','),[home,nico,kick]);assert.equal(calls,prior+1);
+  if(next==='fail'){assert.match(await card.locator('#portalHealthChecked680').innerText(),/前回確認.*現在未確認/);assert.match(await row('home').innerText(),/接続未確認/);}
  }
  console.log(width+' top status: one shared 30s poll, partial/stale/pending/maintenance/unknown, recovery, JST, no overflow PASS');await p.close();
  }}finally{await b.close()}
