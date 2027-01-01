@@ -21,6 +21,14 @@ assert.equal(mergeSummonCreators903([{...groups[0],rows:[...groups[0].rows,...gr
 assert.equal(mergeSummonCreators903([{...groups[0],complete:false}]).incomplete,true);
 assert.equal(mergeSummonCreators903([{...groups[0],rows:[recipient('u1','One',1,50000)]}]).incomplete,true);
 assert.match(v23,/id="summonRankNav903" href="\/rankings\/nico-gift-encyclopedia\?summon-ranking=1"/);assert.match(v23,/body\[data-platform=kick\] :is\(#giftEncyclopediaNav412,#giftEncyclopediaMain412,#summonRankNav903\)/);
+const helpers=script.slice(script.indexOf('const SUMMON_CACHE909='),script.indexOf('function startSummonRanking903(){'));
+const {summonAmount909,summonSignature909,usableSummonCache909}=new Function(asset+core+helpers+';return {summonAmount909,summonSignature909,usableSummonCache909}')();
+assert.deepEqual(summonAmount909(100000),{face:100000,income:40000});assert.equal(summonAmount909(-1),null);
+const saved={signature:summonSignature909(a),at:1000,creatorCount:1,rows:groups[0].rows};
+assert.equal(usableSummonCache909(a,saved,2000),true);
+assert.equal(usableSummonCache909(a,saved,1000+15*60*1000+1),false);
+assert.equal(usableSummonCache909({...a,count:3},saved,2000),false);
+assert.equal(usableSummonCache909(a,{...saved,rows:[...saved.rows,...saved.rows]},2000),false);
 if(process.env.RUN_BROWSER==='1'){
  const {chromium}=await import('playwright');const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}: {})});
  try{
@@ -34,15 +42,21 @@ if(process.env.RUN_BROWSER==='1'){
     return r.abort();
    });await page.route('https://ir.cdn.nimg.jp/**',r=>r.abort());
    await page.goto('https://test.invalid/rankings/nico-gift-encyclopedia?summon-ranking=1');
-   await page.getByText('全保存ページ確認済み',{exact:false}).waitFor();
+   await page.locator('#summonCatalogStatus909').filter({hasText:'全保存ページ確認済み'}).waitFor();
    assert.equal(await page.locator('#summonRanking903 .card').count(),2);
-   assert.equal(calls.filter(x=>x.includes('gift-usage-detail')).length,0);
-   await page.getByRole('button',{name:'受取配信者を集計'}).click();
+   assert.equal(await page.locator('#summonPersonSort909').inputValue(),'count');
+   assert.equal(await page.locator('#summonTypeSort909').inputValue(),'count');
    await page.getByText('選択済み種類の受取配信者集計',{exact:false}).waitFor();
    assert.equal(await page.locator('.summonPeople903 li').count(),1);
    assert.match(await page.locator('.summonPeople903 li').innerText(),/150,000pt/);
+   assert.match(await page.locator('.summonPeople903 li').innerText(),/額面目安 150,000円/);
+   assert.match(await page.locator('.summonPeople903 li').innerText(),/推定収益（仮40%） 60,000円/);
+   await page.locator('#summonTypeSort909').selectOption('points');assert.equal(await page.locator('#summonPersonSort909').inputValue(),'count');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    assert.equal(calls.filter(x=>x.includes('gift-usage-detail')).length,2);
+   await page.reload();await page.getByText('選択済み種類の受取配信者集計',{exact:false}).waitFor();
+   assert.match(await page.locator('.summonPeople903 li').innerText(),/150,000pt/);
+   assert.equal(calls.filter(x=>x.includes('gift-usage-detail')).length,2); // persisted cache means no duplicate details on reload
    await page.close();
   }
  }finally{await browser.close();}
