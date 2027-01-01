@@ -22,8 +22,9 @@ assert.equal(mergeSummonCreators903([{...groups[0],complete:false}]).incomplete,
 assert.equal(mergeSummonCreators903([{...groups[0],rows:[recipient('u1','One',1,50000)]}]).incomplete,true);
 assert.match(v23,/id="summonRankNav903" href="\/rankings\/nico-gift-encyclopedia\?summon-ranking=1"/);assert.match(v23,/body\[data-platform=kick\] :is\(#giftEncyclopediaNav412,#giftEncyclopediaMain412,#summonRankNav903\)/);
 const helpers=script.slice(script.indexOf('const SUMMON_CACHE909='),script.indexOf('function startSummonRanking903(){'));
-const {summonAmount909,summonSignature909,usableSummonCache909,summonAvatarUrl910,summonProfileUrl913}=new Function(asset+core+helpers+';return {summonAmount909,summonSignature909,usableSummonCache909,summonAvatarUrl910,summonProfileUrl913}')();
+const {summonAmount909,summonSignature909,usableSummonCache909,summonAvatarUrl910,summonProfileUrl913,summonAutoDelay914}=new Function(asset+core+helpers+';return {summonAmount909,summonSignature909,usableSummonCache909,summonAvatarUrl910,summonProfileUrl913,summonAutoDelay914}')();
 assert.equal(summonAvatarUrl910('u12345'),'https://img.nicoprofile.nimg.jp/usericon/1/12345.jpg');assert.equal(summonAvatarUrl910('c42'),'https://secure-dcdn.cdn.nimg.jp/comch/channel-icon/64x64/ch42.jpg');assert.equal(summonAvatarUrl910('u1/evil'),'');
+assert.equal(summonAutoDelay914(100000,90000,0),50000);assert.equal(summonAutoDelay914(170000,90000,5000),0);assert.equal(summonAutoDelay914(100000,100000,9000),65000);
 assert.equal(summonProfileUrl913('u12345'),'https://www.nicovideo.jp/user/12345');assert.equal(summonProfileUrl913('c42'),'https://ch.nicovideo.jp/ch42');for(const invalid of ['u1/evil','c0','https://evil.test/','u123?x'])assert.equal(summonProfileUrl913(invalid),'');
 assert.deepEqual(summonAmount909(100000),{face:100000,income:40000});assert.equal(summonAmount909(-1),null);
 const saved={signature:summonSignature909(a),at:1000,creatorCount:1,rows:groups[0].rows};
@@ -70,7 +71,7 @@ if(process.env.RUN_BROWSER==='1'){
    assert.match(await page.locator('.summonPeople903 li').first().innerText(),/150,000pt/);
    assert.equal(calls.filter(x=>x.includes('gift-usage-detail')).length,3); // persisted cache means no duplicate details on reload
    await page.close();
-   const fastPage=await browser.newPage({viewport:{width,height:900}}),fastCalls=[];
+   const fastPage=await browser.newPage({viewport:{width,height:900}}),fastCalls=[];await fastPage.clock.install();
    const month=new Date(Date.now()+9*3600000).toISOString().slice(0,7),year=month.slice(0,4);
    await fastPage.route('https://test.invalid/**',r=>{const u=new URL(r.request().url());if(u.pathname==='/rankings/nico-gift-encyclopedia')return r.fulfill({contentType:'text/html',body:html});fastCalls.push(u.pathname+u.search);if(u.pathname!=='/api/gift-usage'||u.searchParams.get('summon')!=='1')return r.abort();const period=u.searchParams.get('period'),gift=period===month?b:a;return r.fulfill({json:{status:'ok',summonSchema:1,platform:'nico',period,checkedAt:Date.now(),gifts:[gift],recipients:[{...recipient(period===month?'c42':'u1','One',gift.count,gift.points),kinds:1,received:[gift]}],creatorCount:1,availablePeriods:[year,month],unknownOwnerReceipts:0,truncated:false,partial:true,firstAt:Date.now(),lastAt:Date.now()}});});
    await fastPage.route('https://ir.cdn.nimg.jp/**',r=>r.fulfill({contentType:'image/png',body:img}));await fastPage.route('https://img.nicoprofile.nimg.jp/**',r=>r.fulfill({contentType:'image/png',body:img}));
@@ -78,7 +79,9 @@ if(process.env.RUN_BROWSER==='1'){
    const dropdown=fastPage.locator('#summonPeriod911');await dropdown.selectOption(year);await fastPage.locator('#summonCatalogStatus909').filter({hasText:year}).waitFor();assert.equal(fastCalls.length,2);
    await dropdown.selectOption(month);await fastPage.locator('.summonPeople903 li').filter({hasText:'50,000pt'}).waitFor();assert.equal(await fastPage.locator('.summonOfficialLink913').getAttribute('href'),'https://ch.nicovideo.jp/ch42');assert.equal(await fastPage.locator('.summonOfficialAvatar913').getAttribute('href'),'https://ch.nicovideo.jp/ch42');assert.equal(fastCalls.length,3);
    await dropdown.selectOption('all');await fastPage.locator('.summonPeople903 li').filter({hasText:'100,000pt'}).waitFor();assert.equal(fastCalls.length,3);
-   assert.ok(fastCalls.every(x=>!x.includes('gift-usage-detail')));assert.ok(await fastPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await fastPage.close();
+   assert.ok(fastCalls.every(x=>!x.includes('gift-usage-detail')));assert.ok(await fastPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await fastPage.locator('.summonPeople903 li').first().evaluate(e=>e.dataset.retained='yes');await fastPage.clock.fastForward(66000);await fastPage.locator('#summonAuto914').filter({hasText:'約60秒'}).waitFor();assert.equal(fastCalls.length,4);assert.equal(await fastPage.locator('.summonPeople903 li').first().getAttribute('data-retained'),'yes');
+   await fastPage.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});await fastPage.clock.fastForward(180000);assert.equal(fastCalls.length,4);assert.match(await fastPage.locator('#summonAuto914').innerText(),/休止中/);await fastPage.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await fastPage.clock.fastForward(1);await fastPage.locator('#summonAuto914').filter({hasText:'約60秒'}).waitFor();assert.equal(fastCalls.length,5);assert.ok(fastCalls.every(x=>!x.includes('gift-usage-detail')));await fastPage.close();
   }
  }finally{await browser.close();}
 }
