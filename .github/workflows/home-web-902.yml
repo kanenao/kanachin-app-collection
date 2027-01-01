@@ -1,0 +1,33 @@
+name: PC home V23 shared frontend
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'rankings/**'
+      - 'tools/home-web-902.mjs'
+      - 'tests/home-web-902.mjs'
+      - '.github/workflows/home-web-902.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0 playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/home-web-902.mjs
+        env:
+          HOME_WEB_BROWSER: '1'
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund esbuild@0.25.0
+      - run: node tests/home-web-902.mjs
