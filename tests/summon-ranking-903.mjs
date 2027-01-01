@@ -42,7 +42,7 @@ if(process.env.RUN_BROWSER==='1'){
     return r.abort();
    });await page.route('https://ir.cdn.nimg.jp/**',r=>r.abort());
    await page.goto('https://test.invalid/rankings/nico-gift-encyclopedia?summon-ranking=1');
-   await page.getByText('全保存ページ確認済み',{exact:false}).waitFor();
+   await page.locator('#summonCatalogStatus909').filter({hasText:'全保存ページ確認済み'}).waitFor();
    assert.equal(await page.locator('#summonRanking903 .card').count(),2);
    assert.equal(await page.locator('#summonPersonSort909').inputValue(),'count');
    assert.equal(await page.locator('#summonTypeSort909').inputValue(),'count');
