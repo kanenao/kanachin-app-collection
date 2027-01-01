@@ -16,7 +16,23 @@ const channelFrame={...frames[0],sourceKind:'official-channel-thumbnail'};const 
 console.log('Worker thumbnail relay: validated exact session and oldest/newest bidirectional 247 images, no duplicates or gaps');
 
 const pageHTML481=fs.readFileSync('rankings/thumb-history-page-324.html','utf8'),script481=pageHTML481.match(/<script>([\s\S]*?)<\/script>/)[1];new Function(script481);
-const mini=()=>({children:[],dataset:{},hidden:false,style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},replaceChildren(){this.children=[];},append(...v){this.children.push(...v);},querySelectorAll(){return [];}}),nodes481=new Map(),get481=id=>{if(!nodes481.has(id))nodes481.set(id,mini());return nodes481.get(id);};let timer481,hits481=[];const doc481={hidden:false,getElementById:get481,createElement:mini,addEventListener(){}};vm.runInNewContext(script481,{document:doc481,location:{search:'?platform=niconico&id=lv123456&start='+start},URLSearchParams,Date,Number,AbortSignal,Set,Math,fetch:async u=>{hits481.push(u);return {ok:true,json:async()=>fixture(new URL(u,'https://fixture.local').searchParams)};},setInterval:fn=>{timer481=fn;}});const flush481=()=>new Promise(r=>setImmediate(r));await flush481();assert.match(hits481[0],/order=desc/);assert.equal(get481('follow481').textContent,'🟢 最新追従 ON（10秒）');timer481();await flush481();assert.equal(hits481.length,2);get481('first324').onclick();await flush481();assert.match(hits481.at(-1),/order=asc/);const count481=hits481.length;timer481();await flush481();assert.equal(hits481.length,count481);get481('follow481').onclick();await flush481();assert.match(hits481.at(-1),/order=desc/);console.log('Live thumbnail history follows latest page; manual older browsing pauses polling PASS');
+const mini=()=>({children:[],dataset:{},hidden:false,style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},replaceChildren(){this.children=[];},append(...v){this.children.push(...v);},querySelectorAll(){return [];}});
+const nodes481=new Map(),get481=id=>{if(!nodes481.has(id))nodes481.set(id,mini());return nodes481.get(id);};
+let timer481,hits481=[],pending481=null,hold481=false;
+const windowEvents481=new Map(),docEvents481=new Map(),doc481={hidden:false,getElementById:get481,createElement:mini,addEventListener:(type,fn)=>docEvents481.set(type,fn)};
+vm.runInNewContext(script481,{document:doc481,window:{addEventListener:(type,fn)=>windowEvents481.set(type,fn)},location:{search:'?platform=niconico&id=lv123456&start='+start},URLSearchParams,Date,Number,AbortController,AbortSignal,Set,Math,fetch:async(u,opts)=>{hits481.push(u);if(hold481){pending481=opts.signal;return new Promise((resolve,reject)=>{opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true});});}return {ok:true,json:async()=>fixture(new URL(u,'https://fixture.local').searchParams)};},setInterval:fn=>{timer481=fn;}});
+const flush481=()=>new Promise(r=>setImmediate(r));
+await flush481();assert.match(hits481[0],/order=desc/);assert.equal(get481('follow481').textContent,'🟢 最新追従 ON（一覧10秒）');assert.equal(get481('grid324').children.length,120);
+timer481();await flush481();assert.equal(hits481.length,2);
+get481('first324').onclick();await flush481();assert.match(hits481.at(-1),/order=asc/);
+const count481=hits481.length;timer481();await flush481();assert.equal(hits481.length,count481);
+get481('follow481').onclick();await flush481();assert.match(hits481.at(-1),/order=desc/);
+hold481=true;timer481();await flush481();assert.ok(pending481&&!pending481.aborted);
+doc481.hidden=true;docEvents481.get('visibilitychange')();await flush481();assert.ok(pending481.aborted);assert.equal(get481('grid324').children.length,120);
+const hiddenCount481=hits481.length;timer481();await flush481();assert.equal(hits481.length,hiddenCount481);
+doc481.hidden=false;docEvents481.get('visibilitychange')();await flush481();assert.ok(!pending481.aborted);
+windowEvents481.get('pagehide')();await flush481();assert.ok(pending481.aborted);
+console.log('Live thumbnail history follows latest page; manual browsing pauses polling; hidden/pagehide abort without losing current images PASS');
 const stage=process.env.THUMB324_STAGE;if(!stage)return;
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'thumb-history324-')),port=32004;
 let server;
