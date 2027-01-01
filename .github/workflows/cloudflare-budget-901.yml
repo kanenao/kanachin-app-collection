@@ -44,7 +44,8 @@ jobs:
           set -euo pipefail
           tmp=$(mktemp -d)
           mkdir -p "$tmp/public/assets/event-badges-335"
-          cp server-status.html "$tmp/public/"
+          cp server-status.html index.html ranking-failover.html ranking-failover-sw.js "$tmp/public/"
+          cp assets/ranking-failover-907.js "$tmp/public/assets/"
           printf 'badge-fixture' > "$tmp/public/assets/event-badges-335/test.webp"
           printf 'private-fixture' > "$tmp/public/private.html"
           node --input-type=module -e 'import fs from "node:fs";const original=JSON.parse(fs.readFileSync("wrangler.jsonc","utf8"));const dest=process.argv[1];fs.writeFileSync(dest+"/wrangler.jsonc",JSON.stringify({name:"cf-budget-fixture",compatibility_date:original.compatibility_date,main:"worker.mjs",assets:{...original.assets,directory:"./public"}}));fs.writeFileSync(dest+"/worker.mjs","export default {fetch(r){return new Response(\"WORKER:\"+new URL(r.url).pathname,{headers:{\"x-test-worker\":\"1\"}})}}")' "$tmp"
@@ -59,6 +60,10 @@ jobs:
             sleep 1
           done
           curl -fsS -L --max-redirs 2 http://127.0.0.1:18901/server-status.html | grep '接続案内'
+          curl -fsS -L --max-redirs 2 http://127.0.0.1:18901/ | grep 'portalIncident904'
+          curl -fsS -L --max-redirs 2 http://127.0.0.1:18901/ranking-failover | grep 'KANACHIN-FAILOVER-907'
+          curl -fsS http://127.0.0.1:18901/ranking-failover-sw.js | grep 'Public GET navigation'
+          curl -fsS http://127.0.0.1:18901/assets/ranking-failover-907.js | grep 'kanachinFailover907'
           test "$(curl -fsS http://127.0.0.1:18901/assets/event-badges-335/test.webp)" = badge-fixture
           for path in /api/home-ranking-data /admin /private.html /rankings/next; do
             test "$(curl -fsS "http://127.0.0.1:18901$path")" = "WORKER:$path"
