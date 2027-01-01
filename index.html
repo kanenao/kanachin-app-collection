@@ -292,6 +292,8 @@ nav{gap:6px 16px;align-items:center}nav a{color:#394f66;font-weight:750;text-dec
 @media(max-width:759px){.wrap{width:calc(100% - 22px)}.nav-tv731{padding:5px 7px!important}.quick-nav731{grid-template-columns:1fr;gap:7px;margin:12px 0 21px}.quick-card731{padding:12px;gap:10px}.quick-card731 strong{font-size:16px}.quick-card731 small{font-size:12px}.directory-grid731{grid-template-columns:1fr;gap:9px}.directory-head731{align-items:flex-start;flex-direction:column;gap:5px}.directory-head731 p{font-size:12px}.group-title731 h3{font-size:16px}.group-body731{padding:11px 13px}.group-title731{padding:10px 13px!important}.portal-hero624{margin-top:11px;padding:15px 12px}.portal-hero624 a.portal-platform624{min-height:0}.portal-hero624 .portal-tv731{font-size:12px;padding:8px 10px!important}.portal-hero624 h1{font-size:31px}.portal-apps624{padding:12px}.portal-directory731{margin:20px 0}.group-links731 a{font-size:13px;min-height:42px}.direct-list731 a{min-height:43px}}
 @media(max-width:350px){.group-links731 a{flex-basis:100%}.quick-card731{grid-template-columns:36px minmax(0,1fr) 12px;gap:8px}.portal-health680 .health-foot680{font-size:11px}.portal-hero624 h1{font-size:28px}}
 </style>
+<script src="/assets/ranking-failover-907.js"></script>
+<script>(()=>{if(typeof location==="undefined")return;const q=new URLSearchParams(location.search);if(q.get("page")!=="rankings")return;let platform="";for(const k of ["rankView","platform","service"]){const v=(q.get(k)||"").toLowerCase();if(v==="kick"){platform="/kick";break}if(v==="nico"||v==="niconico"){platform="/niconico";break}if(v==="all"||v==="combined"){platform="/combined";break}}location.replace("/rankings/next"+platform)})();</script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand brand624" href="/" aria-label="かなちんの作成アプリ集 トップ"><span class="brand-symbol624" aria-hidden="true">K</span><span><b>かなちんの作成アプリ集</b><small>KANACHIN LIVE PORTAL</small></span></a><nav aria-label="メインメニュー"><a class="nav-main624" href="/rankings/next">LIVE配信ランキング</a><a class="nav-tv731" href="/KANACHINTV">▶ KANACHINTV</a><a href="/rankings/board" id="boardEntry679">掲示板</a><a href="/#features624">機能を探す</a><a href="/#apps">アプリ一覧</a><a href="/api/ranking-page?view=classic">旧ランキング</a><a href="/#roadmap">開発予定</a><a href="https://github.com/kanenao">GitHub</a><a href="https://x.com/KANE_NAO">X</a><a class="nav-admin624" href="/admin">管理者専用</a></nav></div></header>
@@ -416,13 +418,13 @@ function applyRankingNoticeFrame(frame){
 }
 let rankNoticeBusy=false;
 async function pollRankingNotices(){
- if(document.hidden||rankNoticeBusy)return;rankNoticeBusy=true;
- try{const res=await fetch("/api/ranking-notices",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!res.ok)throw Error("status");const data=await res.json();if(data.status!=="ok"||!Array.isArray(data.notices))throw Error("format");applyRankingNoticeFrame({kind:"rank-notices",data});}
- catch{rankNoticeUnavailable=true;renderRankingNotices();}finally{rankNoticeBusy=false;}
+ if(document.hidden||rankNoticeBusy||globalThis.kanachinFailover907?.active)return;rankNoticeBusy=true;let responseSeen=false;
+ try{const res=await fetch("/api/ranking-notices",{cache:"no-store",signal:AbortSignal.timeout(8000)});responseSeen=true;globalThis.kanachinFailover907?.observe(res);if(!res.ok)throw Error("status");const data=await res.json();if(data.status!=="ok"||!Array.isArray(data.notices))throw Error("format");applyRankingNoticeFrame({kind:"rank-notices",data});}
+ catch{if(!responseSeen)globalThis.kanachinFailover907?.networkFailure();rankNoticeUnavailable=true;renderRankingNotices();}finally{rankNoticeBusy=false;}
 }
 let rankNoticeSocket=null,rankNoticeRetry=null;
 function connectRankingNoticeSocket(){
- if(document.hidden||rankNoticeSocket?.readyState===WebSocket.OPEN||rankNoticeSocket?.readyState===WebSocket.CONNECTING)return;
+ if(document.hidden||globalThis.kanachinFailover907?.active||rankNoticeSocket?.readyState===WebSocket.OPEN||rankNoticeSocket?.readyState===WebSocket.CONNECTING)return;
  clearTimeout(rankNoticeRetry);
  try{const url=new URL("/api/rankings-live?notices=1",location.href);url.protocol=location.protocol==="https:"?"wss:":"ws:";const ws=new WebSocket(url);rankNoticeSocket=ws;
  ws.addEventListener("message",e=>{if(rankNoticeSocket!==ws||typeof e.data!=="string"||e.data.length>65536)return;try{applyRankingNoticeFrame(JSON.parse(e.data));}catch{}});
@@ -821,7 +823,7 @@ function gnPaintAll189(){
  if(typeof gnPublicRows180==='function')gnRenderSafe189(()=>gnPublicRows180());
 }
 async function gnPoll180(){
- if(document.hidden||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+30000;
+ if(document.hidden||globalThis.kanachinFailover907?.active||giftNewsBusy180||Date.now()<giftNewsNext180)return;giftNewsBusy180=true;giftNewsNext180=Date.now()+30000;
  try{const res=await fetch('/api/nico-gift-news',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();if(!['ok','stale'].includes(d.status)||!Array.isArray(d.events)||!Array.isArray(d.rows))throw Error('format');if(d.status==='stale')gnErrorLog191('fetch',Error('stale'));gnQueue264.ingest(d);giftNewsState180=d;gnPaintAll189();}
  catch(e){gnErrorLog191('fetch',e);if(giftNewsState180){giftNewsState180={...giftNewsState180,status:'stale'};gnPaintAll189();}else{const root=document.getElementById('gift-news-global180');if(root){gnRenderSafe189(()=>gnTicker180());}}}
  finally{giftNewsBusy180=false;}

@@ -1,8 +1,12 @@
 *
 !/index.html
 !/server-status.html
+!/ranking-failover.html
+!/ranking-failover-sw.js
+!/_headers
 !/assets/
 /assets/*
+!/assets/ranking-failover-907.js
 !/assets/event-badges-335/
 /assets/event-badges-335/*
 !/assets/event-badges-335/*.webp

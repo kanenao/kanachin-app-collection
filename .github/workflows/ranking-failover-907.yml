@@ -1,0 +1,30 @@
+name: Same URL home ranking failover
+on:
+  pull_request:
+    paths:
+      - 'ranking-failover-sw.js'
+      - 'ranking-failover.html'
+      - 'assets/ranking-failover-907.js'
+      - 'tools/build-static-portal-907.mjs'
+      - 'tests/ranking-failover-907.mjs'
+      - '_headers'
+      - 'wrangler.jsonc'
+      - '.github/workflows/ranking-failover-907.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 esbuild@0.25.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/ranking-failover-907.mjs
+        env:
+          FAILOVER_BROWSER: '1'
+      - run: node tests/portal-status-904.mjs
+      - run: node tools/build-static-portal-907.mjs
+      - run: node -e "const fs=require('fs'); const x=fs.readFileSync('index.html','utf8'); if(!x.includes('data-static-portal-907')||x.includes('__SITE_REVISION__')||!x.includes('portalIncident904')) throw Error('generated portal'); if(fs.readFileSync('_headers','utf8').includes('__SITE_REVISION__')) throw Error('headers revision');"
