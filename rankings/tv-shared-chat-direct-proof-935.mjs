@@ -47,3 +47,32 @@ export function createHomeFrameProof935({readSnapshot,clock=Date.now}={}){
   }
  };
 }
+// Production integration must instead use the original collector rows:
+// Nico may carry adjacent observations in ranking data for continuity, so
+// use each row's nicoObservedAt, NOT the newest frame timestamp.
+// Kick exact broadcaster ID is from the official list row, not enrichment.
+export function createRawCollectorProof935({readRaw,clock=Date.now}={}){
+ if(typeof readRaw!=='function')throw Error('trusted raw collector required');
+ function snapshot(){
+  const raw=readRaw(),now=clock(),frames={};
+  for(const [p,k] of [['nico','niconico'],['kick','kick']]){
+   const f=raw?.[k],stamp=milli(f?.at),source=p==='nico'?'ニコニコ生放送・公式直接取得':'Kick公式API';
+   if(raw?.errors?.[k]||f?.source!==source||f.stale!==false||!fresh(stamp,now,60000)||!Array.isArray(f.rows)||f.rows.length>150)continue;
+   const entries=[];
+   for(const r of f.rows){
+    if(p==='nico'){
+     const observed=r?.nicoObservedAt;if(!fresh(observed,now,60000)||observed>stamp||!fresh(Math.min(stamp,observed),now,60000))continue;
+     entries.push({...r,home:true,_officialObserved935:observed});
+    }else if(ids(r?.kickBroadcasterId)){
+     entries.push({id:r.id,startedAt:r.startedAt,home:true,viewerBroadcasterId288:r.kickBroadcasterId,viewerObservedAt287:stamp,viewerObservationVerified287:true});
+    }
+   }
+   frames[p]={home:true,status:'ok',stale:false,source:sources[p],fetchedAt:stamp,snapshotAt:stamp,entries};
+  }
+  return {status:'ok',homeConnected:true,frames};
+ }
+ // Reject a raw Nico row if its own confirmation has aged beyond the
+ // scope's freshness. Do not let the new frame timestamp refresh it.
+ const filtered=(t,age)=>()=>{const d=snapshot(),now=clock(),f=d.frames.nico;if(f&&t.p==='nico'){f.entries=f.entries.filter(r=>fresh(r._officialObserved935,now,age)&&(t.id[0]==='u'?'u'+r.userId===t.id:'c'+String(r.channelId||'').replace(/^ch/,'')===t.id)&&(!t.program||r.id===t.program));if(f.entries.length)f.fetchedAt=Math.min(f.fetchedAt,...f.entries.map(r=>r._officialObserved935));}return d;};
+ return {proof:t=>createHomeFrameProof935({readSnapshot:filtered(t,60000),clock}).proof(t),programProof:t=>createHomeFrameProof935({readSnapshot:filtered(t,30000),clock}).programProof(t)};
+}

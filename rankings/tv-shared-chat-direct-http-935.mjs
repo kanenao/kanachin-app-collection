@@ -19,7 +19,7 @@ export function createDirectHomeHttp935({origin=HOME,enabled=()=>false,committed
   busy++;const timer=setTimeout(()=>req.destroy(),5000);timer.unref?.();
   try{
    let n=0;const chunks=[];for await(const c of req){n+=c.length;if(n>2048){send(413,'{"status":"invalid"}');req.destroy();return true;}chunks.push(c);}
-   const headers=new Headers();for(const name of ['origin','content-type','x-tv-chat-ticket','access-control-request-method','access-control-request-headers']){const value=req.headers[name];if(typeof value==='string')headers.set(name,value);}
+   const headers=new Headers();for(const name of ['origin','content-type','x-tv-chat-ticket','x-tv-chat-actor','access-control-request-method','access-control-request-headers']){const value=req.headers[name];if(typeof value==='string')headers.set(name,value);}
    const request=new Request(new URL(req.url,origin),{method:req.method,headers,...(req.method==='POST'?{body:Buffer.concat(chunks)}:{})});
    // Use only actual socket address. Behind a trusted reverse proxy this may
    // group all clients together, conservatively throttling writes; never trust

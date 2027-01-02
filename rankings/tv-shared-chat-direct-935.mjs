@@ -38,6 +38,8 @@ async function payload(r){
  const reader=r.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let n=0,s='';
  try{for(;;){const {value,done}=await reader.read();if(done)break;n+=value.length;if(n>2048){await reader.cancel();return null;}s+=decoder.decode(value,{stream:true});}s+=decoder.decode();return JSON.parse(s);}catch{return null;}finally{reader.releaseLock();}
 }
+function issueActor(key,id,now){const raw=id+'.'+(now+DAY);return raw+'.'+mac(key,'browser-actor',raw);}
+function verifyActor(key,value,now){const m=typeof value==='string'&&/^([0-9a-f]{32})\.(\d{13})\.([0-9a-f]{64})$/.exec(value);return m&&Number(m[2])>now&&Number(m[2])<=now+DAY&&equal(m[3],mac(key,'browser-actor',m[1]+'.'+m[2]))?m[1]:null;}
 function issue(key,actor,room,t,now){
  const record={actor,room,t,exp:now+TTL},raw=Buffer.from(JSON.stringify(record)).toString('base64url');
  return {ticket:raw+'.'+mac(key,'ticket',raw),expiresAt:record.exp};
@@ -68,7 +70,7 @@ export function createDirectShared935({secret,enabled=()=>false,committed=()=>fa
   if(!validConfig()||enabled()!==true||committed()!==true)return result(o,{status:'paused'},503);
   if(r.method==='OPTIONS'){
    if(r.headers.get('access-control-request-method')!=='POST')return result(o,{status:'denied'},403);
-   return new Response(null,{status:204,headers:{'access-control-allow-origin':o,'access-control-allow-methods':'POST','access-control-allow-headers':'content-type, x-tv-chat-ticket','access-control-max-age':'600','vary':'Origin, Access-Control-Request-Method, Access-Control-Request-Headers','cache-control':'no-store'}});
+   return new Response(null,{status:204,headers:{'access-control-allow-origin':o,'access-control-allow-methods':'POST','access-control-allow-headers':'content-type, x-tv-chat-ticket, x-tv-chat-actor','access-control-max-age':'600','vary':'Origin, Access-Control-Request-Method, Access-Control-Request-Headers','cache-control':'no-store'}});
   }
   if(r.method!=='POST')return result(o,{status:'denied'},405);
   const now=clock();if(!Number.isSafeInteger(now))return result(o,{status:'unavailable'},503);
@@ -78,11 +80,11 @@ export function createDirectShared935({secret,enabled=()=>false,committed=()=>fa
    const ticket=r.headers.get('x-tv-chat-ticket');
    if(op==='session'){
     const t=target(d,now);if(!t)return result(o,{status:'invalid'},400);
-    const old=ticket?verify(secret,ticket,now,true):null;
-    if(ticket&&!old)return result(o,{status:'expired'},401);
+    const old=ticket?verify(secret,ticket,now,true):null,browser=verifyActor(secret,r.headers.get('x-tv-chat-actor'),now);
+    if(ticket&&!old||old&&browser&&old.actor!==browser)return result(o,{status:'expired'},401);
     const room=await confirmed(t,now);if(!validRoom(room)||old&&(old.room!==room||JSON.stringify(old.t)!==JSON.stringify(t)))return result(o,{status:'identity-unconfirmed'},409);
     const h=await relay('health',{});if(h?.status!=='ok'||h.schema!==1||h.storage!=='dedicated-home-sqlite'||h.moderation!==true||!committed()||!enabled())return result(o,{status:'unavailable'},503);
-    return result(o,{status:'ok',...issue(secret,old?.actor||randomBytes(16).toString('hex'),room,t,now)});
+    const id=old?.actor||browser||randomBytes(16).toString('hex');return result(o,{status:'ok',actorToken:issueActor(secret,id,now),...issue(secret,id,room,t,now)});
    }
    const s=verify(secret,ticket,now);if(!s)return result(o,{status:'expired'},401);
    if(s.t.program&&await confirmed(s.t,now)!==s.room)return result(o,{status:'identity-unconfirmed'},409);

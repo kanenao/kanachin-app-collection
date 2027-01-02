@@ -13,3 +13,10 @@
 2. 自宅公式取得の独立したidentity/program proof callbackを接続。固定配信者は公式所有者確認、通常番組は各操作で既存30秒/90秒の鮮度・正確な開始時刻・LIVEを厳格に検証。クライアント由来IDやCloudflare経由の再ポーリングで代用しない。未取得は投稿不可。proof projectionのfixtureはPASS、実home frameのフィールドは確認済みだが、本番の既存writer接続・全配信者/オフライン履歴カバーは未検証。
 3. 公開用HTTPアダプタのTailscale ingress実Host/TLS/Origin/実IP粒度・CORS/CSPを確認、既存coreと共存する負荷試験、ブラウザ実2context PC/スマホ、異常時ランキング独立動作・停止と復帰。専用鍵ドメイン分離、旧actorブロック継続性（別actor namespaceのため要検証）を確認。無条件常時公開しない。
 4. 承認された実機とWebの段階的な切替のみ。旧edge経路を自動復活させない。旧期限や予算制約の解除・新しい有料サービス・公開設定・本番再起動・stable昇格は今回行わない。
+
+## 追加：現実のv1.4.11ソース統合レビュー
+隔離ビルドで安定版bundleをSHA固定し、既存の `activeGiftSource193` に唯一のルーティングanchorを追加。既存collectorの `publicRows` を直接（in-memory）参照し、ニコ生は各番組の `nicoObservedAt` を個別に検証する（古い持越行に最新フレームの時刻を付けない）。Kickは公式の元行 `kickBroadcasterId` と開始時刻。既存機能の表示用変換・外部補記事項は照合には使わない。Homeの実際のcommitted writerは `committedWriter921()`、新専用routeは既存loopback signed relayを呼ぶだけで、同じ専用SQLiteを利用。試験用ネットワーク遮断、旧バージョンへのpointer・承認前・revoke後503、実機相当子プロセス、本物の既存DB初期化・通報管理経路・HTTP health維持の隔離試験は合格済み。レビューbundleは安定版として配布しない。
+
+Webは `TV_SHARED_CHAT_DIRECT_ENABLED=1` を明示設定した時だけ direct モード、既存 `TV_SHARED_CHAT_PAUSED=1` を尊重、CSPの通信先を自宅の正確なHTTPS originに限定する。自宅側は `RANKING_TV_CHAT_DIRECT_ENABLED=1` と既存共有有効フラグ、sole writer、専用鍵が必要。独立停止は `RANKING_TV_CHAT_DIRECT_PAUSED=1`。いずれも未設定のまま。既存試験の期限は触らない。Windows CRLFで既存166k HTML上限の回帰を確認、入力改行をLFへ正規化し、同じ共有ソースで両OSのバイト上限内（direct HTML 165789文字、gzip51421 bytes）。
+
+Direct主体の署名済み匿名actor tokenをブラウザのファーストパーティ保存に24hの有効期限付きで留める。旧独自コメントは一切読み書きしない。新しいページ/ルームでも同一actorの管理停止を適用し、匿名名は部屋別。ユーザーが保存を消すと新規actorになるためソケット単位制限と全体制限も継続。旧edge actor namespaceと異なるため、旧試験の24h停止中のユーザーが移行で停止回避できないよう、旧試験終了から24hの満了（1/4 00:50 JST）を待つか、管理者権限で該当の未満了blockがないことを実際に確認するまで公開切換不可。既存履歴を削除しない。Tailscaleの実運用でHost/CORS/負荷を確認し、安定版の新バージョン候補・検証を改めて作成する必要あり。

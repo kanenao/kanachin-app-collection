@@ -4,6 +4,11 @@ on:
     paths:
       - 'rankings/tv-shared-chat-direct-935.mjs'
       - 'rankings/tv-shared-chat-direct-http-935.mjs'
+      - 'rankings/tv-shared-chat-direct-proof-935.mjs'
+      - 'rankings/tv-shared-chat-direct-runtime-935.mjs'
+      - 'prototypes/home-direct-935/**'
+      - 'rankings/watch-721.mjs'
+      - 'worker.js'
       - 'assets/tv-shared-chat-916.js'
       - 'tests/tv-shared-direct-*-935.mjs'
       - '.github/workflows/home-tv-direct-935.yml'
@@ -24,3 +29,16 @@ jobs:
       - run: node tests/tv-shared-direct-935.mjs
       - run: node tests/tv-shared-direct-client-935.mjs
       - run: node tests/tv-shared-direct-proof-935.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm install --no-audit --no-fund --no-save esbuild@0.25.0 playwright@1.56.1
+      - run: node prototypes/home-direct-935/build-review.mjs
+      - run: node tests/watch-standalone-721.mjs
+      - run: node tests/tv-shared-direct-runtime-935.mjs
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
+        run: npx playwright install --with-deps chromium
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
+        run: node tests/tv-shared-direct-runtime-935.mjs
+        env:
+          DIRECT_BROWSER: '1'
