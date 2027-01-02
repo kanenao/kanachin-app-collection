@@ -23,3 +23,4 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node tests/tv-shared-direct-935.mjs
       - run: node tests/tv-shared-direct-client-935.mjs
+      - run: node tests/tv-shared-direct-proof-935.mjs

@@ -21,6 +21,17 @@ function target(d,now){
  return {p,id,program:d.program,start:d.start,...(p==='kick'?{uid:d.uid}:{})};
 }
 const validRoom=r=>typeof r==='string'&&/^(?:nico:[uc][1-9]\d{0,14}|kick:[a-z0-9_-]{1,40}:[1-9]\d{0,14})$/.test(r);
+// The collector's official ranking API is distinct from the public channel
+// lookup. Accept its exact live-only projection without relabeling its source.
+export function directFixedRoom935(t,d,now){
+ if(!t||!d)return null;
+ const known=t.p==='kick'?'自宅サーバー / Kick公式API':'自宅サーバー / ニコニコ生放送・公式直接取得';
+ if(d.source!==known)return sharedRoom763(t,d,now);
+ if(d.p!==t.p||d.id!==t.id||d.status!=='live'||!Number.isSafeInteger(d.checkedAt)||d.checkedAt>now+1000||now-d.checkedAt>60000||!Array.isArray(d.rows)||!d.rows.length||d.rows.length>20)return null;
+ if(t.p==='kick')return d.rows.length===1&&/^[1-9]\d{0,14}$/.test(d.uid||'')&&d.rows[0].id===t.id&&d.rows[0].kickOfficialId===d.uid&&d.rows[0].live===true?'kick:'+t.id+':'+d.uid:null;
+ if(t.p!=='nico'||! /^[uc][1-9]\d{0,14}$/.test(t.id)||d.rows.some(r=>!/^lv\d{5,15}$/.test(r.id||'')||r.live!==true||(t.id[0]==='u'?(r.providerKind!=='user'||'u'+r.userId!==t.id||r.channelId):(!['channel','official'].includes(r.providerKind)||r.channelId!=='ch'+t.id.slice(1)||r.userId))))return null;
+ return 'nico:'+t.id;
+}
 function result(origin,d,status=200,extra={}){return new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer',...(origin?{'access-control-allow-origin':origin,'vary':'Origin'}:{}),...extra}});}
 async function payload(r){
  if(!/^application\/json(?:;|$)/i.test(r.headers.get('content-type')||'')||!r.body||Number(r.headers.get('content-length')||0)>2048)return null;
@@ -49,7 +60,7 @@ function rows(d,now){
 export function createDirectShared935({secret,enabled=()=>false,committed=()=>false,proof,programProof,relay,network,clock=Date.now,origin=HOME,webOrigin=WEB}={}){
  let window=-1,total=0,sessions=0,busy=0;
  const validConfig=()=>hex(secret)&&typeof proof==='function'&&typeof programProof==='function'&&typeof relay==='function'&&typeof network==='function';
- async function confirmed(t,now){try{return t.program?verifiedProgramRoom770(t,await programProof(t),now):sharedRoom763(t,await proof(t),now);}catch{return null;}}
+ async function confirmed(t,now){try{return t.program?verifiedProgramRoom770(t,await programProof(t),now):directFixedRoom935(t,await proof(t),now);}catch{return null;}}
  const limited=(o)=>result(o,{status:'rate-limited'},429,{'retry-after':'30'});
  return async function request(r){
   const u=new URL(r.url),op=u.pathname.slice(ROOT.length),o=r.headers.get('origin'),allowed=o===origin||o===webOrigin;
