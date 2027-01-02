@@ -40,3 +40,29 @@ assert.equal(next.followups.length,1);assert.deepEqual(next.followups[0],{id:'te
 const kv=new Map(),key='kick-raid-archive-288:'+up.at+':test:'+start;kv.set(key,up);const storage={get:async keys=>new Map(keys.filter(k=>kv.has(k)).map(k=>[k,kv.get(k)])),put:async data=>{for(const [k,v] of Object.entries(data))kv.set(k,v);}};
 await saveRaidFollowups290(storage,next.followups);assert.equal(kv.get(key).followups[15].viewers,130);await saveRaidFollowups290(storage,[{...next.followups[0],viewers:200}]);assert.equal(kv.get(key).followups[15].viewers,130);assert.equal(kv.get(key).followups[30],undefined);
 console.log('Kick independent estimation: evidence-only transfer correction, 3-hour decay, quiet-viewer guard, bounded anomaly, actual engagement windows and observed averages passed');
+
+// The browser can recover paired observations from verified home frames while shared history is delayed.
+const browserSrc=html.slice(html.indexOf('// KANACHIN independent raid routes.'),html.indexOf('// Kick publishes a channel Schedule tab.',html.indexOf('function kickLocalEngagement935(')));
+const {kickViewerHistory:local,mergeKickEngagement935:merge,kickLocalEngagement935:pair}=vm.runInNewContext(browserSrc+';({kickViewerHistory,mergeKickEngagement935,kickLocalEngagement935})',{validId:()=>true,validFrame:f=>f?.status==='ok',staleFrame:f=>f.stale===true,kickLinePoints296:x=>x,isKickSurge287:()=>false});
+const start935=now-600000;
+const frame935=(at,value=3675,overrides={})=>({home:true,status:'ok',stale:false,fetchedAt:new Date(at).toISOString(),entries:[{id:'test',startedAt:new Date(start935).toISOString(),home:true,viewers:value,viewerObservedAt287:at,viewerObservationVerified287:true,chatSubscriptionVerified:true,webhookChatWindowSeconds:30,webhookActiveWindowSeconds:600,webhookChatReceived:10,webhookActiveReceived:30,webhookChatSampledAt:new Date(at).toISOString(),...overrides}]});
+for(let i=0;i<=5;i++){const at=now-(5-i)*60000;local.observe(frame935(at),at);}
+let current935=frame935(now).entries[0];
+assert.equal(local.engagement(current935).length,6);
+local.observe(frame935(now),now);assert.equal(local.engagement(current935).length,6,'repeat render is not an observation');
+assert.equal(est(3675,local.points(current935),[],now,local.engagement(current935)).real,3675);
+assert.equal(est(3675,local.points(current935),[],now,local.engagement(current935)).power,3675);
+const reference935=est(3675,local.points(current935),[],now,[]);
+assert.equal(reference935.real,null);assert.equal(reference935.power,null);
+assert.equal(reference935.shortBase,3675);assert.equal(reference935.longBase,3675);assert.equal(reference935.observation935.viewerReady,true);assert.equal(reference935.observation935.chatReady,false);
+for(const overrides of [{chatSubscriptionVerified:false},{webhookChatWindowSeconds:60},{webhookActiveWindowSeconds:30},{viewerObservationVerified287:false},{webhookChatSampledAt:new Date(now-46000).toISOString()},{viewerObservedAt287:undefined},{webhookActiveReceived:null}])assert.equal(pair({...current935,...overrides},now,start935,now),null);
+assert.equal(pair(current935,now,now+1,now),null);
+assert.equal(merge([[now,3675,10,30]],[[now,3675,10,30]]).length,1);
+assert.equal(merge([[now,3675,10,30]],[[now,3675,11,30]]).length,2,'conflicts must remain visible to risk validation');
+local.ingest({status:'ok',observedAt:now,tracks:[{id:'test',start:start935,points:[[now,3675]],engagement:[[now,3675,10,30]]}],events:[]},now);
+assert.equal(local.engagement(current935).length,6,'server and local samples must be merged without double counts');
+const newSession=frame935(now+30000,220,{startedAt:new Date(now+1000).toISOString()});
+local.observe(newSession,now+30000);assert.equal(local.engagement(newSession.entries[0]).length,1);
+assert.equal(local.engagement(current935).length,1,'old shared sample cannot enter the new program');
+assert.equal(kickObservationInput({...f,entries:[{...row,viewerObservationVerified287:false}]},now).length,0);
+console.log('Kick observed-reference progress, verified current-frame acquisition, de-duplication, conflict and program isolation passed');

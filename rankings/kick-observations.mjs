@@ -8,7 +8,7 @@ export function kickObservationInput(frame,now=Date.now()){
  const out=[],seen=new Set();
  for(const r of frame.entries.slice(0,MAX)){
   const at=r.viewerObservedAt287,start=Date.parse(r.startedAt);
-  if(!validId(r.id)||seen.has(r.id)||r.held||r.stale||r.live===false||!time(at)||at>now||now-at>90000||!time(start)||start>at||!count(r.viewers))continue;
+  if(!validId(r.id)||seen.has(r.id)||r.held||r.stale||r.live===false||r.viewerObservationVerified287===false||!time(at)||at>now||now-at>90000||!time(start)||start>at||!count(r.viewers))continue;
   const chatAt=Date.parse(r.webhookChatSampledAt),engagement=r.chatSubscriptionVerified===true&&r.webhookChatWindowSeconds===30&&r.webhookActiveWindowSeconds===600&&count(r.webhookChatReceived)&&count(r.webhookActiveReceived)&&time(chatAt)&&chatAt>=start&&chatAt<=now&&now-chatAt<=45000&&Math.abs(chatAt-at)<=45000?[chatAt,r.viewers,r.webhookChatReceived,r.webhookActiveReceived]:null;
   seen.add(r.id);out.push({id:r.id,start,at,value:r.viewers,name:String(r.name||r.id).slice(0,100),broadcaster:r.viewerBroadcasterId288??null,engagement});
  }return out;

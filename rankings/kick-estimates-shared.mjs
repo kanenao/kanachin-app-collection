@@ -10,7 +10,7 @@ function kickRaidEvidence290(e){
 }
 export function estimateKick287(raw,history,events,now,engagement=[]){
  const model='persistence-531';
- if(!Number.isSafeInteger(raw)||raw<0)return {model,real:null,power:null,samples:0,quality:'未取得',surge:0,anomaly:0,raidCandidates:0,chatSamples:0,reason:'公式同時視聴者数未取得',powerReason:'公式同時視聴者数未取得'};
+ if(!Number.isSafeInteger(raw)||raw<0)return {model,real:null,power:null,samples:0,quality:'未取得',surge:0,anomaly:0,raidCandidates:0,chatSamples:0,shortSamples:0,longSamples:0,shortBase:null,longBase:null,observation935:{latestAt:null,shortSpan:0,longSpan:0,shortChat:0,chatSpan:0,beforeChat:0,afterChat:0,viewerReady:false,longReady:false,chatReady:false},reason:'公式同時視聴者数未取得',powerReason:'公式同時視聴者数未取得'};
  // Same-session official observations only. Conflicting values at the same timestamp are excluded.
  const seenPoints=new Map(),conflicts=new Set();
  for(const p of history||[]){if(!Number.isSafeInteger(p?.at)||p.at>now||now-p.at>600000||!Number.isSafeInteger(p.value)||p.value<0)continue;if(seenPoints.has(p.at)&&seenPoints.get(p.at)!==p.value)conflicts.add(p.at);else seenPoints.set(p.at,p.value);}
@@ -24,7 +24,7 @@ export function estimateKick287(raw,history,events,now,engagement=[]){
  const shortEnough=fresh&&shortBins.length>=3&&span(short)>=120000, longEnough=fresh&&longBins.length>=6&&span(recent)>=300000;
  // Window metadata is validated at ingestion. Require same-viewer-value chat/speaker observations paired within the ingestion tolerance (45 seconds).
  const pairs=new Map(),badPairs=new Set();
- for(const x of engagement||[]){if(!Array.isArray(x)||x.length!==4||!x.every(Number.isSafeInteger)||x[0]>now||now-x[0]>600000||x.slice(1).some(v=>v<0)||!recent.some(p=>p.value===x[1]&&Math.abs(p.at-x[0])<=45000))continue;const old=pairs.get(x[0]);if(old&&(old[2]!==x[2]||old[3]!==x[3]))badPairs.add(x[0]);else pairs.set(x[0],x);}
+ for(const x of engagement||[]){if(!Array.isArray(x)||x.length!==4||!x.every(Number.isSafeInteger)||x[0]>now||now-x[0]>600000||x.slice(1).some(v=>v<0)||!recent.some(p=>p.value===x[1]&&Math.abs(p.at-x[0])<=45000))continue;const old=pairs.get(x[0]);if(old&&(old[1]!==x[1]||old[2]!==x[2]||old[3]!==x[3]))badPairs.add(x[0]);else pairs.set(x[0],x);}
  const ep=[...pairs.values()].filter(x=>!badPairs.has(x[0])).sort((a,b)=>a[0]-b[0]);
  const shortChat=ep.filter(x=>now-x[0]<=300000),chatEnough=shortChat.length>=3&&shortChat.at(-1)[0]-shortChat[0][0]>=90000&&now-shortChat.at(-1)[0]<=120000;
  const ev=(events||[]).filter(e=>Number.isSafeInteger(e.at)&&e.at<=now&&now-e.at<10800000&&Number.isSafeInteger(e.before)&&e.before>=0&&kickRaidEvidence290(e)>0);
@@ -50,5 +50,5 @@ export function estimateKick287(raw,history,events,now,engagement=[]){
  const surge=real===null?0:Math.max(0,Math.min(real-raidBase,raids.reduce((sum,e)=>sum+Math.round(kickRaidEvidence290(e)*(1-(now-e.at)/10800000)),0)));
  const power=real!==null&&longEnough?Math.max(0,Math.min(real-surge,longBase)):null;
  const powerReason=power===null?(real===null?'実質推定の根拠不足・代用なし':'直近10分の同枠持続観測不足・代用なし'):'直近10分の分単位下位25%水準 '+longBase+'人・'+longBins.length+'分観測 ／ レイド関連参考補正 '+surge+'人（実行・移動人数未確認）'+(power===real?' ／ 実質と同値（同一水準・補正上限）':'');
- return {model,real,power,samples:n,quality,surge,anomaly,raidCandidates:raids.length,chatSamples:ep.length,shortSamples:shortBins.length,longSamples:longBins.length,shortBase,longBase,reason,powerReason};
+ return {model,real,power,samples:n,quality,surge,anomaly,raidCandidates:raids.length,chatSamples:ep.length,shortSamples:shortBins.length,longSamples:longBins.length,shortBase,longBase,observation935:{latestAt:recent.at(-1)?.at??null,shortSpan:span(short),longSpan:span(recent),shortChat:shortChat.length,chatSpan:espan(shortChat),beforeChat:before.length,afterChat:after.length,viewerReady:shortEnough,longReady:longEnough,chatReady:chatEnough},reason,powerReason};
 }

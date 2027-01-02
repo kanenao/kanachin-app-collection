@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "version": "1.4.12",
-  "filename": "home-v23-1412-95d3357da0137e89.br",
-  "sha256": "95d3357da0137e8976b7e3e26322fd674795c455216cb8d1d11a612197c97c12",
-  "bundleSHA256": "18ed62c3580be9556a25f4c43913ecd1023f18b792655aa158a3a2cbccf63b3f",
+  "filename": "home-v23-1412-9d53705c16fa6226.br",
+  "sha256": "9d53705c16fa6226d57ec0611e1b02062c38b14ec7a9c88c2b54b89e71bdb3bb",
+  "bundleSHA256": "11338b226c924ef66fdd19d24d24679d740b62d8cd87551fef73aa164814bc16",
   "channel": "candidate",
-  "note": "Kick raid route recovery, short transfers, 48h catch-up, timeline; stable manifest unchanged"
+  "note": "Kick raid route recovery, short transfers, 48h catch-up, timeline and main viewer evidence updates; stable manifest unchanged"
 }
