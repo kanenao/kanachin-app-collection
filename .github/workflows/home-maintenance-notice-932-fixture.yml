@@ -1,0 +1,23 @@
+name: Maintenance notice 932 exact browser fixture
+on:
+  push:
+    branches:
+      - maintenance-notice-fixture-ci-20270102
+    paths:
+      - '.github/workflows/home-maintenance-notice-932-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a802fd641195191a2327ac2ee2292a9827c24c23
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund --no-save playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - run: node tests/home-maintenance-notice-930.cjs
