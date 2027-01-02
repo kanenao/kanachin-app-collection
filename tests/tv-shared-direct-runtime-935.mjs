@@ -55,7 +55,7 @@ try{
    const pages=await Promise.all(contexts.map(c=>c.newPage()));
    for(const p of pages){
     p.on('pageerror',e=>errors.push(e.message));
-    await p.addInitScript(()=>localStorage.setItem('kanachin-tv-private-comments-v1',JSON.stringify({v:1,rooms:[{key:'fixed-creator|kick|fixture',uid:'12345',rows:[{at:Date.now(),type:'own',nick:'private',body:'PRIVATE FEED fixture'}]}]})));
+    await p.addInitScript(()=>{if(window!==window.top)return;localStorage.setItem('kanachin-tv-private-comments-v1',JSON.stringify({v:1,rooms:[{key:'fixed-creator|kick|fixture',uid:'12345',rows:[{at:Date.now(),type:'own',nick:'private',body:'PRIVATE FEED fixture'}]}]}));});
     await p.route('**/*',async rr=>{
      const req=rr.request(),u=new URL(req.url());
      if(u.href===pageUrl)return rr.fulfill({contentType:'text/html',body:html});
