@@ -1,0 +1,23 @@
+{
+  "release": false,
+  "version": "1.4.11",
+  "sourceReviewPR": 928,
+  "sourceHead": "5dcebd6e7f9180ab2aa30e106437cd43f4ef16f8",
+  "workflowRun": 53306589717,
+  "artifactId": 18469019105,
+  "artifactZip": {
+    "bytes": 2830258,
+    "sha256": "12a6ff70cd64e699896bd4e1dc24d36a2b206819bffd8585d0d5ea7aacf4d7de"
+  },
+  "bundle": {
+    "filename": "v1.4.11.json",
+    "bytes": 1828312,
+    "sha256": "0c68fab479872d9efea0604bd47123faf0ecfeeb72d80e566ae253df14563377"
+  },
+  "addon": {
+    "filename": "home-v23-1411-968da9e9f6460792.br",
+    "bytes": 1001220,
+    "sha256": "968da9e9f64607920dd76067f07f6501e79f02da75069ac9ff485b79b086973c"
+  },
+  "fixtureManifestSHA256": "84d3b3dadbd753e97d88fd547647c41782dce8fa6d3f3a48cbae48bc6f38d78b"
+}
