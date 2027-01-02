@@ -8,3 +8,7 @@ let response=nicoNativeRoute934(req('?program=lv123456'));assert.equal(response.
 const html=await response.text();assert.match(html,/lv123456/);assert.match(html,/<video[^>]*preload="none"/);assert.doesNotMatch(html,/<video[^>]*\ssrc=/);assert.match(html,/id="consent"[^>]*required/);new Function(html.split('<script>')[1].split('</script>')[0]);
 assert.equal(nicoNativeRoute934(req('?program=bad')).status,400);assert.equal(nicoNativeRoute934(req('?url=https://media.example/live.mp4')).status,400);assert.equal(nicoNativeRoute934(req('?program=lv123456&program=lv123457')).status,400);assert.equal(nicoNativeRoute934(req('','POST')).status,405);assert.equal(await nicoNativeRoute934(req('','HEAD')).text(),'');assert.doesNotMatch(nicoNativeHtml934('<script>alert(1)</script>'),/<script>alert/);
 console.log('Authorized browser player and route checks PASS');
+
+const embedded=nicoNativeRoute934(req('?program=lv123456&embed=1'));assert.equal(embedded.status,200);assert.match(embedded.headers.get('content-security-policy'),/frame-ancestors 'self'/);assert.match(await embedded.text(),/data-embedded="true"/);
+assert.match(nicoNativeRoute934(req('?program=lv123456')).headers.get('content-security-policy'),/frame-ancestors 'none'/);
+for(const q of ['?embed=1','?program=lv123456&embed=0','?program=lv123456&embed=1&embed=1'])assert.equal(nicoNativeRoute934(req(q)).status,400);
