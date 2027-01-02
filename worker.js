@@ -3552,7 +3552,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  const mainRanking=["/rankings","/rankings/","/live-ranking","/live-ranking/","/api/ranking-page"].includes(url.pathname)&&!url.search;
  if(url.pathname==='/KANACHINTV/nico-player')return nicoNativeRoute934(request);
  if(url.pathname==='/KANACHINTV/multi'||url.pathname==='/KANACHINTV/multi/'){
-  const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
+  const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https://files.kick.com https://img.nicoprofile.nimg.jp https://secure-dcdn.cdn.nimg.jp; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,allow:'GET, HEAD'}});
   return new Response(request.method==='HEAD'?null:watchPresenceHtml786(watchMultiHtml785()),{headers});
  }
