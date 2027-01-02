@@ -1,0 +1,51 @@
+name: Home v1.4.7 shared frontend candidate
+on:
+  pull_request:
+    paths:
+      - 'tools/build-home-web-147.mjs'
+      - 'tests/home-web-147.mjs'
+      - 'tests/home-web-package-147.mjs'
+      - 'live-ranking-updates/home-web-147.json'
+      - 'live-ranking-updates/home-v23-147-*.br'
+      - 'live-ranking-updates/v1.4.7.json'
+      - '.github/workflows/home-web-147.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            node: '24'
+          - os: windows-2022
+            node: '24'
+          - os: windows-2022
+            node: '26.15.0'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/summon-period-911.cjs
+      - run: node tests/home-web-147.mjs
+      - if: runner.os == 'Linux'
+        run: npm install --no-save --no-audit --no-fund esbuild@0.25.0
+      - if: runner.os == 'Linux'
+        run: node tests/home-web-package-147.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: HOME_WEB_BROWSER=1 node tests/home-web-147.mjs
