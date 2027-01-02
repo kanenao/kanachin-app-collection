@@ -223,3 +223,14 @@ try{
  for(const pr of [398,399,400])assert.ok(all.includes('/pull/'+pr+'"'),'missing archived live update '+pr);
  console.log('Depth-one checkout: exact boundary, 135 generated commits, oldest/latest retained, partial fallback notice and prior PRs PASS');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
+
+// Optional real browser: the same collapsible ranking history the user opens.
+if(process.env.RUN_BROWSER==='1') (async()=>{
+ const {chromium}=require('playwright'),browser=await chromium.launch({headless:true});
+ try{for(const width of [1480,390]){const context=await browser.newContext({viewport:{width,height:900},javaScriptEnabled:false});
+ await context.route('**/*',r=>r.abort());const page=await context.newPage();await page.setContent(reviewed,{waitUntil:'domcontentloaded'});
+ const history=page.locator('#developmentHistory397');await history.locator('summary').click();
+ for(const r of reviewedRows.slice(0,6)){const row=history.locator('li[data-development-sha="'+r.sha+'"]');assert.equal(await row.count(),1);assert.equal(await row.locator('span').innerText(),r.summary);assert.equal(await row.locator('span').isVisible(),true);}
+ assert.equal(await history.locator('#developmentStable397').innerText(),'v'+manifest.version);await context.close();console.log('Actual ranking development history details PASS',width);}
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
