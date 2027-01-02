@@ -69,5 +69,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/home-tv-chat-web-browser-782.mjs
       - run: for width in 1480 390 320; do TEST_WIDTH=$width node tests/board-browser-600.mjs || exit 1; done
-      - run: node tests/site-copyright-916.mjs
+      - run: RUN_BROWSER=1 node tests/site-copyright-916.mjs
       - run: node tests/home-maintenance-notice-930.cjs
