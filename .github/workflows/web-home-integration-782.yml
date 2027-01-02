@@ -1,0 +1,73 @@
+name: Web home capability integration offline
+on:
+  pull_request:
+    paths:
+      - 'worker.js'
+      - 'assets/tv-shared-chat-916.js'
+      - 'wrangler.jsonc'
+      - '.assetsignore'
+      - 'tests/watch-standalone-721.mjs'
+      - 'rankings/watch-721.mjs'
+      - 'rankings/viewer-comments-353.mjs'
+      - 'tests/watch-program-state-774.mjs'
+      - 'rankings/tv-shared-chat-*-770.mjs'
+      - 'rankings/board-*.mjs'
+      - 'rankings/board-600.html'
+      - 'tests/home-tv-chat-web-782.mjs'
+      - 'tests/home-tv-chat-web-browser-782.mjs'
+      - 'tests/tv-shared-chat-capacity-811.mjs'
+      - 'tests/board-*.mjs'
+      - '.github/workflows/web-home-integration-782.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  relay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Read immutable isolated test module, not a deployed bundle
+        shell: bash
+        run: |
+          git fetch --no-tags origin refs/heads/prototype/home-tv-shared-chat-770
+          git show 1bcec59509b9cb269cc30228c08e2a5bba878d52:rankings/tv-shared-chat-home-770.cjs > tests/tv-chat-home-fixture-770.cjs
+          test "$(git hash-object tests/tv-chat-home-fixture-770.cjs)" = "fcfccc7f961ebeec28bd216aebb5412b23bc9ecc"
+      - run: node tests/home-tv-chat-web-782.mjs
+      - run: node tests/tv-shared-chat-capacity-811.mjs
+      - run: node tests/board-deployment-643.mjs
+      - run: node tests/board-600.mjs
+      - run: node tests/edge-coalescing-780.mjs
+      - run: node tests/watch-program-state-774.mjs
+      - run: node tests/watch-standalone-721.mjs
+      - run: node tests/nico-live-search-fallback.mjs
+      - run: node tests/kick-watch-live-929.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Read immutable isolated test module
+        run: |
+          git fetch --no-tags origin refs/heads/prototype/home-tv-shared-chat-770
+          git show 1bcec59509b9cb269cc30228c08e2a5bba878d52:rankings/tv-shared-chat-home-770.cjs > tests/tv-chat-home-fixture-770.cjs
+          test "$(git hash-object tests/tv-chat-home-fixture-770.cjs)" = "fcfccc7f961ebeec28bd216aebb5412b23bc9ecc"
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 esbuild@0.25.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/home-tv-chat-web-browser-782.mjs
+      - run: for width in 1480 390 320; do TEST_WIDTH=$width node tests/board-browser-600.mjs || exit 1; done
+      - run: RUN_BROWSER=1 node tests/site-copyright-916.mjs
+      - run: node tests/home-maintenance-notice-930.cjs
