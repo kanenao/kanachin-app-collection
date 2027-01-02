@@ -42,7 +42,7 @@ async function relay({homeOrigin,secret,fetcher,now},action,payload){
  return json(result);
 }
 const queryInt=(u,k,d)=>/^\d{1,8}$/.test(u.searchParams.get(k)||'')?Number(u.searchParams.get(k)):d;
-export async function boardApi600(request,{enabled=false,secret,homeOrigin,adminAuthorized=async()=>false,fetcher=fetch,clock=Date.now,newCategory=null,nextCapabilityVerified=false,require1000=false}={}){
+export async function boardApi600(request,{enabled=false,secret,homeOrigin,adminAuthorized=async()=>false,fetcher=fetch,clock=Date.now,newCategory=null,categoryRouting=false,nextCapabilityVerified=false,require1000=false}={}){
  const u=new URL(request.url),path=u.pathname,now=clock();
  if(!enabled||typeof secret!=='string'||secret.length<32||!/^https:\/\/[a-z0-9.-]+$/i.test(homeOrigin||''))return bad(503,'掲示板は準備中です。投稿はまだ受け付けていません');
  if(u.protocol!=='https:')return bad(403,'HTTPS専用です');
@@ -75,7 +75,7 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
    const bucket=await sign(secret,'board-rate-day-v1:',Math.floor(now/86400000)+':'+ip);
    payload={actor:auth.actor,bucket};
    if(action==='new'||action==='reply')payload.posterId=auth.posterId;
-   if(action==='new'){Object.assign(payload,{category:newCategory||v.category,title:v.title,name:v.name,body:v.body});if(v.previousThreadId!=null){if(!Number.isSafeInteger(v.previousThreadId)||v.previousThreadId<=0)return bad(400,'前スレッドIDが不正です');payload.previousThreadId=v.previousThreadId;}}
+   if(action==='new'){if(typeof v.category!=='string'||!['talk','nico','kick','site'].includes(v.category)||newCategory!==null&&v.category!==newCategory)return bad(400,'投稿カテゴリが不正です');if(v.category!=='talk'&&categoryRouting!==true)return bad(503,'このカテゴリの投稿は準備中です');Object.assign(payload,{category:v.category,title:v.title,name:v.name,body:v.body});if(v.previousThreadId!=null){if(!Number.isSafeInteger(v.previousThreadId)||v.previousThreadId<=0)return bad(400,'前スレッドIDが不正です');payload.previousThreadId=v.previousThreadId;}}
    if(action==='reply')Object.assign(payload,{id:v.id,name:v.name,body:v.body});
    if(action==='report')Object.assign(payload,{id:v.id,reason:v.reason});
    if((action==='new'||action==='reply')&&v.adminPost===true){
@@ -85,8 +85,9 @@ export async function boardApi600(request,{enabled=false,secret,homeOrigin,admin
   }
  }else return bad(405,'操作が不正です');
  try{
-  if(require1000||payload.verifiedAdminPost===true||action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');const info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');if(payload.verifiedAdminPost===true&&info.verifiedAdminPosting!==true)return bad(503,'管理者ID投稿は自宅更新待ちです');}
-  return await relay({homeOrigin,secret,fetcher,now},action,payload)
+  let info=null;
+  if(require1000||action==='new'&&categoryRouting===true||payload.verifiedAdminPost===true||action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)||action==='new'&&payload.previousThreadId!=null&&!nextCapabilityVerified){const cap=await relay({homeOrigin,secret,fetcher,now},'health',{});if(!cap.ok)return bad(503,'掲示板の正式版対応状況を確認できません');info=await cap.json();if(info?.state!=='ready'||info?.perThread!==1000||info?.nextThreads!==true)return bad(503,'1000レス版の掲示板は準備中です');if(action==='admin'&&['remove-thread','restore-thread'].includes(payload.action)&&info.reversibleThreadRemoval!==true)return bad(503,'スレッド削除・復元は自宅更新待ちです');if(payload.verifiedAdminPost===true&&info.verifiedAdminPosting!==true)return bad(503,'管理者ID投稿は自宅更新待ちです');if(action==='new'&&payload.category!=='talk'&&(categoryRouting!==true||info.activeCategoryPosting!==true))return bad(503,'このカテゴリの投稿は自宅更新待ちです');}
+  const result=await relay({homeOrigin,secret,fetcher,now},action,payload);if(action==='new'&&result.ok){const data=await result.clone().json();if(data?.state==='public'&&(info?.autoPublishNewThreads!==true||!Number.isSafeInteger(data.threadId)||data.threadId<=0))return bad(503,'公開状態を確認できません。重複投稿せず一覧をご確認ください');}return result;
  }catch{return bad(503,'自宅掲示板に接続できません。投稿が反映されたか確認してください')}
 }
 
