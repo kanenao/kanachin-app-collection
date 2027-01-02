@@ -16,5 +16,13 @@ merge({status:'ok',rows:[cmd],checkedAt:now});assert.equal(store.checkedAt,now);
 const due=store.headDue;merge({status:'ok',rows:[{...cmd,targetVerified:false}],checkedAt:now+1000},false,true);assert.equal(store.checkedAt,now);assert.equal(store.headDue,due);assert.equal(store.error,true);assert.equal(store.rows.get(cmd.id).targetVerified,true);
 const archived={...cmd,id:'b'.repeat(64),at:now-500};merge({status:'ok',rows:[archived],checkedAt:now+1000},false,true);assert.equal(store.rows.size,2);assert.equal(store.checkedAt,now);assert.equal(store.error,true);
 merge({status:'ok',rows:[archived],checkedAt:now+1});assert.equal(store.checkedAt,now+1);assert.equal(store.error,false);
+// Identity conflicts are fail-closed across current, embedded and older pages.
+const stableCursor='kick-command-319:'+String(now).padStart(13,'0')+':'+cmd.id;
+merge({status:'ok',rows:[cmd,cmd],checkedAt:now+2,nextCursor:stableCursor});assert.equal(store.rows.size,2);assert.equal(store.cursor,stableCursor);
+merge({status:'ok',rows:[{...cmd,targetVerified:false}],checkedAt:now+3},true);assert.equal(store.rows.get(cmd.id).targetVerified,true,'older page cannot downgrade current evidence');
+merge({status:'ok',rows:[{...cmd,to:'different'}],checkedAt:now+4},false,true);assert.equal(store.rows.has(cmd.id),false);assert.ok(store.identityConflicts.has(cmd.id));
+merge({status:'ok',rows:[cmd],checkedAt:now+5});assert.equal(store.rows.has(cmd.id),false,'conflicted ID must not reappear in feed or aggregate during page session');
+merge({status:'ok',rows:[],nextCursor:'https://unexpected.invalid',checkedAt:now+6},true);assert.equal(store.cursor,null);
+assert.equal(store.rows.has(archived.id),true,'unrelated archive retained');
 const simple=html.indexOf("if(p==='kick'&&!watchOnly){void updateKickFollowers286(now);void updateKickCommands367(now);");assert.ok(simple>=0,'independent polling even when normal ranking available');assert.ok(html.includes('if(!older)st.headDue=now+60000'));
 for(const x of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Function(x[1]);console.log('Actual V23 coverage and merge: age, fresh/no new, stale/error/waiting, verified-only, positive live receipt, older response preserves head, simplified polling PASS');
