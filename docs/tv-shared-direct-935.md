@@ -20,3 +20,6 @@
 Webは `TV_SHARED_CHAT_DIRECT_ENABLED=1` を明示設定した時だけ direct モード、既存 `TV_SHARED_CHAT_PAUSED=1` を尊重、CSPの通信先を自宅の正確なHTTPS originに限定する。自宅側は `RANKING_TV_CHAT_DIRECT_ENABLED=1` と既存共有有効フラグ、sole writer、専用鍵が必要。独立停止は `RANKING_TV_CHAT_DIRECT_PAUSED=1`。いずれも未設定のまま。既存試験の期限は触らない。Windows CRLFで既存166k HTML上限の回帰を確認、入力改行をLFへ正規化し、同じ共有ソースで両OSのバイト上限内（direct HTML 165789文字、gzip51421 bytes）。
 
 Direct主体の署名済み匿名actor tokenをブラウザのファーストパーティ保存に24hの有効期限付きで留める。旧独自コメントは一切読み書きしない。新しいページ/ルームでも同一actorの管理停止を適用し、匿名名は部屋別。ユーザーが保存を消すと新規actorになるためソケット単位制限と全体制限も継続。旧edge actor namespaceと異なるため、旧試験の24h停止中のユーザーが移行で停止回避できないよう、旧試験終了から24hの満了（1/4 00:50 JST）を待つか、管理者権限で該当の未満了blockがないことを実際に確認するまで公開切換不可。既存履歴を削除しない。Tailscaleの実運用でHost/CORS/負荷を確認し、安定版の新バージョン候補・検証を改めて作成する必要あり。
+
+### v1.4.12 review artifact (not published)
+旧v1.4.11 bundleから明示的なバージョン文字列だけv1.4.12に更新した review 候補を生成。旧0.4.7 updater実物のmanifest検証・unpack・全offline testFiles成功、synthetic committed writer 1.4.12で旧pointer/commit/revoke・チャット／ランキングhealthの隔離実行に合格。元のv1.4.11安定manifest、旧データ、addonを変更しない。新しいWeb版・開発履歴の一括反映はさらに検証が必要で、stableへの昇格なし。
