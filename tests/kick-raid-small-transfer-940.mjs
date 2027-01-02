@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';import {nextKickObservations,departureRequests288} from '../rankings/kick-observations.mjs';
+const now=Date.now(),start=now-3600000,prev=now-30000;
+const row=(id,value,t=now)=>({id,name:id,start,at:t,value,broadcaster:id==='source'?1:2});
+const seed=items=>nextKickObservations(null,items.map(([id,value])=>row(id,value,prev)),prev).state;
+const sample=(origin,next)=>nextKickObservations(seed(origin),next.map(([id,value])=>row(id,value)),now);
+let d=sample([['source',100],['big',10000]],[['source',10],['big',10080]]);
+assert.equal(d.newEvents.length,1);assert.equal(d.newEvents[0].id,'big');assert.equal(d.newEvents[0].delta,80);assert.equal(d.newEvents[0].sourceStatus,'correlated');assert.equal(d.newEvents[0].senderCandidate.id,'source');
+d=sample([['source',100],['big',10000]],[['source',95],['big',10080]]);assert.equal(d.newEvents.length,0,'no aligned decrease');
+d=sample([['source',100],['big',10000],['other',20000]],[['source',10],['big',10080],['other',20090]]);assert.equal(d.newEvents.length,0,'ambiguous receiver');
+d=sample([['source',100],['big',10000],['other',10000]],[['big',10080],['other',10000]]);assert.equal(d.newEvents.length,1);assert.equal(d.newEvents[0].sourceStatus,'unknown');assert.equal(departureRequests288(d.newEvents).length,1,'request explicit offline, not an executed raid');
+d=sample([['source',100],['big',10000],['other',10000]],[['big',10080],['other',10090]]);assert.equal(d.newEvents.length,0,'ambiguous departure');
+console.log('Small transfer to large channels: aligned drop, ambiguity and official departure check PASS');

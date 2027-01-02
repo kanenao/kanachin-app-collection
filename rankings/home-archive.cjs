@@ -55,7 +55,32 @@ function updateHistory312(old,snapshot,now){
  }
  return rows.sort((a,b)=>b.at-a.at).slice(0,40);
 }
-function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetcher=fetch,recoveryEnabled=true,endedEventEnabled=recoveryEnabled,achievementFetcher=fetch}={}){
+// Bounded official channel lookup: a top-50 departure alone never proves an offline state.
+async function checkRaidDepartures937(checks,{getToken,fetcher=fetch,clock=Date.now}={}){
+ if(typeof getToken!=='function'||!Array.isArray(checks))return [];
+ const now=clock(),rows=checks.filter(c=>/^[a-z0-9_-]{1,40}$/.test(c?.id||'')&&Number.isSafeInteger(c.lastAt)&&c.lastAt<=now&&now-c.lastAt<=120000).slice(0,3);
+ if(!rows.length)return [];
+ const token=await getToken();if(typeof token!=='string'||!token)return [];
+ const url=new URL('https://api.kick.com/public/v1/channels');for(const id of new Set(rows.map(c=>c.id)))url.searchParams.append('slug',id);
+ const r=await fetcher(url,{headers:{authorization:'Bearer '+token,accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(6000)});
+ if(!r.ok)throw Error('raid-channel-status-'+r.status);
+ const body=await r.text();if(body.length>1024*1024)throw Error('raid-channel-size');const d=JSON.parse(body),at=clock();if(!Array.isArray(d?.data)||d.data.length>3)return [];
+ return rows.flatMap(c=>{const hits=d.data.filter(x=>x?.slug===c.id);if(hits.length!==1)return [];const x=hits[0],id=x.broadcaster_user_id;if(x.stream?.is_live!==false||!Number.isSafeInteger(id)||id<=0||(c.broadcaster&&id!==c.broadcaster))return [];
+  return [{key:c.key,id:c.id,lastAt:c.lastAt,checkedAt:at,broadcaster:id,offline:true}];});
+}
+
+// Keep new departure checks during an in-flight official lookup or cooldown.
+// Candidates expire before the 90s evidence deadline; no delayed offline promotion.
+function makeRaidDepartureQueue940(clock=Date.now){
+ const pending=new Map();
+ function valid(c,now){const m=typeof c?.key==='string'&&/^kick-raid-archive-288:(\d{13}):[a-z0-9_-]{1,40}:\d{13}$/.exec(c.key),at=m?Number(m[1]):0;return !!m&&/^[a-z0-9_-]{1,40}$/.test(c.id||'')&&Number.isSafeInteger(c.lastAt)&&c.lastAt<=at&&now>=at&&now-at<=80000&&now-c.lastAt<=120000;}
+ function clean(now){for(const [k,c] of pending)if(!valid(c,now))pending.delete(k);}
+ function offer(rows){const now=clock();clean(now);for(const c of rows||[])if(valid(c,now))pending.set(c.key,c);while(pending.size>12)pending.delete(pending.keys().next().value);}
+ function take(){clean(clock());const rows=[...pending.values()].sort((a,b)=>a.key.localeCompare(b.key)).slice(0,3);for(const c of rows)pending.delete(c.key);return rows;}
+ return {offer,take,size:()=>{clean(clock());return pending.size;}};
+}
+
+function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetcher=fetch,recoveryEnabled=true,endedEventEnabled=recoveryEnabled,achievementFetcher=fetch,raidGetToken=null,raidFetcher=fetch}={}){
  const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0,previousCpu=null,lastLoad=0,historyLoaded=false;
  state.monitor312={load:null,history:[]};const diskCompression=createDiskCompression323(dir,{clock});const achievements=typeof m.createHomeAchievements321==='function'?m.createHomeAchievements321(db,{fetcher:achievementFetcher,clock}):null;const endedEvents=endedEventEnabled?createEndedEvents318(db,m,{fetcher:recoveryFetcher,clock}):null;const recovery=recoveryEnabled?createRecovery315(db,m,{fetcher:recoveryFetcher,clock}):null;
  function* localGiftFiles(){
@@ -69,8 +94,10 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
   if(!localBackfill)localBackfill=localGiftFiles();
   let ledger;try{ledger=new DatabaseSync(ledgerPath,{readOnly:true});const query=ledger.prepare("SELECT owner FROM programs WHERE id=?");const batch=[];for(let i=0;i<10;i++){const n=localBackfill.next();if(n.done){localBackfill=null;break;}const {file,id}=n.value,owner=/^user:([1-9]\d{0,14})$/.exec(query.get(id)?.owner||'');if(!owner)continue;const st=fs.statSync(file);if(st.size>32*1024*1024)continue;const mark='home-local-gift-file-308:'+crypto.createHash('sha256').update(path.relative(dir,file)).digest('hex');if(await S.get(mark)===st.mtimeMs)continue;const raw=JSON.parse(fs.readFileSync(file,'utf8'));if(raw.schema!==1||!Array.isArray(raw.events))continue;const records=[];for(const e of raw.events){if(typeof e.id!=='string'||!e.id||!validNum(e.point)||!Number.isSafeInteger(e.at)||e.at<1000000000||e.at*1000>now+30000)continue;records.push({creator:'u'+owner[1],kind:'gift',key:id+':'+crypto.createHash('sha256').update(id+'\0'+e.id).digest('hex').slice(0,24),programId:id,program:id,name:typeof e.name==='string'&&e.name?e.name.slice(0,100):'名称未取得',points:e.point,at:e.at*1000,thumbnail:null,explicit:true});}batch.push({mark,mtime:st.mtimeMs,records});}if(batch.length)await db.tx(async s=>{for(const x of batch){await m.saveGiftDetails304(s,x.records);await s.put(x.mark,x.mtime);}});}catch{}finally{ledger?.close();}
  }
+ let raidCheckBusy937=false,raidCheckDue937=0;const raidDepartureQueue940=makeRaidDepartureQueue940(clock);
+ function scheduleRaidDeparture937(checks){if(typeof raidGetToken!=='function')return;raidDepartureQueue940.offer(checks);if(raidCheckBusy937||clock()<raidCheckDue937)return;const batch=raidDepartureQueue940.take();if(!batch.length)return;raidCheckBusy937=true;raidCheckDue937=clock()+15000;void checkRaidDepartures937(batch,{getToken:raidGetToken,fetcher:raidFetcher,clock}).then(verified=>verified.length?db.tx(st=>m.verifyDepartures288(st,verified,clock())):null).catch(()=>{raidDepartureQueue940.offer(batch);raidCheckDue937=clock()+60000;}).finally(()=>{raidCheckBusy937=false;});}
  async function capture(snapshot,readGift,readOfficial,readKickGift,readFullGift,readCommands,ackCommands){
-  if(busy)return;busy=true;try{const now=clock(),frames=homeFrames308(snapshot,now);
+  if(busy)return;busy=true;try{const now=clock(),frames=homeFrames308(snapshot,now);let raidChecks937=[];
    if(now-lastLoad>=15000){lastLoad=now;try{const current=cpuTotals312(),total=os.totalmem(),free=os.freemem();state.monitor312.load={at:now,cpu:cpuPercent312(previousCpu,current),memory:total>0&&free>=0&&free<=total?Math.round(100*(total-free)/total):null};previousCpu=current;}catch{}}
    if(!historyLoaded){state.monitor312.history=(await S.get('home-monitor-history-312'))||[];historyLoaded=true;}
    const history=updateHistory312(state.monitor312.history,snapshot,now),historyChanged=JSON.stringify(history)!==JSON.stringify(state.monitor312.history);
@@ -79,7 +106,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
     if(historyChanged)await s.put('home-monitor-history-312',history);
     for(const p of ['nico','kick']){const rows=m.creatorObservation292(p,frames[p],now);if(rows.length)await m.saveCreatorObservations292(s,p,rows,now);}
     const input=m.kickObservationInput(frames.kick,now),old=await s.get('kick-observations-287'),next=m.nextKickObservations(old,input,now);
-    if(next.changed){await m.saveKickArchive288(s,next.newEvents);await m.saveGrowthArchive289(s,next.growthEvents);await m.saveRaidFollowups290(s,next.followups);await m.saveViewerArchive297(s,next.state,next.state.lastWrite);await s.put('kick-observations-287',next.state);}
+    if(next.changed){await m.saveKickArchive288(s,next.newEvents);raidChecks937=m.departureRequests288(next.newEvents);await m.saveGrowthArchive289(s,next.growthEvents);await m.saveRaidFollowups290(s,next.followups);await m.saveViewerArchive297(s,next.state,next.state.lastWrite);await s.put('kick-observations-287',next.state);}
     if(latestNews?.status==='ok'&&latestNews.checkedAt!==(await s.get('home-archive-gift-at-308'))){
      const raw={...latestNews};
      // Locally acquired per-program receipts are not restricted to public
@@ -90,7 +117,7 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
      await s.put('home-archive-gift-at-308',latestNews.checkedAt);
     }
     if(['nico','kick'].some(p=>frames[p]&&now-lastDaily[p]>=180000)){let official=null,kickGift=null;try{const d=readOfficial();official={status:'ok',checkedAt:stamp(d.checkedAt),events:d.events};}catch{}try{kickGift=readKickGift?.();}catch{}const obs=m.publicKickObservations(next.state||old,now);obs.evidence=await m.recentRaidEvidence290(s,next.state||old,now);for(const p of ['nico','kick'])if(frames[p]&&now-lastDaily[p]>=180000){const rows=m.dailyRanks293(p,frames[p],{now,news:latestNews,activeEvents:official,kickGift,obs});if(rows.length){await m.saveDailyRanks293(s,p,rows,now);lastDaily[p]=now;}}}
-   });if(historyChanged)state.monitor312.history=history;if(readCommands&&ackCommands)try{const rows=readCommands();if(rows?.length){const ids=await db.tx(st=>saveKickCommands319(st,rows,now));ackCommands(ids);}}catch{}state.lastCapture=now;state.error=null;void diskCompression.tick(state.monitor312.load,now).catch(()=>{});await backfillLocal(now);if(recovery)try{await recovery.observe(frames,now);}catch{}const liveReady=!!frames.nico?.entries?.length;let endedNetwork=false;if(endedEvents){try{if(liveReady)endedNetwork=await endedEvents.pump(now);state.endedEvents318={...await endedEvents.health(),pausedForLive:!liveReady};}catch{endedNetwork=true;}}if(recovery){if(liveReady&&!endedNetwork)try{await recovery.pump(now);}catch{}state.recovery315={...recovery.health(),pausedForLive:!liveReady};}
+   });scheduleRaidDeparture937(raidChecks937);if(historyChanged)state.monitor312.history=history;if(readCommands&&ackCommands)try{const rows=readCommands();if(rows?.length){const ids=await db.tx(st=>saveKickCommands319(st,rows,now));ackCommands(ids);}}catch{}state.lastCapture=now;state.error=null;void diskCompression.tick(state.monitor312.load,now).catch(()=>{});await backfillLocal(now);if(recovery)try{await recovery.observe(frames,now);}catch{}const liveReady=!!frames.nico?.entries?.length;let endedNetwork=false;if(endedEvents){try{if(liveReady)endedNetwork=await endedEvents.pump(now);state.endedEvents318={...await endedEvents.health(),pausedForLive:!liveReady};}catch{endedNetwork=true;}}if(recovery){if(liveReady&&!endedNetwork)try{await recovery.pump(now);}catch{}state.recovery315={...recovery.health(),pausedForLive:!liveReady};}
   }catch(e){state.error='archive-write-failed';}finally{busy=false;}
  }
  async function mergeLegacy(s,scope,rows){

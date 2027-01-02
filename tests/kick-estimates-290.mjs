@@ -42,7 +42,7 @@ await saveRaidFollowups290(storage,next.followups);assert.equal(kv.get(key).foll
 console.log('Kick independent estimation: evidence-only transfer correction, 3-hour decay, quiet-viewer guard, bounded anomaly, actual engagement windows and observed averages passed');
 
 // The browser can recover paired observations from verified home frames while shared history is delayed.
-const browserSrc=html.slice(html.indexOf('function kickLocalEngagement935('),html.indexOf('// Kick publishes a channel Schedule tab.',html.indexOf('function kickLocalEngagement935(')));
+const browserSrc=html.slice(html.indexOf('// KANACHIN independent raid routes.'),html.indexOf('// Kick publishes a channel Schedule tab.',html.indexOf('function kickLocalEngagement935(')));
 const {kickViewerHistory:local,mergeKickEngagement935:merge,kickLocalEngagement935:pair}=vm.runInNewContext(browserSrc+';({kickViewerHistory,mergeKickEngagement935,kickLocalEngagement935})',{validId:()=>true,validFrame:f=>f?.status==='ok',staleFrame:f=>f.stale===true,kickLinePoints296:x=>x,isKickSurge287:()=>false});
 const start935=now-600000;
 const frame935=(at,value=3675,overrides={})=>({home:true,status:'ok',stale:false,fetchedAt:new Date(at).toISOString(),entries:[{id:'test',startedAt:new Date(start935).toISOString(),home:true,viewers:value,viewerObservedAt287:at,viewerObservationVerified287:true,chatSubscriptionVerified:true,webhookChatWindowSeconds:30,webhookActiveWindowSeconds:600,webhookChatReceived:10,webhookActiveReceived:30,webhookChatSampledAt:new Date(at).toISOString(),...overrides}]});
