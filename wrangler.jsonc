@@ -17,6 +17,8 @@
       "!/ranking-failover-sw.js",
       "!/assets/ranking-failover-907.js",
       "!/assets/tv-shared-chat-916.js",
+      "!/assets/nico-hls-1.7.5.min.js",
+      "!/assets/nico-hls-1.7.5.LICENSE.txt",
       "!/server-status",
       "!/server-status/",
       "!/server-status.html",
