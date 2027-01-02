@@ -72,6 +72,9 @@ function topicHint934(text){
 function japaneseSubject415(subject,pr,sha){
  const text=String(subject).replace(/\s*\(#\d{1,8}\)$/,'').trim();
  if(sha&&Object.hasOwn(reviewedHistory934,sha))return reviewedHistory934[sha];
+ // This reviewed PR's merge SHA is assigned after review; its exact GitHub merge
+ // subject is stable. Keep the links as before (commit link for a merge commit).
+ if(/^Merge pull request #934 from kanenao\/development-history-reviewed-details-20270103$/.test(text))return '開発更新履歴に直近31件の具体的な日本語説明を追加';
  if(pr&&subjects415[pr])return subjects415[pr];
  if(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(text))return text;
  const topic=topicHint934(text);
