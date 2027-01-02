@@ -11,6 +11,7 @@ const sha='a'.repeat(40),old='28cd5baa0bff8981d677adb2f83f3029fa953fb8';
 const log=sha+'\t2026-12-26T09:30:00Z\t改善 <script> (#397)\n'+old+'\t2026-12-26T08:46:46Z\tDuplicate\n'+sha+'\t2026-12-26T09:30:00Z\tDuplicate';
 assert.equal(japaneseSubject415('Accelerate listener gift ranking and retain verified gift authors (#414)','414'),'リスナーギフトランキングの更新短縮・公式確認済み制作者名を追加');
 assert.match(japaneseSubject415('Future unknown fix (#999)','999'),/詳細はPRを参照/);
+assert.equal(japaneseSubject415('Merge pull request #934 from kanenao/development-history-reviewed-details-20270103',null,'d'.repeat(40)),'開発更新履歴に直近31件の具体的な日本語説明を追加');
 const reviewedRows=[
  {
   "sha": "3f5a1c3f5786118912cd82d526c60f13c091dbde",
