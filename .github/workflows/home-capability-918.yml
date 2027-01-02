@@ -1,0 +1,32 @@
+name: Current home board and shared chat isolated 918
+on:
+  pull_request:
+    paths:
+      - 'prototypes/home-capability-918/**'
+      - '.github/workflows/home-capability-918.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+        node: ['24', '26.15.0']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: obtain exact public fixture
+        shell: bash
+        run: |
+          git fetch --no-tags origin refs/heads/prototype/home-tv-shared-chat-770
+          git show 1bcec59509b9cb269cc30228c08e2a5bba878d52:rankings/tv-shared-chat-home-770.cjs > prototypes/home-capability-918/chat-fixture.cjs
+          cd prototypes/home-capability-918
+          node build-isolated.cjs ../../live-ranking-updates/v1.4.6.json chat-fixture.cjs modules
+          node test-isolated.cjs
