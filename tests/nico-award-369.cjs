@@ -35,6 +35,8 @@ module.exports=async browser=>{
   assert.deepEqual((await familia.evaluateAll(a=>a.map(n=>[n.dataset.member,n.textContent]).sort())),[['daibutu','ニサイチファミリア副キャプテン'],['nisai','ニサイチファミリアボス'],['yuri','ニサイチファミリア']]);
   assert.equal(await familia.first().getAttribute('href'),'https://official.231familia.jp/members.php');
   assert.ok(await familia.evaluateAll(a=>a.every(n=>n.title.startsWith('公式メンバー掲載・現アカウントID確認 2027/01/02：'))));
+  // Small screens initially render ten rows; inspect the ordinary expanded list.
+  if(width<=850){const more=page.getByRole('button',{name:'さらに10件表示',exact:true});assert.ok(await more.isVisible());await more.click();}
   for(const id of ['lv123468','lv123469']){const card=page.locator('#rows li[data-compare-id388="'+id+'"]');assert.equal(await card.count(),1,'omitted member still ranked');assert.equal(await card.locator('.nico-familia-badge406').count(),0,'only membership badge omitted');}
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123443"] .nico-familia-badge406').count(),0);
   assert.equal(await page.locator('#rows li[data-compare-id388="lv123444"] .nico-familia-badge406').count(),0);
