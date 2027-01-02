@@ -23,3 +23,8 @@ Direct主体の署名済み匿名actor tokenをブラウザのファーストパ
 
 ### v1.4.12 review artifact (not published)
 旧v1.4.11 bundleから明示的なバージョン文字列だけv1.4.12に更新した review 候補を生成。旧0.4.7 updater実物のmanifest検証・unpack・全offline testFiles成功、synthetic committed writer 1.4.12で旧pointer/commit/revoke・チャット／ランキングhealthの隔離実行に合格。元のv1.4.11安定manifest、旧データ、addonを変更しない。新しいWeb版・開発履歴の一括反映はさらに検証が必要で、stableへの昇格なし。
+
+### 1/3 05:58 一括レビュー（履歴・自宅復旧間隔）
+#934履歴修正をレビュー枝に同時取り込み、実home addonの既存静的履歴92件を保持したまま、20270103 05:44までに公開GitHub first-parentから確認した49件を追加。取得範囲のみ明記（残り未確認）。現在mainの4件も一次コミットの変更内容を確認して具体的な日本語を追加。Web側ビルダーは既存動作を利用。新しいreview addonは既存dashboard workerの静的履歴fragment/version/部分取得表示だけを差し替え、ソース・ハッシュ・2MiB制限を検証。レビューruntimeの実/dashboard上で現在のタイトル・旧履歴・v1.4.12表示を確認。現行addon・manifest・サーバーは未変更。
+
+Kick公式APIの純粋なtimeoutのみ、未更新かつ従来300秒の待機が適用される時30/60/120/300秒に段階的復帰。既存15秒成功周期・HTTP401/403/429等・Retry-After・token/不明エラー・他サービスは不変。旧updaterの512KiBファイル上限によりserver.cjsへの直接追加を拒否し、余裕のある既存live-stats.cjsのcompiled-source hookへ同じ厳格patchを統合。実v1.4.12 review bundle旧updater全offline test、actual home sole writer/SQLite/rollback guard/dashboard/healthテスト合格。CIはPlaywrightが非対応だったubuntu-latest(26.04)から公式対応runner ubuntu-24.04へ固定し、Windows2025も独立実行。試験結果がそろうまで公開しない。

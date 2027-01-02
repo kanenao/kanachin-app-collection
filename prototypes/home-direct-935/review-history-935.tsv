@@ -1,0 +1,49 @@
+130addcede1a5ea600846300471feb93c8b9c893	2027-01-02T20:44:26Z	Strengthen Kick viewer evidence cards and verified chat observation recovery
+72e52d41f0ca1d21a2a5a502a9f0e4aa78ec8969	2027-01-02T20:13:30Z	Test actual H.264 HLS decoding in Google Chrome alongside Chromium
+c49f9d5f38b8736de24a98079a9cf950889e2482	2027-01-02T20:12:21Z	Validate and cache exact authorized HLS static assets without API bypass
+a99652021f43e79b014e1de89136f7acbbe0e571	2027-01-02T20:10:57Z	KANACHINTV: add pinned HLS.js MSE support for authorized Nico media URLs
+3f5a1c3f5786118912cd82d526c60f13c091dbde	2027-01-02T15:44:32Z	KANACHINTV: integrate authorized Nico native player with selected-program comments
+43b72af27f4d38e1aa8f15cd3e6b323cf5fd7b72	2027-01-02T15:38:03Z	KANACHINTV: auto-check Nico viewing and add authorized native media player
+2b1ab91cfcd9fd2942920cb9a88bc153b39499a7	2027-01-02T14:56:42Z	Merge pull request #933 from kanenao/web-shared-chat-board-main-review-20270102
+fe9adbbbf1c82927dd23834225addad51b0174a4	2027-01-02T14:44:33Z	Merge pull request #932 from kanenao/maintenance-notice-close-20270102
+e3be6428bbce97acfa76126eb55886fd3baf629a	2027-01-02T14:32:55Z	Merge pull request #931 from kanenao/home-stable-1411-promotion-review-20270102
+3e31eb7262f88d9113d54da893f0a89cfdf92ad2	2027-01-02T14:06:36Z	Add paginated official Kick live directory to KANACHINTV
+248d0dad07adbecca3a8f9d8193ec6a89e89884c	2027-01-02T14:05:44Z	Merge pull request #930 from kanenao/home-maintenance-notice-20270102
+62fbb938a20bd06be514cedba3abd0ec7d0f5fcd	2027-01-02T14:02:33Z	Merge pull request #929 from kanenao/home-release-material-1411-review-20270102
+6ee91db347c0764c32cd16530476a37d4396b49c	2027-01-02T13:57:43Z	Fix KANACHINTV public Nico live discovery with official search fallback
+be233df6cfc53115e25a19a2228fb38f9d34b207	2027-01-02T13:44:20Z	Merge pull request #926 from kanenao/familia-official-roster-20270102
+c86079a21fa0f39e39a4e8bc36deb9c53ad42cbf	2027-01-01T19:17:08Z	Merge pull request #916 from kanenao/site-copyright-20270102
+59122f296adb4060e61671541010988274c6cfed	2027-01-01T18:57:16Z	Merge pull request #915 from kanenao/summon-copyright-915
+f024158181b2cb88cd95bdfd170852b0e755f726	2027-01-01T18:47:59Z	Merge pull request #914 from kanenao/summon-live-refresh-914
+1241377275a1be5d2e122a1e4b9e754a2c6b4c66	2027-01-01T18:44:06Z	Merge pull request #913 from kanenao/summon-official-profile-913
+dc78eb007b1fde49983bb9698eb82d9b1aa0ae57	2027-01-01T18:34:07Z	Merge pull request #912 from kanenao/activate-home-v146-summon-912
+136160014aff283e49ad8a638e1b2ecfcfd8d55f	2027-01-01T18:31:12Z	Merge pull request #911 from kanenao/summon-period-single-scan-911
+cc13798152b51be144c4abb86c1a8bbbeef9d8fc	2027-01-01T18:06:16Z	Merge pull request #910 from kanenao/summon-side-by-side-910
+9046f163777026a231b62821cd0b5459cab678b0	2027-01-01T17:44:18Z	Improve summon ranking with recipient totals and gift popularity (#909)
+4f0e89bd930700ada7da04f329e3afe28feb342c	2027-01-01T17:40:11Z	Enable same-URL home ranking fallback from quota-safe static portal (#908)
+5914178eb0810472beead3654e11aed3d0f7bf55	2027-01-01T17:26:28Z	Add verified Nico summon gift ranking and recipient totals (#907)
+db6c88501e700ee8edecb784ecccf45ddee2b24a	2027-01-01T17:10:58Z	Release home v1.4.5 managed V23 dashboard (#906)
+a1df57de2456b7d08e7de70d5e1114f2b1916741	2027-01-01T17:02:25Z	Prepare managed home V23 frontend v1.4.5 candidate (#905)
+d239ef91df63b673e8d502f4b67cf2c4ac4e0b4e	2027-01-01T16:18:49Z	Show incident notice and reliable direct health on top portal (#904)
+c83d6dae2525b33f9ef65bdf443934c3304faf8c	2027-01-01T16:05:55Z	Publish incident apology and prevention measures on ranking (#903)
+422166e13889bcb33d18834adcbf843be0bf423d	2027-01-01T11:35:43Z	PC V23 home frontend and verified v1.4.4 bridge candidate (#902)
+010385e0a55ee26e53637195e2529549c9de45b8	2027-01-01T06:21:53Z	Merge pull request #901 from kanenao/cloudflare-free-budget-20270101
+f851d7cff140c7e0e8ea49dec1bb15ae75b7dc84	2026-12-31T13:17:06Z	Walking 2026: resilient Leaflet map, facilities and event progress (#900)
+7f40666d33a60a87317298f4f429767d328b7eeb	2026-12-31T13:02:54Z	Clarify live chat ON/OFF, countdown during provider throttling (#898)
+01b422663f486068ab062dd6822f7c9ae4c89329	2026-12-31T13:01:44Z	Test tap-to-show controls and compact news without altering map checks (#897)
+bd1a457a6ac93249e08f7c3a9d4eb06a06e7e816	2026-12-31T12:55:57Z	Make multi-view video-first and reveal individual controls on tap (#896)
+6a95f947a062034dd4f16eb7ea76384478fa728f	2026-12-31T12:51:53Z	Keep walking multi-player comments running independently (#895)
+a3148b34f86eab2b21a3d69fb06d558672cc2484	2026-12-31T12:47:18Z	Add optional OpenStreetMap background with safe GSI fallback
+e948ec788c261f2fd574cbea2248c6288ea50ef2	2026-12-31T12:45:29Z	Walking: keep normal multi-view news to one line (#894)
+d6d88a81ad5067830358de4ed55f567382836775	2026-12-31T12:40:13Z	Compact walking news bar (rebased after map restore) (#893)
+242e34ae367e6ddecdbde0712dd32f109378d613	2026-12-31T12:39:42Z	Emergency restore original map tiles with direct image loading
+a9bcec489ec88306adbcbd365f52d3c98ad163c8	2026-12-31T12:34:27Z	Fix oversized retirement ticker avatars (#891)
+8e2ffe0c14be1394f9810fff189d8abd047da3f7	2026-12-31T12:33:19Z	Walking: make full-screen map news visible, distinguish official wide-area progress (#890)
+c99a22836a7c310519ff007b32b4514c1daa78fd	2026-12-31T12:32:40Z	Switch to detailed GSI standard tiles when walking map is enlarged
+71b59d4e74689c7276e450a173313961f024bf32	2026-12-31T12:29:20Z	Add two-finger pinch zoom to planned walking map
+fa4172aae403d57b872b4994a0878aa3f6ddeae9	2026-12-31T12:27:54Z	Walking: prioritized fullscreen news, history and verified corrections (#889)
+845699e9eb06fcecac825761e811e286eeca33f5	2026-12-31T12:26:52Z	Retry failed detailed map tiles with exponential backoff
+ce14fecd38f04437379dcf8926e620daaf9c70d0	2026-12-31T12:25:28Z	Show existing live news ticker in fullscreen planned route map
+2a3f12b1023599f49722c3252bec771bdf588870	2026-12-31T12:22:15Z	Increase planned walking map base tile detail to zoom 11
+1d8c7a206d5407966a27a7a2200baf21bf758236	2026-12-31T12:07:24Z	Synchronize planned route marker with manually supplied reference distance
+042f31e97876a0443c7dbc27170ecefa5ea95eab	2026-12-31T12:05:11Z	Keep shared walking news updating during full-screen (#888)

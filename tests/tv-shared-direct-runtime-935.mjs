@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';import http from 'node:http';import {spawn,execFileSync} from 'node:child_process';import {createHash,createHmac} from 'node:crypto';import {DatabaseSync} from 'node:sqlite';import {createRequire} from 'node:module';const require=createRequire(import.meta.url);
-const base=process.env.HOME_047_B64||'live-ranking-updates/validation/v0.4.7.zip.b64',addon=process.env.HOME_1411_ADDON||'live-ranking-updates/home-v23-1411-968da9e9f6460792.br',candidate=process.argv[2]||'.fixture-direct-935/home-v1.4.12-direct-935-review.json';
+const base=process.env.HOME_047_B64||'live-ranking-updates/validation/v0.4.7.zip.b64',candidate=process.argv[2]||'.fixture-direct-935/home-v1.4.12-direct-935-review.json',meta=JSON.parse(fs.readFileSync(path.join(path.dirname(candidate),'review-metadata-935.json'))),addon=path.join(path.dirname(candidate),meta.filename);
 const hash=b=>createHash('sha256').update(b).digest('hex'),zip=Buffer.from(fs.readFileSync(base,'utf8').replace(/\r\n/g,'\n')),ab=fs.readFileSync(addon),candidateBytes=fs.readFileSync(candidate),bundle=JSON.parse(candidateBytes);
-assert.equal(bundle.version,'1.4.12');assert.equal(hash(zip),'f356415a8e14e04d6fff57000a52c6d0ca4497bb1c2b4be7687e44b61d348535');assert.equal(hash(ab),'968da9e9f64607920dd76067f07f6501e79f02da75069ac9ff485b79b086973c');
+assert.equal(bundle.version,'1.4.12');assert.equal(hash(zip),'f356415a8e14e04d6fff57000a52c6d0ca4497bb1c2b4be7687e44b61d348535');assert.equal(hash(ab),meta.sha256);assert.equal(hash(candidateBytes),meta.bundleSha);assert.match(meta.filename,/^home-v23-1412-[a-f0-9]{16}\.br$/);assert.ok(meta.rows>=35&&meta.savedCount>=90);
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'home-direct-935-runtime-')),root=path.join(temp,'live-ranking-server-v0.4.7'),dir=path.join(root,'.updates','v'+bundle.version),state=path.join(root,'.updates','active.json'),data=path.join(temp,'data'),key='cd'.repeat(32),boardKey='ab'.repeat(32),lease='12'.repeat(32),origin='https://kanachin-app-collection.kanenao0224.workers.dev',host='kane-nao.tail7d733c.ts.net';
 let child,port,logs='',ready=false,seq=0;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function wait(f,timeout=25000){const end=Date.now()+timeout;while(Date.now()<end){try{const x=await f();if(x)return x;}catch{}await sleep(100);}throw Error('fixture timeout '+logs.slice(-1500));}
@@ -17,14 +17,21 @@ const notice=kind=>child.send({kind,version:bundle.version,token:lease,pid:child
 async function stop(){const c=child;child=null;if(!c||c.exitCode!==null)return;const done=new Promise(r=>c.once('exit',r));try{c.send('ranking-shutdown');}catch{}await Promise.race([done,sleep(3000)]);if(c.exitCode===null){c.kill('SIGTERM');await Promise.race([done,sleep(3000)]);}}
 try{
  fs.writeFileSync(path.join(temp,'base.zip'),Buffer.from(zip.toString(),'base64'));execFileSync(process.env.HOME_WEB_PYTHON||'python',['-m','zipfile','-e',path.join(temp,'base.zip'),temp]);
- const updater=require(path.join(root,'updater.cjs')),m=updater.manifest({schema:1,channel:'stable',version:bundle.version,bundle:'v'+bundle.version+'.json',sha256:updater.sha(candidateBytes)});assert.equal(updater.codeDir(root,bundle.version),dir);fs.mkdirSync(dir,{recursive:true});for(const [n,s] of Object.entries(updater.unpack(candidateBytes,m)))fs.writeFileSync(path.join(dir,n),s);updater.testFiles(dir);fs.writeFileSync(path.join(dir,'home-v23-1411-968da9e9f6460792.br'),ab);
+ const updater=require(path.join(root,'updater.cjs')),m=updater.manifest({schema:1,channel:'stable',version:bundle.version,bundle:'v'+bundle.version+'.json',sha256:updater.sha(candidateBytes)});assert.equal(updater.codeDir(root,bundle.version),dir);fs.mkdirSync(dir,{recursive:true});for(const [n,s] of Object.entries(updater.unpack(candidateBytes,m)))fs.writeFileSync(path.join(dir,n),s);updater.testFiles(dir);fs.writeFileSync(path.join(dir,meta.filename),ab);
  fs.mkdirSync(data,{recursive:true});const marker=path.join(data,'ranking-history.fixture');fs.writeFileSync(marker,'unchanged');fs.writeFileSync(state,JSON.stringify({version:'1.4.7'}));
  const target={platform:'kick',id:'fixture'};const chatFile=path.join(data,'tv-shared-chat-v1.sqlite');
  await launch(false);
  assert.equal((await wire('session',target)).status,503);notice('ranking-capability-commit-920');await sleep(200);assert.equal((await wire('session',target)).status,503);assert.equal(fs.existsSync(chatFile),false);
  fs.writeFileSync(state,JSON.stringify({version:bundle.version}));notice('ranking-capability-commit-920');
  await wait(async()=>{const q=await signed('init',{confirm:'TV_CHAT_HOME'});return q.status===200;});
- assert.equal((await wire('session',target)).status,409);assert.equal((await signed('admin',{action:'list'})).j.rows.length,0);await stop();
+ assert.equal((await wire('session',target)).status,409);assert.equal((await signed('admin',{action:'list'})).j.rows.length,0);
+ const dashboard=await wait(async()=>{const x=await request('/dashboard');return x.status===200&&x.text.includes('developmentHistory397')?x.text:null;},35000);
+ assert.match(dashboard,/<b id="developmentStable397">v1\.4\.12<\/b>/);
+ assert.match(dashboard,/Kickの視聴者推定に観測の進捗表示/);
+ assert.match(dashboard,/許可済み映像の独自プレーヤーをニコ生選択画面に統合/);
+ assert.match(dashboard,/746118c2516c5f498191d32201961208eedd8ffb/);
+ console.log('PASS home addon dashboard, exact reviewed current descriptions + retained static archive/version');
+ await stop();
  // Real collector and sole-writer route now tested with synthetic, fresh raw
  // rows in the network-closed test child only. No production data or server.
  await launch(true);notice('ranking-capability-commit-920');const token=await wait(async()=>{const x=await wire('session',target);return x.status===200?x.j:null;});

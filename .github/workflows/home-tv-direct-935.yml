@@ -7,6 +7,8 @@ on:
       - 'rankings/tv-shared-chat-direct-proof-935.mjs'
       - 'rankings/tv-shared-chat-direct-runtime-935.mjs'
       - 'prototypes/home-direct-935/**'
+      - 'prototypes/kick-timeout-938/**'
+      - 'tools/build-development-history.cjs'
       - 'rankings/watch-721.mjs'
       - 'worker.js'
       - 'assets/tv-shared-chat-916.js'
@@ -17,8 +19,9 @@ permissions:
 jobs:
   isolated:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-2025]
         node: ['24', '26']
     runs-on: ${{ matrix.os }}
     steps:
@@ -33,12 +36,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm install --no-audit --no-fund --no-save esbuild@0.25.0 playwright@1.56.1
+      - run: node prototypes/kick-timeout-938/kick-timeout-patch-test-938.mjs
       - run: node prototypes/home-direct-935/build-review.mjs
       - run: node tests/watch-standalone-721.mjs
       - run: node tests/tv-shared-direct-runtime-935.mjs
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
         run: npx playwright install --with-deps chromium
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
         run: node tests/tv-shared-direct-runtime-935.mjs
         env:
           DIRECT_BROWSER: '1'
