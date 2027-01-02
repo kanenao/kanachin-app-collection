@@ -1,0 +1,32 @@
+name: Isolated exact home 1.4.11 release material review
+on:
+  pull_request:
+    paths:
+      - 'prototypes/home-release-1411/**'
+      - 'live-ranking-updates/v1.4.11.json'
+      - 'live-ranking-updates/home-v23-1411-968da9e9f6460792.br'
+      - '.github/workflows/home-release-review-1411.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        node: ['24', '26.15.0']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Materialize exact Git blobs into isolated fixture (no line ending changes)
+        run: node -e "const fs=require('fs'),path=require('path'),cp=require('child_process');for(const p of ['live-ranking-updates/manifest.json','live-ranking-updates/v1.4.6.json','live-ranking-updates/validation/v0.4.7.zip.b64','live-ranking-updates/v1.4.11.json','live-ranking-updates/home-v23-1411-968da9e9f6460792.br','prototypes/home-release-1411/review-metadata.json']){const b=cp.execFileSync('git',['show','HEAD:'+p],{maxBuffer:4*1024*1024});const f=path.join('.fixture-release-1411',p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,b)}"
+      - run: node prototypes/home-release-1411/test-release-review.mjs .fixture-release-1411
