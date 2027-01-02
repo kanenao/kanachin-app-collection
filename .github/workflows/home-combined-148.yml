@@ -1,0 +1,37 @@
+name: Isolated home combined 1.4.8 review
+on:
+  pull_request:
+    paths:
+      - 'prototypes/home-combined-148/**'
+      - '.github/workflows/home-combined-148.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        node: ['24', '26.15.0']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm install --no-audit --no-fund --no-save --ignore-scripts=false esbuild@0.25.0 playwright@1.56.1
+      - run: node prototypes/home-combined-148/hydrate.mjs .fixture-home-148
+      - run: node prototypes/home-combined-148/build-fixture.mjs .fixture-home-148
+      - run: node .fixture-home-148/inputs/gate-unit-920.cjs
+      - run: node prototypes/home-combined-148/test-runtime.mjs .fixture-home-148
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        run: npx playwright install --with-deps chromium
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        env:
+          COMBINED_BROWSER: '1'
+        run: node prototypes/home-combined-148/test-runtime.mjs .fixture-home-148
