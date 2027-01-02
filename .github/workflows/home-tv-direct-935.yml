@@ -1,0 +1,25 @@
+name: Home TV direct chat review 935
+on:
+  pull_request:
+    paths:
+      - 'rankings/tv-shared-chat-direct-935.mjs'
+      - 'rankings/tv-shared-chat-direct-http-935.mjs'
+      - 'assets/tv-shared-chat-916.js'
+      - 'tests/tv-shared-direct-*-935.mjs'
+      - '.github/workflows/home-tv-direct-935.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['24', '26']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/tv-shared-direct-935.mjs
+      - run: node tests/tv-shared-direct-client-935.mjs
