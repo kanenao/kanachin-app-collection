@@ -1,0 +1,120 @@
+name: Isolated home combined 1.4.8 review
+on:
+  pull_request:
+    paths:
+      - 'prototypes/home-combined-148/**'
+      - '.github/workflows/home-combined-148.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        node: ['24', '26.15.0']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm install --no-audit --no-fund --no-save --ignore-scripts=false esbuild@0.25.0 playwright@1.56.1
+      - run: node prototypes/home-combined-148/hydrate.mjs .fixture-home-148
+      - run: node prototypes/home-combined-148/build-fixture.mjs .fixture-home-148
+      - run: node .fixture-home-148/inputs/gate-unit-920.cjs
+      - run: node prototypes/home-combined-148/test-runtime.mjs .fixture-home-148
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        run: npx playwright install --with-deps chromium
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        env:
+          COMBINED_BROWSER: '1'
+        run: node prototypes/home-combined-148/test-runtime.mjs .fixture-home-148
+
+      # STOP review: exactly one CI job seals the previously tested bytes.
+      # No stable manifest, release upload, raw production path, or secrets.
+      - name: Freeze exact review-only fixture after all local tests
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        shell: bash
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/review-only-home-148"
+          mkdir "$review"
+          cp .fixture-home-148/out/v1.4.8-isolated.json "$review/"
+          cp .fixture-home-148/out/home-v23-148-a74dd9a0c4c96c51.br "$review/"
+          cp .fixture-home-148/out/fixture-manifest.json "$review/"
+          cat > "$RUNNER_TEMP/verify-review-home-148.mjs" <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import zlib from 'node:zlib';
+          const root = path.resolve(process.argv[2]);
+          const bundleName = 'v1.4.8-isolated.json';
+          const addonName = 'home-v23-148-a74dd9a0c4c96c51.br';
+          const manifestName = 'fixture-manifest.json';
+          const names = [bundleName, addonName, manifestName];
+          assert.deepEqual(fs.readdirSync(root).sort(), [...names].sort());
+          const read = name => fs.readFileSync(path.join(root, name));
+          const sha = raw => crypto.createHash('sha256').update(raw).digest('hex');
+          const bundleRaw = read(bundleName), addonRaw = read(addonName), metadataRaw = read(manifestName);
+          const manifest = JSON.parse(metadataRaw), bundle = JSON.parse(bundleRaw);
+          assert.equal(bundleRaw.length, 1825306);
+          assert.equal(addonRaw.length, 1001023);
+          assert.equal(sha(bundleRaw), '26fbe112fa206785f95ef3ef070a7a2adb8bfe9b09c84ebcd55fb6583efccbd2');
+          assert.equal(manifest.bundleSHA256, sha(bundleRaw));
+          assert.equal(manifest.sha256, sha(addonRaw));
+          assert.equal(manifest.filename, addonName);
+          assert.equal(manifest.schema, 1);
+          assert.equal(manifest.version, '1.4.8');
+          assert.equal(manifest.release, false);
+          assert.equal(bundle.schema, 1);
+          assert.equal(bundle.version, '1.4.8');
+          assert.equal(Object.keys(bundle.files).length, 12);
+          assert.ok(bundle.files['image-relay.cjs'].includes(sha(addonRaw)));
+          assert.ok(bundle.files['image-relay.cjs'].includes(addonName));
+          assert.ok(sha(addonRaw).startsWith('a74dd9a0c4c96c51'));
+          const addon = JSON.parse(zlib.brotliDecompressSync(addonRaw));
+          assert.equal(addon.schema, 1);
+          assert.match(addon.adapter, /read-only home frontend/);
+          assert.ok(addon.worker.includes('TV_SHARED_CHAT_ENABLED'));
+          assert.ok(addon.worker.includes('autoPublishNewThreads'));
+          for (const name of names) console.log(name, read(name).length, sha(read(name)));
+          console.log('STOP REVIEW ONLY: exact SHA freeze, readable JSON/Brotli, release:false, no production manifest');
+          NODE
+          node "$RUNNER_TEMP/verify-review-home-148.mjs" "$review"
+      - name: Retain test-only CI artifact
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        id: review_artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: STOP-review-only-home-1.4.8-26fbe112
+          path: ${{ runner.temp }}/review-only-home-148/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Re-read from GitHub CI artifact store
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        uses: actions/download-artifact@v4
+        with:
+          name: STOP-review-only-home-1.4.8-26fbe112
+          path: ${{ runner.temp }}/review-only-home-148-readback/
+      - name: Verify downloaded artifact and record its digest
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.review_artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.review_artifact.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/verify-review-home-148.mjs" "$RUNNER_TEMP/review-only-home-148-readback"
+          for f in v1.4.8-isolated.json home-v23-148-a74dd9a0c4c96c51.br fixture-manifest.json; do
+            cmp "$RUNNER_TEMP/review-only-home-148/$f" "$RUNNER_TEMP/review-only-home-148-readback/$f"
+          done
+          echo "CI artifact ID=$ARTIFACT_ID digest=$ARTIFACT_DIGEST (GitHub artifact ZIP SHA256)"
+          echo "STOP review only: exact downloaded bytes match all 3 source files. No production release."
