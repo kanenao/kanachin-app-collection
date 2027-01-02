@@ -20,9 +20,9 @@ assert.equal(entry(url('/KANACHINTV/')),'/KANACHINTV');
 assert.equal(entry(url('/rankings/watch?platform=kick&id=events')),'/KANACHINTV?platform=invalid');
 assert.equal(entry(url('/KANACHINTV?platform=kick&id=nogi20110821')),null);
 assert.equal(entry(url('/rankings/kick-walking-2026')),null);
-const raw=fs.readFileSync('rankings/v23.html','utf8'),html=build(raw);
-// Added verified host/event and page presence UI; keep both an uncompressed and transfer-size budget.
-assert.ok(html.length<160000);assert.ok(gzipSync(html).length<50*1024);assert.match(html,/LIVE視聴専用ページ/);assert.match(html,/watchChatTick353/);assert.match(html,/slice\(-60\)/);assert.match(html,/slice\(-120\)/);assert.match(html,/siteWatchCheckEligibility355/);assert.match(html,/watchStandaloneTarget721/);assert.match(html,/● KANACHIN TV/);assert.match(html,/<b>▶ KANACHINTV<\/b>/);assert.match(html,/<title>KANACHINTV｜LIVE視聴専用ページ<\/title>/);assert.doesNotMatch(html,/kickWalkingTop418|AI総合ランキング|● サイト内 LIVE 視聴|streamlink/);
+const raw=fs.readFileSync('rankings/v23.html','utf8'),html=build(raw,'auto');const off=build(raw);assert.match(html,/src="\/assets\/tv-shared-chat-916\.js"/);assert.doesNotMatch(off,/src="\/assets\/tv-shared-chat-916\.js"/);assert.ok(off.length<166000);assert.ok(gzipSync(off).length<51*1024);
+// Verified host/event, presence and shared-chat client only; bounded draft runtime adds ~8k source chars.
+assert.ok(html.length<166000);assert.ok(gzipSync(html).length<51*1024);assert.match(html,/LIVE視聴専用ページ/);assert.match(html,/watchChatTick353/);assert.match(html,/slice\(-60\)/);assert.match(html,/slice\(-120\)/);assert.match(html,/siteWatchCheckEligibility355/);assert.match(html,/watchStandaloneTarget721/);assert.match(html,/● KANACHIN TV/);assert.match(html,/<b>▶ KANACHINTV<\/b>/);assert.match(html,/<title>KANACHINTV｜LIVE視聴専用ページ<\/title>/);assert.doesNotMatch(html,/kickWalkingTop418|AI総合ランキング|● サイト内 LIVE 視聴|streamlink/);
 const shared=raw.split('/* WATCH_SHARED_JS_BEGIN_721 */')[1].split('/* WATCH_SHARED_JS_END_721 */')[0];const oldHook="if(typeof standaloneWatch721!=='undefined'&&standaloneWatch721&&res.ok)watchViewerAccept748(d,serverNow,false);";
 const stateHook="if(typeof standaloneWatch721!=='undefined'&&standaloneWatch721&&res.ok){if(watchProgramStateAccept774(d,serverNow))return;watchViewerAccept748(d,serverNow,false);}";
 // The standalone-only state adapter may wrap precisely one selected-session hook; all other shared player/chat bytes must remain identical.
