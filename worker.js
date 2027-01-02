@@ -8,6 +8,7 @@ import {jmaEarthquakeResponse622} from "./rankings/jma-earthquake-622.mjs";
 import {legacyNotice622,legacyRedirect622} from "./rankings/legacy-retirement-622.mjs";
 import kickArchive496 from "./rankings/kick-program-archive-496.html";
 import {nicoEpg408} from "./rankings/nico-epg-408.mjs";
+import {kickWatchLive929} from "./rankings/kick-watch-live-929.mjs";
 import {GAME_SCORE_ARTICLE395,parseOfficialGameScores395} from './rankings/nico-game-scoreboards.mjs';
 import {fetchNicoAchievements321,validAchievementUser321,validAchievementPage321} from './rankings/nico-achievements-321.mjs';
 import {relayReporter320,reporterPublic321,sealAgent321,openAgent321} from "./rankings/reporter-home-320.mjs";
@@ -3412,6 +3413,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
   return pages;
  }});
  if(url.pathname==='/api/nico-epg')return nicoEpg408(request,{read:fetchBounded,cache:caches.default,json});
+ if(url.pathname==='/api/watch-kick-live')return kickWatchLive929(request,{cache:caches.default,json,parsePage:kickPage,nameRow:kickNameRow720,read:async target=>{if(!env.KICK_CLIENT_ID||!env.KICK_CLIENT_SECRET)throw Error('HTTP 401');const access=await kickToken(env);return JSON.parse(await fetchBounded(target,{headers:{authorization:'Bearer '+access,accept:'application/json'}},MAX_BYTES));}});
  if(url.pathname==='/api/viewer-embed-status')return viewerEmbed355(request,{
   cache:caches.default,lookup:id=>publicViewerNicoSession357(id,url.origin),
   sessions:async()=>{const snapshot=await(await enhancedHomeRanking(new Request(new URL('/api/home-ranking-data',request.url)),null,env)).json();return reportSessions(snapshot.frames,Date.now());},
