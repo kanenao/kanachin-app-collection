@@ -21,7 +21,7 @@ try{for(const width of [1480,390,320]){
  assert.match(await status.innerText(),/本人コマンドの最新照会：.*JST/s);assert.match(await status.innerText(),/最後の本人・宛先照合：.*JST/s);
  assert.equal(direct,1,'independent current command API is polled even with bundled archive');await feed.getByText('freshroute',{exact:true}).waitFor({timeout:15000});assert.equal(await feed.getByText('unknown',{exact:true}).count(),0);assert.equal(await feed.getByText('oldtarget',{exact:true}).count(),1);
  // Local filter must not create additional network requests.
- await rail.getByRole('button',{name:'直近30分',exact:true}).click();await feed.getByText('freshroute',{exact:true}).waitFor();assert.equal(await feed.getByText('oldtarget',{exact:true}).count(),0);assert.equal(direct,1);
+ await rail.getByRole('button',{name:'直近30分',exact:true}).click();await feed.getByText('oldtarget',{exact:true}).waitFor({state:'detached'});await feed.getByText('freshroute',{exact:true}).waitFor();assert.equal(await feed.getByText('oldtarget',{exact:true}).count(),0);assert.equal(direct,1);
  await rail.getByRole('button',{name:'直近24時間',exact:true}).click();await feed.getByText('oldtarget',{exact:true}).waitFor();assert.equal(direct,1);
  await rail.getByRole('button',{name:'速報を更新',exact:true}).click();
  await feed.getByText('manualroute',{exact:true}).waitFor({timeout:15000});await status.getByText('照合済み経路を取得',{exact:true}).waitFor({timeout:15000});
