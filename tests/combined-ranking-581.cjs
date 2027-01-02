@@ -4,7 +4,7 @@ const v23=fs.readFileSync('rankings/v23.html','utf8'),worker=fs.readFileSync('wo
 assert(v23.includes('href="/rankings/next/combined" class="combined-tab581"'));
 assert(worker.includes('url.pathname==="/rankings/next/combined"')&&worker.includes('combinedRanking581'));
 const script=pageSource.match(/<script>([\s\S]*?)<\/script>/)[1],model=script.slice(0,script.indexOf('const nameOf='));
-const {compareMix,mixHistory591}=new Function(model+'return {compareMix,mixHistory591}')();
+const {compareMix,mixHistory591,rankServices939}=new Function(model+'return {compareMix,mixHistory591,rankServices939}')();
 const now=Date.now();
 function frame(p,nums,act,at=now){return {status:'ok',home:true,fetchedAt:new Date(at).toISOString(),entries:nums.map((v,i)=>({id:p==='nico'?'lv'+(100000+i):'kick'+i,name:p+'配信者'+i,title:'テスト番組',thumbnail:p==='nico'?'https://listing-thumbnail.live.nicovideo.jp/test.jpg':'https://web.kick.com/test.jpg',publicProfile:{avatar:p==='nico'?'https://img.nicoprofile.nimg.jp/test.jpg':'https://files.kick.com/test.jpg'},startedAt:now-1200000,nicoConcurrentEstimate:{value:v,at,model:'arrival-cohort-survival-v3',confidence:'medium',initial:false},viewers:v,viewerObservationVerified287:true,viewerObservedAt287:at,viewerBroadcasterId288:1000+i,activitySampleEnd:at/1000,active10m:act[i],activeWindowSeconds:600,activeSampledAt:at,activeUsers:act[i],activePartial:false}))};}
 const frames={nico:frame('nico',[10,20,30,40,50],[1,2,3,4,5]),kick:frame('kick',[1000,2000,3000,4000,5000],[2,4,6,8,10])};
@@ -48,11 +48,29 @@ const hold=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=se
 assert.equal(compareMix(latest,'growth5',now,hold).ranked.length,0,'low-quality observation breaks continuity');
 const gap=mixHistory591();gap.ingest(series(now-300000,0),now-300000);gap.ingest(latest,now);assert.equal(compareMix(latest,'growth5',now,gap).ranked.length,0,'discontinuous observation is not a trend');
 const zero=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=series(at,i/5);if(i===0)f.kick.entries[0].viewers=0;zero.ingest(f,at);}assert.equal(compareMix(latest,'growth5',now,zero).ranked.length,0,'zero base cannot produce percentage');
+// Independent boards retain valid evidence even when the other service has stale/partial data.
+const independent=structuredClone(frames);
+for(const [i,r] of independent.nico.entries.entries())Object.assign(r,{visitors:i*100,visitorsAt:now,visitorsSource:'ニコニコ公式',comments:i*20,commentsAt:now,commentsSource:'公式番組情報',gift:i*1000,giftAt:now,giftSource:'公式ギフト',advertising:i*500,advertisingAt:now,advertisingSource:'公式広告'});
+for(const [i,r] of independent.kick.entries.entries())Object.assign(r,{chatSubscriptionVerified:true,webhookChatWindowSeconds:30,webhookChatSampledAt:now,webhookChatReceived:i*4,kickRevenueEstimate:{windowHours:24,subJpy:i*100,kicksJpy:i*200,totalJpy:i*300,partial:false,rate:150,rateDate:new Date(now).toISOString().slice(0,10)}});
+let sep=rankServices939(independent,'aud',now);assert.equal(sep.nico.ranked[0].rank,1);assert.equal(sep.kick.ranked[0].rank,1);assert.equal(sep.nico.ranked[0].value,50);assert.equal(sep.kick.ranked[0].value,5000);
+sep=rankServices939(independent,'comment',now);assert.equal(sep.nico.ranked[0].value,80);assert.equal(sep.kick.ranked[0].value,16);assert.equal(sep.nico.ranked.at(-1).value,0,'actual sampled zero can rank');assert.match(sep.kick.label,/30秒/);
+sep=rankServices939(independent,'visitor',now);assert.equal(sep.nico.ranked.length,5);assert.equal(sep.kick.label,null);assert.equal(sep.kick.ranked.length,0);
+sep=rankServices939(independent,'gift',now);assert.equal(sep.nico.ranked[0].unit,'pt');assert.equal(sep.kick.ranked[0].unit,'円（試算）');assert.equal(sep.kick.ranked[0].value,1200);
+sep=rankServices939(independent,'ad',now);assert.equal(sep.nico.ranked[0].value,2000);assert.equal(sep.kick.ranked.length,0);
+sep=rankServices939(independent,'duration',now);assert.equal(sep.nico.ranked[0].value,1200);assert.equal(sep.nico.ranked[4].rank,1,'ties stay competition ranks');
+const partial=structuredClone(independent);partial.nico.entries[0].commentsSource='参考';partial.nico.entries[1].commentsAt=now-181000;partial.kick.entries[0].webhookChatSampledAt=now-46000;partial.kick.entries[1].kickRevenueEstimate.partial=true;
+sep=rankServices939(partial,'comment',now);assert.equal(sep.nico.ranked.length,3);assert.equal(sep.kick.ranked.length,4);assert.equal(sep.nico.missing.length,2);
+assert.equal(rankServices939(partial,'gift',now).kick.ranked.length,4);
+partial.kick.stale=true;sep=rankServices939(partial,'aud',now);assert.equal(sep.nico.ranked.length,5);assert.equal(sep.kick.ranked.length,0);assert.equal(compareMix(partial,'all',now).ranked.length,0);
+const duplicate=structuredClone(independent);duplicate.nico.entries.push(duplicate.nico.entries[0]);sep=rankServices939(duplicate,'aud',now);assert.equal(sep.nico.ranked.length,4);assert.equal(sep.nico.excluded,2);
+sep=rankServices939(latest,'growth5',now,seeded);assert.equal(sep.kick.ranked.length,5);assert.equal(sep.nico.ranked.length,0);
+console.log('Independent service ranks, non-comparable units, explicit zero, stale/partial/duplicate refusal and composite unchanged PASS');
+
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{for(const width of [1480,390,320]){
   const page=await browser.newPage({viewport:{width,height:900}});let hits=0,historyHits=0;
-  await page.route('**/*',route=>{if(!route.request().url().startsWith('https://fixture.test/'))return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/qioAAAAASUVORK5CYII=','base64')});if(route.request().url().endsWith('/api/home-ranking-data')){hits++;return route.fulfill({json:{status:'ok',frames}});}if(route.request().url().endsWith('/api/kick-viewer-observations')){historyHits++;return route.fulfill({json:{status:'ok',observedAt:now,tracks:frames.kick.entries.map(r=>({id:r.id,start:r.startedAt,broadcaster:r.viewerBroadcasterId288,points:Array.from({length:11},(_,j)=>[now-600000+j*60000,r.viewers])}))}});}return route.fulfill({contentType:'text/html',body:pageSource});});
+  await page.route('**/*',route=>{if(!route.request().url().startsWith('https://fixture.test/'))return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/qioAAAAASUVORK5CYII=','base64')});if(route.request().url().endsWith('/api/home-ranking-data')){hits++;return route.fulfill({json:{status:'ok',frames:independent}});}if(route.request().url().endsWith('/api/kick-viewer-observations')){historyHits++;return route.fulfill({json:{status:'ok',observedAt:now,tracks:frames.kick.entries.map(r=>({id:r.id,start:r.startedAt,broadcaster:r.viewerBroadcasterId288,points:Array.from({length:11},(_,j)=>[now-600000+j*60000,r.viewers])}))}});}return route.fulfill({contentType:'text/html',body:pageSource});});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('https://fixture.test/rankings/next/combined');
   await page.locator('#ranked li').first().waitFor();
@@ -65,7 +83,16 @@ const zero=mixHistory591();for(let i=0;i<6;i++){const at=now-300000+i*60000,f=se
   assert(await page.locator('#ranked li a[href^="https://live.nicovideo.jp/"]').count());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole('button',{name:'コメント活動'}).click();assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);
-  await page.getByRole('button',{name:'5分勢い',exact:true}).click();assert.equal(await page.locator('#ranked li').count(),0);assert.match(await page.locator('#status').innerText(),/母集団が不足/);assert.match(await page.locator('#model591').innerText(),/5分勢い 100%/);assert.equal(await page.locator('#missing li').count(),10);await page.getByRole('button',{name:'精密総合（40:35:25）',exact:true}).click();assert.match(await page.locator('#model591').innerText(),/視聴 40%.*活動 35%.*5分勢い 25%/s);assert.equal(await page.locator('#ranked li').count(),0);assert.equal(hits,1);await page.getByRole('button',{name:'視聴規模',exact:true}).click();assert.equal(await page.locator('#ranked li').count(),10);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(errors.length,0);await page.close();
+  await page.getByRole('button',{name:'5分勢い',exact:true}).click();assert.equal(await page.locator('#ranked li').count(),0);assert.match(await page.locator('#status').innerText(),/母集団が不足/);assert.match(await page.locator('#model591').innerText(),/5分勢い 100%/);assert.equal(await page.locator('#missing li').count(),10);await page.getByRole('button',{name:'精密総合（40:35:25）',exact:true}).click();assert.match(await page.locator('#model591').innerText(),/視聴 40%.*活動 35%.*5分勢い 25%/s);assert.equal(await page.locator('#ranked li').count(),0);assert.equal(hits,1);await page.getByRole('button',{name:'視聴規模',exact:true}).click();assert.equal(await page.locator('#ranked li').count(),10);
+  await page.getByRole('button',{name:'サービス別指標ランキング',exact:true}).click();await page.locator('#separateBoard939').waitFor();assert.equal(await page.locator('#combinedBoard939').isVisible(),false);
+  const n=page.locator('[data-service939="nico"]'),k=page.locator('[data-service939="kick"]'),pick=page.locator('#separateMetric939');
+  assert.equal(await pick.locator('option').count(),9);assert.equal(await n.locator('[data-rank939="1"]').count(),1);assert.equal(await k.locator('[data-rank939="1"]').count(),1);
+  await pick.selectOption('comment');assert.match(await n.innerText(),/累計コメント/);assert.match(await k.innerText(),/受信コメント／30秒/);assert.equal(await n.locator('[data-rank939="1"]').getAttribute('data-value939'),'80');assert.equal(await k.locator('[data-rank939="1"]').getAttribute('data-value939'),'16');
+  await pick.selectOption('visitor');assert.equal(await k.locator('.sep-row939').count(),0);assert.match(await k.innerText(),/対象外/);
+  await pick.selectOption('gift');assert.match(await n.innerText(),/4000|4,000/);assert.match(await k.innerText(),/1,200 円（試算）/);assert.match(await k.innerText(),/実収益ではない/);
+  await page.getByRole('button',{name:'全取得分を表示'}).click();assert.equal(await n.locator('.sep-row939').count(),5);assert.equal(hits,1);assert.equal(historyHits,1);
+  await page.getByRole('button',{name:'総合（50:50）',exact:true}).click();assert.equal(await page.locator('#separateBoard939').isVisible(),false);assert.equal(await page.locator('#ranked li').count(),10);assert.equal(hits,1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(errors.length,0);await page.close();
  }const page=await browser.newPage();await page.route('https://fixture.test/**',r=>r.request().url().endsWith('/api/home-ranking-data')?r.fulfill({json:{status:'unavailable',frames:{}}}):r.fulfill({contentType:'text/html',body:pageSource}));await page.goto('https://fixture.test/rankings/next/combined');await page.getByText('最新データ取得待ち。',{exact:false}).waitFor();assert.equal(await page.locator('#ranked li').count(),0);await page.close();
  }finally{await browser.close();}
  console.log('Combined ranking fairness, ties, missing/stale evidence, separate tabs, official links and 3 widths PASS');
