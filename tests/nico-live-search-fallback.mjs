@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {parseLiveSearch408,nicoEpg408} from '../rankings/nico-epg-408.mjs';
+const now=Date.now(),start=now-60000;
+const user={nicoliveProgramId:'lv123456',title:'ユーザー生',providerType:'user',supplier:{id:'123',name:'配信者'},beginTime:start,status:'ON_AIR'};
+const response=(programs,total)=>JSON.stringify({meta:{statusCode:200},data:{programs,totalCount:total}});
+let data=parseLiveSearch408(response([user,{...user,nicoliveProgramId:'lv123457',status:'ENDED'}],42),now,0);
+assert.equal(data.rows.length,1);assert.equal(data.rows[0].kind,'user');assert.equal(data.rows[0].channel,'123');assert.equal(data.more,true);assert.equal(data.partial,true);
+assert.equal(parseLiveSearch408(response([user],41),now,1).more,false);
+assert.equal(parseLiveSearch408(response([{...user,status:'RELEASED'}],1),now,0).rows.length,0);
+const mem=new Map(),requests=[];let fail=false;
+const args={read:async url=>{requests.push(url);if(fail)throw Error('HTTP 429');return response([user],1);},cache:{match:async k=>mem.get(k.url)?.clone(),put:async(k,v)=>mem.set(k.url,v.clone())},json:(d,s=200,c='no-store')=>new Response(JSON.stringify(d),{status:s,headers:{'cache-control':c}})};
+const req=(kind,page)=>new Request('https://fixture.test/api/nico-epg?kind='+kind+'&page='+page);
+let r=await nicoEpg408(req('live-search',1),args,now);assert.equal(r.status,200);assert.match(requests[0],/status=onair&page=2/);assert.equal((await r.json()).rows[0].kind,'user');
+await nicoEpg408(req('live-search',1),args,now);assert.equal(requests.length,1);
+fail=true;r=await nicoEpg408(req('live',0),args,now);assert.equal(r.status,503);assert.equal((await r.json()).restricted,true);r=await nicoEpg408(req('live',0),args,now);assert.equal(r.status,503);assert.equal(requests.length,2);
+assert.equal((await nicoEpg408(req('live-search',80),args,now)).status,400);
+console.log('Nico public live search fallback tests PASS');
