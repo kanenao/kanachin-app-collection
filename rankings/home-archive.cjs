@@ -69,6 +69,17 @@ async function checkRaidDepartures937(checks,{getToken,fetcher=fetch,clock=Date.
   return [{key:c.key,id:c.id,lastAt:c.lastAt,checkedAt:at,broadcaster:id,offline:true}];});
 }
 
+// Keep new departure checks during an in-flight official lookup or cooldown.
+// Candidates expire before the 90s evidence deadline; no delayed offline promotion.
+function makeRaidDepartureQueue940(clock=Date.now){
+ const pending=new Map();
+ function valid(c,now){const m=typeof c?.key==='string'&&/^kick-raid-archive-288:(\d{13}):[a-z0-9_-]{1,40}:\d{13}$/.exec(c.key),at=m?Number(m[1]):0;return !!m&&/^[a-z0-9_-]{1,40}$/.test(c.id||'')&&Number.isSafeInteger(c.lastAt)&&c.lastAt<=at&&now>=at&&now-at<=80000&&now-c.lastAt<=120000;}
+ function clean(now){for(const [k,c] of pending)if(!valid(c,now))pending.delete(k);}
+ function offer(rows){const now=clock();clean(now);for(const c of rows||[])if(valid(c,now))pending.set(c.key,c);while(pending.size>12)pending.delete(pending.keys().next().value);}
+ function take(){clean(clock());const rows=[...pending.values()].sort((a,b)=>a.key.localeCompare(b.key)).slice(0,3);for(const c of rows)pending.delete(c.key);return rows;}
+ return {offer,take,size:()=>{clean(clock());return pending.size;}};
+}
+
 function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetcher=fetch,recoveryEnabled=true,endedEventEnabled=recoveryEnabled,achievementFetcher=fetch,raidGetToken=null,raidFetcher=fetch}={}){
  const db=sqliteArchive308(dir),S=db.storage,scopes=Object.keys(m.ARCHIVE_SCOPES308),state={ready:true,lastCapture:null,lastMigration:null,error:null,migrated:0,migrationComplete:false},legacyOrigin='https://kanachin-app-collection.kanenao0224.workers.dev';let busy=false,migrating=false,lastGift=0,lastDaily={nico:0,kick:0},lastMigration=0,latestNews=null,localBackfill=null,lastLocalBackfill=0,previousCpu=null,lastLoad=0,historyLoaded=false;
  state.monitor312={load:null,history:[]};const diskCompression=createDiskCompression323(dir,{clock});const achievements=typeof m.createHomeAchievements321==='function'?m.createHomeAchievements321(db,{fetcher:achievementFetcher,clock}):null;const endedEvents=endedEventEnabled?createEndedEvents318(db,m,{fetcher:recoveryFetcher,clock}):null;const recovery=recoveryEnabled?createRecovery315(db,m,{fetcher:recoveryFetcher,clock}):null;
@@ -83,8 +94,8 @@ function createHomeArchive308(dir,m,{fetcher=fetch,clock=Date.now,recoveryFetche
   if(!localBackfill)localBackfill=localGiftFiles();
   let ledger;try{ledger=new DatabaseSync(ledgerPath,{readOnly:true});const query=ledger.prepare("SELECT owner FROM programs WHERE id=?");const batch=[];for(let i=0;i<10;i++){const n=localBackfill.next();if(n.done){localBackfill=null;break;}const {file,id}=n.value,owner=/^user:([1-9]\d{0,14})$/.exec(query.get(id)?.owner||'');if(!owner)continue;const st=fs.statSync(file);if(st.size>32*1024*1024)continue;const mark='home-local-gift-file-308:'+crypto.createHash('sha256').update(path.relative(dir,file)).digest('hex');if(await S.get(mark)===st.mtimeMs)continue;const raw=JSON.parse(fs.readFileSync(file,'utf8'));if(raw.schema!==1||!Array.isArray(raw.events))continue;const records=[];for(const e of raw.events){if(typeof e.id!=='string'||!e.id||!validNum(e.point)||!Number.isSafeInteger(e.at)||e.at<1000000000||e.at*1000>now+30000)continue;records.push({creator:'u'+owner[1],kind:'gift',key:id+':'+crypto.createHash('sha256').update(id+'\0'+e.id).digest('hex').slice(0,24),programId:id,program:id,name:typeof e.name==='string'&&e.name?e.name.slice(0,100):'名称未取得',points:e.point,at:e.at*1000,thumbnail:null,explicit:true});}batch.push({mark,mtime:st.mtimeMs,records});}if(batch.length)await db.tx(async s=>{for(const x of batch){await m.saveGiftDetails304(s,x.records);await s.put(x.mark,x.mtime);}});}catch{}finally{ledger?.close();}
  }
- let raidCheckBusy937=false,raidCheckDue937=0;
- function scheduleRaidDeparture937(checks){if(!checks.length||typeof raidGetToken!=='function'||raidCheckBusy937||clock()<raidCheckDue937)return;raidCheckBusy937=true;raidCheckDue937=clock()+15000;void checkRaidDepartures937(checks,{getToken:raidGetToken,fetcher:raidFetcher,clock}).then(verified=>verified.length?db.tx(st=>m.verifyDepartures288(st,verified,clock())):null).catch(()=>{raidCheckDue937=clock()+60000;}).finally(()=>{raidCheckBusy937=false;});}
+ let raidCheckBusy937=false,raidCheckDue937=0;const raidDepartureQueue940=makeRaidDepartureQueue940(clock);
+ function scheduleRaidDeparture937(checks){if(typeof raidGetToken!=='function')return;raidDepartureQueue940.offer(checks);if(raidCheckBusy937||clock()<raidCheckDue937)return;const batch=raidDepartureQueue940.take();if(!batch.length)return;raidCheckBusy937=true;raidCheckDue937=clock()+15000;void checkRaidDepartures937(batch,{getToken:raidGetToken,fetcher:raidFetcher,clock}).then(verified=>verified.length?db.tx(st=>m.verifyDepartures288(st,verified,clock())):null).catch(()=>{raidDepartureQueue940.offer(batch);raidCheckDue937=clock()+60000;}).finally(()=>{raidCheckBusy937=false;});}
  async function capture(snapshot,readGift,readOfficial,readKickGift,readFullGift,readCommands,ackCommands){
   if(busy)return;busy=true;try{const now=clock(),frames=homeFrames308(snapshot,now);let raidChecks937=[];
    if(now-lastLoad>=15000){lastLoad=now;try{const current=cpuTotals312(),total=os.totalmem(),free=os.freemem();state.monitor312.load={at:now,cpu:cpuPercent312(previousCpu,current),memory:total>0&&free>=0&&free<=total?Math.round(100*(total-free)/total):null};previousCpu=current;}catch{}}

@@ -37,12 +37,20 @@ export function nextKickObservations(old,input,now=Date.now()){
   rows.push({id:r.id,start:r.start,name:String(r.name||r.id).slice(0,100),broadcaster:Number.isSafeInteger(r.broadcaster)&&r.broadcaster>0?r.broadcaster:null,points:points.slice(-61),engagement:engagement.slice(-24)});
  }
  if(!changed)return {state:prev,changed:false,newEvents:[]};
- const newEvents=correlateKickSurges288(surges,drops);
+ // Check short, mature, absolute gains even when a small raid into a popular
+ // channel falls below the relative spike threshold. Ordinary growth is not archived as a raid.
+ const surgeKeys=new Set(surges.map(e=>e.id+'|'+e.start+'|'+e.at));
+ const key=e=>e.id+'|'+e.start+'|'+e.at;
+ const small=growth.filter(e=>e.delta>=20&&e.at-e.beforeAt<=90000&&e.beforeAt-e.start>=300000&&!surgeKeys.has(key(e)));
+ const possible=correlateKickSurges288([...surges,...small],drops),newEvents=[];
  // A streamer leaving the sampled top 50 is not a measured zero. Check explicit official offline status only for unique aligned departures.
  const missing=[...tracks.values()].filter(x=>!seen.has(x.id)&&x.points.length).map(x=>({id:x.id,start:x.start,name:x.name||x.id,broadcaster:x.broadcaster??null,lastAt:x.points.at(-1)[0],lastViewers:x.points.at(-1)[1]}));
- const pending=newEvents.map(e=>e.sourceStatus==='unknown'?missing.filter(x=>departureMatches288(e,x)):[]);
+ const pending=possible.map(e=>e.sourceStatus==='unknown'?missing.filter(x=>departureMatches288(e,x)):[]);
  const used=new Map();for(const arr of pending)for(const x of arr)used.set(x.id,(used.get(x.id)||0)+1);
- let checks=0;for(let i=0;i<newEvents.length;i++){const arr=pending[i];if(arr.length===1&&used.get(arr[0].id)===1&&checks<3){newEvents[i].departureCheck=arr[0];checks++;}const e=newEvents[i];events.set(e.id+'|'+e.start+'|'+e.at,e);}
+ let checks=0;for(let i=0;i<possible.length;i++){const arr=pending[i],e=possible[i];if(arr.length===1&&used.get(arr[0].id)===1&&checks<3){e.departureCheck=arr[0];checks++;}
+  if(!surgeKeys.has(key(e))&&e.sourceStatus!=='correlated'&&!e.departureCheck)continue;
+  newEvents.push(e);events.set(key(e),e);
+ }
  const followups=[];const current=new Map(rows.map(r=>[r.id,r]));
  // Measure the receiver's actual total viewer count 15/30 minutes after the observed increase.
  // Same-session, actual points only; never infer individual raid arrivals or departures.

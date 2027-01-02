@@ -4,6 +4,9 @@ on:
     paths:
       - 'rankings/v23.html'
       - 'rankings/home-archive.cjs'
+      - 'rankings/kick-observations.mjs'
+      - 'tests/kick-raid-*-940.*'
+      - 'live-ranking-updates/home-raid-937-candidate.json'
       - 'tests/kick-raid-*-937.*'
       - '.github/workflows/kick-raid-route-937.yml'
 jobs:
@@ -14,6 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node tests/kick-raid-route-937.mjs && node tests/kick-raid-home-937.mjs
+      - run: node tests/kick-raid-route-937.mjs && node tests/kick-raid-home-937.mjs && node tests/kick-raid-small-transfer-940.mjs && node tests/kick-raid-queue-940.mjs && node tests/kick-raid-gap-940.mjs
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: node tests/kick-raid-route-browser-937.cjs
