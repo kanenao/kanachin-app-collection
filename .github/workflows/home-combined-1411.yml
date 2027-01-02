@@ -1,0 +1,99 @@
+name: Isolated home combined 1.4.11 review
+on:
+  pull_request:
+    paths:
+      - 'prototypes/home-combined-1411/**'
+      - '.github/workflows/home-combined-1411.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        node: ['24', '26.15.0']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm install --no-audit --no-fund --no-save --ignore-scripts=false esbuild@0.25.0 playwright@1.56.1
+      - run: node prototypes/home-combined-1411/hydrate.mjs .fixture-home-1411
+      - run: node prototypes/home-combined-1411/build-fixture.mjs .fixture-home-1411
+      - run: node -e "console.log(require('fs').readFileSync('.fixture-home-1411/out/fixture-manifest.json','utf8'))"
+      - run: node .fixture-home-1411/inputs/gate-unit-920.cjs
+      - run: node prototypes/home-combined-1411/test-runtime.mjs .fixture-home-1411
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        run: npx playwright install --with-deps chromium
+      - if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        env:
+          COMBINED_BROWSER: '1'
+        run: node prototypes/home-combined-1411/test-runtime.mjs .fixture-home-1411
+
+      - name: Freeze review-only candidate after all fixture tests
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        shell: bash
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/review-only-home-1411"
+          mkdir "$review"
+          addon=$(node -p "JSON.parse(require('fs').readFileSync('.fixture-home-1411/out/fixture-manifest.json','utf8')).filename")
+          [[ "$addon" =~ ^home-v23-1411-[a-f0-9]{16}\.br$ ]]
+          cp .fixture-home-1411/out/v1.4.11-isolated.json "$review/"
+          cp ".fixture-home-1411/out/$addon" "$review/"
+          cp .fixture-home-1411/out/fixture-manifest.json "$review/"
+          cat > "$RUNNER_TEMP/verify-review-home-1411.mjs" <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import zlib from 'node:zlib';
+          const root=path.resolve(process.argv[2]),bundleName='v1.4.11-isolated.json',manifestName='fixture-manifest.json';
+          const read=name=>fs.readFileSync(path.join(root,name)),sha=raw=>crypto.createHash('sha256').update(raw).digest('hex'),metadataRaw=read(manifestName),manifest=JSON.parse(metadataRaw),addonName=manifest.filename;
+          assert.match(addonName,/^home-v23-1411-[a-f0-9]{16}\.br$/);
+          const names=[bundleName,addonName,manifestName];assert.deepEqual(fs.readdirSync(root).sort(),[...names].sort());
+          const bundleRaw=read(bundleName),addonRaw=read(addonName),bundle=JSON.parse(bundleRaw);
+          for(const b of [bundleRaw,addonRaw])assert.ok(b.length>0&&b.length<=2097152);
+          assert.equal(manifest.bundleSHA256,sha(bundleRaw));assert.equal(manifest.sha256,sha(addonRaw));assert.equal(manifest.schema,1);assert.equal(manifest.version,'1.4.11');assert.equal(manifest.release,false);
+          assert.equal(bundle.schema,1);assert.equal(bundle.version,'1.4.11');assert.equal(Object.keys(bundle.files).length,12);
+          assert.ok(bundle.files['image-relay.cjs'].includes(sha(addonRaw)));assert.ok(bundle.files['image-relay.cjs'].includes(addonName));assert.equal(addonName,'home-v23-1411-'+sha(addonRaw).slice(0,16)+'.br');
+          const addon=JSON.parse(zlib.brotliDecompressSync(addonRaw));assert.equal(addon.schema,1);assert.match(addon.adapter,/read-only home frontend/);for(const marker of ['sharedChatBudgetReady924','TV_SHARED_CHAT_BUDGET_UNTIL','autoPublishNewThreads'])assert.ok(addon.worker.includes(marker));
+          for(const name of names)console.log(name,read(name).length,sha(read(name)));
+          console.log('STOP REVIEW ONLY: all file SHA verified, JSON/Brotli re-read, release:false; no production manifest');
+          NODE
+          node "$RUNNER_TEMP/verify-review-home-1411.mjs" "$review"
+      - name: Retain test-only CI artifact
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        id: review_artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: STOP-review-only-home-1.4.11-candidate
+          path: ${{ runner.temp }}/review-only-home-1411/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Re-read from GitHub CI artifact store
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        uses: actions/download-artifact@v4
+        with:
+          name: STOP-review-only-home-1.4.11-candidate
+          path: ${{ runner.temp }}/review-only-home-1411-readback/
+      - name: Verify downloaded artifact and record digest
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '24'
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.review_artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.review_artifact.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/verify-review-home-1411.mjs" "$RUNNER_TEMP/review-only-home-1411-readback"
+          diff -qr "$RUNNER_TEMP/review-only-home-1411" "$RUNNER_TEMP/review-only-home-1411-readback"
+          echo "CI artifact ID=$ARTIFACT_ID digest=$ARTIFACT_DIGEST (GitHub artifact ZIP SHA256)"
+          echo "STOP review only: download byte match; no production release."
