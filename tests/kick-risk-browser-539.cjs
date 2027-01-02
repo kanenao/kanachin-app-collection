@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
 const html=fs.readFileSync('rankings/v23.html','utf8');
 (async()=>{const browser=await chromium.launch({headless:true});try{for(const width of [1480,390,320]){
  const now=Date.now(),start=now-900000,ids=['possible','organic','quiet','concentration','raid','missing'];
- const mk=id=>{const points=[],engagement=[];for(let n=570000;n>=0;n-=30000){const t=now-n,post=n<=300000,v=id==='concentration'||id==='quiet'?100:post?200:100,c=id==='quiet'?0:id==='concentration'?(post?30:5):id==='organic'?(post?24:12):12,u=id==='quiet'?0:id==='organic'?(post?80:40):40;points.push([t,v]);engagement.push([t,v,c,u]);}return {id,start,points:id==='missing'?points.slice(-1):points,engagement:id==='missing'?[]:engagement};};
+ const mk=id=>{const points=[],engagement=[];for(let n=570000;n>=0;n-=30000){const t=now-n,post=n<=300000,v=id==='concentration'||id==='quiet'?100:post?200:100,c=id==='quiet'?0:id==='concentration'?(post?30:5):id==='organic'?(post?24:12):12,u=id==='quiet'?0:id==='organic'?(post?80:40):40;points.push([t,v]);engagement.push([t,v,c,u]);}return {id,start,points,engagement:id==='missing'?[]:engagement};};
  const tracks=ids.map(mk),entries=tracks.map((r,i)=>({id:r.id,name:r.id,title:'fixture '+r.id,viewerBroadcasterId288:101+i,viewers:r.points.at(-1)[1],viewerObservationVerified287:true,viewerObservedAt287:now,startedAt:new Date(start).toISOString(),chatSubscriptionVerified:true,kickChatCoverage588:{model:'group-coverage-588',source:'signed-webhook',start,at:now,seconds:60,reason:r.id==='quiet'?'partial-text':r.id==='concentration'||r.id==='organic'?'ready':r.id==='missing'?'filter-id':'few-messages',repeat:r.id==='quiet'?'short-text-insufficient':r.id==='concentration'?'pattern':r.id==='organic'?'no-pattern':'unknown',burst:r.id==='quiet'||r.id==='concentration'?'pattern':r.id==='organic'?'no-pattern':'unknown'},kickChatPattern567:r.id==='concentration'?{model:'group-pattern-567',source:'signed-webhook',start,at:now,seconds:60,total:24,eligible:24,repeatMessages:16,crossMessages:0,burstMessages:16,combined:true}:r.id==='organic'?{model:'group-pattern-567',source:'signed-webhook',start,at:now,seconds:60,total:24,eligible:24,repeatMessages:0,crossMessages:0,burstMessages:0,combined:false}:null}));
  const frame={home:true,status:'ok',stale:false,fetchedAt:new Date(now).toISOString(),entries},command={id:'e'.repeat(64),from:'source',to:'raid',kind:'raid',targetVerified:true,confirmed:false,at:now-290000};
  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -11,6 +11,14 @@ const html=fs.readFileSync('rankings/v23.html','utf8');
  try{
   await page.goto('https://fixture.local/rankings/next');await page.locator('button[data-platform="kick"]').click();await page.locator('#kiNav [data-ki-metric="bot"]').waitFor();
   const card=page.locator('#rows>li,#aiRows>li').filter({hasText:'fixture possible'}).first().locator('.ki-risk539[data-audience539="possible"]');await card.waitFor();assert.match(await card.innerText(),/水増しの可能性・要確認/);assert.match(await card.innerText(),/コメント受信／30秒中央値/);
+  const missing=page.locator('#rows>li,#aiRows>li').filter({hasText:'fixture missing'}).first();
+  await missing.locator('.ki-card-count.real[data-estimate935="pending"] .ki-card-ref935').waitFor();
+  assert.match(await missing.locator('.ki-card-count.real').innerText(),/参考：200人（順位対象外）/);
+  assert.match(await missing.locator('.ki-card-count.power').innerText(),/参考：100人（順位対象外）/);
+  assert.equal(await missing.locator('.ki-card-count.real .ki-card-rank364').innerText(),'順位未判定');
+  await missing.locator('.ki-evidence935 summary').click();
+  assert.match(await missing.locator('.ki-evidence935').innerText(),/コメント照合（5分）/);
+  assert.match(await missing.locator('.ki-risk539').innerText(),/前半照合 0回/);
   await page.locator('#kiNav [data-ki-metric="bot"]').click();const panel=page.locator('#kiCenter [data-risk-panel539="1"]');await panel.waitFor();
   for(const [id,a,c] of [['possible','possible','normal'],['organic','normal','normal'],['quiet','normal','normal'],['concentration','normal','concentrated'],['raid','raid','raid'],['missing','unknown','unknown']]){
     const row=panel.locator('[data-id="'+id+'"]');await row.locator('.ki-risk539[data-audience539="'+a+'"][data-chat539="'+c+'"]').waitFor();
