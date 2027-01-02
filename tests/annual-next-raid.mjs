@@ -19,7 +19,7 @@ try{for(const width of [1480,390,320]){
  await status.getByText('照合済み経路を取得',{exact:true}).waitFor({timeout:15000});
  await status.getByText(/^チャット購読 1\/1番組/).waitFor({timeout:15000});
  assert.match(await status.innerText(),/本人コマンドの最新照会：.*JST/s);assert.match(await status.innerText(),/最後の本人・宛先照合：.*JST/s);
- assert.equal(direct,1,'independent current command API is polled even with bundled archive');await feed.getByText('freshroute',{exact:true}).waitFor({timeout:15000});assert.equal(await feed.getByText('unknown',{exact:true}).count(),0);assert.equal(await feed.getByText('oldtarget',{exact:true}).count(),1);
+ assert.equal(direct,1,'independent current command API is polled even with bundled archive');await feed.getByText('freshroute',{exact:true}).waitFor({timeout:15000});assert.equal(await feed.getByText('unknown',{exact:true}).count(),0);assert.equal(await feed.getByText('oldtarget',{exact:true}).count(),0,'default 24h view excludes a previous-year route');await rail.getByRole('button',{name:'全読込分',exact:true}).click();await feed.getByText('oldtarget',{exact:true}).waitFor();assert.equal(await feed.getByText('oldtarget',{exact:true}).count(),1);
  await rail.getByRole('button',{name:'速報を更新',exact:true}).click();
  await feed.getByText('manualroute',{exact:true}).waitFor({timeout:15000});await status.getByText('照合済み経路を取得',{exact:true}).waitFor({timeout:15000});
  assert.equal(direct,2,'manual update checks independent command API');assert.ok(archives>=2);assert.equal(await feed.getByText('unknown',{exact:true}).count(),0);assert.equal(await feed.getByText('oldtarget',{exact:true}).count(),1);
