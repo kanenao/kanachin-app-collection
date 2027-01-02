@@ -1,0 +1,14 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const html=fs.readFileSync('rankings/v23.html','utf8'),start=html.indexOf('const KICK_RAID_WINDOW937='),end=html.indexOf('// END KANACHIN raid route model 937',start);assert.ok(start>=0&&end>start);
+const {kickRaidRoutes937,kickRaidGraph937,raidLocalPairs937,raidGuessSource937}=new Function(html.slice(start,end)+';return {kickRaidRoutes937,kickRaidGraph937,raidLocalPairs937,raidGuessSource937}')();
+const now=Date.now(),session=now-7200000;
+const cmd=(from,to,at,id)=>({id:id.repeat(64),from,to,at,kind:'raid',targetVerified:true,confirmed:false});
+const live=id=>({id,name:id,startedAt:new Date(session).toISOString(),viewers:120});
+const obs=(from,to,at)=>({id:to,name:to,start:session,beforeAt:at-30000,at,before:100,after:200,delta:100,confirmed:false,sourceStatus:'correlated',kind:'viewer-surge',senderCandidate:{id:from,name:from,start:session,beforeAt:at-30000,at,before:160,after:60,drop:100}});
+const c1=cmd('a','b',now-180000,'a'),c2=cmd('b','c',now-60000,'b'),c3=cmd('d','b',now-100000,'c'),o1=obs('a','b',c1.at+5000),o2=obs('x','y',now-90000),noise={...obs('no','noise',now-80000),sourceStatus:'unknown'},conflict=obs('fake','c',c2.at+5000),other=obs('f','g',now-30000);let data=kickRaidRoutes937([c1,c2,c3], [o1,o2,noise,conflict,other,{...o2,pending288:true}], new Map([[c1.id,{observation:o1,conflict:false}],[c2.id,{conflict:true,observation:conflict}]]),['a','b','c','d','y'].map(live),now,true);
+assert.equal(data.length,5);assert.equal(data.find(x=>x.from==='a').kind,'matched');assert.equal(data.find(x=>x.from==='b').delta,null);assert.equal(data.filter(x=>x.kind==='estimate').length,2);assert.ok(!data.some(x=>x.to==='noise'||x.from==='fake'));assert.equal(data.find(x=>x.to==='y').pending,false);
+let graph=kickRaidGraph937(data,['b','c','y'].map(live),now,true);assert.equal(graph.active[0].depth,2);assert.equal(graph.active[0].alternates.length,1);assert.equal(graph.active[0].r.to,'c');assert.equal(kickRaidGraph937(data,['c'].map(live),now,false).active.length,0);
+const restarted=data.map(x=>x.from==='b'?{...x,fromStart:now-80000}:x);assert.equal(Math.max(...kickRaidGraph937(restarted,['c'].map(live),now,true).nodes.map(x=>x.depth)),1);
+const guess=obs('a','b',now-10000);assert.equal(raidLocalPairs937([guess],[guess.senderCandidate],now).length,1);assert.equal(raidLocalPairs937([guess],[guess.senderCandidate,{...guess.senderCandidate,id:'z'}],now).length,0);assert.equal(raidGuessSource937({...guess,beforeAt:session+1000,at:session+2000},now),null);
+assert.ok(html.includes("Promise.allSettled([updateKickCommands367(now),updateRaidArchive288(now),updateKickHistory287(now)])"));assert.ok(html.includes('i<3&&platform'));
+for(const x of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Function(x[1]);console.log('raid route evidence, conflict, same-session chains, local pair, independent polling and script syntax PASS');

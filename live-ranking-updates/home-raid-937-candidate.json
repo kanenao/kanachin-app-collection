@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "version": "1.4.12",
+  "filename": "home-v23-1412-99e20c6523f9bb2e.br",
+  "sha256": "99e20c6523f9bb2e560d670cbe2dd7a7b0cb0e2756c69ac1977e877177a6b802",
+  "bundleSHA256": "1fb541b2953e77b4661bebf33181624cd8bc6b46e84d73d34fed8d0f610e6412",
+  "channel": "candidate",
+  "note": "Kick raid route recovery; stable manifest unchanged"
+}

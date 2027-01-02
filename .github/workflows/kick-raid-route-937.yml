@@ -1,0 +1,19 @@
+name: Kick raid route recovery
+on:
+  pull_request:
+    paths:
+      - 'rankings/v23.html'
+      - 'rankings/home-archive.cjs'
+      - 'tests/kick-raid-*-937.*'
+      - '.github/workflows/kick-raid-route-937.yml'
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/kick-raid-route-937.mjs && node tests/kick-raid-home-937.mjs
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: node tests/kick-raid-route-browser-937.cjs
