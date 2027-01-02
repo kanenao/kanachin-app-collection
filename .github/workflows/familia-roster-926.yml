@@ -1,0 +1,35 @@
+name: Familia official roster exact browser regression
+on:
+  pull_request:
+    paths:
+      - 'tests/nico-award-369.cjs'
+      - '.github/workflows/familia-roster-926.yml'
+permissions:
+  contents: read
+jobs:
+  roster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix /tmp/familia-browser --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/familia-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run existing Nico award and exact membership roster real browser test
+        env:
+          NODE_PATH: /tmp/familia-browser/node_modules
+        run: |
+          node - <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try {
+              await require('./tests/nico-award-369.cjs')(browser);
+              console.log('PASS exact membership roster, removed badges only, rows retained; 1480/390/320');
+            } finally { await browser.close(); }
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          JS

@@ -3737,15 +3737,15 @@ function kouhakuCard405(r,p){
  return b;
 }
 // Public group roster https://official.231familia.jp/members.php and each member's current Nico link.
-// Confirmed 2026-12-26; former accounts (e.g. Yuri's explicitly previous account) excluded.
-const familiaRoster406=Object.freeze({"119219698":["にさい（大宇宙みるらひめ）","ボス","nisai"],"130834877":["とかげむし","","tokagemushi"],"123514112":["ポンコツびぃちゃん(無敵)","キャプテン","bii"],"142531139":["大仏","副キャプテン","daibutu"],"38207525":["おじゅ","","oju"],"5426098":["革新りこち","","rikochi"],"36591468":["D.Y(男爵山下)","","danshaku"],"2214833":["いささ","","isasa"],"115929197":["バサシ","","basashi"],"144404564":["イケナイ大漁","","tairyo"],"98454847":["(じゃない方の)ひろゆき","","hiroyuki"],"2633145":["いな","","ina"],"119467866":["ビーナス(おかまる)","","venus"],"141891120":["ユーリー","","yuri"]});
+// Official listing and linked Nico accounts checked 2027-01-02 JST (12 listed). Omitted accounts keep their ranking/history; no departure date is inferred.
+const familiaRoster406=Object.freeze({"119219698":["にさい（大宇宙みるらひめ）","ボス","nisai"],"123514112":["ポンコツびぃちゃん(無敵)","キャプテン","bii"],"142531139":["大仏","副キャプテン","daibutu"],"38207525":["おじゅ","","oju"],"5426098":["革新りこち","","rikochi"],"36591468":["D.Y(男爵山下)","","danshaku"],"2214833":["いささ","","isasa"],"115929197":["バサシ","","basashi"],"98454847":["(じゃない方の)ひろゆき","","hiroyuki"],"2633145":["いな","","ina"],"119467866":["ビーナス(おかまる)","","venus"],"141891120":["ユーリー","","yuri"]});
 function familiaCard406(r,p){
  const id=nicoCardUserId406(r,p);if(!id||!Object.hasOwn(familiaRoster406,id))return null;
  const [name,role,slug]=familiaRoster406[id],box=el('div',null,'nico-familia-team406');
  box.setAttribute('aria-label','ニコニコ チーム所属');
  const b=el('a',null,'nico-familia-badge406');
  b.href='https://official.231familia.jp/members.php';b.target='_blank';b.rel='noopener noreferrer';
- b.title='公式メンバー掲載・現アカウントID確認 2026/12/26：'+name+(role?'（'+role+'）':'');
+ b.title='公式メンバー掲載・現アカウントID確認 2027/01/02：'+name+(role?'（'+role+'）':'');
  b.dataset.member=slug;b.append(el('strong','ニサイチファミリア'));
  if(role)b.append(el('span',role,'nico-familia-role406'));
  box.append(b);return box;
