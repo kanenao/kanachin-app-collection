@@ -16,14 +16,14 @@ for(const v of ['http://kick.com/alpha','https://kick.com.evil.test/alpha','http
 assert.equal(multiRestriction785({p:'kick',id:'notznk',uid:'56962749'}),'公式リンクのみ');
 assert.equal(multiOffer785({id:'lv100000',start:start+1,checkedAt:now,status:'offered'},'lv100000',start,now),'unknown');
 const p='kick',uids={alpha:'101',beta:'102',charlie:'103',delta:'104',echo:'105',foxtrot:'106',golf:'107',hotel:'108',india:'109',znk2525:'56962749',alias:'101'};
-const row=(id,p)=>({id,name:id,title:'fixture '+id,startedAt:new Date(start).toISOString(),live:true,...(p==='kick'?{viewerBroadcasterId288:Number(uids[id])}:{providerKind:'user',userId:'123'})});
+const row=(id,p)=>({id,name:id,title:'fixture '+id,startedAt:new Date(start).toISOString(),live:true,...(p==='kick'?{viewerBroadcasterId288:Number(uids[id]),...(id==='alpha'?{profilePicture:'https://files.kick.com/images/user/101/profile_image/conversion/fixture.webp'}:{})}:{providerKind:'user',userId:'123'})});
 const goodFrame={status:'ok',home:true,stale:false,fetchedAt:new Date(now).toISOString(),entries:[{id:'alpha',kickOfficialId:'101',viewerBroadcasterId288:101,viewerObservationVerified287:true,viewerObservedAt287:now,startedAt:new Date(start).toISOString(),live:true}]};assert.equal(multiKickBulk806(goodFrame,now).get('alpha').uid,'101');assert.equal(multiKickBulk806({...goodFrame,stale:true},now).size,0);assert.equal(multiKickBulk806({...goodFrame,entries:[...goodFrame.entries,{...goodFrame.entries[0]}]},now).size,0);
 const frame=(ids,p)=>({status:'ok',home:true,fetchedAt:new Date(now).toISOString(),entries:ids.map(id=>row(id,p))});
 const frames={kick:frame(Object.keys(uids).filter(x=>x!=='alias'),'kick'),nico:frame(['lv100000','lv100001','lv100002'],'nico')};
 const browser=await chromium.launch({headless:true});
 try{for(const width of [1480,390,320]){
  const page=await browser.newPage({viewport:{width,height:900}}),requests=[],embeds=[],errors=[];let at=now,offline=false;page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(now)});
- await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='player.kick.com'||u.hostname==='ext.live.nicovideo.jp'){embeds.push(u.href);return r.fulfill({contentType:'text/html',body:'<title>fixture empty official iframe</title>'});}
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(['files.kick.com','img.nicoprofile.nimg.jp','secure-dcdn.cdn.nimg.jp'].includes(u.hostname))return r.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#246844"/></svg>'});if(u.hostname==='player.kick.com'||u.hostname==='ext.live.nicovideo.jp'){embeds.push(u.href);return r.fulfill({contentType:'text/html',body:'<title>fixture empty official iframe</title>'});}
   if(u.pathname==='/KANACHINTV/multi')return r.fulfill({contentType:'text/html',body:html});assert.equal(u.hostname,'fixture.test');requests.push(u.pathname+u.search);
   if(u.pathname==='/api/home-ranking-data')return r.fulfill({json:{status:'ok',frames}});
   if(u.pathname==='/api/watch-creator-live'){const id=u.searchParams.get('id'),p=u.searchParams.get('platform');if(p==='nico'){if(id==='u123')return r.fulfill({json:{p,id,status:'live',checkedAt:at,source:'ニコニコ公式公開番組履歴',rows:[row('lv100000','nico'),row('lv100002','nico')]}});return r.fulfill({json:{p,id,status:'unavailable',rows:[]}});}
@@ -31,6 +31,7 @@ try{for(const width of [1480,390,320]){
   }
   if(u.pathname==='/api/viewer-comments'){const id=u.searchParams.get('id'),p=u.searchParams.get('platform');if(u.searchParams.get('state')==='1')return r.fulfill({json:{p,id,status:'ok',start,programState774:{p,id,state:'live',checkedAt:at,start,creator:{kind:'user',userId:'123'}},rows:[]}});return r.fulfill({json:{p,id,status:'ok',start,checkedAt:at,rows:[{at:at-1000,body:'<i>fixture escaped</i>'},...Array.from({length:7},(_,i)=>({at:at-1000,body:'fixture '+i}))]}});
   }
+  if(u.pathname==='/api/national-weather')return r.fulfill({json:{status:'ok',source:'気象庁',date:new Date(at+32400000).toISOString().slice(0,10),checkedAt:at,rows:[{id:'130000',weather:'晴れ',max:14,min:3,stale:false}]}});
   if(u.pathname==='/api/viewer-embed-status'){const id=u.searchParams.get('id');return r.fulfill({json:{id,start,checkedAt:at,status:id==='lv100001'?'restricted':'offered',title:'fixture '+id}});}
   throw Error('unexpected '+u.pathname);
  });
@@ -38,7 +39,7 @@ try{for(const width of [1480,390,320]){
  await page.locator('#multiList785 .candidate').first().waitFor();assert.equal(requests.length,1);assert.equal(embeds.length,0);
  const add=async id=>{await page.locator('#multiList785 .candidate').filter({has:page.getByText(id,{exact:true})}).getByRole('button',{name:'＋ 追加',exact:true}).click();await tile(id).waitFor();};
  const manual=async(value,platform='kick')=>{await page.locator('#multiInputPlatform785').selectOption(platform);await page.locator('#multiAddress785').fill(value);await page.locator('#multiAdd785').click();};
- await add('alpha');assert.equal(await grid.locator('iframe').count(),0);const r0=requests.length;await manual('https://kick.com/alpha');assert.match(await page.locator('#multiNotice785').innerText(),/追加済み/);assert.equal(requests.length,r0);
+ await add('alpha');assert.equal(await tile('alpha').locator('.avatar960 img').getAttribute('src'),'https://files.kick.com/images/user/101/profile_image/conversion/fixture.webp');assert.equal(await grid.locator('iframe').count(),0);const r0=requests.length;await manual('https://kick.com/alpha');assert.match(await page.locator('#multiNotice785').innerText(),/追加済み/);assert.equal(requests.length,r0);
  await manual('https://evil.test/alpha');assert.match(await page.locator('#multiNotice785').innerText(),/入力してください/);assert.equal(requests.length,r0);
  await manual('unknown');await page.waitForFunction(()=>document.querySelector('#multiNotice785').textContent.includes('追加は保留'));assert.equal(await grid.locator('.tile').count(),1);
  await manual('alias');await page.waitForFunction(()=>document.querySelector('#multiNotice785').textContent.includes('同じ公式アカウント'));assert.equal(await grid.locator('.tile').count(),1);
@@ -60,8 +61,33 @@ try{for(const width of [1480,390,320]){
  await page.locator('#multiIndividual795').click();assert.equal(await grid.locator('iframe[data-audio=selected]').count(),0);for(const slug of ['alpha','beta'])await tile(slug).getByRole('button',{name:'🔇 個別音声 OFF',exact:true}).click();assert.equal(await grid.locator('iframe[data-audio=selected]').count(),2);assert.match(await tile('alpha').locator('iframe').getAttribute('src'),/muted=false/);assert.match(await tile('beta').locator('iframe').getAttribute('src'),/muted=false/);
  await page.locator('#multiVideo785').click();await page.locator('#multiVideoIndividualList795 button').filter({hasText:'alpha'}).click();assert.match(await tile('alpha').locator('iframe').getAttribute('src'),/muted=true/);assert.match(await tile('beta').locator('iframe').getAttribute('src'),/muted=false/);await page.locator('#multiMuteVideo785').click();assert.equal(await grid.locator('iframe[data-audio=selected]').count(),0);await page.locator('#multiBackVideo785').click();await page.locator('#multiIndividual795').click();assert.equal(await page.locator('#multiIndividual795').getAttribute('aria-pressed'),'false');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ // Walking-view features: current clock, compact header/menu, no remount, optional weather and playback.
+ assert.match(await page.locator('#multiClock960').innerText(),/\d{2}:\d{2}:\d{2} JST/);
+ await page.locator('#multiColumns960').selectOption('3');await page.locator('#multiVideo785').click();
+ assert.equal(await grid.getAttribute('data-columns960'),'3');
+ const compact=tile('alpha'),beforeSrc=await compact.locator('iframe').getAttribute('src');
+ assert.equal(await compact.locator('.tile-head').isVisible(),true);
+ assert.match(await compact.locator('.elapsed960').innerText(),/^LIVE \d{2}:\d{2}:\d{2}$/);
+ assert.equal(await compact.locator('.actions').isVisible(),false);
+ await compact.getByRole('button',{name:'この枠の操作メニュー'}).click();
+ assert.equal(await compact.locator('.actions').isVisible(),true);
+ assert.equal(await compact.locator('iframe').getAttribute('src'),beforeSrc);
+ await compact.getByRole('button',{name:'この枠の操作メニュー'}).click();
+ assert.equal(await compact.locator('.actions').isVisible(),false);
+ await page.locator('#multiToolbar960').click();assert.equal(await page.locator('#multiVideoBar785').isVisible(),false);
+ await page.locator('#multiToolbar960').click();assert.equal(await page.locator('#multiVideoBar785').isVisible(),true);
+ await page.locator('#multiBackVideo785').click();await page.locator('#multiColumns960').selectOption('auto');
+ await page.locator('#multiWeatherArea960').selectOption('130000');
+ await page.waitForFunction(()=>document.querySelector('#multiWeather960').textContent==='気象庁｜東京 晴れ 最高 14℃ / 最低 3℃');
+ await page.locator('#multiWeatherArea960').selectOption('');assert.equal(await page.locator('#multiWeather960').isVisible(),false);
+ await add('charlie');await add('delta');await page.locator('#multiOpenSelected960').click();
+ await tile('charlie').locator('iframe').waitFor();await tile('delta').locator('iframe').waitFor();
+ assert.match(await tile('charlie').locator('iframe').getAttribute('src'),/muted=true/);
+ for(const id of ['charlie','delta'])await tile(id).getByRole('button',{name:'削除',exact:true}).click();
+ await page.locator('#multiAutoOpen960').check();await add('foxtrot');await tile('foxtrot').locator('iframe').waitFor();
+ await tile('foxtrot').getByRole('button',{name:'削除',exact:true}).click();await page.locator('#multiAutoOpen960').uncheck();
  // One rotating check for opened tiles; a verified offline state stops it. No background checks for unopened ones.
- offline=true;for(let i=0;i<5&&await tile('alpha').locator('iframe').count();i++){await page.clock.fastForward(31000);at=await page.evaluate(()=>Date.now());await page.waitForTimeout(100);}assert.equal(await tile('alpha').locator('iframe').count(),0);assert.match(await tile('alpha').locator('.status').innerText(),/終了・停止確認/);
+ offline=true;for(let i=0;i<5&&await tile('alpha').locator('iframe').count();i++){await page.clock.fastForward(31000);at=await page.evaluate(()=>Date.now());await page.waitForTimeout(100);}assert.equal(await tile('alpha').locator('iframe').count(),0);assert.match(await tile('alpha').locator('.status').textContent(),/終了・停止確認/);assert.equal(await tile('alpha').isVisible(),false);await page.locator('#multiHideEnded960').uncheck();assert.equal(await tile('alpha').isVisible(),true);await page.locator('#multiHideEnded960').check();
  // Add/open more than six distinct eligible Kick players; only explicit opens construct embeds.
  for(const id of ['charlie','delta','echo','foxtrot','golf','hotel','india']){await add(id);await tile(id).getByRole('button',{name:'▶ 開く',exact:true}).click();await tile(id).locator('iframe').waitFor();}
  const beforeHiddenFrames=await grid.locator('iframe').count(),beforeHiddenCards=await grid.locator('.tile').count();assert.ok(beforeHiddenFrames>6);assert.ok(beforeHiddenCards>6);
@@ -72,3 +98,4 @@ try{for(const width of [1480,390,320]){
  at=await page.evaluate(()=>Date.now());await page.reload();await page.locator('.tile').first().waitFor();assert.equal(await grid.locator('.tile').count(),beforeHiddenCards);assert.equal(await grid.locator('iframe').count(),0);assert.match(await page.locator('#multiNotice785').innerText(),/前回の .* 枠を復元/);assert.ok(embeds.every(x=>!x.includes('znk2525')&&!x.includes('lv100001')));assert.deepEqual(errors,[]);
  await page.close();console.log('Generic multi: current metadata, exact URLs/IDs, unlimited selection, tab restore, duplicates, mirror/restricted, selected audio/chat, hidden cleanup',width,'PASS');
  }}finally{await browser.close()}
+
