@@ -1,0 +1,557 @@
+{
+  "inputs/build-isolated.cjs": {
+    "path": "prototypes/home-capability-918/build-isolated.cjs",
+    "ref": "f2962b7af86e8b7adc6f9c81b1f87e7ae171e09b",
+    "sha256": "106381cb9d9ac70bb7f0866a7043442bb3d619956d22bcfbb8cce7359ab26b94"
+  },
+  "inputs/build-runtime-921.cjs": {
+    "path": "prototypes/home-runtime-integration-921/build-runtime-921.cjs",
+    "ref": "5e8b727a4f2a586f28cfc92ebeed1a0e44770669",
+    "sha256": "729e515d17bf426f9dbaacf6f7967c08f554cd5863990c1e53cac4440dbb14f7"
+  },
+  "inputs/chat-fixture.cjs": {
+    "path": "rankings/tv-shared-chat-home-770.cjs",
+    "ref": "1bcec59509b9cb269cc30228c08e2a5bba878d52",
+    "sha256": "d7a21840db1266e2db5ddfc3fed6d9e562d1ff4602f3c6ba3c3b80229172041a"
+  },
+  "inputs/committed-gate-920.cjs": {
+    "path": "prototypes/home-supervisor-920/committed-gate-920.cjs",
+    "ref": "d3aaee52d53feb69053e2c1d067ca5775d9b6499",
+    "sha256": "4dc7f330014717fa5af7dac7f39a2137cc9bf0844970ea4d20a2850ba4769770"
+  },
+  "inputs/gate-unit-920.cjs": {
+    "path": "prototypes/home-supervisor-920/gate-unit-920.cjs",
+    "ref": "d3aaee52d53feb69053e2c1d067ca5775d9b6499",
+    "sha256": "5c2d627151dbc642fbe5b1fb6821496256ff29a77779b591e622fa51b895423a"
+  },
+  "inputs/home-v23-147-bb1e01f2c1b07b10.br": {
+    "path": "live-ranking-updates/home-v23-147-bb1e01f2c1b07b10.br",
+    "ref": "d1cb002c6a6eed3b0d899700cafaa48b807f06f9",
+    "sha256": "bb1e01f2c1b07b10aeddc28af206af7193c5168c7c91abeef6c82ee1323fa5b8"
+  },
+  "inputs/stable-manifest.json": {
+    "path": "live-ranking-updates/manifest.json",
+    "ref": "c86079a21fa0f39e39a4e8bc36deb9c53ad42cbf",
+    "sha256": "0cb50ecfb9acdbf7e54e2c0352527286d6bcbab26f109315f27951a907bb8e3a"
+  },
+  "inputs/test-isolated.cjs": {
+    "path": "prototypes/home-capability-918/test-isolated.cjs",
+    "ref": "f2962b7af86e8b7adc6f9c81b1f87e7ae171e09b",
+    "sha256": "21eb0853d40b5f91aebfb09a0fddb623f6f349dd7fe6eff5d6e8677f456454cf"
+  },
+  "inputs/v0.4.7.zip.b64": {
+    "path": "live-ranking-updates/validation/v0.4.7.zip.b64",
+    "ref": "c86079a21fa0f39e39a4e8bc36deb9c53ad42cbf",
+    "sha256": "f356415a8e14e04d6fff57000a52c6d0ca4497bb1c2b4be7687e44b61d348535"
+  },
+  "inputs/v1.4.6.json": {
+    "path": "live-ranking-updates/v1.4.6.json",
+    "ref": "c86079a21fa0f39e39a4e8bc36deb9c53ad42cbf",
+    "sha256": "e292f47bfe812993194908fa1e182345cc6f50d325c874c4219659410360dd06"
+  },
+  "inputs/v1.4.7.json": {
+    "path": "live-ranking-updates/v1.4.7.json",
+    "ref": "d1cb002c6a6eed3b0d899700cafaa48b807f06f9",
+    "sha256": "9a1532a96bdb5219e7e197af99fd2fdff9b68799d6c0f2278c143cee72b9bee7"
+  },
+  "web/.assetsignore": {
+    "path": ".assetsignore",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "a3a387b834878c6dee2e15412b49fd816f8631cc382dc03f6ae3e0c85af85697"
+  },
+  "web/_headers": {
+    "path": "_headers",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "3e693777974fa36c26964d554e93da026da8d26f37920911661fb75aaeae0825"
+  },
+  "web/assets/tv-shared-chat-916.js": {
+    "path": "assets/tv-shared-chat-916.js",
+    "ref": "b284ad902356853e16720e887d0a7ac3866f0ab3",
+    "sha256": "b991c80bfaa44c75b3cc7b0400066fa9a7876817d4584b23829e04349019a8f7"
+  },
+  "web/index.html": {
+    "path": "index.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "269d0142559798b7db3cf47297066631d87755a19758ebd1a6545d8b7e88b6c1"
+  },
+  "web/live-ranking-updates/manifest.json": {
+    "path": "live-ranking-updates/manifest.json",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "0cb50ecfb9acdbf7e54e2c0352527286d6bcbab26f109315f27951a907bb8e3a"
+  },
+  "web/rankings/ai-backup.mjs": {
+    "path": "rankings/ai-backup.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "ff77b1c9954628082fbbaf48d4df031a6ee352ae96899c7c3e4fb986bbd52a1a"
+  },
+  "web/rankings/ai-desk.mjs": {
+    "path": "rankings/ai-desk.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "164feb2815f07fd80c3f83e3c476cc9ac5861731259ba8340d953f894f0577a3"
+  },
+  "web/rankings/ai-trends-525.mjs": {
+    "path": "rankings/ai-trends-525.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "78a2d3e732361536d2c2dc07f3ac9cd85600345c4b37eb49b1942d407a01f58a"
+  },
+  "web/rankings/annual-ranking-130.mjs": {
+    "path": "rankings/annual-ranking-130.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "e7045bd7a5a09005184b82601a8d3e30fa9a9d8ee4e50580d1a0dc3dfc1a4e81"
+  },
+  "web/rankings/annual-support-627.mjs": {
+    "path": "rankings/annual-support-627.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "525336e0f23effb20eac3a7df36a09217bce843a9697cd7fa826c2fac9635e97"
+  },
+  "web/rankings/authorized-local-material-530.mjs": {
+    "path": "rankings/authorized-local-material-530.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "f4dfa37e0db9de9f048297e93f7c8ef6ea4d6568ed31e5a67b846fbf03d3ac75"
+  },
+  "web/rankings/auto-news-729.mjs": {
+    "path": "rankings/auto-news-729.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "90cac81287051502a7237d24ce380becd67b9815155c5dd3f2b9c59346e5340e"
+  },
+  "web/rankings/award-nominations.mjs": {
+    "path": "rankings/award-nominations.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "121f88c1c528d2cefb9660c3f6062fe83a32e3e7e33f975f3e9d5af9311982c5"
+  },
+  "web/rankings/award-profile-references-415.mjs": {
+    "path": "rankings/award-profile-references-415.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "54b3ab0b6e0e6df05be1300b60508548150a298c264755d79560a17dd38bcb8f"
+  },
+  "web/rankings/board-600.html": {
+    "path": "rankings/board-600.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "4a26ad031d5d8be10bc2615657ed2cd709e5c2a30d67dfdab9b235272dfdf4b9"
+  },
+  "web/rankings/board-deployment-643.mjs": {
+    "path": "rankings/board-deployment-643.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "b9ce3826c4822baa162eff1da3b4e9f338d3cadae5efb845f8a5c8f92aa44a1c"
+  },
+  "web/rankings/board-relay-600.mjs": {
+    "path": "rankings/board-relay-600.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "246a5e29986e6bbe6df106453b1e4d33647f9b040211548d64e72b4f793ed5f8"
+  },
+  "web/rankings/combined-581.html": {
+    "path": "rankings/combined-581.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "56d3dba1844720aa0fccbdf61735d39f8b34a7bd1f407afff754d84a57384f66"
+  },
+  "web/rankings/creator-cross-links-552.mjs": {
+    "path": "rankings/creator-cross-links-552.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "15858fe816180d847b22f85fa633468c53575bcdf347ee218f8821725e65cbda"
+  },
+  "web/rankings/creator-daily.mjs": {
+    "path": "rankings/creator-daily.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "3ea534486389eaccc677c439b95b075a174adda6a07cd0b1926e10a481333477"
+  },
+  "web/rankings/creator-gift-archive.mjs": {
+    "path": "rankings/creator-gift-archive.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "c996a86c435114cf1079ccd2db745d90b4e305c95f270ec7ee4b8aeeee1426b1"
+  },
+  "web/rankings/creator-gifts.mjs": {
+    "path": "rankings/creator-gifts.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "8b27f1f9dd7e9dfa363a508647f36e226a79df0aad0d54f61420885f0abcf777"
+  },
+  "web/rankings/creator-history.mjs": {
+    "path": "rankings/creator-history.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "f64b71cdb47d69c8cf47d7b1a48f4b52ee0ee049cb5e202ca3da17093d337bd9"
+  },
+  "web/rankings/creator-insights.mjs": {
+    "path": "rankings/creator-insights.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "52bd6a46380d11631f5df8d6db55d211b839aeb8aadebbc03400c3c1d6ed6d09"
+  },
+  "web/rankings/creator-search.html": {
+    "path": "rankings/creator-search.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "b36ca9cb89b131eeda1c05f26bc5fc1e0b2a521a10eced0c0b159f28bbc53087"
+  },
+  "web/rankings/creator-search.mjs": {
+    "path": "rankings/creator-search.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "7e30f839ca5bdbb7e3025090bacccf9c7851b040cf8d75ad0daeb38e858f6218"
+  },
+  "web/rankings/creator.html": {
+    "path": "rankings/creator.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "923d7e94301928c60e58d7ad77e4682ea5424a85d550f99e680d28edd40716c5"
+  },
+  "web/rankings/editorial-evidence-520.mjs": {
+    "path": "rankings/editorial-evidence-520.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "888f1c1aa752ed68522d45cc686570c56ff6ddf42ce1b5517d71b24f7a1d18f8"
+  },
+  "web/rankings/editorial-pause-803.mjs": {
+    "path": "rankings/editorial-pause-803.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "efbaa684c469004206ea16db3448a00fef2302bbb09d3fc34165db1e1165a608"
+  },
+  "web/rankings/editorial-references-551.mjs": {
+    "path": "rankings/editorial-references-551.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "1f1b16e9a063f2509e1f2eebd3224dfe18cca2997a9a7572468e701918c7bd8a"
+  },
+  "web/rankings/gift-authors-358.mjs": {
+    "path": "rankings/gift-authors-358.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "25678d36748e80dcbce8e81b010c0bbed2594f7eb2dc219cf38372b8fb575c8f"
+  },
+  "web/rankings/home-archive-relay.mjs": {
+    "path": "rankings/home-archive-relay.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "f5e328f9a04f022a21ea2f9dfba678808ded92acfbf67f8374b2f1a70fcc22d3"
+  },
+  "web/rankings/home-status-public-680.mjs": {
+    "path": "rankings/home-status-public-680.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "06ad2fa340b6c8589328f13142aa7b5ef036703441bcef438ee530816be47a99"
+  },
+  "web/rankings/independent-event-observations-625.mjs": {
+    "path": "rankings/independent-event-observations-625.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "ea78825a5313f38246c40fb39a9810d61c4b496573831eb1f733c598b9585a37"
+  },
+  "web/rankings/index.html": {
+    "path": "rankings/index.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "1e4c2305aab36a05e8e7d42a8ebea764a080e270ef749b1c03ee053c0f4451e5"
+  },
+  "web/rankings/jma-earthquake-622.mjs": {
+    "path": "rankings/jma-earthquake-622.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "ff67974e546dbe9e4f6ed7e965438ebe349e3833a8e6652167149b37f50f74b9"
+  },
+  "web/rankings/kick-chat-pattern-validation-567.mjs": {
+    "path": "rankings/kick-chat-pattern-validation-567.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "d131ae510364850ade718290cb58c8c832f509291a5b1b3bbf9fe84e7e74bbc0"
+  },
+  "web/rankings/kick-display-names-720.mjs": {
+    "path": "rankings/kick-display-names-720.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "d77f4c68d9a95c53a6cbe34f9a38811486b2e0d337d8de70d69c391fe625bced"
+  },
+  "web/rankings/kick-estimates-shared.mjs": {
+    "path": "rankings/kick-estimates-shared.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "a3ee36cc7e5995a0c39a22d3c1913c110dc2d0550639af71ce8524365ec28012"
+  },
+  "web/rankings/kick-followers.mjs": {
+    "path": "rankings/kick-followers.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "6456f0a23d197ae2bbab0b9e23fccb9edd729d5562cbac2fb8f6fe0fc20d8094"
+  },
+  "web/rankings/kick-observations.mjs": {
+    "path": "rankings/kick-observations.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "fee6248d8f0ff096c054541236f1647831b52216a802c12dcc48be303c068577"
+  },
+  "web/rankings/kick-program-archive-496.html": {
+    "path": "rankings/kick-program-archive-496.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "1398b88989dc8e49a4c59bd7fb9687a4722bad72e39f7212f1f0ed071b275c4a"
+  },
+  "web/rankings/kick-sisiku-profile-838.mjs": {
+    "path": "rankings/kick-sisiku-profile-838.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "244490c72adc770a086bd7dbc3bf7191a5a0a5796a23664828152f088f21d457"
+  },
+  "web/rankings/kick-team-roster.mjs": {
+    "path": "rankings/kick-team-roster.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "69534e53a0eaaf421c53ed90f183dfb631b704aa4664899cee40ad7e76b3144d"
+  },
+  "web/rankings/kick-viewer-archive.mjs": {
+    "path": "rankings/kick-viewer-archive.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "c5674ac8cf1776185d79d487fcb96ca4883a505d62f485f8ef75a814e429ce70"
+  },
+  "web/rankings/kick-walking-2026.html": {
+    "path": "rankings/kick-walking-2026.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "955d8f34ab32aafe24ac37dc9ae596f0f05e46d92d314a0251fa8276b10060f8"
+  },
+  "web/rankings/kick-walking-418.mjs": {
+    "path": "rankings/kick-walking-418.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "191c03e4370afa420b8948aefdcf5da10fe7370e758680fb5d1990edea6033a4"
+  },
+  "web/rankings/kick-walking-live-724.mjs": {
+    "path": "rankings/kick-walking-live-724.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "3a6535108fbb50c885d64cebe9046a3d553119e745b5f87ba175ddb2179c5229"
+  },
+  "web/rankings/kickbans-reference-515.mjs": {
+    "path": "rankings/kickbans-reference-515.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "6c3e5747f91fe9009b7c06beadf03a658517f9264c51e1f95190fbacf3a8562c"
+  },
+  "web/rankings/kouhaku-2026-setlist.html": {
+    "path": "rankings/kouhaku-2026-setlist.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "baaec33ac89aaa6f4cf7019c079ddaf5b8245648fdd1f1a0edd790287863faa8"
+  },
+  "web/rankings/legacy-retirement-622.mjs": {
+    "path": "rankings/legacy-retirement-622.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "69374b7768932123d336b556fda245426f9afd66dd60fbbf93261198e7164a3c"
+  },
+  "web/rankings/listener-gifts-public.mjs": {
+    "path": "rankings/listener-gifts-public.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "dcb175c86c90ab960772f9e064bc860d607ddc276f04dcd640ae7d3f8f14b74b"
+  },
+  "web/rankings/live-reporter-auto-330.html": {
+    "path": "rankings/live-reporter-auto-330.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "b15c9f61a837937ac49286b06568e380edd988c0a33bfba4166709d7019ea943"
+  },
+  "web/rankings/live-reporter.mjs": {
+    "path": "rankings/live-reporter.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "fce916f5444a292e71b97d0e00d226923797a38b0147ddeb4ca5b84f9bf1d442"
+  },
+  "web/rankings/national-weather-634.mjs": {
+    "path": "rankings/national-weather-634.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "c838aaf220902f34b3daeb08b4a49c5f7e14f5191927c4498676296e764b9964"
+  },
+  "web/rankings/next.html": {
+    "path": "rankings/next.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "9aa84bef9ced4c53d494990606fe960ffd16d965626df083d6a3b6ffab02e6f0"
+  },
+  "web/rankings/nico-achievements-321.mjs": {
+    "path": "rankings/nico-achievements-321.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "6eeb223b936316d32704cf3666afb72de43df808534a7328d41c4ae539c1f143"
+  },
+  "web/rankings/nico-award-2026.html": {
+    "path": "rankings/nico-award-2026.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "d0b2da16ff87b829a115d14fc1a11aa47fea6b0be7c20a56331ca05619fa8f0a"
+  },
+  "web/rankings/nico-epg-408.mjs": {
+    "path": "rankings/nico-epg-408.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "a88172b0cf14a8a29d07f2bce6fe7f3067f87e42d405ff13c2fd121e869a2668"
+  },
+  "web/rankings/nico-festival-bulletins-418.mjs": {
+    "path": "rankings/nico-festival-bulletins-418.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "2cf9447f185117520a03ad021eefaae363b6bda9d3bb962725eac94d88976d70"
+  },
+  "web/rankings/nico-festival-client-416.mjs": {
+    "path": "rankings/nico-festival-client-416.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "c29e0536ee6914f634c32e478dfedb5bddcb4d02f6d91248fc46186b21c3d88d"
+  },
+  "web/rankings/nico-festival-polls-430.mjs": {
+    "path": "rankings/nico-festival-polls-430.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "97a7d640cd8d5b4e63acddc62c76dc46cea627872c5c244ddb8ea47a82f3e3ea"
+  },
+  "web/rankings/nico-festival-results-416.mjs": {
+    "path": "rankings/nico-festival-results-416.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "cd11304f4177a55e8401afa8315c1f47f3fb030fd40e5576d32bb0084d1bf7fd"
+  },
+  "web/rankings/nico-game-scoreboards.mjs": {
+    "path": "rankings/nico-game-scoreboards.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "40ef2e590c6edace9ca72e6789bf3ae4708d86ed99afd85e5c42d6515fe36661"
+  },
+  "web/rankings/nico-gift-encyclopedia.html": {
+    "path": "rankings/nico-gift-encyclopedia.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "ab583e313aa5dcad87c435e08644ac10da2ae8f524657fcd89f578602b272e56"
+  },
+  "web/rankings/nico-live-counts-417.mjs": {
+    "path": "rankings/nico-live-counts-417.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "aa57704afbaa1736b7bb21b071bc43c808ac810f85f99be28cddb7efedac5d0f"
+  },
+  "web/rankings/program-topics.mjs": {
+    "path": "rankings/program-topics.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "ca6690d081cb0e63e1fda9c9b957f4005594ec54c26a80e8c31f8ec5a0961b5a"
+  },
+  "web/rankings/ranking-admin.html": {
+    "path": "rankings/ranking-admin.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "e98415752cce18eb6ddca3ad1e3592ca28ee3df9b74d0b3141fb511174084508"
+  },
+  "web/rankings/ranking-admin.mjs": {
+    "path": "rankings/ranking-admin.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "283c839ca50223e92a9f85bf9c7ed3a0842258091b447d205a173188b1d57f8c"
+  },
+  "web/rankings/ranking-continuity-691.mjs": {
+    "path": "rankings/ranking-continuity-691.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "1836b4d6ecc2f54ac9360b4872c30b1a650a4126f025508c7aced1a6e64c7694"
+  },
+  "web/rankings/ranking-platform-route-541.mjs": {
+    "path": "rankings/ranking-platform-route-541.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "711c4d6fbc88359cece65408e8a78dd45229552a1a37fe0fae869dd245795cac"
+  },
+  "web/rankings/ranking-release-status-619.mjs": {
+    "path": "rankings/ranking-release-status-619.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "c5de942baca17ec79f381ba924814bb3b9a968af41e89063c0a787588f95543a"
+  },
+  "web/rankings/ranking-ui-version-565.mjs": {
+    "path": "rankings/ranking-ui-version-565.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "4d0ca44472b987a697a83d26ff840d7a131079f31943886af8477dbe8860a453"
+  },
+  "web/rankings/report-comments.mjs": {
+    "path": "rankings/report-comments.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "c7270fce5042db57bd44f15f995ba2738211c1d082ae951fce9edccf47415100"
+  },
+  "web/rankings/reporter-home-320.mjs": {
+    "path": "rankings/reporter-home-320.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "edf5fab8349bcfde3d3a267214fe8486383692ec9b91f15ba7a9af5ffcf6e2db"
+  },
+  "web/rankings/reviewed-ai.mjs": {
+    "path": "rankings/reviewed-ai.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "5877150e2ad1d406be9386a518bde78f50fb282f6740039e9de54dfce13437a1"
+  },
+  "web/rankings/site-copyright-916.mjs": {
+    "path": "rankings/site-copyright-916.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "eda9b42e16cf687414dbe1fe9ac4cfa6f52ae35e0841c7aa4bfd071381e9dcd9"
+  },
+  "web/rankings/snapshot-gate-780.mjs": {
+    "path": "rankings/snapshot-gate-780.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "5e994e19801284d135139a0fe0c723d1529484ce8d3bc7ad05d537e35857cbc7"
+  },
+  "web/rankings/thumb-history-page-324.html": {
+    "path": "rankings/thumb-history-page-324.html",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "94f43f5cd7433011974e1ff1ea8e684e897c202b7261ceeafe603df88598bc3d"
+  },
+  "web/rankings/tv-shared-chat-client-770.mjs": {
+    "path": "rankings/tv-shared-chat-client-770.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "adbbd2cb6cdb75948d6eec4b52c006bea56da8f0e63f50c6e55f07f441082993"
+  },
+  "web/rankings/tv-shared-chat-home-edge-770.mjs": {
+    "path": "rankings/tv-shared-chat-home-edge-770.mjs",
+    "ref": "b284ad902356853e16720e887d0a7ac3866f0ab3",
+    "sha256": "ac7c0fdb0be7fb0b9d3ad87773704db29ffc9af3620e7f1c001c83ebb2a59d67"
+  },
+  "web/rankings/unified-admin.mjs": {
+    "path": "rankings/unified-admin.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "226950db1eca06f010b30d14042cde84c2ff76c136a0a32cfa2870043feb526b"
+  },
+  "web/rankings/v23.html": {
+    "path": "rankings/v23.html",
+    "ref": "be233df6cfc53115e25a19a2228fb38f9d34b207",
+    "sha256": "20df43946f0b3ddfc9758e18efa09181d9e24aaa6b6689357c12a1b2cff9c3a0"
+  },
+  "web/rankings/viewer-comments-353.mjs": {
+    "path": "rankings/viewer-comments-353.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "9c6fab7173f69c9e3ded2bfe996b17cbe09d66556e4482eed831656d41266aaf"
+  },
+  "web/rankings/viewer-embed-355.mjs": {
+    "path": "rankings/viewer-embed-355.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "84b6dc268d6ec099c8f5d1b14ede473ad1e6ed1e6e779b222f0e45bebf47ca30"
+  },
+  "web/rankings/viewer-meta-748.mjs": {
+    "path": "rankings/viewer-meta-748.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "89201fbe105fabfe51587fd26eaab5d0fe4287223a247231ce006ed3e68cf688"
+  },
+  "web/rankings/walking-event-chat-2026.mjs": {
+    "path": "rankings/walking-event-chat-2026.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "6476665b83ce8da3bec0996047509a43464f6597c9388b6feee0132d4da3258b"
+  },
+  "web/rankings/walking-route-864.mjs": {
+    "path": "rankings/walking-route-864.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "c3bd35af13e589e5a256ecc24b97cd59c0e0d0878d7d46ff23c1a577a6f8e40d"
+  },
+  "web/rankings/walking-tv-753.mjs": {
+    "path": "rankings/walking-tv-753.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "9a3fe8131007936e7802ae7de2241a1e69216b232ccea5ad79b0ba3b548a7116"
+  },
+  "web/rankings/walking-weather-595.mjs": {
+    "path": "rankings/walking-weather-595.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "1d9560382775e67b9dc8efcab42ecbbe8dc0b3cd3ee0c83e7da936e5f11be248"
+  },
+  "web/rankings/watch-721.mjs": {
+    "path": "rankings/watch-721.mjs",
+    "ref": "b284ad902356853e16720e887d0a7ac3866f0ab3",
+    "sha256": "5430c62c64eea9dd5cd4c348c63d047a8e7ea71e65f54cc8c6c9689b7d91afac"
+  },
+  "web/rankings/watch-creator-741.mjs": {
+    "path": "rankings/watch-creator-741.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "a247ace91f64ed05b44da416acf087efe38dae4a299c136a92406b9ad4bd72bb"
+  },
+  "web/rankings/watch-favorites-744.mjs": {
+    "path": "rankings/watch-favorites-744.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "e563c13dee2740a67c57e3bfef8407691b6da22cbd21d1d3e5575e9b5fe80627"
+  },
+  "web/rankings/watch-home-731.mjs": {
+    "path": "rankings/watch-home-731.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "3bef17d2f5ea0e7448e992a1291c9590121181660b9cbbf1489d5bb03dffb0b2"
+  },
+  "web/rankings/watch-multi-785.mjs": {
+    "path": "rankings/watch-multi-785.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "3ed22d0ec7739a02660dd58b29e5caf2f0c904031cc3b62bcabe6176da3729d5"
+  },
+  "web/rankings/watch-presence-786.mjs": {
+    "path": "rankings/watch-presence-786.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "8fa6034a1cda5726019601cefec51b99eaf71da7aa0906f9d49be7d3d6cc9bbc"
+  },
+  "web/rankings/watch-program-state-774.mjs": {
+    "path": "rankings/watch-program-state-774.mjs",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "7211e4c7601f5db0a2941b6b747559f11ee7319d66f3b188b85878f0c04bc194"
+  },
+  "web/tools/home-web-905.mjs": {
+    "path": "tools/home-web-905.mjs",
+    "ref": "c86079a21fa0f39e39a4e8bc36deb9c53ad42cbf",
+    "sha256": "7aa834df41e0fe7547eaefb17648880d53ba96ac6cf0dffe88beb95887e4db5a"
+  },
+  "web/worker.js": {
+    "path": "worker.js",
+    "ref": "b284ad902356853e16720e887d0a7ac3866f0ab3",
+    "sha256": "fcedb4b00c8dd56ef8aa055a06d29068c90495e8905056428081cbe00ad2c5d4"
+  },
+  "web/wrangler.jsonc": {
+    "path": "wrangler.jsonc",
+    "ref": "ef6b3e3a9a843d0e1e12ef69de3159ef78c655df",
+    "sha256": "ce85e5e1302a923fd3b442375096d7910e8835e8d773340aa3c2e558486f69bf"
+  }
+}
