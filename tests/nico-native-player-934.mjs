@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { authorizedNicoSource934, nicoNativeHtml934, nicoNativeRoute934 } from '../rankings/nico-native-player-934.mjs';
+assert.deepEqual(authorizedNicoSource934('https://media.example/live.m3u8'),{href:'https://media.example/live.m3u8',hls:true});
+assert.equal(authorizedNicoSource934('https://media.example/live.mp4').hls,false);
+for(const url of ['http://media.example/live.mp4','https://a:b@media.example/live.mp4','https://media.example:8443/live.mp4','https://live.nicovideo.jp/watch/lv123456','https://x.nimg.jp/live.m3u8','https://kick.com/live.m3u8','https://media.example/live.mp4#fragment','javascript:alert(1)'])assert.equal(authorizedNicoSource934(url),null,url);
+const req=(q='',method='GET')=>new Request('https://fixture.test/KANACHINTV/nico-player'+q,{method});
+let response=nicoNativeRoute934(req('?program=lv123456'));assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');assert.match(response.headers.get('content-security-policy'),/connect-src 'none'/);
+const html=await response.text();assert.match(html,/lv123456/);assert.match(html,/<video[^>]*preload="none"/);assert.doesNotMatch(html,/<video[^>]*\ssrc=/);assert.match(html,/id="consent"[^>]*required/);new Function(html.split('<script>')[1].split('</script>')[0]);
+assert.equal(nicoNativeRoute934(req('?program=bad')).status,400);assert.equal(nicoNativeRoute934(req('?url=https://media.example/live.mp4')).status,400);assert.equal(nicoNativeRoute934(req('?program=lv123456&program=lv123457')).status,400);assert.equal(nicoNativeRoute934(req('','POST')).status,405);assert.equal(await nicoNativeRoute934(req('','HEAD')).text(),'');assert.doesNotMatch(nicoNativeHtml934('<script>alert(1)</script>'),/<script>alert/);
+console.log('Authorized browser player and route checks PASS');

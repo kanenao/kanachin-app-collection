@@ -96,6 +96,7 @@ import { viewerComments353 } from "./rankings/viewer-comments-353.mjs";
 import { nicoViewerMeta748,kickViewerMeta748 } from "./rankings/viewer-meta-748.mjs";
 import { editorialCommentSample551, editorialCommentMemory551, safeEditorialThumb551, validateEditorialComment551 } from './rankings/editorial-references-551.mjs';
 import { viewerEmbed355 } from "./rankings/viewer-embed-355.mjs";
+import {nicoNativeRoute934} from "./rankings/nico-native-player-934.mjs";
 import { refresh729, wireStorage729, source729 } from "./rankings/auto-news-729.mjs";
 import { EDITORIAL_PAUSED803, pausedEditorialRoute803, pauseDeskPayload803 } from "./rankings/editorial-pause-803.mjs";
 import { sampleDesk, dispatchDesk, updateDesk } from "./rankings/ai-desk.mjs";
@@ -3549,6 +3550,7 @@ export default {async scheduled(controller,env,ctx){try{const ns=ctx.exports.Ran
  if(oldWatch728){if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD'}});return new Response(null,{status:302,headers:{location:oldWatch728,'cache-control':'no-store'}});}
  const platformRanking541=rankingPathPlatform541(url);
  const mainRanking=["/rankings","/rankings/","/live-ranking","/live-ranking/","/api/ranking-page"].includes(url.pathname)&&!url.search;
+ if(url.pathname==='/KANACHINTV/nico-player')return nicoNativeRoute934(request);
  if(url.pathname==='/KANACHINTV/multi'||url.pathname==='/KANACHINTV/multi/'){
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; media-src 'none'; frame-src https://player.kick.com https://ext.live.nicovideo.jp; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,allow:'GET, HEAD'}});
